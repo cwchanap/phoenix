@@ -163,7 +163,7 @@ func _input(event: InputEvent) -> void:
 	if is_sheet_open():
 		if event.is_action_pressed("ui_cancel"):
 			close_sheet()
-		elif event.is_action_pressed("ui_accept"):
+		elif _is_enter(event):
 			_order()
 		elif not _is_move(event):
 			return
@@ -177,11 +177,26 @@ func _input(event: InputEvent) -> void:
 		_move_column(-1)
 	elif event.is_action_pressed("move_right"):
 		_move_column(1)
-	elif event.is_action_pressed("ui_accept"):
+	elif _is_enter(event):
 		open_sheet()
 	else:
 		return
 	get_viewport().set_input_as_handled()
+
+## Enter or keypad Enter only, like MarketConfirmPanel: Space is the farming
+## key and must never open the sheet or place a nonrefundable order.
+static func _is_enter(event: InputEvent) -> bool:
+	var key := event as InputEventKey
+	if (
+		key == null
+		or key.ctrl_pressed
+		or key.alt_pressed
+		or key.shift_pressed
+		or key.meta_pressed
+	):
+		return false
+	var code := key.keycode if key.keycode != KEY_NONE else key.physical_keycode
+	return code == KEY_ENTER or code == KEY_KP_ENTER
 
 static func _is_move(event: InputEvent) -> bool:
 	for action in [&"move_up", &"move_down", &"move_left", &"move_right"]:

@@ -59,6 +59,15 @@ func _press(action: StringName) -> void:
 	get_viewport().push_input(release)
 	await get_tree().process_frame
 
+func _press_key(keycode: Key) -> void:
+	for pressed in [true, false]:
+		var key := InputEventKey.new()
+		key.keycode = keycode
+		key.physical_keycode = keycode
+		key.pressed = pressed
+		get_viewport().push_input(key)
+	await get_tree().process_frame
+
 func _screen_rect(panel: Control) -> Rect2:
 	var frame := panel.find_child("PhoneFrame", true, false) as PhoneFrame
 	return (frame.get_node("Screen") as Control).get_global_rect()
@@ -126,7 +135,7 @@ func test_enter_opens_the_order_sheet_enter_orders_and_esc_goes_back() -> void:
 	if store == null:
 		return
 	watch_signals(store)
-	await _press(&"ui_accept")
+	await _press_key(KEY_ENTER)
 	assert_true(store.is_sheet_open())
 	var receipt := store.receipt_state()
 	assert_eq(receipt["item"], "Light Hoe")
@@ -148,12 +157,27 @@ func test_enter_opens_the_order_sheet_enter_orders_and_esc_goes_back() -> void:
 	assert_true(store.visible, "Esc only closes the sheet")
 	assert_signal_not_emitted(store, "order_requested")
 
-	await _press(&"ui_accept")
-	await _press(&"ui_accept")
+	await _press_key(KEY_ENTER)
+	await _press_key(KEY_ENTER)
 	assert_signal_emit_count(store, "order_requested", 1)
 	assert_signal_emitted_with_parameters(store, "order_requested", [&"light_hoe", 1])
 	store.order_placed()
 	assert_false(store.is_sheet_open())
+
+func test_space_never_opens_the_sheet_or_orders_and_keypad_enter_does() -> void:
+	var store := await _store()
+	if store == null:
+		return
+	watch_signals(store)
+	await _press_key(KEY_SPACE)
+	assert_false(store.is_sheet_open(), "Space is the farming key, not Enter")
+	await _press_key(KEY_KP_ENTER)
+	assert_true(store.is_sheet_open())
+	await _press_key(KEY_SPACE)
+	assert_signal_not_emitted(store, "order_requested", "Space never places an order")
+	assert_true(store.is_sheet_open())
+	await _press_key(KEY_KP_ENTER)
+	assert_signal_emitted_with_parameters(store, "order_requested", [&"light_hoe", 1])
 
 func test_the_fee_counts_when_money_is_short() -> void:
 	var store := await _store({"money": 185})
@@ -163,7 +187,7 @@ func test_the_fee_counts_when_money_is_short() -> void:
 	assert_true(hoe["price_red"])
 	assert_eq(store.buy_text(), "Need 190G")
 	assert_false(store.buy_enabled())
-	await _press(&"ui_accept")
+	await _press_key(KEY_ENTER)
 	assert_false(store.is_sheet_open(), "an unaffordable tile has no order sheet")
 	var basket := store.tile_state(&"harvest_basket")
 	assert_false(basket["price_red"])
@@ -181,7 +205,7 @@ func test_a_started_parcel_badges_the_tile_and_skips_the_fee() -> void:
 	assert_eq(store.buy_text(), "Ordered")
 	assert_false(store.buy_enabled())
 	await _press(&"move_left")
-	await _press(&"ui_accept")
+	await _press_key(KEY_ENTER)
 	var receipt := store.receipt_state()
 	assert_false(receipt["delivery"])
 	assert_eq(receipt["total"], "180G")
@@ -216,7 +240,7 @@ func test_day_13_is_the_last_parcel_and_day_14_closes_orders() -> void:
 		closed.tile_state(&"light_hoe")["price_red"],
 		"tiles stay full strength on the closed day",
 	)
-	await _press(&"ui_accept")
+	await _press_key(KEY_ENTER)
 	assert_false(closed.is_sheet_open())
 
 func test_the_store_keeps_one_height_whatever_the_parcel_holds() -> void:
@@ -246,7 +270,7 @@ func test_store_and_sheet_stay_inside_the_phone_in_every_language() -> void:
 		var title := store.find_child("AppTitle", true, false) as Label
 		assert_eq(title.text, expected_title[locale])
 		_assert_inside_phone(store, "%s store" % locale)
-		await _press(&"ui_accept")
+		await _press_key(KEY_ENTER)
 		assert_true(store.is_sheet_open())
 		_assert_inside_phone(store, "%s order sheet" % locale)
 		for name in ["OrderButton", "BuyButton"]:
