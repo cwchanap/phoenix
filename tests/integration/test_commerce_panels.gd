@@ -36,7 +36,7 @@ func _shop_snapshot(money: int, seeds: Dictionary = {}, upgraded := false) -> Di
 	var state := session.state()
 	state["money"] = money
 	state["seeds"] = _counts(seeds)
-	state["watering_can_upgraded"] = upgraded
+	state["owned_tools"] = [&"efficient_can"] if upgraded else []
 	assert_true(session.restore_state(state))
 	return session.snapshot()
 
@@ -1055,8 +1055,8 @@ func test_shop_action_button_upgrade_click_emits_upgrade() -> void:
 		return
 	watch_signals(shop)
 	await _click(action)
-	assert_signal_emitted(shop, "upgrade_requested")
-	assert_signal_emit_count(shop, "upgrade_requested", 1)
+	assert_signal_emitted(shop, "tool_requested")
+	assert_signal_emit_count(shop, "tool_requested", 1)
 	assert_signal_not_emitted(shop, "buy_requested")
 
 func test_shop_action_button_owned_upgrade_click_emits_nothing() -> void:
@@ -1073,7 +1073,7 @@ func test_shop_action_button_owned_upgrade_click_emits_nothing() -> void:
 		return
 	watch_signals(shop)
 	await _click(action)
-	assert_signal_not_emitted(shop, "upgrade_requested")
+	assert_signal_not_emitted(shop, "tool_requested")
 	assert_signal_not_emitted(shop, "buy_requested")
 
 func test_action_buttons_do_nothing_while_the_panel_is_hidden() -> void:
@@ -1405,13 +1405,13 @@ func test_shop_upgrade_row_click_selects_the_efficient_can() -> void:
 	shop.open_panel(_shop_snapshot(255))
 	await _settle()
 	watch_signals(shop)
-	var upgrade := _row(shop, ShopPanel.UPGRADE_ROW)
+	var upgrade := _row(shop, shop.row_for(&"efficient_can"))
 	assert_not_null(upgrade, "the upgrade row exists")
 	if upgrade == null:
 		return
 	await _click(_tile(upgrade))
 	assert_eq(
-		shop.selected_row(), ShopPanel.UPGRADE_ROW,
+		shop.selected_row(), shop.row_for(&"efficient_can"),
 		"the click selects the Efficient Can row",
 	)
 	assert_eq(
@@ -1422,8 +1422,8 @@ func test_shop_upgrade_row_click_selects_the_efficient_can() -> void:
 	if action == null:
 		return
 	await _click(action)
-	assert_signal_emitted(shop, "upgrade_requested")
-	assert_signal_emit_count(shop, "upgrade_requested", 1)
+	assert_signal_emitted(shop, "tool_requested")
+	assert_signal_emit_count(shop, "tool_requested", 1)
 	assert_signal_not_emitted(shop, "buy_requested")
 
 func test_shipping_row_click_selects_the_clicked_crop() -> void:

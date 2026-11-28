@@ -1568,7 +1568,7 @@ func test_shop_upgrade_row_ignores_quantity_keys_and_unaffordable_enter_requests
     if hud == null:
         return
     var requests: Array[bool] = []
-    hud.upgrade_requested.connect(func() -> void: requests.append(true))
+    hud.tool_requested.connect(func(_item: StringName) -> void: requests.append(true))
     var snapshot := world._session.snapshot()
     snapshot["money"] = 150
     hud.render(snapshot)
@@ -1580,7 +1580,7 @@ func test_shop_upgrade_row_ignores_quantity_keys_and_unaffordable_enter_requests
     assert_true(panel.has_method("selected_action_text"))
     assert_eq(
         String(panel.call("selected_action_text")),
-        "Buy 1 · %dG" % GameRules.WATERING_CAN_UPGRADE_PRICE,
+        "Buy 1 · %dG" % CatalogRules.price(&"efficient_can"),
     )
     var quantity_before := int(panel.call("selected_quantity"))
 
@@ -1590,7 +1590,7 @@ func test_shop_upgrade_row_ignores_quantity_keys_and_unaffordable_enter_requests
     assert_eq(int(panel.call("selected_quantity")), quantity_before, "A/D/M no-op on row 3")
     assert_eq(
         String(panel.call("selected_action_text")),
-        "Buy 1 · %dG" % GameRules.WATERING_CAN_UPGRADE_PRICE,
+        "Buy 1 · %dG" % CatalogRules.price(&"efficient_can"),
     )
 
     await _press_panel_action("ui_accept")
@@ -1620,13 +1620,13 @@ func test_shop_upgrade_purchase_refreshes_open_shop_to_55g_owned_and_owned_enter
     await _press_panel_action("ui_accept")
     assert_eq(
         int(world._session.snapshot()["money"]),
-        255 - GameRules.WATERING_CAN_UPGRADE_PRICE,
+        255 - CatalogRules.price(&"efficient_can"),
     )
     assert_eq(String(shop.call("money_text")), "55")
     assert_eq(String(shop.call("selected_action_text")), "OWNED")
 
     var requests: Array[bool] = []
-    hud.upgrade_requested.connect(func() -> void: requests.append(true))
+    hud.tool_requested.connect(func(_item: StringName) -> void: requests.append(true))
     await _press_panel_action("ui_accept")
     assert_eq(requests.size(), 0, "owned row Enter emits nothing")
     assert_eq(int(world._session.snapshot()["money"]), 55)
@@ -1821,11 +1821,12 @@ func test_inventory_modal_keys_are_exclusive_same_key_closes_and_gate_input() ->
     var hud := _hud(world)
     if hud == null:
         return
-    assert_eq(hud._primary_modals.size(), 12)
+    assert_eq(hud._primary_modals.size(), 13)
     for entry in [
         {"action": &"toggle_bag", "panel": "BagPanel"},
         {"action": &"toggle_almanac", "panel": "AlmanacPanel"},
         {"action": &"toggle_calendar", "panel": "CalendarPanel"},
+        {"action": &"toggle_kumo_mart", "panel": "KumoMartPanel"},
     ]:
         await _press_panel_action(entry["action"])
         assert_true(_panel(hud, entry["panel"]).visible)
@@ -2492,12 +2493,13 @@ func test_primary_modal_registry_keeps_surfaces_exclusive() -> void:
     var hud := _hud(world)
     if hud == null:
         return
-    assert_eq(hud._primary_modals.size(), 12)
+    assert_eq(hud._primary_modals.size(), 13)
     for entry in [
         {"name": "ShopPanel", "open": Callable(hud, "open_shop"), "close": Callable(hud, "close_shop")},
         {"name": "ShippingPanel", "open": Callable(hud, "open_shipping"), "close": Callable(hud, "close_shipping")},
         {"name": "SleepPanel", "open": Callable(hud, "open_sleep_confirmation"), "close": Callable(hud, "close_sleep_confirmation")},
         {"name": "MarketConfirmPanel", "open": Callable(hud, "open_market_confirmation"), "close": Callable(hud, "close_market_confirmation")},
+        {"name": "KumoMartPanel", "open": Callable(hud, "open_kumo_mart"), "close": Callable(hud, "close_kumo_mart")},
         {"name": "DialoguePanel", "open": Callable(hud, "open_dialogue").bind(
             VillagerRules.VillagerId.RESIDENT,
             {"code": GameRules.CommandCode.VILLAGER_TALKED, "lines": ["Hello"]},
@@ -2625,17 +2627,17 @@ func test_upgrade_request_chain_gates_target_and_refreshes_hud() -> void:
     var hud := _hud(world)
     var shop := _panel(hud, "ShopPanel") as ShopPanel
     var forwarded: Array[bool] = []
-    hud.upgrade_requested.connect(func() -> void: forwarded.append(true))
-    shop.upgrade_requested.emit()
+    hud.tool_requested.connect(func(_item: StringName) -> void: forwarded.append(true))
+    shop.tool_requested.emit(&"efficient_can")
     assert_eq(forwarded.size(), 1, "ShopPanel upgrade request must forward as GameHud signal")
 
     var sfx := hud.get_node("SfxPlayer") as AudioStreamPlayer
 
     # Wrong target: the shop guard holds and nothing mutates.
     await _place_target(world, WorldContract.farm_cells()[0])
-    hud.upgrade_requested.emit()
+    hud.tool_requested.emit(&"efficient_can")
     assert_eq(hud.toast_text(), "Stand at the shop.")
-    assert_false(world._session.snapshot()["watering_can_upgraded"])
+    assert_false(world._session.snapshot()["owned_tools"].has(&"efficient_can"))
     assert_eq(int(world._session.snapshot()["money"]), 150)
 
     # Funded and standing at the shop: real command runs, HUD refreshes.
@@ -2645,9 +2647,9 @@ func test_upgrade_request_chain_gates_target_and_refreshes_hud() -> void:
     world._refresh_from_session()
     await _drive_to_town(world)
     await _place_target(world, TownContract.SHOP_CELL, WorldMath.Facing.UP)
-    hud.upgrade_requested.emit()
-    assert_true(world._session.snapshot()["watering_can_upgraded"])
-    assert_eq(int(world._session.snapshot()["money"]), 250 - GameRules.WATERING_CAN_UPGRADE_PRICE)
+    hud.tool_requested.emit(&"efficient_can")
+    assert_true(world._session.snapshot()["owned_tools"].has(&"efficient_can"))
+    assert_eq(int(world._session.snapshot()["money"]), 250 - CatalogRules.price(&"efficient_can"))
     assert_eq(hud.toast_text(), "", "a success clears the refusal toast")
     assert_eq(sfx.stream.resource_path, "res://assets/audio/commerce.wav")
     assert_eq(
@@ -2656,10 +2658,55 @@ func test_upgrade_request_chain_gates_target_and_refreshes_hud() -> void:
     )
 
     # Repeat purchase: truthful failure text on the cancel path, money intact.
-    hud.upgrade_requested.emit()
-    assert_eq(hud.toast_text(), "Watering can is already upgraded.")
+    hud.tool_requested.emit(&"efficient_can")
+    assert_eq(hud.toast_text(), "You already have that tool.")
     assert_eq(sfx.stream.resource_path, "res://assets/audio/cancel.wav")
-    assert_eq(int(world._session.snapshot()["money"]), 250 - GameRules.WATERING_CAN_UPGRADE_PRICE)
+    assert_eq(int(world._session.snapshot()["money"]), 250 - CatalogRules.price(&"efficient_can"))
+
+func test_kumo_mart_order_chain_charges_once_and_returns_to_the_grid() -> void:
+    var world := _world()
+    if world == null:
+        return
+    var hud := _hud(world)
+    if hud == null:
+        return
+    var chrome := hud.get_node("HudRoot/Chrome") as Control
+    assert_not_null(chrome.find_child("Kumo Mart", true, false), "the K key pill sits on the HUD")
+    var state := world._session.state()
+    state["money"] = 400
+    assert_true(world._session.restore_state(state))
+    world._refresh_from_session()
+    var before := world._session.snapshot()
+
+    await _press_panel_action(&"toggle_kumo_mart")
+    var store := _panel(hud, "KumoMartPanel") as KumoMartPanel
+    assert_true(store.visible)
+    assert_false(world._world_input_enabled)
+    await _press_panel_action(&"ui_accept")
+    assert_true(store.is_sheet_open())
+    await _press_panel_action(&"ui_accept")
+    assert_false(store.is_sheet_open(), "a placed order returns to the grid")
+    assert_true(store.visible)
+    var after := world._session.snapshot()
+    assert_eq(int(after["money"]), 400 - 190)
+    assert_eq(after["parcel"], {&"light_hoe": 1})
+    assert_eq(after["time_minutes"], before["time_minutes"], "ordering costs no clock")
+    assert_eq(after["location"], GameRules.MapId.FARM)
+    assert_true(store.tile_state(&"light_hoe")["in_parcel"])
+    assert_eq(store.parcel_state()["chip"], "Paid 190G")
+    assert_eq(store.wallet_text(), "210G")
+    var sfx := hud.get_node("SfxPlayer") as AudioStreamPlayer
+    assert_eq(sfx.stream.resource_path, "res://assets/audio/commerce.wav")
+    assert_eq(hud.toast_text(), "")
+
+    # A refused order (the session's own guard) toasts and leaves money alone.
+    hud.order_requested.emit(&"light_hoe", 1)
+    assert_eq(hud.toast_text(), "You already have that tool.")
+    assert_eq(int(world._session.snapshot()["money"]), 210)
+
+    await _press_panel_action(&"toggle_kumo_mart")
+    assert_false(store.visible)
+    assert_true(world._world_input_enabled)
 
 func test_opening_shipping_immediately_gates_world_input() -> void:
     var world := _world()
@@ -4021,12 +4068,13 @@ func test_pause_app_shortcut_opens_bag_and_returns_to_world_not_pause() -> void:
     assert_false(pause.visible, "the app closes to the world, not back to Pause")
     assert_true(world._world_input_enabled)
 
-func test_pause_almanac_and_calendar_shortcuts_open_apps() -> void:
+func test_pause_almanac_calendar_and_kumo_mart_shortcuts_open_apps() -> void:
     var world := _world()
     var hud := _hud(world)
     for entry in [
         {"action": &"toggle_almanac", "panel": "AlmanacPanel"},
         {"action": &"toggle_calendar", "panel": "CalendarPanel"},
+        {"action": &"toggle_kumo_mart", "panel": "KumoMartPanel"},
     ]:
         await _press_escape()
         assert_true(_panel(hud, "PausePanel").visible)
@@ -5074,12 +5122,12 @@ func test_upgraded_watering_hold_costs_one_stamina_per_cell() -> void:
     assert_true(session.restore_state(state))
     await _drive_to_town(world)
     assert_eq(
-        session.buy_watering_can_upgrade(TownContract.SHOP_CELL),
-        GameRules.CommandCode.WATERING_CAN_UPGRADED,
+        session.buy_tool(&"efficient_can", TownContract.SHOP_CELL),
+        GameRules.CommandCode.TOOL_BOUGHT,
     )
     await _drive_home(world)
     world._refresh_from_session()
-    assert_true(session.snapshot()["watering_can_upgraded"])
+    assert_true(session.snapshot()["owned_tools"].has(&"efficient_can"))
 
     await _place_target(world, cells[0])
     world._process(0.0)
@@ -5381,11 +5429,11 @@ func test_overnight_save_restores_upgrade_and_efficient_watering() -> void:
     # the existing overnight path is the one and only save.
     await _drive_to_town(world)
     assert_eq(
-        session.buy_watering_can_upgrade(TownContract.SHOP_CELL),
-        GameRules.CommandCode.WATERING_CAN_UPGRADED,
+        session.buy_tool(&"efficient_can", TownContract.SHOP_CELL),
+        GameRules.CommandCode.TOOL_BOUGHT,
     )
     await _drive_home(world)
-    assert_true(session.snapshot()["watering_can_upgraded"])
+    assert_true(session.snapshot()["owned_tools"].has(&"efficient_can"))
     await _place_target(world, WorldContract.BED_CELL, WorldMath.Facing.UP)
     world.hud.sleep_requested.emit()
     assert_eq(int(session.snapshot()["day"]), 2)
@@ -5395,11 +5443,11 @@ func test_overnight_save_restores_upgrade_and_efficient_watering() -> void:
     assert_eq(loaded["status"], &"loaded")
     var saved_state: Dictionary = loaded["state"]
     assert_eq(SessionStateValidator.state_error(saved_state), "")
-    assert_true(bool(saved_state["watering_can_upgraded"]))
+    assert_true(saved_state["owned_tools"].has(&"efficient_can"))
 
     var restored := GameSession.new(func() -> float: return 0.9)
     assert_true(restored.restore_state(saved_state))
-    assert_true(bool(restored.snapshot()["watering_can_upgraded"]))
+    assert_true(restored.snapshot()["owned_tools"].has(&"efficient_can"))
     assert_eq(int(restored.snapshot()["stamina"]), GameRules.MAX_STAMINA)
     assert_eq(
         restored.acknowledge_morning_summary(),
@@ -5417,7 +5465,7 @@ func test_overnight_save_restores_upgrade_and_efficient_watering() -> void:
     var shell := _configured_world(saved_state, null)
     if shell == null:
         return
-    assert_true(bool(shell._session.snapshot()["watering_can_upgraded"]))
+    assert_true(shell._session.snapshot()["owned_tools"].has(&"efficient_can"))
     assert_eq(
         _hud(shell).action_icon(GameRules.FarmingAction.WATERING_CAN).resource_path,
         "res://assets/ui/icons/watering-can-efficient.png",
@@ -6224,7 +6272,7 @@ func test_travel_overlay_gates_input_clock_esc_and_mouse_until_the_beat_finishes
     if overlay == null:
         return
     assert_false(overlay.visible, "overlay starts hidden")
-    assert_eq(hud._primary_modals.size(), 12, "overlay is registered in primary modals")
+    assert_eq(hud._primary_modals.size(), 13, "overlay is registered in primary modals")
     assert_true(hud._primary_modals.has(overlay))
     var hud_root := hud.get_node("HudRoot")
     assert_eq(
@@ -7534,9 +7582,9 @@ func test_shop_contact_panel_submit_re_resolves_canonical_shop_cell() -> void:
         "the contact-pose submit must buy through the canonical shop cell",
     )
     assert_eq(int(session.snapshot()["seeds"].get(&"turnip", 0)), turnips_before + 1)
-    hud.upgrade_requested.emit()
+    hud.tool_requested.emit(&"efficient_can")
     assert_true(
-        bool(session.snapshot()["watering_can_upgraded"]),
+        session.snapshot()["owned_tools"].has(&"efficient_can"),
         "the contact-pose submit must upgrade through the canonical shop cell",
     )
     assert_eq(int(session.snapshot()["money"]), money_before - GameRules.seed_price(GameRules.CropKind.TURNIP) - 200)
@@ -8488,8 +8536,8 @@ func test_modal_submit_reuses_saved_interact_target_even_if_player_moves_or_turn
     world.player.facing = WorldMath.Facing.DOWN
     hud.buy_requested.emit(GameRules.CropKind.TURNIP, 1)
     assert_eq(int(session.snapshot()["seeds"].get(&"turnip", 0)), turnips_before + 1)
-    hud.upgrade_requested.emit()
-    assert_true(bool(session.snapshot()["watering_can_upgraded"]))
+    hud.tool_requested.emit(&"efficient_can")
+    assert_true(session.snapshot()["owned_tools"].has(&"efficient_can"))
     hud.close_modals()
 
     # Sleep after moving/turning away while modal is open.

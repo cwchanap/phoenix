@@ -94,8 +94,8 @@ func _drive_home(session: GameSession) -> void:
 func _purchase_upgrade(session: GameSession) -> void:
     _drive_to_town(session)
     assert_eq(
-        session.buy_watering_can_upgrade(TownContract.SHOP_CELL),
-        GameRules.CommandCode.WATERING_CAN_UPGRADED,
+        session.buy_tool(&"efficient_can", TownContract.SHOP_CELL),
+        GameRules.CommandCode.TOOL_BOUGHT,
     )
     _drive_home(session)
 
@@ -104,7 +104,7 @@ func _water_target_session(stamina: int, upgraded: bool, weather: StringName = &
     _plant_turnip(session)
     if upgraded:
         var funded := session.state()
-        funded["money"] = GameRules.WATERING_CAN_UPGRADE_PRICE
+        funded["money"] = CatalogRules.price(&"efficient_can")
         assert_eq(SessionStateValidator.state_error(funded), "")
         assert_true(session.restore_state(funded))
         _purchase_upgrade(session)
@@ -119,7 +119,7 @@ func _water_target_session(stamina: int, upgraded: bool, weather: StringName = &
 func test_new_session_has_exact_starter_state() -> void:
     var session := GameSession.new(func() -> float: return 0.9)
     var snapshot := session.snapshot()
-    assert_eq(snapshot.size(), 20)
+    assert_eq(snapshot.size(), 21)
     assert_eq(snapshot.keys(), [
         "day",
         "time_minutes",
@@ -139,7 +139,8 @@ func test_new_session_has_exact_starter_state() -> void:
         "tutorial",
         "shipped",
         "finale_triggered",
-        "watering_can_upgraded",
+        "owned_tools",
+        "parcel",
         "location",
     ])
     assert_eq(snapshot["max_stamina"], GameRules.MAX_STAMINA)
@@ -183,7 +184,8 @@ func test_new_session_has_exact_starter_state() -> void:
     assert_eq(snapshot["tutorial"], ContentRules.initial_tutorial_progress())
     assert_eq(snapshot["shipped"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0})
     assert_false(snapshot["finale_triggered"])
-    assert_false(snapshot["watering_can_upgraded"])
+    assert_eq(snapshot["owned_tools"], [])
+    assert_eq(snapshot["parcel"], {})
     assert_eq(snapshot["location"], GameRules.MapId.FARM)
 
     var starter_state := session.state()
@@ -192,7 +194,8 @@ func test_new_session_has_exact_starter_state() -> void:
         "tutorial",
         "shipped",
         "finale_triggered",
-        "watering_can_upgraded",
+        "owned_tools",
+        "parcel",
     ]:
         assert_true(starter_state.has(field))
 
@@ -331,17 +334,17 @@ func test_transport_stays_field_blind_and_session_rejects_sabotaged_ownership() 
     assert_eq(legacy["error"], "Unsupported save schema")
 
     # Missing ownership decodes fine (the codec is field-blind) but the
-    # session validation rejects it; it must never default to false.
+    # session validation rejects it; it must never default to empty.
     var missing := GameSession.new(func() -> float: return 0.9).state()
-    missing.erase("watering_can_upgraded")
+    missing.erase("owned_tools")
     var decoded_missing := SaveFileCodec.decode(SaveFileCodec.encode(missing))
     assert_true(bool(decoded_missing["ok"]))
-    assert_false(decoded_missing["state"].has("watering_can_upgraded"))
+    assert_false(decoded_missing["state"].has("owned_tools"))
     assert_ne(SessionStateValidator.state_error(decoded_missing["state"]), "")
 
-    # Non-boolean ownership rides the same decode-then-reject path.
+    # A non-list ownership rides the same decode-then-reject path.
     var non_boolean := GameSession.new(func() -> float: return 0.9).state()
-    non_boolean["watering_can_upgraded"] = "yes"
+    non_boolean["owned_tools"] = "yes"
     var decoded_non_boolean := SaveFileCodec.decode(SaveFileCodec.encode(non_boolean))
     assert_true(bool(decoded_non_boolean["ok"]))
     assert_ne(SessionStateValidator.state_error(decoded_non_boolean["state"]), "")
@@ -1153,7 +1156,7 @@ func test_buy_seeds_validates_target_quantity_and_funds_atomically() -> void:
     )
     assert_eq(purchased["stamina"], GameRules.MAX_STAMINA)
 
-func test_buy_watering_can_upgrade_guards_in_order_and_purchases_atomically() -> void:
+func test_buy_tool_guards_in_order_and_purchases_atomically() -> void:
     var session := GameSession.new(func() -> float: return 0.9)
     var starter := session.snapshot()
     assert_eq(int(starter["money"]), 150)
@@ -1164,7 +1167,7 @@ func test_buy_watering_can_upgrade_guards_in_order_and_purchases_atomically() ->
         Vector2i(0, 0), Vector2i(17, 9), TownContract.SHOP_CELL, null
     ]:
         assert_eq(
-            session.buy_watering_can_upgrade(target),
+            session.buy_tool(&"efficient_can", target),
             GameRules.CommandCode.NOT_AT_SHOP,
         )
         _assert_unchanged(session, starter)
@@ -1176,7 +1179,7 @@ func test_buy_watering_can_upgrade_guards_in_order_and_purchases_atomically() ->
     in_town["time_minutes"] = GameRules.DAY_START_MINUTES + GameRules.TRAVEL_MINUTES
     assert_eq(session.snapshot(), in_town)
     assert_eq(
-        session.buy_watering_can_upgrade(TownContract.SHOP_CELL),
+        session.buy_tool(&"efficient_can", TownContract.SHOP_CELL),
         GameRules.CommandCode.INSUFFICIENT_FUNDS,
     )
     _assert_unchanged(session, in_town)
@@ -1187,7 +1190,7 @@ func test_buy_watering_can_upgrade_guards_in_order_and_purchases_atomically() ->
     _purchase_upgrade(funded)
     var expected := funded_before.duplicate(true)
     expected["money"] = 0
-    expected["watering_can_upgraded"] = true
+    expected["owned_tools"] = [&"efficient_can"]
     expected["time_minutes"] = (
         int(funded_before["time_minutes"]) + 2 * GameRules.TRAVEL_MINUTES
     )
@@ -1197,8 +1200,8 @@ func test_buy_watering_can_upgrade_guards_in_order_and_purchases_atomically() ->
     _drive_to_town(funded)
     var revisit := funded.snapshot()
     assert_eq(
-        funded.buy_watering_can_upgrade(TownContract.SHOP_CELL),
-        GameRules.CommandCode.WATERING_CAN_ALREADY_UPGRADED,
+        funded.buy_tool(&"efficient_can", TownContract.SHOP_CELL),
+        GameRules.CommandCode.TOOL_ALREADY_OWNED,
     )
     _assert_unchanged(funded, revisit)
 
@@ -1210,7 +1213,7 @@ func test_map_only_guards_reject_their_own_cells_on_the_wrong_map() -> void:
         GameRules.CommandCode.NOT_AT_SHOP,
     )
     assert_eq(
-        funded.buy_watering_can_upgrade(TownContract.SHOP_CELL),
+        funded.buy_tool(&"efficient_can", TownContract.SHOP_CELL),
         GameRules.CommandCode.NOT_AT_SHOP,
     )
     _assert_unchanged(funded, funded_before)
@@ -1251,13 +1254,13 @@ func test_map_only_guards_reject_their_own_cells_on_the_wrong_map() -> void:
     assert_eq(rolls[0], 0)
     _assert_unchanged(day14, day14_before)
 
-func test_buy_watering_can_upgrade_scales_with_funds_and_restores_ownership() -> void:
+func test_buy_tool_scales_with_funds_and_restores_ownership() -> void:
     # The reference route's 255G moment: purchase lands at exactly 55G.
     var session := _session_with_money(255)
     _purchase_upgrade(session)
     var purchased := session.snapshot()
     assert_eq(int(purchased["money"]), 55)
-    assert_true(purchased["watering_can_upgraded"])
+    assert_true(purchased["owned_tools"].has(&"efficient_can"))
 
     var saved := session.state()
     assert_eq(SessionStateValidator.state_error(saved), "")
@@ -1270,8 +1273,8 @@ func test_buy_watering_can_upgrade_scales_with_funds_and_restores_ownership() ->
     )
     _drive_to_town(restored)
     assert_eq(
-        restored.buy_watering_can_upgrade(TownContract.SHOP_CELL),
-        GameRules.CommandCode.WATERING_CAN_ALREADY_UPGRADED,
+        restored.buy_tool(&"efficient_can", TownContract.SHOP_CELL),
+        GameRules.CommandCode.TOOL_ALREADY_OWNED,
     )
 
 func test_preview_and_watering_agree_at_base_and_upgraded_boundaries() -> void:
@@ -1588,7 +1591,7 @@ func test_pending_morning_summary_blocks_active_commands_without_mutation() -> v
     )
     _assert_unchanged(session, before)
     assert_eq(
-        session.buy_watering_can_upgrade(TownContract.SHOP_CELL),
+        session.buy_tool(&"efficient_can", TownContract.SHOP_CELL),
         GameRules.CommandCode.DAY_SUMMARY_PENDING,
     )
     _assert_unchanged(session, before)
@@ -1842,7 +1845,7 @@ func test_finale_blocks_every_ordinary_gameplay_command() -> void:
         GameRules.CommandCode.FINALE_ALREADY_TRIGGERED,
     )
     assert_eq(
-        session.buy_watering_can_upgrade(TownContract.SHOP_CELL),
+        session.buy_tool(&"efficient_can", TownContract.SHOP_CELL),
         GameRules.CommandCode.FINALE_ALREADY_TRIGGERED,
     )
     assert_eq(
@@ -2059,11 +2062,11 @@ func test_upgrade_purchase_keeps_reinvestment_route_intact() -> void:
     assert_eq(int(session.snapshot()["money"]), 255)
     _drive_to_town(session)
     assert_eq(
-        session.buy_watering_can_upgrade(TownContract.SHOP_CELL),
-        GameRules.CommandCode.WATERING_CAN_UPGRADED,
+        session.buy_tool(&"efficient_can", TownContract.SHOP_CELL),
+        GameRules.CommandCode.TOOL_BOUGHT,
     )
     assert_eq(int(session.snapshot()["money"]), 55)
-    assert_true(session.snapshot()["watering_can_upgraded"])
+    assert_true(session.snapshot()["owned_tools"].has(&"efficient_can"))
     assert_eq(
         session.buy_seeds(GameRules.CropKind.TURNIP, 2, TownContract.SHOP_CELL),
         GameRules.CommandCode.SEEDS_PURCHASED,
@@ -2104,7 +2107,7 @@ func test_upgrade_purchase_keeps_reinvestment_route_intact() -> void:
     assert_eq(result["shipped_count"], 5)
     assert_eq(result["shipped_value"], 175)
     assert_eq(result["tier"], &"promising_farmer")
-    assert_true(bool(final["watering_can_upgraded"]))
+    assert_true(final["owned_tools"].has(&"efficient_can"))
     assert_eq(int(final["money"]), 85)
     assert_eq(int(final["day"]), GameRules.MAX_DAY)
     # The terminal state leaves no Day 15: sleep is refused without mutation.
@@ -2300,8 +2303,8 @@ func _benchmark_session(upgraded: bool) -> GameSession:
     # (money 0 vs 200), so no shop trip belongs in the route.
     var session := GameSession.new(func() -> float: return 0.9)
     var seeded := session.state()
-    seeded["money"] = 0 if upgraded else GameRules.WATERING_CAN_UPGRADE_PRICE
-    seeded["watering_can_upgraded"] = upgraded
+    seeded["money"] = 0 if upgraded else CatalogRules.price(&"efficient_can")
+    seeded["owned_tools"] = [&"efficient_can"] if upgraded else []
     seeded["seeds"] = {&"turnip": 0, &"potato": 0, &"pumpkin": 10}
     seeded["selected_seed"] = &"pumpkin"
     for index in 10:
@@ -2446,8 +2449,8 @@ func test_balance_gate_two_hundred_gold_buys_real_throughput_by_day_nine() -> vo
     assert_eq(int(upgraded_result["day"]), 9)
     assert_eq(baseline_result["weather"], &"sunny")
     assert_eq(upgraded_result["weather"], &"sunny")
-    assert_false(baseline_result["watering_can_upgraded"])
-    assert_true(upgraded_result["watering_can_upgraded"])
+    assert_false(baseline_result["owned_tools"].has(&"efficient_can"))
+    assert_true(upgraded_result["owned_tools"].has(&"efficient_can"))
 
     var baseline_crops := int(baseline_result["shipped"][&"pumpkin"])
     var upgraded_crops := int(upgraded_result["shipped"][&"pumpkin"])

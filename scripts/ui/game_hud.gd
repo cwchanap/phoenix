@@ -3,7 +3,8 @@ extends CanvasLayer
 
 signal select_seed_requested(kind: int)
 signal buy_requested(kind: int, quantity: int)
-signal upgrade_requested
+signal tool_requested(item_id: StringName)
+signal order_requested(item_id: StringName, quantity: int)
 signal deposit_requested(kind: int, quantity: int)
 signal sleep_requested
 signal market_confirmed
@@ -33,7 +34,6 @@ const ACTION_ICONS: Array[Texture2D] = [
     preload("res://assets/ui/icons/watering-can.png"),
     preload("res://assets/ui/icons/hands.png"),
 ]
-const WATERING_CAN_EFFICIENT_ICON := preload("res://assets/ui/icons/watering-can-efficient.png")
 const WARNING_ICON := preload("res://assets/ui/icons/warning.png")
 const TOAST_SECONDS := 2.5
 const SOCIAL_SFX := preload("res://assets/audio/social.wav")
@@ -61,6 +61,7 @@ const SHIPPING_SCENE := preload("res://scenes/ui/shipping_panel.tscn")
 const BAG_SCENE := preload("res://scenes/ui/bag_panel.tscn")
 const ALMANAC_SCENE := preload("res://scenes/ui/almanac_panel.tscn")
 const CALENDAR_SCENE := preload("res://scenes/ui/calendar_panel.tscn")
+const KUMO_MART_SCENE := preload("res://scenes/ui/kumo_mart_panel.tscn")
 const DIALOGUE_SCENE := preload("res://scenes/ui/dialogue_panel.tscn")
 const MORNING_SUMMARY_SCENE := preload("res://scenes/ui/morning_summary_panel.tscn")
 const SLEEP_SCENE := preload("res://scenes/ui/sleep_panel.tscn")
@@ -80,6 +81,7 @@ var _shipping_panel: ShippingPanel
 var _bag_panel: BagPanel
 var _almanac_panel: AlmanacPanel
 var _calendar_panel: CalendarPanel
+var _kumo_panel: KumoMartPanel
 var _sleep_panel: SleepPanel
 var _market_panel: MarketConfirmPanel
 var _dialogue_panel: DialoguePanel
@@ -121,6 +123,7 @@ func _ready() -> void:
         _bag_panel,
         _almanac_panel,
         _calendar_panel,
+        _kumo_panel,
         _sleep_panel,
         _market_panel,
         _dialogue_panel,
@@ -136,6 +139,7 @@ func _ready() -> void:
         _bag_panel,
         _almanac_panel,
         _calendar_panel,
+        _kumo_panel,
     ]
     _esc_close_order = [
         {"control": _dialogue_panel, "close": close_dialogue},
@@ -144,6 +148,7 @@ func _ready() -> void:
         {"control": _bag_panel, "close": close_bag},
         {"control": _almanac_panel, "close": close_almanac},
         {"control": _calendar_panel, "close": close_calendar},
+        {"control": _kumo_panel, "close": close_kumo_mart},
         {"control": _sleep_panel, "close": close_sleep_confirmation},
         {"control": _market_panel, "close": close_market_confirmation},
         {"control": _settings_panel, "close": close_settings},
@@ -210,6 +215,8 @@ func render(snapshot: Dictionary) -> void:
         _almanac_panel.present(snapshot)
     if _calendar_panel.visible:
         _calendar_panel.present(snapshot)
+    if _kumo_panel.visible:
+        _kumo_panel.present(snapshot)
     if _market_panel.visible:
         _market_panel.present(snapshot)
     _onboarding_overlay.render(snapshot)
@@ -231,6 +238,7 @@ func render(snapshot: Dictionary) -> void:
     _bag_panel.set_status_time(status_time)
     _almanac_panel.set_status_time(status_time)
     _calendar_panel.set_status_time(status_time)
+    _kumo_panel.set_status_time(status_time)
     _settings_panel.set_status_time(status_time)
     _sleep_panel.set_status_time(status_time)
     _morning_summary_panel.set_status_time(status_time)
@@ -300,10 +308,11 @@ func prompt_text() -> String:
 func prompt_icon() -> Texture2D:
     return _chrome.prompt_icon()
 
-## The tool icon for a farming action; the Efficient Can once owned.
+## The tool icon for a farming action: the owned tool that changes it, if any.
 func action_icon(action: GameRules.FarmingAction) -> Texture2D:
-    if action == GameRules.FarmingAction.WATERING_CAN and _last_snapshot.get("watering_can_upgraded", false):
-        return WATERING_CAN_EFFICIENT_ICON
+    var tool := CatalogRules.tool_for_action(action, _last_snapshot.get("owned_tools", []))
+    if tool != &"":
+        return load(CatalogRules.icon_path(tool)) as Texture2D
     return ACTION_ICONS[action]
 
 ## The refusal toast's text, or "" when no toast is showing.
@@ -344,6 +353,13 @@ func open_calendar() -> void:
 
 func close_calendar() -> void:
     _close_modal(_calendar_panel)
+
+func open_kumo_mart() -> void:
+    if _open_modal(_kumo_panel):
+        _kumo_panel.open_panel(_last_snapshot)
+
+func close_kumo_mart() -> void:
+    _close_modal(_kumo_panel)
 
 func open_sleep_confirmation() -> void:
     if _open_modal(_sleep_panel):
@@ -417,7 +433,8 @@ func feedback_text(code: GameRules.CommandCode) -> String:
         GameRules.CommandCode.CROP_WATERED, \
         GameRules.CommandCode.CROP_HARVESTED, \
         GameRules.CommandCode.SEEDS_PURCHASED, \
-        GameRules.CommandCode.WATERING_CAN_UPGRADED, \
+        GameRules.CommandCode.TOOL_BOUGHT, \
+        GameRules.CommandCode.ORDER_PLACED, \
         GameRules.CommandCode.CROP_DEPOSITED, \
         GameRules.CommandCode.DAY_ADVANCED, \
         GameRules.CommandCode.DAY_STARTED, \
@@ -429,8 +446,12 @@ func feedback_text(code: GameRules.CommandCode) -> String:
         GameRules.CommandCode.FINALE_ALREADY_TRIGGERED, \
         GameRules.CommandCode.TRAVELLED:
             return ""
-        GameRules.CommandCode.WATERING_CAN_ALREADY_UPGRADED:
-            return "Watering can is already upgraded."
+        GameRules.CommandCode.TOOL_ALREADY_OWNED:
+            return "You already have that tool."
+        GameRules.CommandCode.ORDERS_CLOSED:
+            return "Orders are closed today."
+        GameRules.CommandCode.NOT_SOLD_HERE:
+            return "That isn't sold here."
         GameRules.CommandCode.NO_TARGET:
             return "No target."
         GameRules.CommandCode.NOT_FARM_CELL:
@@ -494,6 +515,8 @@ func show_feedback(code: GameRules.CommandCode) -> void:
         _toast_timer.start(TOAST_SECONDS)
     else:
         _toast.visible = false
+    if code == GameRules.CommandCode.ORDER_PLACED:
+        _kumo_panel.order_placed()
     var sfx := _sfx_for_code(code)
     if sfx != null:
         _play_sfx(sfx)
@@ -512,7 +535,8 @@ func _sfx_for_code(code: GameRules.CommandCode) -> AudioStream:
         GameRules.CommandCode.CROP_HARVESTED:
             return FARM_HARVEST_SFX
         GameRules.CommandCode.SEEDS_PURCHASED, \
-        GameRules.CommandCode.WATERING_CAN_UPGRADED, \
+        GameRules.CommandCode.TOOL_BOUGHT, \
+        GameRules.CommandCode.ORDER_PLACED, \
         GameRules.CommandCode.CROP_DEPOSITED:
             return COMMERCE_SFX
         GameRules.CommandCode.VILLAGER_TALKED, \
@@ -698,8 +722,8 @@ func _build_modals() -> void:
     _shop_panel.buy_requested.connect(func(kind: int, quantity: int) -> void:
         buy_requested.emit(kind, quantity)
     )
-    _shop_panel.upgrade_requested.connect(func() -> void:
-        upgrade_requested.emit()
+    _shop_panel.tool_requested.connect(func(item_id: StringName) -> void:
+        tool_requested.emit(item_id)
     )
     _shop_panel.close_requested.connect(close_shop)
     _shipping_panel = SHIPPING_SCENE.instantiate() as ShippingPanel
@@ -717,6 +741,12 @@ func _build_modals() -> void:
     _calendar_panel = CALENDAR_SCENE.instantiate() as CalendarPanel
     _root.add_child(_calendar_panel)
     _calendar_panel.close_requested.connect(close_calendar)
+    _kumo_panel = KUMO_MART_SCENE.instantiate() as KumoMartPanel
+    _root.add_child(_kumo_panel)
+    _kumo_panel.order_requested.connect(func(item_id: StringName, quantity: int) -> void:
+        order_requested.emit(item_id, quantity)
+    )
+    _kumo_panel.close_requested.connect(close_kumo_mart)
     _sleep_panel = SLEEP_SCENE.instantiate() as SleepPanel
     _root.add_child(_sleep_panel)
     _sleep_panel.sleep_requested.connect(func() -> void:
@@ -745,6 +775,7 @@ func _build_modals() -> void:
     _pause_panel.bag_requested.connect(open_bag)
     _pause_panel.almanac_requested.connect(open_almanac)
     _pause_panel.calendar_requested.connect(open_calendar)
+    _pause_panel.kumo_mart_requested.connect(open_kumo_mart)
     _pause_panel.settings_requested.connect(open_settings)
     _pause_panel.resume_requested.connect(close_pause)
     _settings_panel = SETTINGS_SCENE.instantiate() as SettingsPanel
@@ -756,6 +787,7 @@ func _build_modals() -> void:
     _bag_panel.visible = false
     _almanac_panel.visible = false
     _calendar_panel.visible = false
+    _kumo_panel.visible = false
     _sleep_panel.visible = false
     _market_panel.visible = false
     _dialogue_panel.visible = false
@@ -869,6 +901,13 @@ func _unhandled_input(event: InputEvent) -> void:
             close_calendar()
         elif not has_blocking_modal() or _pause_panel.visible:
             open_calendar()
+        get_viewport().set_input_as_handled()
+        return
+    if event.is_action_pressed("toggle_kumo_mart"):
+        if _kumo_panel.visible:
+            close_kumo_mart()
+        elif not has_blocking_modal() or _pause_panel.visible:
+            open_kumo_mart()
         get_viewport().set_input_as_handled()
         return
     if not event.is_action_pressed("ui_cancel"):
