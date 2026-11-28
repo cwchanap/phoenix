@@ -45,7 +45,7 @@ func _ready() -> void:
         crop_sprite.name = "Sprite2D"
         crop_sprite.texture = CROP_TEXTURE
         crop_sprite.hframes = 4
-        crop_sprite.vframes = 3
+        crop_sprite.vframes = 6
         crop_sprite.offset = Vector2(0, -24)
         crop_sprite.visible = false
         crop_root.add_child(crop_sprite)
