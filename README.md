@@ -148,7 +148,9 @@ renders when a town resident is the E target.
    counts toward what you can afford. Tools are one each. The parcel arrives
    at 06:00 in the same sleep that pays shipping, and the morning summary
    shows a Kumo Mart card only on mornings a parcel came. Day 13 is the last
-   parcel; Day 14 still opens the store but orders are closed.
+   parcel; Day 14 still opens the store but orders are closed. Like town
+   shopping, an order is kept by that night's save: quit before bed and the
+   day's orders are undone along with their payment.
 5. **Ship.** Face the farm shipping cell and press E to open the bin: deposit
    harvested crops into the pending shipment.
 6. **Sleep.** Face the farm bed cell and press E to open a sleep confirmation.

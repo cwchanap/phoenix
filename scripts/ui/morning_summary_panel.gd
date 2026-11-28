@@ -20,6 +20,7 @@ const SAVE_STATUS_SCROLL_STEP := 30
 var _frame: PhoneFrame
 var _day_line: Label
 var _weather_tail: Label
+var _lock_clock: Label
 var _weather_tile_box: StyleBoxFlat
 var _weather_icon: TextureRect
 var _card_values: Array[Label] = []
@@ -200,6 +201,11 @@ func set_save_status(status: StringName, message: String = "") -> void:
 			_save_head_row.alignment = BoxContainer.ALIGNMENT_BEGIN
 		_:
 			assert(false, "unknown save status")
+	# A failed save outranks the decorative lock clock: the error footer needs
+	# its height on the fullest morning (parcel card, three shipments, a
+	# withered warning and a two-line diary). Every card still stamps 06:00.
+	if _lock_clock != null:
+		_lock_clock.visible = _save_state != &"error"
 	if _save_status_scroll != null:
 		_save_status_scroll.scroll_vertical = 0
 	if is_inside_tree():
@@ -543,6 +549,7 @@ func _lock_header() -> VBoxContainer:
 	clock.name = "LockTime"
 	clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	header.add_child(clock)
+	_lock_clock = clock
 	return header
 
 func _notification_card(
