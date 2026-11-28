@@ -9,9 +9,10 @@ container could not reach it, so codex was used with the user's approval. The ra
 files carry OpenAI's C2PA provenance chunk; codex does not report the image
 model id.
 
-Raw generations, the generator, the post-processing scripts and the review
-contact sheets live in the Phoenix project files (`online-orders/hpa-1338/`),
-not in git.
+Raw generations, the generator and the post-processing scripts live in the
+Phoenix project files (`online-orders/hpa-1338/`), not in git. The review
+evidence (contact sheets, 1080p captures and the atlas comparison) is attached
+to HPA-1338 in Linear.
 
 ## Files
 
@@ -140,8 +141,9 @@ raw images in the cloud with Pillow, NumPy and SciPy:
 4. `kumo-mart.png`: codex drew a smiling face on the cloud. The face (eyes, cheeks, mouth)
    was painted out of the raw image with a flat white rectangle before processing. The
    with-face version is kept as an alternate.
-5. `crops.png`: the old 128×144 atlas is pasted unchanged at the top (checked pixel for
-   pixel) and the three new rows are appended.
+5. `crops.png`: the old 128×144 atlas is pasted unchanged at the top and the three new
+   rows are appended. Compared with `origin/main` at `f14af8a`, 0 of the 18,432 pixels
+   in rows 1–3 differ.
 
 The nine new crop PNGs have hand-built `.import` sidecars (same settings as the turnip
 files, md5 path hash, fresh UIDs); a headless Godot 4.7.1 import left all of them

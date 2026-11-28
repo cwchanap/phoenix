@@ -39,12 +39,28 @@ func test_every_item_icon_and_fact_icon_loads() -> void:
         assert_not_null(load(String(entry["fact_icon"])), "%s fact icon" % id)
     for path in [
         "res://assets/ui/icons/kumo-mart.png",
+        "res://assets/ui/icons/light-hoe.png",
+        "res://assets/ui/icons/harvest-basket.png",
         "res://assets/ui/icons/parcel.png",
     ]:
         var texture := load(path) as Texture2D
         assert_not_null(texture, path)
         if texture != null:
-            assert_eq(texture.get_size(), Vector2(64, 64))
+            assert_eq(texture.get_size(), Vector2(64, 64), path)
+
+## HPA-1338 art contract: the specialty crops are not in the catalog yet
+## (HPA-1339 wires them), so pin their UI art sizes here.
+func test_specialty_crop_art_has_the_contract_sizes() -> void:
+    for crop in ["komatsuna", "eggplant", "melon"]:
+        var expected := {}
+        expected["res://assets/ui/crops/%s.png" % crop] = Vector2(64, 64)
+        expected["res://assets/ui/crops/seed-packet-%s.png" % crop] = Vector2(64, 64)
+        expected["res://assets/ui/crops/%s-art.png" % crop] = Vector2(320, 200)
+        for path in expected:
+            var texture := load(path) as Texture2D
+            assert_not_null(texture, path)
+            if texture != null:
+                assert_eq(texture.get_size(), expected[path], path)
 
 func test_tools_change_only_their_own_action() -> void:
     assert_eq(CatalogRules.tool_change(&"light_hoe"), {"field": "stamina", "from": 3, "to": 2})
