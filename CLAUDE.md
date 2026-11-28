@@ -141,12 +141,13 @@ There is no JavaScript or Tauri runtime in the current checkout.
   first item into an empty parcel also pays the delivery fee, counted toward
   funds), no clock cost, tools one each and never when owned or already in
   the parcel, `ORDERS_CLOSED` on Day 14, no cancel or refund. The day's
-  `parcel` (item id -> quantity) is persisted and `sleep()` delivers it next
-  to the shipping payout: seeds into the Bag, tools into `owned_tools`, and
-  the morning summary's `delivered` list drives the Kumo Mart card. Orders
-  ride the one overnight save like every other daytime command: quitting
-  before bed rolls the day back, payment and parcel together, so any saved
-  parcel has already been delivered.
+  `parcel` (item id -> quantity) is in `state()`, and `sleep()` delivers it
+  next to the shipping payout: seeds into the Bag, tools into `owned_tools`,
+  and the saved `delivered` list drives the morning summary's Kumo Mart
+  card. Orders ride the one overnight save like every other daytime command
+  (a deliberate choice, 2026-11-28; no save-on-order checkpoint): that save
+  runs after delivery, so normal play only ever writes `parcel` empty, and
+  quitting before bed rolls the day back, payment and order together.
 - Map-owned commands enforce the active `location`: farming/bed/shipping
   commands refuse off the farm (`_farm_index` returns -1 while
   `location != FARM`), `buy_seeds`/`buy_tool` and
