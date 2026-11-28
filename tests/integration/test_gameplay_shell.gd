@@ -898,7 +898,7 @@ func test_crop_roots_are_direct_entities_children_at_cell_centers() -> void:
             continue
         assert_eq(crop_sprite.texture.resource_path, "res://assets/sprites/world-v2/crops.png")
         assert_eq(crop_sprite.hframes, 4)
-        assert_eq(crop_sprite.vframes, 3)
+        assert_eq(crop_sprite.vframes, 6)
         assert_eq(crop_sprite.offset, Vector2(0, -24))
         assert_false(crop_sprite.visible)
 

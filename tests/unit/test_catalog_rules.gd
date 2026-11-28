@@ -44,7 +44,7 @@ func test_every_item_icon_and_fact_icon_loads() -> void:
         var texture := load(path) as Texture2D
         assert_not_null(texture, path)
         if texture != null:
-            assert_eq(texture.get_size(), Vector2(32, 32))
+            assert_eq(texture.get_size(), Vector2(64, 64))
 
 func test_tools_change_only_their_own_action() -> void:
     assert_eq(CatalogRules.tool_change(&"light_hoe"), {"field": "stamina", "from": 3, "to": 2})
