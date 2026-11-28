@@ -73,6 +73,11 @@ func _screen_rect(panel: Control) -> Rect2:
 	return (frame.get_node("Screen") as Control).get_global_rect()
 
 func _assert_inside_phone(panel: Control, context: String) -> void:
+	var frame := panel.find_child("PhoneFrame", true, false) as PhoneFrame
+	assert_eq(
+		frame.size, PhoneFrame.PHONE_SIZE,
+		"%s: the phone keeps its exact 560x920 bounds" % context,
+	)
 	var screen_rect := _screen_rect(panel)
 	var checked := 0
 	for control in panel.find_children("*", "Control", true, false) as Array[Control]:
