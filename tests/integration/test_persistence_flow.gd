@@ -496,3 +496,119 @@ func test_sleep_keeps_morning_and_reports_save_failure() -> void:
     assert_not_null(state["pending_morning_summary"])
     var summary := world.hud.get_node("HudRoot/MorningSummaryPanel") as MorningSummaryPanel
     assert_eq(summary.save_status_text(), "Save failed — this morning is not persisted.")
+
+func _press_key(keycode: Key) -> void:
+    for pressed in [true, false]:
+        var key := InputEventKey.new()
+        key.keycode = keycode
+        key.physical_keycode = keycode
+        key.pressed = pressed
+        get_viewport().push_input(key)
+    await get_tree().process_frame
+
+## K opens Kumo Mart on the Light Hoe tile, Enter opens its order sheet,
+## Enter orders, and K closes the app: the real keys a player presses.
+func _order_light_hoe_by_keys(world: WorldShell) -> void:
+    await _press_key(KEY_K)
+    var store := world.hud.get_node("HudRoot/KumoMartPanel") as KumoMartPanel
+    assert_true(store.visible, "K opens Kumo Mart")
+    assert_eq(store.selected_item(), &"light_hoe")
+    await _press_key(KEY_ENTER)
+    assert_true(store.is_sheet_open())
+    await _press_key(KEY_ENTER)
+    assert_false(store.is_sheet_open(), "the order is placed")
+    await _press_key(KEY_K)
+    assert_false(store.visible)
+
+## The slot as GameSession reads it back (decoded JSON carries Strings).
+func _slot_state(repository: SaveRepository) -> Dictionary:
+    var loaded := repository.load()
+    assert_eq(loaded["status"], &"loaded")
+    var session := GameSession.new(func() -> float: return 0.9)
+    assert_true(session.restore_state(loaded["state"]))
+    return session.state()
+
+func _day_two_morning_slot(money: int) -> Dictionary:
+    var session := GameSession.new(func() -> float: return 0.9)
+    var seeded := session.state()
+    seeded["money"] = money
+    seeded["intro_acknowledged"] = true
+    assert_true(session.restore_state(seeded))
+    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    var morning := session.state()
+    assert_eq(SessionStateValidator.state_error(morning), "")
+    _seed_slot(morning)
+    return morning
+
+## HPA-1337 keeps the one overnight save point: an order made during the day
+## lives in that day's state. Quitting before bed rolls the whole day back,
+## payment included, exactly like a town purchase; sleeping delivers the
+## parcel and the morning save keeps the delivered tool, charged once.
+func test_kumo_order_rides_the_sleep_save_and_arrives_once_after_continue() -> void:
+    var slot := _day_two_morning_slot(400)
+    var repository := CountingSaveRepository.new(TEST_PATH)
+
+    # Day 2: acknowledge the saved morning, order, then quit before bed.
+    var app := await _launch_continued(repository)
+    var world := app.get_node("World") as WorldShell
+    world.hud.morning_summary_acknowledged.emit()
+    await _order_light_hoe_by_keys(world)
+    var ordered := world._session.state()
+    assert_eq(int(ordered["money"]), 400 - 180 - CatalogRules.DELIVERY_FEE)
+    assert_eq(ordered["parcel"], {&"light_hoe": 1})
+    assert_eq(repository.save_calls, 0, "an order writes nothing")
+    app.queue_free()
+    await get_tree().process_frame
+    assert_eq(_slot_state(repository), slot, "the slot still holds the Day 2 morning")
+
+    # Continue: the unsaved day is gone, payment and parcel together.
+    app = await _launch_continued(repository)
+    world = app.get_node("World") as WorldShell
+    world.hud.morning_summary_acknowledged.emit()
+    var rolled_back := world._session.state()
+    assert_eq(int(rolled_back["money"]), 400, "quitting before bed refunds nothing it kept")
+    assert_eq(rolled_back["parcel"], {})
+    assert_eq(rolled_back["owned_tools"], [])
+
+    # Order again and sleep: the one overnight save carries the delivery.
+    await _order_light_hoe_by_keys(world)
+    _target_bed(world)
+    world.hud.sleep_requested.emit()
+    assert_eq(repository.save_calls, 1)
+    var saved := _slot_state(repository)
+    assert_eq(int(saved["day"]), 3)
+    assert_eq(int(saved["money"]), 210, "price plus one fee, charged once")
+    assert_eq(saved["parcel"], {})
+    assert_eq(saved["owned_tools"], [&"light_hoe"])
+    assert_eq(
+        saved["pending_morning_summary"]["delivered"],
+        [{"item": &"light_hoe", "quantity": 1}],
+    )
+    app.queue_free()
+    await get_tree().process_frame
+
+    # Continue into Day 3: the card shows the hoe and the hoe works.
+    app = await _launch_continued(repository)
+    world = app.get_node("World") as WorldShell
+    var summary := world.hud.get_node("HudRoot/MorningSummaryPanel") as MorningSummaryPanel
+    assert_true(summary.visible)
+    assert_true(summary.summary_state()["delivery_visible"])
+    assert_eq(summary.summary_state()["delivered"], ["light_hoe"])
+    world.hud.morning_summary_acknowledged.emit()
+    var day_three := world._session.state()
+    assert_eq(int(day_three["money"]), 210)
+    assert_eq(day_three["owned_tools"], [&"light_hoe"])
+    var cell: Vector2i = WorldContract.farm_cells()[0]
+    var stamina := int(day_three["stamina"])
+    assert_eq(world._session.hoe(cell), GameRules.CommandCode.SOIL_TILLED)
+    assert_eq(int(world._session.state()["stamina"]), stamina - 2, "the Light Hoe tills for 2")
+
+    # The next night delivers nothing more.
+    _target_bed(world)
+    world.hud.sleep_requested.emit()
+    assert_eq(repository.save_calls, 2)
+    var day_four := _slot_state(repository)
+    assert_eq(day_four["pending_morning_summary"]["delivered"], [])
+    assert_eq(day_four["owned_tools"], [&"light_hoe"])
+    assert_eq(int(day_four["money"]), 210)
+    assert_false(summary.summary_state()["delivery_visible"])

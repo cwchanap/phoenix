@@ -1272,6 +1272,11 @@ func test_morning_full_content_long_error_keeps_acknowledge_reachable() -> void:
 	]
 	full["shipping_income"] = 450
 	full["money_after_shipping"] = 600
+	# HPA-1337: the fullest morning also carries both Kumo Mart tools.
+	full["delivered"] = [
+		{"item": &"light_hoe", "quantity": 1},
+		{"item": &"harvest_basket", "quantity": 1},
+	]
 	var summary := _morning_panel(full)
 	if summary == null:
 		return
@@ -1288,6 +1293,8 @@ func test_morning_full_content_long_error_keeps_acknowledge_reachable() -> void:
 	var save_status := summary.find_child("SaveStatus", true, false) as Label
 	var save_card := summary.find_child("SaveStatusCard", true, false) as Control
 	var save_hint := summary.find_child("ScrollHint", true, false) as Label
+	var parcel_card := summary.find_child("KumoMartCard", true, false) as Control
+	var lock_clock := summary.find_child("LockTime", true, false) as Control
 	var shipment_rows: Array[Control] = []
 	for index in 3:
 		shipment_rows.append(
@@ -1301,13 +1308,15 @@ func test_morning_full_content_long_error_keeps_acknowledge_reachable() -> void:
 	assert_not_null(save_status)
 	assert_not_null(save_card)
 	assert_not_null(save_hint)
+	assert_not_null(parcel_card, "the morning summary carries the parcel card")
+	assert_not_null(lock_clock)
 	for row in shipment_rows:
 		assert_not_null(row, "every compact shipment row exists")
 	if (
 		acknowledge == null or diary == null or diary_card == null
 		or diary_heading == null or frame == null
 		or save_status == null or save_card == null or save_hint == null
-		or shipment_rows.has(null)
+		or parcel_card == null or lock_clock == null or shipment_rows.has(null)
 	):
 		return
 	assert_eq(diary.get_theme_font_size("font_size"), 16)
@@ -1357,6 +1366,28 @@ func test_morning_full_content_long_error_keeps_acknowledge_reachable() -> void:
 			assert_eq(
 				summary.save_status_text(), long_message,
 				"%s: the full save error survives present()" % where,
+			)
+			assert_false(
+				lock_clock.is_visible_in_tree(),
+				"%s: the save error takes the lock clock's height" % where,
+			)
+			assert_true(
+				parcel_card.is_visible_in_tree(),
+				"%s: the parcel card shows both delivered tools" % where,
+			)
+			assert_eq(
+				summary.summary_state()["delivered"],
+				["light_hoe", "harvest_basket"],
+				"%s: both delivered tools are listed" % where,
+			)
+			assert_true(
+				screen_rect.encloses(parcel_card.get_global_rect()),
+				"%s: the parcel card stays inside the phone" % where,
+			)
+			assert_true(
+				parcel_card.get_global_rect().end.y
+					<= save_card.get_global_rect().position.y,
+				"%s: the parcel card sits above the save error" % where,
 			)
 			assert_true(
 				save_card.is_visible_in_tree(),
@@ -1447,6 +1478,11 @@ func test_morning_full_content_long_error_keeps_acknowledge_reachable() -> void:
 				"%s: acknowledge stays reachable at the bottom" % where,
 			)
 			_assert_controls_inside(summary, "morning %s" % where)
+	summary.set_save_status(&"saved")
+	await _settle()
+	assert_true(lock_clock.is_visible_in_tree(), "a good save brings the lock clock back")
+	summary.set_save_status(&"error", long_message)
+	await _settle()
 	watch_signals(summary)
 	await _click(acknowledge)
 	assert_signal_emitted(summary, "acknowledged")

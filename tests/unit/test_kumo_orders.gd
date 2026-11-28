@@ -154,7 +154,7 @@ func test_the_last_parcel_arrives_on_day_14() -> void:
     assert_eq(final_morning["parcel"], {})
     assert_eq(SessionStateValidator.state_error(session.state()), "")
 
-func test_a_parcel_and_its_delivery_survive_save_and_continue() -> void:
+func test_a_parcel_and_its_delivery_round_trip_through_the_save_codec() -> void:
     var session := _session_with({"money": 1000})
     assert_eq(session.order_online(&"harvest_basket", 1), GameRules.CommandCode.ORDER_PLACED)
     var ordered := session.state()
