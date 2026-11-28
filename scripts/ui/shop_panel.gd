@@ -1,22 +1,19 @@
 class_name ShopPanel
 extends Control
 
+## The town Seed Shop counter. Its rows are exactly the catalog items the
+## Seed Shop sells (HPA-1337): seed rows step a quantity, tool rows buy once.
+
 signal buy_requested(kind: int, quantity: int)
-signal upgrade_requested
+signal tool_requested(item_id: StringName)
 signal close_requested
 
-const UPGRADE_ROW := 3
 const DIMMED := Color(1.0, 1.0, 1.0, 0.45)
 
 const SEEDS_ICON := preload("res://assets/ui/icons/seeds.png")
 const COIN_ICON := preload("res://assets/ui/icons/coin.png")
-const CAN_ICON := preload("res://assets/ui/icons/watering-can-efficient.png")
-const SEED_PACKETS: Array[Texture2D] = [
-	preload("res://assets/ui/crops/seed-packet-turnip.png"),
-	preload("res://assets/ui/crops/seed-packet-potato.png"),
-	preload("res://assets/ui/crops/seed-packet-pumpkin.png"),
-]
 
+var _items: Array[StringName] = CatalogRules.items_for(CatalogRules.Store.SEED_SHOP)
 var _snapshot: Dictionary = {}
 var _selected_row := 0
 var _selected_kind := GameRules.CropKind.TURNIP
@@ -35,7 +32,7 @@ func _ready() -> void:
 
 func open_panel(snapshot: Dictionary) -> void:
 	_selected_row = 0
-	_selected_kind = GameRules.CropKind.TURNIP
+	_selected_kind = CatalogRules.crop_for(_items[0])
 	_quantity = 1
 	present(snapshot)
 	visible = true
@@ -58,9 +55,14 @@ func selected_action_text() -> String:
 	return _action.text
 
 func display_price_for_row(index: int) -> String:
-	if index == UPGRADE_ROW:
-		return "%d" % GameRules.WATERING_CAN_UPGRADE_PRICE
-	return "%d" % GameRules.seed_price(index)
+	return "%d" % CatalogRules.price(_items[index])
+
+## The catalog items on the counter, one per row.
+func items() -> Array[StringName]:
+	return _items.duplicate()
+
+func row_for(item_id: StringName) -> int:
+	return _items.find(item_id)
 
 func money_text() -> String:
 	return _money.text.trim_suffix("G")
@@ -91,12 +93,18 @@ func _input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 func _select_row(delta: int) -> void:
-	_choose_row(posmod(_selected_row + delta, UPGRADE_ROW + 1))
+	_choose_row(posmod(_selected_row + delta, _items.size()))
+
+func _is_tool_row(index: int) -> bool:
+	return CatalogRules.is_tool_item(_items[index])
+
+func _owned(index: int) -> bool:
+	return CatalogRules.canonical_tools(_snapshot.get("owned_tools", [])).has(_items[index])
 
 func _choose_row(index: int) -> void:
 	_selected_row = index
-	if _selected_row != UPGRADE_ROW:
-		_selected_kind = _selected_row
+	if not _is_tool_row(_selected_row):
+		_selected_kind = CatalogRules.crop_for(_items[_selected_row])
 	_quantity = _clamped_quantity(_quantity)
 	_update_rows()
 
@@ -106,21 +114,21 @@ func _row_gui_input(event: InputEvent, index: int) -> void:
 		_choose_row(index)
 
 func _adjust_quantity(delta: int) -> void:
-	if _selected_row == UPGRADE_ROW:
+	if _is_tool_row(_selected_row):
 		return
 	_quantity = clampi(_quantity + delta, 0, _max_quantity(_selected_kind))
 	_update_rows()
 
 func _select_max() -> void:
-	if _selected_row == UPGRADE_ROW:
+	if _is_tool_row(_selected_row):
 		return
 	_quantity = _max_quantity(_selected_kind)
 	_update_rows()
 
 func _buy() -> void:
-	if _selected_row == UPGRADE_ROW:
-		if not bool(_snapshot.get("watering_can_upgraded", false)):
-			upgrade_requested.emit()
+	if _is_tool_row(_selected_row):
+		if not _owned(_selected_row):
+			tool_requested.emit(_items[_selected_row])
 		return
 	if _quantity <= 0:
 		return
@@ -166,7 +174,7 @@ func _build() -> void:
 	var rows := UiStyle.vbox(10)
 	rows.name = "Rows"
 	body.add_child(rows)
-	for index in range(UPGRADE_ROW + 1):
+	for index in _items.size():
 		rows.add_child(_row(index))
 	column.add_child(_footer())
 
@@ -360,14 +368,18 @@ func _update_rows() -> void:
 	var money := int(_snapshot.get("money", 0))
 	_sub.text = tr("Seeds and tools")
 	_money.text = "%dG" % money
-	if _selected_row != UPGRADE_ROW:
+	if not _is_tool_row(_selected_row):
 		_action.text = tr("Buy %d · %dG") % [
 			_quantity, GameRules.seed_price(_selected_kind) * _quantity,
 		]
 	var seeds: Dictionary = _snapshot.get("seeds", {})
-	for kind in range(GameRules.CropKind.size()):
-		var row := _rows[kind]
-		var selected := kind == _selected_row
+	for index in _items.size():
+		if _is_tool_row(index):
+			_update_tool_row(index)
+			continue
+		var kind := CatalogRules.crop_for(_items[index])
+		var row := _rows[index]
+		var selected := index == _selected_row
 		var held := int(seeds.get(GameRules.crop_key(kind), 0))
 		var price := GameRules.seed_price(kind)
 		(row["name"] as Label).text = GameRules.crop_display_name(kind)
@@ -379,7 +391,7 @@ func _update_rows() -> void:
 		(row["meta_value"] as Label).text = (
 			"%dG" % (price * _quantity) if selected else "%dG" % price
 		)
-		(row["icon"] as TextureRect).texture = SEED_PACKETS[kind]
+		(row["icon"] as TextureRect).texture = load(CatalogRules.icon_path(_items[index])) as Texture2D
 		(row["stepper"] as Control).visible = selected
 		(row["need"] as Control).visible = false
 		var max_qty := _max_quantity(kind)
@@ -389,12 +401,10 @@ func _update_rows() -> void:
 		(row["panel"] as Control).modulate = (
 			Color.WHITE if max_qty > 0 else DIMMED
 		)
-		_style_row(kind, selected)
-	_update_upgrade_row()
-	var owned := bool(_snapshot.get("watering_can_upgraded", false))
+		_style_row(index, selected)
 	_action_button.disabled = (
-		(_selected_row != UPGRADE_ROW and _quantity <= 0)
-		or (_selected_row == UPGRADE_ROW and owned)
+		(not _is_tool_row(_selected_row) and _quantity <= 0)
+		or (_is_tool_row(_selected_row) and _owned(_selected_row))
 	)
 	_action_button.modulate = DIMMED if _action_button.disabled else Color.WHITE
 
@@ -413,30 +423,27 @@ func _style_row(index: int, selected: bool) -> void:
 		"font_color", UiStyle.ACCENT_DEEP if selected else UiStyle.INK
 	)
 
-func _update_upgrade_row() -> void:
-	var row := _rows[UPGRADE_ROW]
-	var selected := _selected_row == UPGRADE_ROW
-	var owned := bool(_snapshot.get("watering_can_upgraded", false))
-	var price := GameRules.WATERING_CAN_UPGRADE_PRICE
+func _update_tool_row(index: int) -> void:
+	var item_id := _items[index]
+	var row := _rows[index]
+	var selected := _selected_row == index
+	var owned := _owned(index)
+	var price := CatalogRules.price(item_id)
 	var unaffordable := not owned and int(_snapshot.get("money", 0)) < price
-	(row["name"] as Label).text = "Efficient Can"
+	var change := CatalogRules.tool_change(item_id)
+	(row["name"] as Label).text = CatalogRules.display_name(item_id)
 	(row["sub"] as Label).text = (
 		tr("Watering costs %d stamina instead of %d. One-time.") % [
-			int(GameRules.effective_action_cost(
-				GameRules.FarmingAction.WATERING_CAN, true
-			)["stamina"]),
-			int(GameRules.effective_action_cost(
-				GameRules.FarmingAction.WATERING_CAN, false
-			)["stamina"]),
+			int(change["to"]), int(change["from"]),
 		]
 	)
-	(row["icon"] as TextureRect).texture = CAN_ICON
+	(row["icon"] as TextureRect).texture = load(CatalogRules.icon_path(item_id)) as Texture2D
 	(row["stepper"] as Control).visible = false
 	(row["need"] as Control).visible = unaffordable
 	(row["need_text"] as Label).text = tr("Need %dG") % price
 	(row["meta_caption"] as Label).text = "" if owned else "PRICE"
 	(row["meta_value"] as Label).text = tr("OWNED") if owned else "%dG" % price
 	(row["panel"] as Control).modulate = DIMMED if unaffordable else Color.WHITE
-	_style_row(UPGRADE_ROW, selected)
+	_style_row(index, selected)
 	if selected:
 		_action.text = "OWNED" if owned else tr("Buy %d · %dG") % [1, price]

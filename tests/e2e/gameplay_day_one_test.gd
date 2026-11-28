@@ -447,7 +447,7 @@ func test_continue_seeded_save_buys_upgrade_and_waters_with_one_stamina() -> voi
 	assert_bool(
 		await game.wait_for_property(HUD + "/ShopPanel", "visible", true, 5.0)
 	).is_true()
-	for _row in ShopPanel.UPGRADE_ROW:
+	for _row in CatalogRules.items_for(CatalogRules.Store.SEED_SHOP).find(&"efficient_can"):
 		assert_bool(await game.input_action("move_down", true)).is_true()
 		assert_bool(await game.input_action("move_down", false)).is_true()
 	assert_str(

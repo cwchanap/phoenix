@@ -22,7 +22,9 @@ var _shipped_counts: Array[int] = [0, 0, 0]
 var _intro_acknowledged := false
 var _tutorial_progress: Dictionary = ContentRules.initial_tutorial_progress()
 var _finale_triggered := false
-var _watering_can_upgraded := false
+var _owned_tools: Array[StringName] = []
+## Today's Kumo Mart parcel: item id -> quantity, paid and delivered overnight.
+var _parcel: Dictionary = {}
 var _farm: Array[Dictionary] = []
 var _farm_index_by_cell: Dictionary = {}
 var _relationships: Array[Dictionary] = []
@@ -65,7 +67,8 @@ func state() -> Dictionary:
         "tutorial": _tutorial_progress.duplicate(true),
         "shipped": _counts_snapshot(_shipped_counts),
         "finale_triggered": _finale_triggered,
-        "watering_can_upgraded": _watering_can_upgraded,
+        "owned_tools": _owned_tools.duplicate(),
+        "parcel": _parcel.duplicate(),
     }.duplicate(true)
 
 func snapshot() -> Dictionary:
@@ -89,7 +92,8 @@ func snapshot() -> Dictionary:
         "tutorial": state_result["tutorial"],
         "shipped": state_result["shipped"],
         "finale_triggered": state_result["finale_triggered"],
-        "watering_can_upgraded": state_result["watering_can_upgraded"],
+        "owned_tools": state_result["owned_tools"],
+        "parcel": state_result["parcel"],
         "location": _location,
     }
     for id in range(VillagerRules.VillagerId.size()):
@@ -140,6 +144,10 @@ func restore_state(candidate: Dictionary) -> bool:
             var line: Dictionary = line_value
             var crop := StringName(line["crop"])
             line["crop"] = GameRules.CROP_KEYS[GameRules.CROP_KEYS.find(crop)]
+        for line_value in summary["delivered"]:
+            var line: Dictionary = line_value
+            line["item"] = StringName(line["item"])
+            line["quantity"] = int(line["quantity"])
         pending_morning_summary = summary
 
     _day = int(candidate["day"])
@@ -156,7 +164,8 @@ func restore_state(candidate: Dictionary) -> bool:
     _tutorial_progress = tutorial_progress
     _shipped_counts = shipped_counts
     _finale_triggered = bool(candidate["finale_triggered"])
-    _watering_can_upgraded = bool(candidate["watering_can_upgraded"])
+    _owned_tools = CatalogRules.canonical_tools(candidate["owned_tools"])
+    _parcel = CatalogRules.canonical_parcel(candidate["parcel"])
     _farm = farm
     _rebuild_farm_index()
     _relationships = relationships
@@ -256,7 +265,7 @@ func _preview_crop(target_cell: Variant, action: GameRules.FarmingAction) -> Var
             return null
 
 func _cost_for(action: GameRules.FarmingAction) -> Dictionary:
-    return GameRules.effective_action_cost(action, _watering_can_upgraded)
+    return CatalogRules.effective_action_cost(action, _owned_tools)
 
 func _hoe_failure(target_cell: Variant) -> int:
     var active_failure := _active_day_failure()
@@ -450,6 +459,8 @@ func buy_seeds(
         or target_cell != TownContract.SHOP_CELL
     ):
         return GameRules.CommandCode.NOT_AT_SHOP
+    if CatalogRules.store_for(CatalogRules.seed_item(kind)) != CatalogRules.Store.SEED_SHOP:
+        return GameRules.CommandCode.NOT_SOLD_HERE
     if quantity <= 0:
         return GameRules.CommandCode.INVALID_QUANTITY
 
@@ -461,7 +472,8 @@ func buy_seeds(
     _seed_counts[kind] += quantity
     return _commit(GameRules.CommandCode.SEEDS_PURCHASED)
 
-func buy_watering_can_upgrade(target_cell: Variant) -> GameRules.CommandCode:
+## Buys a one-time tool the town Seed Shop sells, at the shop counter.
+func buy_tool(item_id: StringName, target_cell: Variant) -> GameRules.CommandCode:
     var active_failure := _active_day_failure()
     if active_failure != -1:
         return active_failure
@@ -471,14 +483,50 @@ func buy_watering_can_upgrade(target_cell: Variant) -> GameRules.CommandCode:
         or target_cell != TownContract.SHOP_CELL
     ):
         return GameRules.CommandCode.NOT_AT_SHOP
-    if _watering_can_upgraded:
-        return GameRules.CommandCode.WATERING_CAN_ALREADY_UPGRADED
-    if _money < GameRules.WATERING_CAN_UPGRADE_PRICE:
+    if (
+        not CatalogRules.has_item(item_id)
+        or CatalogRules.store_for(item_id) != CatalogRules.Store.SEED_SHOP
+        or not CatalogRules.is_tool_item(item_id)
+    ):
+        return GameRules.CommandCode.NOT_SOLD_HERE
+    if _owned_tools.has(item_id):
+        return GameRules.CommandCode.TOOL_ALREADY_OWNED
+    var price := CatalogRules.price(item_id)
+    if _money < price:
         return GameRules.CommandCode.INSUFFICIENT_FUNDS
 
-    _money -= GameRules.WATERING_CAN_UPGRADE_PRICE
-    _watering_can_upgraded = true
-    return _commit(GameRules.CommandCode.WATERING_CAN_UPGRADED)
+    _money -= price
+    _owned_tools = CatalogRules.canonical_tools(_owned_tools + [item_id])
+    return _commit(GameRules.CommandCode.TOOL_BOUGHT)
+
+## Orders a Kumo Mart item from the phone: any map, any hour, no clock cost.
+## The price leaves the wallet at once, plus the delivery fee when the order
+## starts today's parcel; the parcel arrives in the next sleep().
+func order_online(item_id: StringName, quantity: int) -> GameRules.CommandCode:
+    var active_failure := _active_day_failure()
+    if active_failure != -1:
+        return active_failure
+    if (
+        not CatalogRules.has_item(item_id)
+        or CatalogRules.store_for(item_id) != CatalogRules.Store.KUMO_MART
+    ):
+        return GameRules.CommandCode.NOT_SOLD_HERE
+    if not CatalogRules.orders_open(_day):
+        return GameRules.CommandCode.ORDERS_CLOSED
+    var is_tool := CatalogRules.is_tool_item(item_id)
+    if quantity <= 0 or (is_tool and quantity != 1):
+        return GameRules.CommandCode.INVALID_QUANTITY
+    if is_tool and (_owned_tools.has(item_id) or _parcel.has(item_id)):
+        return GameRules.CommandCode.TOOL_ALREADY_OWNED
+    var total := CatalogRules.order_total(item_id, quantity, _parcel.is_empty())
+    if _money < total:
+        return GameRules.CommandCode.INSUFFICIENT_FUNDS
+
+    _money -= total
+    var parcel := _parcel.duplicate()
+    parcel[item_id] = int(parcel.get(item_id, 0)) + quantity
+    _parcel = CatalogRules.canonical_parcel(parcel)
+    return _commit(GameRules.CommandCode.ORDER_PLACED)
 
 func deposit_crop(
     kind: GameRules.CropKind,
@@ -633,6 +681,7 @@ func sleep(target_cell: Variant) -> GameRules.CommandCode:
         _farm[index] = tile
 
     var payout := _settle_pending_shipment()
+    var delivered := _deliver_parcel()
     _day += 1
     _time_minutes = GameRules.DAY_START_MINUTES
     _stamina = GameRules.MAX_STAMINA
@@ -648,6 +697,7 @@ func sleep(target_cell: Variant) -> GameRules.CommandCode:
         "shipments": payout["lines"].duplicate(true),
         "shipping_income": int(payout["total"]),
         "money_after_shipping": _money,
+        "delivered": delivered,
     }
     for relationship in _relationships:
         relationship["talked_today"] = false
@@ -682,6 +732,20 @@ func _settle_pending_shipment() -> Dictionary:
     _money += int(payout["total"])
     _pending_shipment_counts = [0, 0, 0]
     return payout
+
+## Opens today's parcel overnight: seeds go to the bag, tools start working.
+func _deliver_parcel() -> Array[Dictionary]:
+    var delivered: Array[Dictionary] = []
+    for item_id in _parcel:
+        var quantity := int(_parcel[item_id])
+        var crop := CatalogRules.crop_for(item_id)
+        if crop >= 0:
+            _seed_counts[crop] += quantity
+        else:
+            _owned_tools = CatalogRules.canonical_tools(_owned_tools + [item_id])
+        delivered.append({"item": item_id, "quantity": quantity})
+    _parcel = {}
+    return delivered
 
 func acknowledge_morning_summary() -> GameRules.CommandCode:
     if _pending_morning_summary == null:

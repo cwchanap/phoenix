@@ -71,15 +71,15 @@ func test_diary_line_clamps_out_of_range_day() -> void:
     assert_eq(ContentRules.diary_line(-5), ContentRules.diary_line(1))
     assert_eq(ContentRules.diary_line(99), ContentRules.diary_line(GameRules.MAX_DAY))
 
-func test_watering_can_codes_complete_no_tutorial() -> void:
-    assert_eq(
-        ContentRules.tutorial_for_code(GameRules.CommandCode.WATERING_CAN_UPGRADED),
-        &"",
-    )
-    assert_eq(
-        ContentRules.tutorial_for_code(GameRules.CommandCode.WATERING_CAN_ALREADY_UPGRADED),
-        &"",
-    )
+func test_tool_and_order_codes_complete_no_tutorial() -> void:
+    for code in [
+        GameRules.CommandCode.TOOL_BOUGHT,
+        GameRules.CommandCode.TOOL_ALREADY_OWNED,
+        GameRules.CommandCode.ORDER_PLACED,
+        GameRules.CommandCode.ORDERS_CLOSED,
+        GameRules.CommandCode.NOT_SOLD_HERE,
+    ]:
+        assert_eq(ContentRules.tutorial_for_code(code), &"")
 
 func _fresh_snapshot() -> Dictionary:
     var snapshot := GameSession.new().snapshot()

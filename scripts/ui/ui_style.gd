@@ -32,11 +32,21 @@ const MINT_TRACK := Color("c3eed6")
 const LEAF_DEEP := Color("0a7f50")
 const BAD_SOFT := Color("ffe9e9")
 const BAD_TRACK := Color("ffcfcf")
+# Kumo Mart's hue (HPA-1337): a deeper sky blue so white text reads on the
+# header and the main button; Almanac and the MARKET pill already own BLUE.
+const SKY := Color("1a9bff")
+const KUMO_INK := Color("1d5fe0")
+const KUMO_SOFT := Color("e8f1ff")
+const OFF := Color("efe6ea")
+const OFF_INK := Color("a48f9f")
 # "Selected" or "do it": one gradient pill per screen.
 const ACCENT_GRADIENT: Array[Color] = [ACCENT, Color("ff8a2a")]
 const HEADER_GRADIENT: Array[Color] = [ACCENT, Color("ff7a3a"), Color("ffb02e")]
 const STAMINA_GRADIENT: Array[Color] = [LEAF_LIGHT, LEAF]
 const FIELDWORK_GRADIENT: Array[Color] = [ACCENT_2, VIOLET]
+const KUMO_HEADER_GRADIENT: Array[Color] = [SKY, BLUE, Color("5a4bff")]
+const KUMO_ACTION_GRADIENT: Array[Color] = [SKY, Color("2f6bff")]
+const OFF_GRADIENT: Array[Color] = [OFF, OFF]
 const PILL_RADIUS := 999
 
 # One UI face: M PLUS 1 covers Latin, kana, and common kanji. Its import
@@ -514,8 +524,10 @@ static func translucent_keycap(key_text: String) -> PanelContainer:
 	cap.add_child(cap_label)
 	return cap
 
-static func primary_action_pill(key_text: String, caption: String) -> PanelContainer:
-	var pill := gradient_surface(ACCENT_GRADIENT, PILL_RADIUS, [8, 7, 24, 7])
+static func primary_action_pill(
+	key_text: String, caption: String, colors: Array[Color] = ACCENT_GRADIENT
+) -> PanelContainer:
+	var pill := gradient_surface(colors, PILL_RADIUS, [8, 7, 24, 7])
 	pill.name = "Pill"
 	var row := hbox(12)
 	row.name = "Row"
@@ -600,8 +612,10 @@ static func _pill_button(pill: Control, floor_size: Vector2 = Vector2(200, 52)) 
 	button.button_up.connect(func() -> void: pill.self_modulate = Color.WHITE)
 	return button
 
-static func primary_action(key_text: String, caption: String) -> Button:
-	return _pill_button(primary_action_pill(key_text, caption))
+static func primary_action(
+	key_text: String, caption: String, colors: Array[Color] = ACCENT_GRADIENT
+) -> Button:
+	return _pill_button(primary_action_pill(key_text, caption, colors))
 
 static func ghost_action_pill(key_text: String, caption: String) -> PanelContainer:
 	var pill := PanelContainer.new()

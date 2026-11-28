@@ -10,6 +10,7 @@ const MONEY_ICON := preload("res://assets/ui/icons/money-bag.png")
 const SAVE_ICON := preload("res://assets/ui/icons/save.png")
 const GROWTH_ICON := preload("res://assets/ui/icons/growth.png")
 const COIN_STACK_ICON := preload("res://assets/ui/icons/coin-stack.png")
+const PARCEL_ICON := preload("res://assets/ui/icons/parcel.png")
 const RAIN_TILE := Color("4d8dff")
 const DIARY_HEADING_INK := Color("806479")
 const SAVE_STATUS_MAX_SHOWN := 2
@@ -32,6 +33,8 @@ var _shipment_compact: VBoxContainer
 var _compact_rows: Array[Dictionary] = []
 var _shipment_empty: Label
 var _money: Label
+var _delivery_card: PanelContainer
+var _delivery_icons: HBoxContainer
 var _diary_line: Label
 var _diary_heading: Label
 var _diary_card: PanelContainer
@@ -112,6 +115,7 @@ func present(summary: Dictionary) -> void:
 			_render_shipment_row(row, shipments[index])
 
 	_money.text = "%dG" % int(summary.get("money_after_shipping", 0))
+	_render_delivery(summary.get("delivered", []))
 	_diary_heading.text = tr("Diary · Day %d") % next_day
 	_diary_line.text = ContentRules.diary_line(next_day)
 	_action_text.text = tr("Start day %d") % next_day
@@ -128,6 +132,29 @@ func _render_shipment_row(row: Dictionary, shipment: Dictionary) -> void:
 	(row["icon"] as TextureRect).texture = load(
 		"res://assets/ui/crops/%s.png" % crop_key
 	) as Texture2D
+
+## The Kumo Mart card shows only on mornings a parcel came: one icon per
+## item, with a count when more than one arrived.
+func _render_delivery(delivered: Array) -> void:
+	_delivery_card.visible = not delivered.is_empty()
+	for child in _delivery_icons.get_children():
+		_delivery_icons.remove_child(child)
+		child.queue_free()
+	for line in delivered:
+		var item_id := StringName(line.get("item", &""))
+		var quantity := int(line.get("quantity", 0))
+		var slot := UiStyle.hbox(3)
+		slot.name = String(item_id)
+		slot.tooltip_text = CatalogRules.display_name(item_id)
+		var icon := UiStyle.icon(load(CatalogRules.icon_path(item_id)) as Texture2D, 28)
+		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		slot.add_child(icon)
+		if quantity > 1:
+			var count := UiStyle.label("×%d" % quantity, 17, UiStyle.INK, 900)
+			count.name = "Count"
+			count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			slot.add_child(count)
+		_delivery_icons.add_child(slot)
 
 func set_save_status(status: StringName, message: String = "") -> void:
 	if status == &"idle" and _save_state == &"idle":
@@ -267,10 +294,21 @@ func summary_state() -> Dictionary:
 		"shipment_mode": shipment_mode,
 		"shipments": shipments,
 		"money_text": _money.text,
+		"delivery_visible": _delivery_card.visible,
+		"delivered": _delivery_state(),
 		"diary_line": _diary_line.text,
 		"action_text": _action_text.text,
 		"save_badge_visible": _save_badge.visible,
 	}
+
+func _delivery_state() -> Array[String]:
+	var result: Array[String] = []
+	for slot in _delivery_icons.get_children():
+		if slot.is_queued_for_deletion():
+			continue
+		var count := slot.get_node_or_null("Count") as Label
+		result.append("%s%s" % [slot.name, "" if count == null else " " + count.text])
+	return result
 
 func _on_acknowledge_pressed() -> void:
 	acknowledged.emit()
@@ -369,6 +407,18 @@ func _build() -> void:
 	_money.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	balance.add_child(_money)
 	column.add_child(bank["card"])
+
+	var delivery := _notification_card("Delivery", UiStyle.SKY, PARCEL_ICON)
+	_delivery_card = delivery["card"]
+	_delivery_card.name = "KumoMartCard"
+	_delivery_card.visible = false
+	(delivery["header"] as Label).text = "KUMO MART · DELIVERED"
+	(delivery["headline"] as Label).visible = false
+	_delivery_icons = UiStyle.hbox(14)
+	_delivery_icons.name = "DeliveredIcons"
+	_delivery_icons.custom_minimum_size = Vector2(0, 30)
+	delivery["lines"].add_child(_delivery_icons)
+	column.add_child(_delivery_card)
 
 	_diary_card = PanelContainer.new()
 	_diary_card.name = "DiaryCard"

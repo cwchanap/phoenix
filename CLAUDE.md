@@ -13,13 +13,17 @@ skippable six-scene prologue: Enter, Space or a click finishes a line still
 typing, then advances one line, and Esc or Skip acknowledges at any moment.
 There is no JavaScript or Tauri runtime in the current checkout.
 
-- I/B/C open and close Bag, Almanac, and Calendar while the world is available;
-  each panel gates movement and closes on its matching key, and the same keys
-  also open that app while Pause is up.
+- I/B/C/K open and close Bag, Almanac, Calendar, and Kumo Mart while the
+  world is available; each panel gates movement and closes on its matching
+  key, and the same keys also open that app while Pause is up.
+- Kumo Mart is the online phone shop (HPA-1337): WASD moves between picture
+  tiles, Enter opens the order sheet, Enter there orders, Esc backs out of
+  the sheet. Orders work on either map at any hour with no clock cost.
 - Every `2` press advances the selected seed; M
   chooses the maximum quantity in the Seed Shop or Shipping; O opens Settings
   from Pause only; Tab dismisses the visible contextual tip (it stays visible
-  over Pause/Settings/Bag/Almanac/Calendar and is masked by the other modals).
+  over Pause/Settings/Bag/Almanac/Calendar/Kumo Mart and is masked by the
+  other modals).
 
 ## Architecture
 
@@ -121,12 +125,27 @@ There is no JavaScript or Tauri runtime in the current checkout.
   social commands `talk_to`/`gift_crop` return one narrow result Dictionary local to those methods; `advance_clock()` is the passive-clock command, returning bool and clamping at the cutoff with no commit; views read the immutable `snapshot()` dictionaries and never session internals.
 - Farming preview and every farming guard/budget check route through
   `GameSession._cost_for()`; rules-owned effective cost changes (HPA-460) land
-  at that one seam, never at call sites. The 200G Efficient Can is bought once
-  via `buy_watering_can_upgrade()` at the town Seed Shop cell and persists as
-  the `watering_can_upgraded` state/snapshot bit that `_cost_for()` reads.
+  at that one seam, never at call sites. `_cost_for()` reads
+  `CatalogRules.effective_action_cost()` with the persisted `owned_tools`
+  list: the 200G Efficient Can (town, `buy_tool()` at the Seed Shop cell)
+  waters for 1 stamina, the Kumo Mart Light Hoe tills for 2, and the Harvest
+  Basket harvests in 10 minutes.
+- `scripts/game/catalog_rules.gd` (`CatalogRules`, HPA-1337) is the one
+  stateless buyable-item table. Every item is sold by exactly one store
+  (`Store.SEED_SHOP` or `Store.KUMO_MART`); the town Seed Shop rows come
+  from it (Turnip/Potato/Pumpkin seeds and the Efficient Can) and Kumo Mart
+  sells only what town never stocks. It owns prices, icons, tool effects and
+  fact-chip copy, the 10G `DELIVERY_FEE`, and the Day 14 order cutoff.
+- `GameSession.order_online()` places a Kumo Mart order: pay at once (the
+  first item into an empty parcel also pays the delivery fee, counted toward
+  funds), no clock cost, tools one each and never when owned or already in
+  the parcel, `ORDERS_CLOSED` on Day 14, no cancel or refund. The day's
+  `parcel` (item id -> quantity) is persisted and `sleep()` delivers it next
+  to the shipping payout: seeds into the Bag, tools into `owned_tools`, and
+  the morning summary's `delivered` list drives the Kumo Mart card.
 - Map-owned commands enforce the active `location`: farming/bed/shipping
   commands refuse off the farm (`_farm_index` returns -1 while
-  `location != FARM`), `buy_seeds`/`buy_watering_can_upgrade` and
+  `location != FARM`), `buy_seeds`/`buy_tool` and
   `trigger_harvest_finale` require the town shop/market cells, and
   `talk_to`/`gift_crop` require `location == TOWN` while `WorldShell`
   resolves which villager is faced from town interactables. `travel()`
@@ -182,13 +201,14 @@ There is no JavaScript or Tauri runtime in the current checkout.
   fallbacks.
 - HPA-682 City Pop menus: every non-HUD surface is a native 1920x1080
   code-built control tree on a root-plus-script `.tscn`, HudChrome-style —
-  no authored contents with runtime stylers, no 3x canvas scale. The seven
-  phone-app panels (Pause, Settings, Bag, Almanac, Calendar, Sleep, and the
-  morning summary) mount their content in the shared `PhoneFrame`
-  (`scripts/ui/phone_frame.gd`): bezel, status-bar time, home indicator,
-  app-header band, footer row, and one content mount; panels configure
-  header content and accessories, add footer controls, and build body
-  rows in the mount.
+  no authored contents with runtime stylers, no 3x canvas scale. The eight
+  phone-app panels (Pause, Settings, Bag, Almanac, Calendar, Kumo Mart,
+  Sleep, and the morning summary) mount their content in the shared
+  `PhoneFrame` (`scripts/ui/phone_frame.gd`): bezel, status-bar time, home
+  indicator, app-header band, footer row, one content mount, and an
+  `overlay_mount()` above the content for bottom sheets (Kumo Mart's order
+  sheet); panels configure header content and accessories, add footer
+  controls, and build body rows in the mount.
   Shop, shipping, dialogue, `MarketConfirmPanel`, `TravelOverlay`, title,
   result, and the intro overlay are native without the frame. `GameHud`
   remains the modal owner — no navigation framework or second session holder.
@@ -299,9 +319,11 @@ There is no JavaScript or Tauri runtime in the current checkout.
 - Completed-run Continue routes straight to `ResultScreen`; the AppRoot
   result teardown removes the live World with `remove_child()` then
   `queue_free()` before presenting it.
-- scripts/persistence/save_file.gd owns schema-v4 JSON transport only; older
+- scripts/persistence/save_file.gd owns schema-v5 JSON transport only; older
   schema versions are intentionally incompatible and there is no migration.
-  HPA-863 kept schema 4 but moved the authored farm cells: a pre-v2 save with
+  HPA-1337 moved to schema 5 for `owned_tools` and `parcel` (replacing the
+  `watering_can_upgraded` bit), so a schema 4 save leaves Continue disabled.
+  HPA-863 earlier moved the authored farm cells: a pre-v2 save with
   the retired `24x20` cell order decodes and then fails
   `SessionStateValidator` against `WorldContract.farm_cells()`, so Continue
   stays disabled and the file is left untouched (never migrated).

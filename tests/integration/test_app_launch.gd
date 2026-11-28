@@ -296,7 +296,7 @@ func test_pre_v2_farm_cells_are_rejected_without_migration() -> void:
         legacy["farm"][index]["cell"] = legacy_cells[index]
     assert_eq(repository.save(legacy), OK)
 
-    # The schema-4 codec is geometry-blind, so the save still decodes; the
+    # The codec is geometry-blind, so the save still decodes; the
     # current WorldContract farm order is the deterministic rejection seam.
     var loaded := repository.load()
     assert_eq(loaded["status"], &"loaded")
@@ -337,7 +337,7 @@ func test_continue_restores_one_dry_night_and_wither_summary() -> void:
     assert_null(saved_state["farm"][0]["crop"])
     assert_eq(saved_state["farm"][1]["crop"]["dry_nights"], 1)
     assert_eq(saved_state["pending_morning_summary"]["crops_withered"], 1)
-    assert_eq(SaveFileCodec.SCHEMA_VERSION, 4)
+    assert_eq(SaveFileCodec.SCHEMA_VERSION, 5)
     assert_eq(repository.save(saved_state), OK)
     var save_file := FileAccess.open(TEST_PATH, FileAccess.READ)
     assert_not_null(save_file)
@@ -345,7 +345,7 @@ func test_continue_restores_one_dry_night_and_wither_summary() -> void:
         return
     var encoded_save := JSON.parse_string(save_file.get_as_text()) as Dictionary
     save_file.close()
-    assert_eq(encoded_save["schema_version"], 4.0)
+    assert_eq(encoded_save["schema_version"], 5.0)
     var loaded := repository.load()
     assert_eq(loaded["status"], &"loaded")
     assert_eq(loaded["state"]["pending_morning_summary"]["crops_withered"], 1)
@@ -784,7 +784,7 @@ func test_incompatible_slot_refuses_continue_but_new_game_still_launches() -> vo
     assert_eq(still_incompatible["status"], &"loaded")
     assert_ne(SessionStateValidator.state_error(still_incompatible["state"]), "")
 
-func test_schema_3_save_is_unavailable_and_new_game_still_launches() -> void:
+func test_schema_4_save_is_unavailable_and_new_game_still_launches() -> void:
     var file := FileAccess.open(TEST_PATH, FileAccess.WRITE)
     assert_not_null(file)
     if file == null:
@@ -818,10 +818,10 @@ func test_schema_3_save_is_unavailable_and_new_game_still_launches() -> void:
 func test_save_missing_ownership_disables_continue_and_refuses_launch() -> void:
     var repository := SaveRepository.new(TEST_PATH)
     var missing := GameSession.new(func() -> float: return 0.9).state()
-    missing.erase("watering_can_upgraded")
+    missing.erase("owned_tools")
     assert_eq(repository.save(missing), OK)
 
-    # The codec is field-blind, so the schema-4 slot still loads...
+    # The codec is field-blind, so the slot still loads...
     var loaded := repository.load()
     assert_eq(loaded["status"], &"loaded")
     assert_ne(SessionStateValidator.state_error(loaded["state"]), "")
@@ -842,10 +842,10 @@ func test_save_missing_ownership_disables_continue_and_refuses_launch() -> void:
     await get_tree().process_frame
     assert_null(app.get_node_or_null("World"))
 
-func test_nonboolean_ownership_takes_the_same_incompatible_path() -> void:
+func test_unknown_owned_tool_takes_the_same_incompatible_path() -> void:
     var repository := SaveRepository.new(TEST_PATH)
     var non_boolean := GameSession.new(func() -> float: return 0.9).state()
-    non_boolean["watering_can_upgraded"] = "yes"
+    non_boolean["owned_tools"] = ["golden_hoe"]
     assert_eq(repository.save(non_boolean), OK)
     var loaded := repository.load()
     assert_eq(loaded["status"], &"loaded")

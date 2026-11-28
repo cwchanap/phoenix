@@ -82,6 +82,11 @@ func _rules_strings() -> Array[String]:
         for line in scene["lines"]:
             result.append(String(line["text"]))
     result.append(ContentRules.INNER_VOICE_LABEL)
+    for item_id in CatalogRules.ids():
+        result.append(CatalogRules.display_name(item_id))
+        var entry := CatalogRules.item(item_id)
+        if entry.has("fact"):
+            result.append(String(entry["fact"]))
     for opening_text in [
         ContentRules.OPENING_SPEAKER,
         ContentRules.OPENING_ROLE,
