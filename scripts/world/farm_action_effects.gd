@@ -143,7 +143,7 @@ func _play_harvest(cell: Vector2i, crop_kind: Variant, player_position: Vector2)
     crop.name = "Sprite2D"
     crop.texture = FarmView.CROP_TEXTURE
     crop.hframes = 4
-    crop.vframes = 3
+    crop.vframes = 6
     crop.offset = Vector2(0, -24)
     crop.frame = int(crop_kind) * 4 + 3
     pop.add_child(crop)

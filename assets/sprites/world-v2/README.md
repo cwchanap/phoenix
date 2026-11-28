@@ -14,8 +14,11 @@ export-excluded; nothing under it may be referenced at runtime).
   three-material corner tiles for the farm layout.
 - `cutouts/*.png`: 50 accepted single-prop cutouts; 96×96 frames unless the
   review README states a larger multi-cell frame.
-- `crops.png`: 128×144 crop atlas, 32×48 frames, rows Turnip/Potato/Pumpkin
-  and columns growth stages 1–4 (`FarmView.CROP_TEXTURE`).
+- `crops.png`: 128×288 crop atlas, 32×48 frames, rows Turnip/Potato/Pumpkin/
+  Komatsuna/Eggplant/Melon and columns growth stages 1–4
+  (`FarmView.CROP_TEXTURE`). Rows 4–6 are the HPA-1338 specialty crops, drawn
+  but not wired until HPA-1339 adds them to `GameRules.CropKind`; recipe in
+  `assets/ui/KUMO-MART-ART.md`.
 - `soil.png`: 128×32 tilled/wet soil atlas, 64×32 frames.
 
 HPA-863 pruned the superseded review scaffolding from
