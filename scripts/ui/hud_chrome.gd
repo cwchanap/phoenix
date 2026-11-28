@@ -34,6 +34,7 @@ const KEY_PILLS := [
 	["I", "Bag", UiStyle.ACCENT],
 	["B", "Almanac", UiStyle.BLUE],
 	["C", "Calendar", UiStyle.VIOLET],
+	["K", "Kumo Mart", UiStyle.SKY],
 	["Esc", "Phone", UiStyle.ORANGE],
 ]
 const SUNNY_CHIP := [UiStyle.WARN, UiStyle.WARN_INK]

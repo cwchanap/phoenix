@@ -24,16 +24,16 @@ godot --path .
 ## Player contract
 
 Phoenix opens on a title screen. New Game starts a fresh run without deleting
-the current slot. Continue is enabled only for a schema-4 save accepted by
+the current slot. Continue is enabled only for a schema-5 save accepted by
 current GameSession rules at user://phoenix-save.json. Successful sleep
 advances gameplay first, then synchronously writes the completed next-morning
 state and pending morning summary. Continue restores gameplay at the authored
 farm spawn `(23.5,11.5)`. Invalid/incompatible loads and save failures never
 block New Game or roll back an already completed day.
 
-Farm saves use schema 4 and have no migration path; older schema versions are
-rejected. HPA-863 also rejects pre-v2 saves that still carry the retired
-`24x20` farm-cell order: they decode as schema 4, fail the current
+Farm saves use schema 5 (owned tools and the day's Kumo Mart parcel) and have
+no migration path; older schema versions, including schema 4, are rejected.
+Saves that still carry the retired `24x20` farm-cell order fail the current
 `WorldContract.farm_cells()` validation, and Continue stays disabled. UI
 preferences are stored separately in user://phoenix-settings.cfg.
 
@@ -58,15 +58,15 @@ no post-game or free play.
 | E | Interact from near contact with the faced bed, shipping, truck, shop, market, or villager |
 | Esc | Close the open modal |
 | Tab | Dismiss the visible contextual tip |
-| `I` / `B` / `C` | Open or close Bag / Almanac / Calendar when the world is available |
+| `I` / `B` / `C` / `K` | Open or close Bag / Almanac / Calendar / Kumo Mart when the world is available |
 | `M` | Select the maximum quantity in Seed Shop or Shipping |
 | `O` | Open Settings from Pause |
 
 Every `2` press advances the selected seed, including the first press.
-Bag, Almanac, and Calendar each gate movement and close with the same key;
+Bag, Almanac, Calendar, and Kumo Mart each gate movement and close with the same key;
 pressed while Pause is up, the same keys open that app in the modal slot.
 Tab dismisses the visible contextual tip, including while Pause, Settings,
-Bag, Almanac, or Calendar is open; story, travel, dialogue, shop, shipping,
+Bag, Almanac, Calendar, or Kumo Mart is open; story, travel, dialogue, shop, shipping,
 sleep, market confirmation, and the morning summary mask the tip and keep Tab
 for their own focus.
 Settings edits Music and Sound from `0..10`, Window at `1080p` or `FULL`,
@@ -126,7 +126,7 @@ renders when a town resident is the E target.
    runs 06:00 to 22:00 and stamina caps at 20. The clock also advances
    passively while the world accepts input — 0.15 real seconds per game
    minute — so a focused day has a real-time budget, not only a stamina
-   one. Watering costs 2 stamina, or 1 with the Efficient Can upgrade. Rain
+   one. Watering costs 2 stamina, or 1 with the Efficient Can. Rain
    waters every crop for
    free, so the watering can is unneeded on rainy days.
 3. **Drive to town.** Face the farm truck cell `(33,12)` and press E: the
@@ -135,12 +135,23 @@ renders when a town resident is the E target.
    home for the same cost. The Seed Shop `(7,4)` sells Turnip, Potato, and
    Pumpkin seeds plus the 200G Efficient Can upgrade on the fourth row,
    which makes every watering cost 1 stamina for the rest of the run.
+   Each item is sold by exactly one store (`CatalogRules`).
    Sato-san, Gen-san, and Hana stand at their own cells for the daily talk
    and one crop gift each, and the Harvest Market `(13,7)` ends the run on
    Day 14.
-4. **Ship.** Face the farm shipping cell and press E to open the bin: deposit
+4. **Order online.** Press `K` (or the fifth phone tile) anywhere, any hour,
+   to open Kumo Mart. It sells what town never stocks: the 180G Light Hoe
+   (till for 2 stamina instead of 3) and the 120G Harvest Basket (harvest in
+   10 minutes instead of 20). WASD picks a tile, Enter opens the order sheet,
+   Enter orders, Esc backs out. Orders cost no clock time and are paid at
+   once; the first item in a day's parcel adds a 10G delivery fee, which
+   counts toward what you can afford. Tools are one each. The parcel arrives
+   at 06:00 in the same sleep that pays shipping, and the morning summary
+   shows a Kumo Mart card only on mornings a parcel came. Day 13 is the last
+   parcel; Day 14 still opens the store but orders are closed.
+5. **Ship.** Face the farm shipping cell and press E to open the bin: deposit
    harvested crops into the pending shipment.
-5. **Sleep.** Face the farm bed cell and press E to open a sleep confirmation.
+6. **Sleep.** Face the farm bed cell and press E to open a sleep confirmation.
    Sleeping pays out the pending shipment and grows watered crops. An
    immature crop withers after two consecutive nights without watering or
    rain; mature crops stay harvestable. Sleep restores stamina, rolls
@@ -197,8 +208,9 @@ still frames a `640x360` world view and each art pixel is `3x3` screen pixels.
 The windowed size is `1920x1080`, shrunk only when the screen cannot hold it.
 Every UI surface draws natively on the 1920x1080 canvas — the gameplay HUD,
 the title and result screens, the introduction, and every modal panel; no
-surface is scaled up from a legacy canvas. The seven phone-app modals
-(Pause, Settings, Bag, Almanac, Calendar, Sleep, and the morning summary)
+surface is scaled up from a legacy canvas. The eight phone-app modals
+(Pause, Settings, Bag, Almanac, Calendar, Kumo Mart, Sleep, and the morning
+summary)
 build their content inside the shared code-built `PhoneFrame` chrome —
 bezel, status-bar time, home indicator, app-header band, footer row, and one
 content mount. Panels that show a header call `set_app_header()` and add

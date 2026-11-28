@@ -427,7 +427,7 @@ func test_pause_app_tiles_badge_keycaps_on_tinted_icon_tiles() -> void:
 	await _settle()
 	var expected := {
 		"BagTile": "I", "AlmanacTile": "B",
-		"CalendarTile": "C", "SettingsTile": "O",
+		"CalendarTile": "C", "KumoMartTile": "K", "SettingsTile": "O",
 	}
 	for tile_name in expected:
 		var tile := pause.find_child(tile_name, true, false) as Control

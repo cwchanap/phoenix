@@ -263,7 +263,8 @@ func test_state_error_rejects_invalid_onboarding_and_finale_shapes() -> void:
         "tutorial",
         "shipped",
         "finale_triggered",
-        "watering_can_upgraded",
+        "owned_tools",
+        "parcel",
     ]:
         invalid = valid.duplicate(true)
         invalid.erase(field)
@@ -302,10 +303,10 @@ func test_state_error_rejects_invalid_onboarding_and_finale_shapes() -> void:
     candidates.append(invalid)
 
     invalid = valid.duplicate(true)
-    invalid["watering_can_upgraded"] = "yes"
+    invalid["owned_tools"] = "light_hoe"
     candidates.append(invalid)
     invalid = valid.duplicate(true)
-    invalid["watering_can_upgraded"] = 1
+    invalid["parcel"] = []
     candidates.append(invalid)
 
     var finale_session := GameSession.new(func() -> float: return 0.9)
@@ -423,3 +424,33 @@ func test_named_dictionary_value_reads_stringname_and_string_keys() -> void:
     )
     assert_false(bool(missing["ok"]))
     assert_eq(missing["error"], "crop count turnip is missing")
+
+func test_state_error_checks_owned_tools_and_the_parcel() -> void:
+    var valid := GameSession.new().state()
+    valid["owned_tools"] = [&"efficient_can", &"light_hoe"]
+    valid["parcel"] = {&"harvest_basket": 1}
+    assert_eq(SessionStateValidator.state_error(valid), "")
+
+    var cases: Array = [
+        ["owned_tools", [&"turnip_seeds"], "owned_tools[0] is unknown"],
+        ["owned_tools", [&"light_hoe", &"light_hoe"], "owned_tools[1] is a duplicate"],
+        ["parcel", {&"efficient_can": 1}, "parcel item is unknown"],
+        ["parcel", {&"harvest_basket": 0}, "parcel harvest_basket must be positive"],
+        ["parcel", {&"harvest_basket": 2}, "parcel harvest_basket must be one tool not yet owned"],
+        ["parcel", {&"light_hoe": 1}, "parcel light_hoe must be one tool not yet owned"],
+    ]
+    for entry in cases:
+        var invalid: Dictionary = valid.duplicate(true)
+        invalid[entry[0]] = entry[1]
+        assert_eq(SessionStateValidator.state_error(invalid), entry[2])
+
+    var final_day: Dictionary = valid.duplicate(true)
+    final_day["day"] = GameRules.MAX_DAY
+    var weather_history: Array = []
+    for _day in GameRules.MAX_DAY:
+        weather_history.append(&"sunny")
+    final_day["weather_history"] = weather_history
+    assert_eq(
+        SessionStateValidator.state_error(final_day),
+        "parcel must be empty on the final day",
+    )

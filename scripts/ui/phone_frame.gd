@@ -33,6 +33,7 @@ var _accessory: HBoxContainer
 var _content: VBoxContainer
 var _footer: PanelContainer
 var _footer_row: HBoxContainer
+var _overlay: Control
 
 func _init() -> void:
 	name = "PhoneFrame"
@@ -141,6 +142,13 @@ func _init() -> void:
 	_home_box = UiStyle.card(UiStyle.LINE, 3, [0, 0, 0, 0], false)
 	bar.add_theme_stylebox_override("panel", _home_box)
 	home_center.add_child(bar)
+
+	# Above the whole screen (band, content, footer) and below the island, for
+	# an app's bottom sheet and the scrim behind it.
+	_overlay = Control.new()
+	_overlay.name = "Overlay"
+	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	screen.add_child(_overlay)
 
 	var notch := Control.new()
 	notch.name = "NotchLayer"
@@ -263,6 +271,10 @@ func content_mount() -> VBoxContainer:
 
 func footer_mount() -> HBoxContainer:
 	return _footer_row
+
+## A full-screen layer over the app (inside the screen's rounded rect).
+func overlay_mount() -> Control:
+	return _overlay
 
 func app_header_accessory() -> HBoxContainer:
 	return _accessory

@@ -184,7 +184,6 @@ Till soil,翻土,耕す
 Plant,播種,種まき
 Water,澆水,水やり
 Day 14 — this ends the season and settles the bin.,第 14 天——這會結束本季並結算出貨箱。,14日目——これでシーズンが終わり、出荷箱が精算される。
-Watering can is already upgraded.,澆水壺已經升級過了。,じょうろはもうアップグレード済み。
 No target.,沒有目標。,対象がない。
 That is not a farm cell.,那裡不是田地。,そこは畑ではない。
 Soil is already tilled.,土已經翻好了。,土はもう耕してある。
@@ -416,3 +415,28 @@ No alarm clock. Birds woke me up.,沒有鬧鐘。是鳥把我叫醒的。,目覚
 Inner voice,心聲,心の声
 Prologue,序章,プロローグ
 Skip intro,跳過開場,イントロをスキップ
+Kumo Mart,雲朵商城,くもマート
+Light Hoe,輕巧鋤頭,軽いクワ
+Harvest Basket,採收籃,収穫カゴ
+TOOLS,工具,道具
+TOMORROW,明天,明日
+LAST PARCEL,最後的包裹,最後の配達
+Empty,空的,空っぽ
+%dG delivery,運費 %dG,送料 %dG
+Paid %dG,已付 %dG,支払済 %dG
+Buy,購買,買う
+back,返回,戻る
+Delivery,運費,送料
+Order · %dG,下單 · %dG,注文 · %dG
+Tomorrow 06:00,明天 06:00,明日 06:00
+Orders closed,停止接單,受付終了
+Season ends today,本季今天結束,今季は今日で終わり
+Till %d → %d,翻土 %d → %d,耕す %d → %d
+Harvest %d → %d min,收成 %d → %d 分,収穫 %d → %d 分
+One only,限購 1 個,1つまで
+Owned,已擁有,所持済み
+Ordered,已下單,注文済み
+You already have that tool.,你已經有這個工具了。,その道具はもう持っている。
+Orders are closed today.,今天已停止接單。,今日はもう注文できない。
+That isn't sold here.,這裡沒有賣這個。,ここでは売っていない。
+KUMO MART · DELIVERED,雲朵商城 · 已送達,くもマート · 配達済み

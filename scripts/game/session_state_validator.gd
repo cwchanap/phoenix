@@ -134,13 +134,19 @@ static func state_error(candidate: Variant) -> String:
     if summary_error != "":
         return summary_error
 
-    var watering_result := _bool_field(
-        state,
-        "watering_can_upgraded",
-        "watering_can_upgraded",
-    )
-    if not bool(watering_result["ok"]):
-        return String(watering_result["error"])
+    var tools_result := _array_field(state, "owned_tools", "owned_tools")
+    if not bool(tools_result["ok"]):
+        return String(tools_result["error"])
+    var tools_error := _owned_tools_state_error(tools_result["value"])
+    if tools_error != "":
+        return tools_error
+
+    var parcel_result := _dict_field(state, "parcel", "parcel")
+    if not bool(parcel_result["ok"]):
+        return String(parcel_result["error"])
+    var parcel_error := _parcel_state_error(parcel_result["value"], tools_result["value"], day)
+    if parcel_error != "":
+        return parcel_error
 
     return _finale_state_error(state)
 
@@ -260,6 +266,37 @@ static func _tutorial_state_error(value: Dictionary) -> String:
             return String(field["error"])
         if not (field["value"] is bool):
             return "tutorial %s must be a boolean" % id
+    return ""
+
+static func _owned_tools_state_error(value: Array) -> String:
+    var seen: Array[StringName] = []
+    for index in value.size():
+        var tool_result := _named(value[index], CatalogRules.tool_ids(), "owned_tools[%d]" % index)
+        if not bool(tool_result["ok"]):
+            return String(tool_result["error"])
+        if seen.has(tool_result["value"]):
+            return "owned_tools[%d] is a duplicate" % index
+        seen.append(tool_result["value"])
+    return ""
+
+static func _parcel_state_error(value: Dictionary, owned_tools: Array, day: int) -> String:
+    if not value.is_empty() and not CatalogRules.orders_open(day):
+        return "parcel must be empty on the final day"
+    var online := CatalogRules.items_for(CatalogRules.Store.KUMO_MART)
+    var owned := CatalogRules.canonical_tools(owned_tools)
+    for key in value:
+        var item_result := _named(key, online, "parcel item")
+        if not bool(item_result["ok"]):
+            return String(item_result["error"])
+        var item_id: StringName = item_result["value"]
+        var quantity_result := _whole_int(value[key], "parcel %s" % item_id)
+        if not bool(quantity_result["ok"]):
+            return String(quantity_result["error"])
+        var quantity := int(quantity_result["value"])
+        if quantity <= 0:
+            return "parcel %s must be positive" % item_id
+        if CatalogRules.is_tool_item(item_id) and (quantity != 1 or owned.has(item_id)):
+            return "parcel %s must be one tool not yet owned" % item_id
     return ""
 
 static func _finale_state_error(state: Dictionary) -> String:
@@ -419,7 +456,7 @@ static func _morning_summary_state_error(
     if not bool(summary_result["ok"]):
         return String(summary_result["error"])
     var summary: Dictionary = summary_result["value"]
-    if summary.size() != 9:
+    if summary.size() != 10:
         return "pending_morning_summary has an invalid shape"
 
     var completed_day_result := _int_field(
@@ -549,4 +586,29 @@ static func _morning_summary_state_error(
         return String(money_after_shipping_result["error"])
     if int(money_after_shipping_result["value"]) != int(state["money"]):
         return "pending_morning_summary.money_after_shipping does not match money"
+
+    var delivered_result := _array_field(summary, "delivered", "delivered")
+    if not bool(delivered_result["ok"]):
+        return String(delivered_result["error"])
+    var delivered: Array = delivered_result["value"]
+    for index in delivered.size():
+        var line_result := _dictionary(delivered[index], "delivered[%d]" % index)
+        if not bool(line_result["ok"]):
+            return String(line_result["error"])
+        var line: Dictionary = line_result["value"]
+        if line.size() != 2:
+            return "delivered[%d] has an invalid shape" % index
+        var item_result := _named_field(
+            line,
+            "item",
+            CatalogRules.items_for(CatalogRules.Store.KUMO_MART),
+            "delivered[%d].item" % index,
+        )
+        if not bool(item_result["ok"]):
+            return String(item_result["error"])
+        var quantity_result := _int_field(line, "quantity", "delivered[%d].quantity" % index)
+        if not bool(quantity_result["ok"]):
+            return String(quantity_result["error"])
+        if int(quantity_result["value"]) <= 0:
+            return "delivered[%d].quantity must be positive" % index
     return ""

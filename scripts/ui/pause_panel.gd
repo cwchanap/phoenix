@@ -1,7 +1,7 @@
 class_name PausePanel
 extends Control
 ## The phone home screen (HPA-682): a code-built PhoneFrame over a dimmed
-## world, holding a wallpaper, the four app tiles, and the Controls widget.
+## world, holding a wallpaper, the five app tiles, and the Controls widget.
 ## It owns presentation only; GameHud feeds it the status time and the
 ## day/weather summary, and the tiles emit requests GameHud routes.
 
@@ -10,11 +10,13 @@ signal resume_requested
 signal bag_requested
 signal almanac_requested
 signal calendar_requested
+signal kumo_mart_requested
 
 const TITLE_WALLPAPER := preload("res://assets/ui/backgrounds/title.png")
 const BAG_ICON := preload("res://assets/ui/icons/bag.png")
 const ALMANAC_ICON := preload("res://assets/ui/icons/almanac.png")
 const CALENDAR_ICON := preload("res://assets/ui/icons/calendar.png")
+const KUMO_MART_ICON := preload("res://assets/ui/icons/kumo-mart.png")
 const SETTINGS_ICON := preload("res://assets/ui/icons/settings.png")
 const SUN_ICON := preload("res://assets/ui/icons/sun.png")
 const RAIN_ICON := preload("res://assets/ui/icons/rain.png")
@@ -113,7 +115,8 @@ func _build() -> void:
 	_lock_time.name = "LockTime"
 	lock.add_child(_lock_time)
 
-	var tiles := UiStyle.hbox(18)
+	# Five 88 px tiles with 12 px gaps use the full 488 px row.
+	var tiles := UiStyle.hbox(12)
 	tiles.name = "HomeGrid"
 	tiles.alignment = BoxContainer.ALIGNMENT_CENTER
 	tiles.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -121,6 +124,7 @@ func _build() -> void:
 	tiles.add_child(_app_tile("Bag", BAG_ICON, "I", BAG_HUE, bag_requested))
 	tiles.add_child(_app_tile("Almanac", ALMANAC_ICON, "B", UiStyle.LEAF, almanac_requested))
 	tiles.add_child(_app_tile("Calendar", CALENDAR_ICON, "C", UiStyle.CARD, calendar_requested))
+	tiles.add_child(_app_tile("Kumo Mart", KUMO_MART_ICON, "K", UiStyle.SKY, kumo_mart_requested))
 	tiles.add_child(_app_tile("Settings", SETTINGS_ICON, "O", SETTINGS_HUE, settings_requested))
 
 	column.add_child(_controls_card())
@@ -158,7 +162,7 @@ func _app_tile(
 	request: Signal,
 ) -> PanelContainer:
 	var tile := PanelContainer.new()
-	tile.name = "%sTile" % app_name
+	tile.name = "%sTile" % app_name.replace(" ", "")
 	tile.mouse_filter = Control.MOUSE_FILTER_STOP
 	tile.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	tile.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
