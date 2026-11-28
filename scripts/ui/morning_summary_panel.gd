@@ -145,7 +145,6 @@ func _render_delivery(delivered: Array) -> void:
 		var quantity := int(line.get("quantity", 0))
 		var slot := UiStyle.hbox(3)
 		slot.name = String(item_id)
-		slot.tooltip_text = CatalogRules.display_name(item_id)
 		var icon := UiStyle.icon(load(CatalogRules.icon_path(item_id)) as Texture2D, 28)
 		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		slot.add_child(icon)

@@ -18,7 +18,8 @@ There is no JavaScript or Tauri runtime in the current checkout.
   key, and the same keys also open that app while Pause is up.
 - Kumo Mart is the online phone shop (HPA-1337): WASD moves between picture
   tiles, Enter opens the order sheet, Enter there orders, Esc backs out of
-  the sheet. Orders work on either map at any hour with no clock cost.
+  the sheet. Only Enter/keypad Enter open and order (never Space, the
+  farming key). Orders work on either map at any hour with no clock cost.
 - Every `2` press advances the selected seed; M
   chooses the maximum quantity in the Seed Shop or Shipping; O opens Settings
   from Pause only; Tab dismisses the visible contextual tip (it stays visible
