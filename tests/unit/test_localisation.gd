@@ -240,3 +240,17 @@ func test_language_persists_and_rejects_unknown_values() -> void:
     assert_eq(UiSettings.load(SETTINGS_PATH).language, "ja")
     settings.apply_language()
     assert_eq(TranslationServer.get_locale(), "ja")
+
+# Sato-san is a man (the HPA-689 portrait and cast notes), so zh_TW must call
+# him 先生 and never 小姐, and the shipment line must say 他.
+func test_sato_san_reads_as_male_in_zh_tw() -> void:
+    var mentions := 0
+    for row in _rows():
+        if not String(row[0]).contains("Sato-san"):
+            continue
+        mentions += 1
+        assert_string_contains(row[1], "佐藤先生", "zh_TW names Sato-san 佐藤先生: %s" % row[0])
+        assert_false(row[1].contains("小姐"), "zh_TW never calls Sato-san 小姐: %s" % row[0])
+        if String(row[0]).contains("asked me to drop this off"):
+            assert_string_contains(row[1], "他說第一次免費")
+    assert_gt(mentions, 3, "the name row and the three sentences that use it")
