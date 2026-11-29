@@ -7,7 +7,7 @@ Eggplant,茄子,ナス
 Melon,哈密瓜,メロン
 Sunny,晴天,晴れ
 Rainy,雨天,雨
-Sato-san,佐藤小姐,佐藤さん
+Sato-san,佐藤先生,佐藤さん
 Gen-san,阿源伯,源さん
 Hana,小花,ハナ
 Seed-shop keeper,種子行店主,種屋の店主
@@ -26,7 +26,7 @@ Water the crop,幫作物澆水,作物に水をやろう
 End the day,結束這一天,一日を終えよう
 "When today's work is done, face the bed, press E, and sleep.",今天的工作做完後，面向床鋪按 E 睡覺。,今日の作業が終わったら、ベッドの方を向いて E キーで眠る。
 Meet the village,認識村裡的人,村の人に会おう
-"Face Sato-san, Gen-san, or Hana and press E to talk.",面向佐藤小姐、阿源伯或小花，按 E 聊天。,佐藤さん、源さん、ハナの方を向いて E キーで話しかける。
+"Face Sato-san, Gen-san, or Hana and press E to talk.",面向佐藤先生、阿源伯或小花，按 E 聊天。,佐藤さん、源さん、ハナの方を向いて E キーで話しかける。
 Reinvest,再投資,再投資しよう
 "Face the Seed Shop, press E, and buy seeds to keep planting.",面向種子行按 E，買些種子繼續種。,種屋の方を向いて E キーを押し、種を買って植え続けよう。
 Harvest,收成,収穫
@@ -395,7 +395,7 @@ Luck won't water your turnips.,運氣可不會幫你澆蕪菁。,運じゃ、カ
 Ever grown anything?,你種過東西嗎？,何か育てたことはあるのか？
 I kept a basil plant on my desk once. It died the week the product launched.,辦公桌上養過一盆羅勒。產品上線那週死了。,デスクでバジルを育てたことがあります。プロダクトをリリースした週に枯れましたけど。
 ...Hmph. At least you're honest.,……哼。至少你很老實。,……ふん。少なくとも正直ではあるな。
-"Town is 30 minutes from the field, if the deer behave. Buy seeds from Sato-san. Get your coffee from Hana. She talks a lot, but she doesn't pry.",鎮上離田三十分鐘，鹿乖的話。種子去佐藤小姐那買。咖啡去小花那喝，她話多，但不會多問。,町までは畑から車で30分。シカがおとなしくしてればな。種は佐藤さんのところで買え。コーヒーはハナの店で飲め。よくしゃべるやつだが、余計なことは聞いてこん。
+"Town is 30 minutes from the field, if the deer behave. Buy seeds from Sato-san. Get your coffee from Hana. She talks a lot, but she doesn't pry.",鎮上離田三十分鐘，鹿乖的話。種子去佐藤先生那買。咖啡去小花那喝，她話多，但不會多問。,町までは畑から車で30分。シカがおとなしくしてればな。種は佐藤さんのところで買え。コーヒーはハナの店で飲め。よくしゃべるやつだが、余計なことは聞いてこん。
 "The harvest market is on Day 14, two weeks from now. The whole town goes. Bring what you grew, or don't show up and embarrass yourself.",兩個禮拜後是豐收市集，整個鎮的人都會去。帶你自己種的東西來，不然就別來丟臉。,14日目に収穫市がある。今から二週間後だ。町中の人間が来る。自分で育てたものを持ってこい。さもなきゃ、恥をかくだけだから来るな。
 And no farming after 22:00. Working in the dark just gets you hurt.,還有，晚上十點以後就別下田了。摸黑做事，只會弄傷自己。,それと、22時を過ぎたら畑に出るな。暗がりで作業したら、怪我をするだけだ。
 "He talks like he's writing a spec. Short, no filler, and every point matters.",他講話像在寫規格書。簡短、沒有廢話，而且每一條都很重要。,あの人の話し方は、仕様書みたいだ。短くて、無駄がなくて、どの一言も大事だ。
@@ -404,7 +404,7 @@ We're here.,到了。,着いたぞ。
 "Power's on, water's on. I aired out the futons yesterday.",電通了，水也通了，棉被我昨天拿出來曬過。,電気も水も通した。布団は昨日干しといた。
 The field's over there. Nobody's touched it in ten years. The weeds are taller than you.,田就在那邊。十年沒人碰，雜草長得比你還高。,畑はあっちだ。十年、誰も手をつけとらん。雑草がお前の背より高いぞ。
 "That wooden box by the field is the shipping bin. Put what you want to sell in before bed. Someone collects it by morning, and the money goes straight into your account.",田旁邊那個木箱是出貨箱。想賣的東西睡前放進去，隔天一早就有人來收，錢會直接入帳。,畑のそばの木箱が出荷箱だ。売りたいものは寝る前に入れとけ。朝には誰かが回収に来て、代金はそのまま口座に入る。
-"Sato-san asked me to drop this off. 3 packs of Turnip seeds. First batch is free, next time it's full price.",這個，佐藤小姐託我拿給你。三包蕪菁種子，她說第一次免費，下次照價算。,これ、佐藤さんから預かってきた。カブの種が3袋だ。初回はタダ、次からは定価だとさ。
+"Sato-san asked me to drop this off. 3 packs of Turnip seeds. First batch is free, next time it's full price.",這個，佐藤先生託我拿給你。三包蕪菁種子，他說第一次免費，下次照價算。,これ、佐藤さんから預かってきた。カブの種が3袋だ。初回はタダ、次からは定価だとさ。
 Everything's ready. The rest is up to you.,都準備好了。剩下的，就看你了。,準備はできとる。あとはお前次第だ。
 Gen-san tosses over a ring of keys.,阿源伯把一串鑰匙丟過來。,源さんが、鍵の束を放ってよこす。
 Then how are you getting home?,那你要怎麼回家？,じゃあ、帰りはどうするんですか？
