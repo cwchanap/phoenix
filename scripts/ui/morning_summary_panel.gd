@@ -14,6 +14,8 @@ const PARCEL_ICON := preload("res://assets/ui/icons/parcel.png")
 const RAIN_TILE := Color("4d8dff")
 const DIARY_HEADING_INK := Color("806479")
 const SAVE_STATUS_MAX_SHOWN := 2
+## 64 px since HPA-1339, so six shipped crops and a five-item parcel fit.
+const LOCK_CLOCK_SIZE := 64
 const SAVE_STATUS_WIDTH := 420.0
 const SAVE_STATUS_SCROLL_STEP := 30
 
@@ -30,7 +32,7 @@ var _farm_sub: Label
 var _withered: Label
 var _shipment_single: PanelContainer
 var _single_row: Dictionary
-var _shipment_compact: VBoxContainer
+var _shipment_compact: GridContainer
 var _compact_rows: Array[Dictionary] = []
 var _shipment_empty: Label
 var _money: Label
@@ -130,9 +132,7 @@ func _render_shipment_row(row: Dictionary, shipment: Dictionary) -> void:
 		int(shipment.get("quantity", 0)),
 	]
 	(row["amount"] as Label).text = "%dG" % int(shipment.get("amount", 0))
-	(row["icon"] as TextureRect).texture = load(
-		"res://assets/ui/crops/%s.png" % crop_key
-	) as Texture2D
+	(row["icon"] as TextureRect).texture = UiStyle.crop_texture(kind)
 
 ## The Kumo Mart card shows only on mornings a parcel came: one icon per
 ## item, with a count when more than one arrived.
@@ -383,12 +383,18 @@ func _build() -> void:
 	_shipment_single.visible = false
 	shipments.add_child(_shipment_single)
 	_single_row = _row_children(_shipment_single)
-	_shipment_compact = UiStyle.vbox(4)
+	# Two or more crops sit two to a row, so all six fit the phone (HPA-1339).
+	_shipment_compact = GridContainer.new()
 	_shipment_compact.name = "CompactShipmentRows"
+	_shipment_compact.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_shipment_compact.columns = 2
+	_shipment_compact.add_theme_constant_override("h_separation", 6)
+	_shipment_compact.add_theme_constant_override("v_separation", 4)
 	_shipment_compact.visible = false
 	shipments.add_child(_shipment_compact)
-	for index in 3:
+	for index in GameRules.CropKind.size():
 		var row := _shipment_row("Row_%d" % index, 16, 13, 13)
+		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.visible = false
 		_shipment_compact.add_child(row)
 		_compact_rows.append(_row_children(row))
@@ -544,7 +550,7 @@ func _lock_header() -> VBoxContainer:
 	_weather_tail.name = "WeatherTail"
 	day_row.add_child(_weather_tail)
 	var clock := UiStyle.shadowed_label(
-		GameRules.format_time(GameRules.DAY_START_MINUTES), 84, 900
+		GameRules.format_time(GameRules.DAY_START_MINUTES), LOCK_CLOCK_SIZE, 900
 	)
 	clock.name = "LockTime"
 	clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

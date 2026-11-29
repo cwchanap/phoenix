@@ -7,7 +7,7 @@ func test_starter_and_day_constants_are_exact() -> void:
     assert_eq(GameRules.MAX_DAY, 14)
     assert_eq(GameRules.RAIN_CHANCE, 0.25)
     assert_eq(GameRules.STARTING_MONEY, 150)
-    assert_eq(GameRules.starting_seed_counts(), [3, 0, 0])
+    assert_eq(GameRules.starting_seed_counts(), [3, 0, 0, 0, 0, 0])
 
 func test_crop_table_is_closed_and_exact() -> void:
     assert_eq(GameRules.CROP_KEYS.size(), GameRules.CropKind.size())
@@ -34,6 +34,85 @@ func test_crop_table_is_closed_and_exact() -> void:
     assert_eq(GameRules.growth_nights(GameRules.CropKind.PUMPKIN), 7)
     assert_eq(GameRules.seed_price(GameRules.CropKind.PUMPKIN), 70)
     assert_eq(GameRules.sale_value(GameRules.CropKind.PUMPKIN), 140)
+
+    # HPA-1339 specialty crops, sold only by Kumo Mart.
+    var specialty := [
+        [GameRules.CropKind.KOMATSUNA, &"komatsuna", "Komatsuna", 2, 15, 26],
+        [GameRules.CropKind.EGGPLANT, &"eggplant", "Eggplant", 4, 45, 80],
+        [GameRules.CropKind.MELON, &"melon", "Melon", 9, 110, 200],
+    ]
+    for row in specialty:
+        assert_eq(GameRules.crop_key(row[0]), row[1])
+        assert_eq(GameRules.crop_display_name(row[0]), row[2])
+        assert_eq(GameRules.growth_nights(row[0]), row[3])
+        assert_eq(GameRules.seed_price(row[0]), row[4])
+        assert_eq(GameRules.sale_value(row[0]), row[5])
+    assert_eq(GameRules.CROP_NOTES.size(), GameRules.CropKind.size())
+    assert_eq(GameRules.max_growth_nights(), 9)
+
+## The specialty crops add choice, not a new best crop: none beats every
+## town crop on profit per night (integer cross-products, no float drift).
+func test_no_specialty_crop_beats_every_town_crop_on_profit_per_night() -> void:
+    var town: Array[int] = []
+    var specialty: Array[int] = []
+    for kind in range(GameRules.CropKind.size()):
+        var store := CatalogRules.store_for(CatalogRules.seed_item(kind))
+        if store == CatalogRules.Store.SEED_SHOP:
+            town.append(kind)
+        else:
+            specialty.append(kind)
+    assert_eq(town.size(), 3)
+    assert_eq(specialty.size(), 3)
+    for kind in specialty:
+        var beaten_by_town := false
+        for rival in town:
+            var profit := GameRules.sale_value(kind) - GameRules.seed_price(kind)
+            var rival_profit := GameRules.sale_value(rival) - GameRules.seed_price(rival)
+            if rival_profit * GameRules.growth_nights(kind) >= profit * GameRules.growth_nights(rival):
+                beaten_by_town = true
+        assert_true(
+            beaten_by_town,
+            "%s must not out-earn every town crop per night" % GameRules.crop_display_name(kind),
+        )
+
+func test_last_planting_day_is_the_season_minus_growth_nights() -> void:
+    assert_eq(GameRules.last_planting_day(GameRules.CropKind.TURNIP), 11)
+    assert_eq(GameRules.last_planting_day(GameRules.CropKind.KOMATSUNA), 12)
+    assert_eq(GameRules.last_planting_day(GameRules.CropKind.EGGPLANT), 10)
+    assert_eq(GameRules.last_planting_day(GameRules.CropKind.MELON), 5)
+
+func test_next_held_seed_skips_seeds_the_player_does_not_hold() -> void:
+    var seeds := {
+        &"turnip": 2, &"potato": 0, &"pumpkin": 0,
+        &"komatsuna": 4, &"eggplant": 0, &"melon": 1,
+    }
+    assert_eq(
+        GameRules.next_held_seed(GameRules.CropKind.TURNIP, seeds),
+        GameRules.CropKind.KOMATSUNA,
+    )
+    assert_eq(
+        GameRules.next_held_seed(GameRules.CropKind.KOMATSUNA, seeds),
+        GameRules.CropKind.MELON,
+    )
+    assert_eq(
+        GameRules.next_held_seed(GameRules.CropKind.MELON, seeds),
+        GameRules.CropKind.TURNIP,
+        "the cycle wraps back to the first held seed",
+    )
+    seeds[&"turnip"] = 0
+    seeds[&"komatsuna"] = 0
+    seeds[&"melon"] = 0
+    assert_eq(
+        GameRules.next_held_seed(GameRules.CropKind.POTATO, seeds),
+        GameRules.CropKind.POTATO,
+        "an empty Bag keeps the current seed",
+    )
+    seeds[&"melon"] = 1
+    assert_eq(
+        GameRules.next_held_seed(GameRules.CropKind.MELON, seeds),
+        GameRules.CropKind.MELON,
+        "the only held seed stays selected",
+    )
 
 func test_crop_niches_have_distinct_leaders() -> void:
     var prices: Array[int] = []
@@ -197,7 +276,7 @@ func test_action_budget_checks_time_before_stamina() -> void:
 
 func test_shipment_payout_is_itemized_in_crop_order() -> void:
     assert_eq(
-        GameRules.shipment_payout({&"turnip": 2, &"potato": 1, &"pumpkin": 1}),
+        GameRules.shipment_payout({&"turnip": 2, &"potato": 1, &"pumpkin": 1, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}),
         {
             "lines": [
                 {"crop": &"turnip", "quantity": 2, "amount": 70},

@@ -49,6 +49,8 @@ func _rules_strings() -> Array[String]:
     var result: Array[String] = []
     for name in GameRules.CROP_DISPLAY_NAMES:
         result.append(name)
+    for note in GameRules.CROP_NOTES:
+        result.append(note)
     for list in [
         VillagerRules.DISPLAY_NAMES,
         VillagerRules.ROLE_LABELS,

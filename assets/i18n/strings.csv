@@ -2,6 +2,9 @@ keys,zh_TW,ja
 Turnip,蕪菁,カブ
 Potato,馬鈴薯,ジャガイモ
 Pumpkin,南瓜,カボチャ
+Komatsuna,小松菜,小松菜
+Eggplant,茄子,ナス
+Melon,哈密瓜,メロン
 Sunny,晴天,晴れ
 Rainy,雨天,雨
 Sato-san,佐藤小姐,佐藤さん
@@ -104,9 +107,12 @@ SEEDS,種子,種
 HARVESTED,收成品,収穫物
 IN THE SHIPPING BIN,出貨箱內,出荷箱の中
 %s seeds,%s種子,%sの種
-Cheapest and fastest; the latest safe planting.,最便宜也最快，是最晚還能安心播種的作物。,一番安くて早い。安心して植えられる最後の作物。
-Best return per seed coin per night.,每晚每塊種子錢的報酬最高。,種代1Gあたり、一晩ごとの儲けが一番大きい。
-Best profit per stamina of tending in a sunny season.,晴天多的季節裡，每點照顧體力的利潤最高。,晴れが多い季節なら、世話のスタミナあたりの利益が一番大きい。
+Cheapest and fastest of the town seeds.,鎮上種子裡最便宜、長得最快的。,町の種の中で一番安くて早い。
+Best return per seed coin.,每塊種子錢的報酬最高。,種代1Gあたりの儲けが一番大きい。
+The town's biggest earner per night.,鎮上作物中每晚賺最多的。,町の作物で一晩あたり一番稼げる。
+"Fastest crop: two nights from seed to harvest. A good late planting.",長得最快的作物：從播種到收成只要兩晚，適合季末補種。,一番早い作物。種まきから収穫まで2晩。終盤の植え付けに向く。
+Four nights to grow; fills the gap between Turnip and Potato.,四晚就能收成，正好補上蕪菁和馬鈴薯之間的空檔。,4晩で育つ。カブとジャガイモの間を埋める作物。
+"Premium and slow: nine nights. Plant by Day 5 to sell it.",高價但長得慢：要九晚。第 5 天前種下才賣得到。,高級だけど遅い。9晩かかる。売るには5日目までに植えよう。
 %d harvested and ready for the shipping bin.,已收成 %d 個，可以放進出貨箱。,%d 個収穫済み。出荷箱に入れられる。
 Payout is collected at season end.,貨款在季末結算。,代金はシーズン終了時に受け取る。
 Payout is collected tomorrow morning.,貨款在明天早上入帳。,代金は明日の朝に受け取る。
@@ -143,6 +149,8 @@ Season,季節,シーズン
 MARKET IN %d,距離市集 %d 天,市まであと %d 日
 %s earliest harvest,%s 最早收成,%s の最短収穫
 %s ready today,%s 今日可收成,%s は今日収穫できる
+%d crops ready today,%d 種作物今日可收成,%d 種が今日収穫できる
+%d crops earliest harvest,%d 種作物最早收成,%d 種の最短収穫
 +%d more earliest days,還有 %d 個最早收成日,あと %d 日分の最短収穫日
 Last night to grow,最後一晚生長,育てられる最後の夜
 Town harvest market,鎮上豐收市集,町の収穫市
@@ -440,3 +448,6 @@ You already have that tool.,你已經有這個工具了。,その道具はもう
 Orders are closed today.,今天已停止接單。,今日はもう注文できない。
 That isn't sold here.,這裡沒有賣這個。,ここでは売っていない。
 KUMO MART · DELIVERED,雲朵商城 · 已送達,くもマート · 配達済み
+Too late to harvest,來不及收成,収穫に間に合わない
+Sells %dG,售價 %dG,売値 %dG
+%d held,持有 %d,所持 %d

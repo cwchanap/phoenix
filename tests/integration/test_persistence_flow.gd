@@ -129,9 +129,9 @@ func _day14_pre_final_state() -> Dictionary:
     for _day in GameRules.MAX_DAY:
         seeded["weather_history"].append(&"sunny")
     seeded["intro_acknowledged"] = true
-    seeded["harvested"] = {&"turnip": 3, &"potato": 0, &"pumpkin": 0}
-    seeded["pending_shipment"] = {&"turnip": 2, &"potato": 0, &"pumpkin": 0}
-    seeded["shipped"] = {&"turnip": 1, &"potato": 0, &"pumpkin": 0}
+    seeded["harvested"] = {&"turnip": 3, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
+    seeded["pending_shipment"] = {&"turnip": 2, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
+    seeded["shipped"] = {&"turnip": 1, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
     assert_eq(SessionStateValidator.state_error(seeded), "")
     assert_true(session.restore_state(seeded))
     return session.state()
@@ -330,9 +330,9 @@ func test_terminal_settlement_pays_pending_once_and_keeps_carried_crops() -> voi
 
     var state := world._session.state()
     assert_eq(int(state["money"]), GameRules.STARTING_MONEY + 2 * 35)
-    assert_eq(state["shipped"], {&"turnip": 3, &"potato": 0, &"pumpkin": 0})
-    assert_eq(state["pending_shipment"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0})
-    assert_eq(state["harvested"], {&"turnip": 3, &"potato": 0, &"pumpkin": 0})
+    assert_eq(state["shipped"], {&"turnip": 3, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
+    assert_eq(state["pending_shipment"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
+    assert_eq(state["harvested"], {&"turnip": 3, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
     var expected_result := ContentRules.build_harvest_result(state)
     assert_eq(int(expected_result["shipped_count"]), 3)
     await _await_world_teardown(app)
@@ -512,6 +512,8 @@ func _order_light_hoe_by_keys(world: WorldShell) -> void:
     await _press_key(KEY_K)
     var store := world.hud.get_node("HudRoot/KumoMartPanel") as KumoMartPanel
     assert_true(store.visible, "K opens Kumo Mart")
+    assert_eq(store.selected_item(), &"komatsuna_seeds", "browse opens on the seeds")
+    await _press_key(KEY_S)
     assert_eq(store.selected_item(), &"light_hoe")
     await _press_key(KEY_ENTER)
     assert_true(store.is_sheet_open())

@@ -808,12 +808,12 @@ func _on_settings_changed(_error: int) -> void:
         render(_last_snapshot)
     _reconcile_modal_presentation()
 
-## Clicking the seed card advances the seed like the `2` key does.
+## Clicking the seed card advances to the next held seed like the `2` key does.
 func _on_seed_card_pressed() -> void:
     if _last_snapshot.is_empty():
         return
     var kind := GameRules.CROP_KEYS.find(_last_snapshot["selected_seed"])
-    select_seed_requested.emit((kind + 1) % GameRules.CropKind.size())
+    select_seed_requested.emit(GameRules.next_held_seed(kind, _last_snapshot["seeds"]))
 
 func _set_morning_summary_visible(is_visible: bool) -> void:
     var was_visible := _morning_summary_panel.visible

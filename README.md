@@ -53,7 +53,7 @@ no post-game or free play.
 | Input | Action |
 | --- | --- |
 | WASD | Move; facing selects the adjacent target cell |
-| `2` | Cycle the selected seed (Turnip → Potato → Pumpkin → Turnip) |
+| `2` | Cycle to the next seed the Bag holds (in crop order, wrapping) |
 | Space | Automatically till, plant, water, or harvest the faced farm cell |
 | E | Interact from near contact with the faced bed, shipping, truck, shop, market, or villager |
 | Esc | Close the open modal |
@@ -140,10 +140,14 @@ renders when a town resident is the E target.
    and one crop gift each, and the Harvest Market `(13,7)` ends the run on
    Day 14.
 4. **Order online.** Press `K` (or the fifth phone tile) anywhere, any hour,
-   to open Kumo Mart. It sells what town never stocks: the 180G Light Hoe
-   (till for 2 stamina instead of 3) and the 120G Harvest Basket (harvest in
-   10 minutes instead of 20). WASD picks a tile, Enter opens the order sheet,
-   Enter orders, Esc backs out. Orders cost no clock time and are paid at
+   to open Kumo Mart. It sells what town never stocks: three specialty seeds
+   (Komatsuna, 2 nights, 15G, sells 26G; Eggplant, 4 nights, 45G, sells 80G;
+   Melon, 9 nights, 110G, sells 200G), the 180G Light Hoe (till for 2 stamina
+   instead of 3) and the 120G Harvest Basket (harvest in 10 minutes instead
+   of 20). WASD picks a tile, Enter opens the order sheet, A/D or M set a
+   seed quantity, Enter orders, Esc backs out. A seed tile shows an amber
+   flag once an order would arrive too late to grow by Day 14; the order
+   still goes through. Orders cost no clock time and are paid at
    once; the first item in a day's parcel adds a 10G delivery fee, which
    counts toward what you can afford. Tools are one each. The parcel arrives
    at 06:00 in the same sleep that pays shipping, and the morning summary

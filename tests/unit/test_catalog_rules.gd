@@ -22,18 +22,56 @@ func test_town_seed_shop_keeps_exactly_its_four_items() -> void:
 
 func test_kumo_mart_sells_only_what_town_never_stocks() -> void:
     var kumo := CatalogRules.items_for(CatalogRules.Store.KUMO_MART)
-    assert_eq(kumo, [&"light_hoe", &"harvest_basket"])
+    assert_eq(kumo, [
+        &"komatsuna_seeds", &"eggplant_seeds", &"melon_seeds",
+        &"light_hoe", &"harvest_basket",
+    ])
+    assert_eq(CatalogRules.price(&"komatsuna_seeds"), 15)
+    assert_eq(CatalogRules.price(&"eggplant_seeds"), 45)
+    assert_eq(CatalogRules.price(&"melon_seeds"), 110)
     assert_eq(CatalogRules.price(&"light_hoe"), 180)
     assert_eq(CatalogRules.price(&"harvest_basket"), 120)
     for id in kumo:
         assert_false(CatalogRules.items_for(CatalogRules.Store.SEED_SHOP).has(id))
+    for id in [&"komatsuna_seeds", &"eggplant_seeds", &"melon_seeds"]:
+        assert_false(CatalogRules.is_tool_item(id))
+        assert_eq(CatalogRules.store_for(id), CatalogRules.Store.KUMO_MART)
+    assert_eq(CatalogRules.crop_for(&"komatsuna_seeds"), GameRules.CropKind.KOMATSUNA)
+    assert_eq(CatalogRules.crop_for(&"eggplant_seeds"), GameRules.CropKind.EGGPLANT)
+    assert_eq(CatalogRules.crop_for(&"melon_seeds"), GameRules.CropKind.MELON)
+    for id in [&"light_hoe", &"harvest_basket"]:
         assert_true(CatalogRules.is_tool_item(id))
         assert_eq(CatalogRules.crop_for(id), -1)
+    assert_eq(CatalogRules.cheapest_seed_price(CatalogRules.Store.SEED_SHOP), 20)
+    assert_eq(CatalogRules.cheapest_seed_price(CatalogRules.Store.KUMO_MART), 15)
+
+## A seed is too late once tomorrow's planting cannot mature by Day 14:
+## the last useful order day is the crop's last planting day minus one.
+func test_too_late_to_harvest_boundaries() -> void:
+    for case_data in [
+        [&"melon_seeds", 4],
+        [&"eggplant_seeds", 9],
+        [&"komatsuna_seeds", 11],
+    ]:
+        var id: StringName = case_data[0]
+        var last_order_day: int = case_data[1]
+        assert_false(CatalogRules.too_late_to_harvest(id, 1), "%s Day 1" % id)
+        assert_false(
+            CatalogRules.too_late_to_harvest(id, last_order_day),
+            "%s ordered on Day %d still matures" % [id, last_order_day],
+        )
+        assert_true(
+            CatalogRules.too_late_to_harvest(id, last_order_day + 1),
+            "%s ordered on Day %d is too late" % [id, last_order_day + 1],
+        )
+    assert_false(CatalogRules.too_late_to_harvest(&"light_hoe", 13), "tools are never late")
 
 func test_every_item_icon_and_fact_icon_loads() -> void:
     for id in CatalogRules.ids():
         assert_not_null(load(CatalogRules.icon_path(id)), "%s icon" % id)
-    for id in CatalogRules.items_for(CatalogRules.Store.KUMO_MART):
+    for id in CatalogRules.tool_ids():
+        if CatalogRules.store_for(id) != CatalogRules.Store.KUMO_MART:
+            continue
         var entry := CatalogRules.item(id)
         assert_true(entry.has("fact"), "%s fact chip" % id)
         assert_not_null(load(String(entry["fact_icon"])), "%s fact icon" % id)
@@ -48,8 +86,7 @@ func test_every_item_icon_and_fact_icon_loads() -> void:
         if texture != null:
             assert_eq(texture.get_size(), Vector2(64, 64), path)
 
-## HPA-1338 art contract: the specialty crops are not in the catalog yet
-## (HPA-1339 wires them), so pin their UI art sizes here.
+## HPA-1338 art contract for the specialty crops' UI art.
 func test_specialty_crop_art_has_the_contract_sizes() -> void:
     for crop in ["komatsuna", "eggplant", "melon"]:
         var expected := {}

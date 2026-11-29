@@ -26,7 +26,7 @@ func _window_point(logical: Vector2) -> Vector2:
 	return get_window().get_final_transform() * logical
 
 func _counts(partial: Dictionary) -> Dictionary:
-	var result := {&"turnip": 0, &"potato": 0, &"pumpkin": 0}
+	var result := {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
 	for key in partial:
 		result[key] = partial[key]
 	return result
@@ -214,7 +214,7 @@ func test_shipping_action_pill_names_quantity_and_total() -> void:
 	if shipping == null:
 		return
 	shipping.open_panel(
-		_shipping_snapshot({&"turnip": 7, &"potato": 0, &"pumpkin": 0})
+		_shipping_snapshot({&"turnip": 7, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
 	)
 	await _settle()
 	assert_eq(shipping.selected_action_text(), "Ship 1 · 35G")
@@ -396,7 +396,7 @@ func test_shipping_header_is_a_large_gradient_band() -> void:
 		return
 	shipping.open_panel(
 		_shipping_snapshot(
-			{&"turnip": 7}, 1, {&"turnip": 4, &"potato": 0, &"pumpkin": 0}
+			{&"turnip": 7}, 1, {&"turnip": 4, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
 		)
 	)
 	await _settle()
@@ -473,7 +473,7 @@ func test_commerce_cards_match_reference_width_and_rows() -> void:
 		return
 	shop.open_panel(_shop_snapshot(150, {&"turnip": 3}))
 	shipping.open_panel(
-		_shipping_snapshot({&"turnip": 7, &"potato": 0, &"pumpkin": 0})
+		_shipping_snapshot({&"turnip": 7, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
 	)
 	await _settle()
 	for panel in [shop, shipping]:
@@ -554,7 +554,7 @@ func test_shop_rows_list_price_nights_and_held() -> void:
 	if shop == null:
 		return
 	shop.open_panel(
-		_shop_snapshot(150, {&"turnip": 3, &"potato": 0, &"pumpkin": 0})
+		_shop_snapshot(150, {&"turnip": 3, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
 	)
 	await _settle()
 	assert_eq(
@@ -670,7 +670,7 @@ func test_unaffordable_and_empty_rows_dim_like_the_reference() -> void:
 		return
 	shop.open_panel(_shop_snapshot(15))
 	shipping.open_panel(
-		_shipping_snapshot({&"turnip": 7, &"potato": 0, &"pumpkin": 0})
+		_shipping_snapshot({&"turnip": 7, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
 	)
 	await _settle()
 	var seed_row := _row(shop, 0)
@@ -691,7 +691,7 @@ func test_off_rows_fade_pale_like_the_reference_not_dark_tint() -> void:
 		return
 	shop.open_panel(_shop_snapshot(15))
 	shipping.open_panel(
-		_shipping_snapshot({&"turnip": 7, &"potato": 0, &"pumpkin": 0})
+		_shipping_snapshot({&"turnip": 7, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
 	)
 	await _settle()
 	for entry in [
@@ -821,7 +821,7 @@ func test_commerce_cards_stay_contained_in_all_locales() -> void:
 		shop.open_panel(_shop_snapshot(150, {&"turnip": 3}))
 		shipping.open_panel(
 			_shipping_snapshot(
-				{&"turnip": 7, &"potato": 2, &"pumpkin": 1}, GameRules.MAX_DAY
+				{&"turnip": 7, &"potato": 2, &"pumpkin": 1, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}, GameRules.MAX_DAY
 			)
 		)
 		await _settle()
@@ -927,7 +927,7 @@ func test_shipping_action_button_click_deposits_the_shown_quantity() -> void:
 	if shipping == null:
 		return
 	shipping.open_panel(
-		_shipping_snapshot({&"turnip": 7, &"potato": 2, &"pumpkin": 0})
+		_shipping_snapshot({&"turnip": 7, &"potato": 2, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
 	)
 	await _settle()
 	var action := _action_button(shipping)
@@ -1025,7 +1025,7 @@ func test_shipping_action_button_zero_quantity_stays_inert() -> void:
 	if shipping == null:
 		return
 	shipping.open_panel(
-		_shipping_snapshot({&"turnip": 0, &"potato": 0, &"pumpkin": 0})
+		_shipping_snapshot({&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
 	)
 	await _settle()
 	assert_eq(shipping.selected_quantity(), 0)
@@ -1431,7 +1431,7 @@ func test_shipping_row_click_selects_the_clicked_crop() -> void:
 	if shipping == null:
 		return
 	shipping.open_panel(
-		_shipping_snapshot({&"turnip": 7, &"potato": 2, &"pumpkin": 1})
+		_shipping_snapshot({&"turnip": 7, &"potato": 2, &"pumpkin": 1, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
 	)
 	await _settle()
 	watch_signals(shipping)

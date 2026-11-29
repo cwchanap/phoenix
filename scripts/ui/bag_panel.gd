@@ -1,7 +1,8 @@
 class_name BagPanel
 extends Control
 ## The bag phone app (HPA-682): a code-built PhoneFrame holding the seeds,
-## harvested and shipping-bin shelves plus the selected item's detail card.
+## harvested and shipping-bin shelves (one slot per crop, six since HPA-1339)
+## plus the selected item's detail card, which tags Kumo Mart crops.
 ## Selection and counts come from the session snapshot; the panel owns no
 ## gameplay state and closes through GameHud's I/Esc paths.
 
@@ -9,14 +10,10 @@ signal close_requested
 
 const SHELF_NAMES: Array[String] = ["SEEDS", "HARVESTED", "IN THE SHIPPING BIN"]
 const SHELF_KEYS: Array[StringName] = [&"seeds", &"harvested", &"pending_shipment"]
-const SHELF_TEXTURES: Array[String] = [
-	"res://assets/ui/crops/seed-packet-%s.png",
-	"res://assets/ui/crops/%s.png",
-	"res://assets/ui/crops/%s.png",
-]
 const SHIPPING_ICON := preload("res://assets/ui/icons/shipping.png")
 const HEART_ICON := preload("res://assets/ui/icons/heart-filled.png")
-const SLOT_SIZE := Vector2(88, 88)
+const SLOT_SIZE := Vector2(68, 68)
+const SLOT_ICON := 48
 const GLOW := Color(1.0, 0.24, 0.5, 0.38)
 const DIMMED := Color(1.0, 1.0, 1.0, 0.35)
 
@@ -39,6 +36,8 @@ var _detail_description: Label
 var _detail_growth_text: Label
 var _detail_economy: Label
 var _detail_favourite: Label
+var _detail_favourite_chip: PanelContainer
+var _detail_store_chip: PanelContainer
 var _detail_pips: Array[Dictionary] = []
 
 func _ready() -> void:
@@ -84,7 +83,10 @@ func detail_economy_text() -> String:
 	return _detail_economy.text
 
 func detail_favourite_text() -> String:
-	return _detail_favourite.text
+	return _detail_favourite.text if _detail_favourite_chip.visible else ""
+
+func detail_store_tag_visible() -> bool:
+	return _detail_store_chip.visible
 
 func bin_slot_visible(kind: int) -> bool:
 	return (_shelf_slots[2][kind]["slot"] as Control).visible
@@ -228,9 +230,9 @@ func _shelf_card(shelf: int) -> PanelContainer:
 	var grid := GridContainer.new()
 	grid.name = "Grid"
 	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	grid.columns = 4
-	grid.add_theme_constant_override("h_separation", 10)
-	grid.add_theme_constant_override("v_separation", 10)
+	grid.columns = GameRules.CropKind.size()
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
 	column.add_child(grid)
 	if shelf == 2:
 		_bin_grid = grid
@@ -242,12 +244,6 @@ func _shelf_card(shelf: int) -> PanelContainer:
 		grid.add_child(slot_control)
 		slot_row.append(slot)
 	_shelf_slots.append(slot_row)
-	if shelf != 2:
-		var filler := Control.new()
-		filler.name = "Filler"
-		filler.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		filler.custom_minimum_size = SLOT_SIZE
-		grid.add_child(filler)
 	if shelf == 2:
 		_bin_payout = UiStyle.hbox(14)
 		_bin_payout.name = "BinPayout"
@@ -279,16 +275,16 @@ func _slot(kind: int) -> Dictionary:
 	slot.mouse_filter = Control.MOUSE_FILTER_STOP
 	slot.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	slot.custom_minimum_size = SLOT_SIZE
-	var icon := UiStyle.icon(null, 56)
+	var icon := UiStyle.icon(null, SLOT_ICON)
 	icon.name = "Icon"
 	icon.anchor_left = 0.5
 	icon.anchor_right = 0.5
 	icon.anchor_top = 0.5
 	icon.anchor_bottom = 0.5
-	icon.offset_left = -28.0
-	icon.offset_right = 28.0
-	icon.offset_top = -28.0
-	icon.offset_bottom = 28.0
+	icon.offset_left = -SLOT_ICON / 2.0
+	icon.offset_right = SLOT_ICON / 2.0
+	icon.offset_top = -SLOT_ICON / 2.0
+	icon.offset_bottom = SLOT_ICON / 2.0
 	icon.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	icon.grow_vertical = Control.GROW_DIRECTION_BOTH
 	slot.add_child(icon)
@@ -300,10 +296,10 @@ func _slot(kind: int) -> Dictionary:
 	count.anchor_right = 1.0
 	count.anchor_top = 1.0
 	count.anchor_bottom = 1.0
-	count.offset_left = -34.0
-	count.offset_right = -6.0
-	count.offset_top = -24.0
-	count.offset_bottom = -2.0
+	count.offset_left = -30.0
+	count.offset_right = -4.0
+	count.offset_top = -22.0
+	count.offset_bottom = 0.0
 	count.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	count.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	slot.add_child(count)
@@ -333,22 +329,25 @@ func _detail_card() -> PanelContainer:
 	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(spacer)
-	var favourite_chip := PanelContainer.new()
-	favourite_chip.name = "FavouriteChip"
-	favourite_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	favourite_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	favourite_chip.add_theme_stylebox_override(
+	_detail_favourite_chip = PanelContainer.new()
+	_detail_favourite_chip.name = "FavouriteChip"
+	_detail_favourite_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_detail_favourite_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_detail_favourite_chip.add_theme_stylebox_override(
 		"panel",
 		UiStyle.card(UiStyle.ACCENT_SOFT, UiStyle.PILL_RADIUS, [10, 3, 12, 3], false),
 	)
-	top.add_child(favourite_chip)
+	top.add_child(_detail_favourite_chip)
 	var favourite_row := UiStyle.hbox(6)
 	favourite_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	favourite_chip.add_child(favourite_row)
+	_detail_favourite_chip.add_child(favourite_row)
 	favourite_row.add_child(UiStyle.icon(HEART_ICON, 16))
 	_detail_favourite = UiStyle.label("", 15, UiStyle.ACCENT_DEEP, 800)
 	_detail_favourite.name = "Label"
 	favourite_row.add_child(_detail_favourite)
+	_detail_store_chip = UiStyle.store_tag("Kumo Mart")
+	_detail_store_chip.name = "StoreChip"
+	top.add_child(_detail_store_chip)
 
 	_detail_description = UiStyle.label("", 16, UiStyle.INK_MUTED, 600)
 	_detail_description.name = "Description"
@@ -363,8 +362,8 @@ func _detail_card() -> PanelContainer:
 	pips.name = "Pips"
 	pips.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	bottom.add_child(pips)
-	for index in 7:
-		var pip := UiStyle.state_pip(Vector2(22, 8))
+	for index in GameRules.max_growth_nights():
+		var pip := UiStyle.state_pip(Vector2(16, 8))
 		pip.name = "Pip_%d" % index
 		pips.add_child(pip)
 		_detail_pips.append({"pip": pip, "on": pip.get_node("On"), "off": pip.get_node("Off")})
@@ -422,9 +421,9 @@ func _update_view() -> void:
 			var slot_panel := slot["slot"] as Panel
 			var amount := _count_for(shelf, kind)
 			slot_panel.visible = shelf != 2 or amount > 0
-			(slot["icon"] as TextureRect).texture = load(
-				SHELF_TEXTURES[shelf] % GameRules.crop_key(kind)
-			) as Texture2D
+			(slot["icon"] as TextureRect).texture = (
+				UiStyle.seed_packet_texture(kind) if shelf == 0 else UiStyle.crop_texture(kind)
+			)
 			(slot["icon"] as TextureRect).modulate = (
 				Color.WHITE if amount > 0 else DIMMED
 			)
@@ -473,11 +472,7 @@ func _update_detail() -> void:
 	var crop_name := tr(GameRules.crop_display_name(kind))
 	_detail_title.text = tr("%s seeds") % crop_name if _shelf == 0 else crop_name
 	var shelf_count := _count_for(_shelf, kind)
-	var description := "Cheapest and fastest; the latest safe planting."
-	if kind == GameRules.CropKind.POTATO:
-		description = "Best return per seed coin per night."
-	elif kind == GameRules.CropKind.PUMPKIN:
-		description = "Best profit per stamina of tending in a sunny season."
+	var description := GameRules.crop_note(kind)
 	if _shelf == 1:
 		description = tr("%d harvested and ready for the shipping bin.") % shelf_count
 	elif _shelf == 2:
@@ -497,5 +492,12 @@ func _update_detail() -> void:
 		GameRules.seed_price(kind),
 		GameRules.sale_value(kind),
 	]
+	# A crop shows its fan, or where to reorder it when nobody favours it.
 	var favourite := VillagerRules.favourite_villager_for_crop(kind)
-	_detail_favourite.text = tr("%s's favourite") % tr(VillagerRules.display_name(favourite))
+	_detail_favourite_chip.visible = favourite >= 0
+	_detail_favourite.text = (
+		tr("%s's favourite") % tr(VillagerRules.display_name(favourite)) if favourite >= 0 else ""
+	)
+	_detail_store_chip.visible = (
+		CatalogRules.store_for(CatalogRules.seed_item(kind)) == CatalogRules.Store.KUMO_MART
+	)

@@ -404,7 +404,9 @@ func cycle_seed() -> void:
     if not _world_input_enabled:
         return
     _cancel_action_hold()
-    _finish_command(_session.select_seed((_session.selected_seed() + 1) % GameRules.CropKind.size()))
+    _finish_command(_session.select_seed(
+        GameRules.next_held_seed(_session.selected_seed(), _session.snapshot()["seeds"])
+    ))
 
 func _attempt_target_action(target_cell: Variant, preview: Dictionary) -> void:
     # Capture the presentation facts that mutation could destroy (notably the
