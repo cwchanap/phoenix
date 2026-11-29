@@ -67,9 +67,8 @@ func _sleep_and_ack(session: GameSession) -> void:
 func _seed_harvested(session: GameSession, counts: Array[int]) -> void:
     session.set("_harvested_counts", counts)
     var harvested: Dictionary = session.snapshot()["harvested"]
-    assert_eq(harvested[&"turnip"], counts[GameRules.CropKind.TURNIP])
-    assert_eq(harvested[&"potato"], counts[GameRules.CropKind.POTATO])
-    assert_eq(harvested[&"pumpkin"], counts[GameRules.CropKind.PUMPKIN])
+    for kind in GameRules.CropKind.size():
+        assert_eq(harvested[GameRules.crop_key(kind)], counts[kind])
 
 func _session_with_money(money: int) -> GameSession:
     var session := GameSession.new(func() -> float: return 0.9)
@@ -150,9 +149,9 @@ func test_new_session_has_exact_starter_state() -> void:
     assert_eq(snapshot["weather"], &"sunny")
     assert_eq(snapshot["weather_history"], [&"sunny"])
     assert_eq(snapshot["money"], GameRules.STARTING_MONEY)
-    assert_eq(snapshot["seeds"], {&"turnip": 3, &"potato": 0, &"pumpkin": 0})
-    assert_eq(snapshot["harvested"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0})
-    assert_eq(snapshot["pending_shipment"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0})
+    assert_eq(snapshot["seeds"], {&"turnip": 3, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
+    assert_eq(snapshot["harvested"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
+    assert_eq(snapshot["pending_shipment"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
     assert_eq(snapshot["selected_seed"], &"turnip")
     assert_false(session.state().has("selected_action"))
     assert_eq(snapshot["farm"].size(), WorldContract.farm_cells().size())
@@ -182,7 +181,7 @@ func test_new_session_has_exact_starter_state() -> void:
     })
     assert_false(snapshot["intro_acknowledged"])
     assert_eq(snapshot["tutorial"], ContentRules.initial_tutorial_progress())
-    assert_eq(snapshot["shipped"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0})
+    assert_eq(snapshot["shipped"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
     assert_false(snapshot["finale_triggered"])
     assert_eq(snapshot["owned_tools"], [])
     assert_eq(snapshot["parcel"], {})
@@ -235,7 +234,7 @@ func test_snapshot_is_deeply_isolated() -> void:
 
 func test_state_is_deeply_isolated_and_excludes_derived_fields() -> void:
     var session := GameSession.new(func() -> float: return 0.9)
-    var harvested: Array[int] = [1, 0, 0]
+    var harvested: Array[int] = [1, 0, 0, 0, 0, 0]
     _seed_harvested(session, harvested)
     var june := VillagerRules.VillagerId.RESIDENT
     _drive_to_town(session)
@@ -512,8 +511,8 @@ func test_normal_sleep_accumulates_lifetime_shipped_counts() -> void:
 
     var first := session.snapshot()
     assert_eq(first["money"], GameRules.STARTING_MONEY + 35)
-    assert_eq(first["pending_shipment"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0})
-    assert_eq(first["shipped"], {&"turnip": 1, &"potato": 0, &"pumpkin": 0})
+    assert_eq(first["pending_shipment"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
+    assert_eq(first["shipped"], {&"turnip": 1, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
     assert_eq(first["pending_morning_summary"]["shipping_income"], 35)
     assert_eq(
         first["pending_morning_summary"]["shipments"],
@@ -529,7 +528,7 @@ func test_normal_sleep_accumulates_lifetime_shipped_counts() -> void:
     assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
 
     var second := session.snapshot()
-    assert_eq(second["shipped"], {&"turnip": 2, &"potato": 0, &"pumpkin": 0})
+    assert_eq(second["shipped"], {&"turnip": 2, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
     assert_eq(second["money"], GameRules.STARTING_MONEY + 70)
     assert_eq(second["pending_morning_summary"]["shipping_income"], 35)
     assert_eq(second["pending_morning_summary"]["money_after_shipping"], GameRules.STARTING_MONEY + 70)
@@ -540,8 +539,8 @@ func test_normal_sleep_accumulates_lifetime_shipped_counts() -> void:
 
     var third := session.snapshot()
     assert_eq(third["harvested"][&"turnip"], 1)
-    assert_eq(third["pending_shipment"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0})
-    assert_eq(third["shipped"], {&"turnip": 2, &"potato": 0, &"pumpkin": 0})
+    assert_eq(third["pending_shipment"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
+    assert_eq(third["shipped"], {&"turnip": 2, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
     assert_eq(third["money"], GameRules.STARTING_MONEY + 70)
     assert_eq(third["pending_morning_summary"]["shipping_income"], 0)
     assert_eq(third["pending_morning_summary"]["shipments"], [])
@@ -568,7 +567,7 @@ func test_talk_to_awards_first_point_and_repeat_is_zero() -> void:
 
 func test_normal_gift_consumes_one_crop_and_awards_three_points() -> void:
     var session := GameSession.new(func() -> float: return 0.9)
-    var seeded: Array[int] = [1, 0, 0]
+    var seeded: Array[int] = [1, 0, 0, 0, 0, 0]
     _seed_harvested(session, seeded)
     _drive_to_town(session)
     var mira := VillagerRules.VillagerId.SHOPKEEPER
@@ -610,11 +609,9 @@ func _talk_session(day: int, rainy: bool, shipped: Array[int]) -> GameSession:
         state["weather_history"].append(
             GameRules.weather_key(weather) if index == day - 1 else GameRules.weather_key(GameRules.Weather.SUNNY)
         )
-    state["shipped"] = {
-        &"turnip": shipped[GameRules.CropKind.TURNIP],
-        &"potato": shipped[GameRules.CropKind.POTATO],
-        &"pumpkin": shipped[GameRules.CropKind.PUMPKIN],
-    }
+    state["shipped"] = {}
+    for kind in GameRules.CropKind.size():
+        state["shipped"][GameRules.crop_key(kind)] = shipped[kind]
     assert_eq(SessionStateValidator.state_error(state), "")
     assert_true(session.restore_state(state))
     _drive_to_town(session)
@@ -627,7 +624,7 @@ func test_day_one_sunny_stranger_talk_is_literal_for_every_villager() -> void:
         "I left Tokyo too. I never ask why people come out here.",
     ]
     for id in range(VillagerRules.VillagerId.size()):
-        var session := _talk_session(1, false, [0, 0, 0])
+        var session := _talk_session(1, false, [0, 0, 0, 0, 0, 0])
         var result: Dictionary = session.talk_to(id)
         assert_eq(result["code"], GameRules.CommandCode.VILLAGER_TALKED)
         assert_eq(result["points_gained"], 1)
@@ -640,7 +637,7 @@ func test_day_twelve_rainy_settled_stranger_talk_is_literal_for_every_villager()
         "Out at the old field? It is so quiet there you can hear the river.",
     ]
     for id in range(VillagerRules.VillagerId.size()):
-        var session := _talk_session(12, true, [1, 0, 0])
+        var session := _talk_session(12, true, [1, 0, 0, 0, 0, 0])
         var result: Dictionary = session.talk_to(id)
         assert_eq(result["code"], GameRules.CommandCode.VILLAGER_TALKED)
         assert_eq(result["lines"], [expected[id]])
@@ -649,8 +646,8 @@ func test_only_settled_shipments_enable_shipping_flavor() -> void:
     var mira := VillagerRules.VillagerId.SHOPKEEPER
     var no_shipment_literal := "Turnips are quick. Potatoes want patience. Pumpkins want faith."
 
-    var harvested_state := _talk_session(12, true, [0, 0, 0]).state()
-    harvested_state["harvested"] = {&"turnip": 2, &"potato": 0, &"pumpkin": 0}
+    var harvested_state := _talk_session(12, true, [0, 0, 0, 0, 0, 0]).state()
+    harvested_state["harvested"] = {&"turnip": 2, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
     var harvested_only := GameSession.new(func() -> float: return 0.9)
     assert_true(harvested_only.restore_state(harvested_state))
     _drive_to_town(harvested_only)
@@ -659,8 +656,8 @@ func test_only_settled_shipments_enable_shipping_flavor() -> void:
         [no_shipment_literal],
     )
 
-    var pending_state := _talk_session(12, true, [0, 0, 0]).state()
-    pending_state["pending_shipment"] = {&"turnip": 1, &"potato": 0, &"pumpkin": 0}
+    var pending_state := _talk_session(12, true, [0, 0, 0, 0, 0, 0]).state()
+    pending_state["pending_shipment"] = {&"turnip": 1, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
     var pending_only := GameSession.new(func() -> float: return 0.9)
     assert_true(pending_only.restore_state(pending_state))
     _drive_to_town(pending_only)
@@ -669,14 +666,14 @@ func test_only_settled_shipments_enable_shipping_flavor() -> void:
         [no_shipment_literal],
     )
 
-    var settled := _talk_session(12, true, [1, 0, 0])
+    var settled := _talk_session(12, true, [1, 0, 0, 0, 0, 0])
     assert_eq(
         settled.talk_to(mira)["lines"],
         ["The market is close. Keep some coin ready for what comes next."],
     )
 
 func test_post_talk_points_select_the_friend_tier_literal() -> void:
-    var state := _talk_session(1, false, [0, 0, 0]).state()
+    var state := _talk_session(1, false, [0, 0, 0, 0, 0, 0]).state()
     state["relationships"][&"shopkeeper"]["points"] = 11
     assert_eq(SessionStateValidator.state_error(state), "")
     var session := GameSession.new(func() -> float: return 0.9)
@@ -705,7 +702,7 @@ func test_talking_does_not_consume_weather_rng() -> void:
 
 func test_equivalent_restored_state_repeats_the_same_literal() -> void:
     var mira := VillagerRules.VillagerId.SHOPKEEPER
-    var session := _talk_session(12, true, [1, 0, 0])
+    var session := _talk_session(12, true, [1, 0, 0, 0, 0, 0])
     var saved := session.state()
     var first: Dictionary = session.talk_to(mira)
     var restored := GameSession.new(func() -> float: return 0.9)
@@ -736,7 +733,7 @@ func test_social_guards_preserve_complete_snapshot_in_order() -> void:
 
     var duplicate := GameSession.new(func() -> float: return 0.9)
     var duplicate_id := VillagerRules.VillagerId.SHOPKEEPER
-    var duplicate_seeded: Array[int] = [1, 0, 0]
+    var duplicate_seeded: Array[int] = [1, 0, 0, 0, 0, 0]
     _seed_harvested(duplicate, duplicate_seeded)
     _drive_to_town(duplicate)
     assert_eq(
@@ -771,7 +768,7 @@ func test_social_guards_preserve_complete_snapshot_in_order() -> void:
 
 func test_june_reaches_close_friend_and_special_sequence_once() -> void:
     var session := GameSession.new(func() -> float: return 0.9)
-    var seeded: Array[int] = [3, 0, 0]
+    var seeded: Array[int] = [3, 0, 0, 0, 0, 0]
     _seed_harvested(session, seeded)
     _drive_to_town(session)
     var june := VillagerRules.VillagerId.RESIDENT
@@ -807,7 +804,7 @@ func test_june_reaches_close_friend_and_special_sequence_once() -> void:
 
 func test_social_commands_require_town() -> void:
     var session := GameSession.new(func() -> float: return 0.9)
-    var seeded: Array[int] = [1, 0, 0]
+    var seeded: Array[int] = [1, 0, 0, 0, 0, 0]
     _seed_harvested(session, seeded)
     var mira := VillagerRules.VillagerId.SHOPKEEPER
     var before := session.snapshot()
@@ -1219,7 +1216,7 @@ func test_map_only_guards_reject_their_own_cells_on_the_wrong_map() -> void:
     _assert_unchanged(funded, funded_before)
 
     var visitor := GameSession.new(func() -> float: return 0.9)
-    _seed_harvested(visitor, [1, 0, 0])
+    _seed_harvested(visitor, [1, 0, 0, 0, 0, 0])
     _drive_to_town(visitor)
     var visitor_before := visitor.snapshot()
     assert_eq(
@@ -1549,7 +1546,7 @@ func test_sleep_settles_shipping_once_and_stores_itemized_summary() -> void:
 
     var snapshot := session.snapshot()
     assert_eq(snapshot["money"], GameRules.STARTING_MONEY + 35)
-    assert_eq(snapshot["pending_shipment"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0})
+    assert_eq(snapshot["pending_shipment"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
     assert_eq(
         snapshot["pending_morning_summary"]["shipments"],
         [{"crop": &"turnip", "quantity": 1, "amount": 35}],
@@ -1691,9 +1688,9 @@ func _day14_session_from(state: Dictionary, session: GameSession = null) -> Game
 
 func _day14_pre_final_state() -> Dictionary:
     return {
-        "harvested": {&"turnip": 2, &"potato": 0, &"pumpkin": 0},
-        "pending_shipment": {&"turnip": 1, &"potato": 0, &"pumpkin": 0},
-        "shipped": {&"turnip": 1, &"potato": 0, &"pumpkin": 0},
+        "harvested": {&"turnip": 2, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0},
+        "pending_shipment": {&"turnip": 1, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0},
+        "shipped": {&"turnip": 1, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0},
     }
 
 func test_market_finale_before_day_fourteen_is_not_ready() -> void:
@@ -1735,9 +1732,9 @@ func test_day_fourteen_market_completes_the_canonical_terminal_state() -> void:
     assert_true(state["finale_triggered"])
     assert_eq(state["day"], GameRules.MAX_DAY)
     assert_null(state["pending_morning_summary"])
-    assert_eq(state["harvested"], {&"turnip": 2, &"potato": 0, &"pumpkin": 0})
-    assert_eq(state["shipped"], {&"turnip": 2, &"potato": 0, &"pumpkin": 0})
-    assert_eq(state["pending_shipment"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0})
+    assert_eq(state["harvested"], {&"turnip": 2, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
+    assert_eq(state["shipped"], {&"turnip": 2, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
+    assert_eq(state["pending_shipment"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
     assert_eq(state["money"], GameRules.STARTING_MONEY + 35)
     assert_eq(SessionStateValidator.state_error(state), "")
     var restored := GameSession.new(func() -> float: return 0.9)
@@ -2291,7 +2288,7 @@ func test_real_command_route_reaches_heart_of_the_harvest() -> void:
     assert_eq(result["villager"], "Hana")
     assert_eq(
         session.state()["shipped"],
-        {&"turnip": 5, &"potato": 2, &"pumpkin": 0},
+        {&"turnip": 5, &"potato": 2, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0},
     )
     assert_eq(int(session.state()["money"]), 315)
 
@@ -2305,7 +2302,7 @@ func _benchmark_session(upgraded: bool) -> GameSession:
     var seeded := session.state()
     seeded["money"] = 0 if upgraded else CatalogRules.price(&"efficient_can")
     seeded["owned_tools"] = [&"efficient_can"] if upgraded else []
-    seeded["seeds"] = {&"turnip": 0, &"potato": 0, &"pumpkin": 10}
+    seeded["seeds"] = {&"turnip": 0, &"potato": 0, &"pumpkin": 10, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
     seeded["selected_seed"] = &"pumpkin"
     for index in 10:
         seeded["farm"][index]["tilled"] = true

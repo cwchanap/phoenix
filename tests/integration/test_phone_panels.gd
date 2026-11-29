@@ -33,16 +33,16 @@ func _window_point(logical: Vector2) -> Vector2:
 func _snapshot() -> Dictionary:
 	var session := GameSession.new()
 	var state := session.state()
-	state["seeds"] = {&"turnip": 3, &"potato": 0, &"pumpkin": 0}
-	state["harvested"] = {&"turnip": 7, &"potato": 2, &"pumpkin": 0}
-	state["pending_shipment"] = {&"turnip": 1, &"potato": 2, &"pumpkin": 1}
+	state["seeds"] = {&"turnip": 3, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
+	state["harvested"] = {&"turnip": 7, &"potato": 2, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
+	state["pending_shipment"] = {&"turnip": 1, &"potato": 2, &"pumpkin": 1, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
 	assert_true(session.restore_state(state))
 	return session.snapshot()
 
 func _empty_bin_snapshot() -> Dictionary:
 	var session := GameSession.new()
 	var state := session.state()
-	state["pending_shipment"] = {&"turnip": 0, &"potato": 0, &"pumpkin": 0}
+	state["pending_shipment"] = {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
 	assert_true(session.restore_state(state))
 	return session.snapshot()
 
@@ -413,16 +413,16 @@ func test_bag_groups_grid_slots_and_counts_chip() -> void:
 		assert_not_null(grid, "shelf %d grid" % shelf)
 		if grid == null:
 			continue
-		assert_eq(grid.columns, 4, "grid4 layout")
-		assert_true(grid.get_child_count() >= 3)
+		assert_eq(grid.columns, GameRules.CropKind.size(), "one row of six slots")
+		assert_eq(grid.get_child_count(), GameRules.CropKind.size())
 		var slot := grid.get_child(0) as Control
-		assert_true(slot.size.x >= 88.0, "slots are thumb-sized")
+		assert_true(slot.size.x >= 68.0, "slots are thumb-sized")
 		assert_almost_eq(slot.size.x, slot.size.y, 3.0, "slots stay square")
 		assert_true(screen.get_global_rect().encloses(slot.get_global_rect()))
 		var icon := slot.find_child("Icon", true, false) as TextureRect
 		assert_not_null(icon)
 		if icon != null:
-			assert_true(icon.size.x >= 56.0, "slot icon is readable")
+			assert_true(icon.size.x >= 48.0, "slot icon is readable")
 		var count := slot.find_child("Count", true, false) as Label
 		assert_not_null(count)
 	assert_eq(bag.selected_shelf(), 0)
@@ -583,12 +583,31 @@ func test_bag_detail_preserves_rules_content() -> void:
 	assert_eq(bag.detail_favourite_text(), "Hana's favourite")
 	assert_eq(
 		bag.detail_description_text(),
-		"Cheapest and fastest; the latest safe planting.",
+		"Cheapest and fastest of the town seeds.",
 	)
 	assert_lte(bag.detail_description_line_count(), 2)
 	await _press("move_right")
 	assert_eq(bag.selected_kind(), GameRules.CropKind.POTATO)
 	assert_eq(bag.detail_title_text(), "Potato seeds")
+	assert_false(bag.detail_store_tag_visible(), "town seeds carry no store tag")
+
+	# HPA-1339: a Kumo Mart seed names its store and, with no fan, no favourite.
+	await _press("move_right")
+	await _press("move_right")
+	assert_eq(bag.selected_kind(), GameRules.CropKind.KOMATSUNA)
+	assert_eq(bag.detail_title_text(), "Komatsuna seeds")
+	assert_eq(bag.detail_economy_text(), "15G buy · 26G sell")
+	assert_eq(
+		bag.detail_description_text(),
+		"Fastest crop: two nights from seed to harvest. A good late planting.",
+	)
+	assert_true(bag.detail_store_tag_visible())
+	assert_eq(bag.detail_favourite_text(), "")
+	await _press("move_right")
+	await _press("move_right")
+	assert_eq(bag.selected_kind(), GameRules.CropKind.MELON)
+	assert_eq(bag.detail_economy_text(), "110G buy · 200G sell")
+	assert_lte(bag.detail_description_line_count(), 2)
 
 func _bag_grid(bag: Control, shelf: int) -> GridContainer:
 	return bag.get_node(
@@ -873,7 +892,7 @@ func test_almanac_renders_reference_surface() -> void:
 	var chip := frame.find_child("PageChip", true, false) as Label
 	assert_not_null(chip, "page indicator chip")
 	if chip != null:
-		assert_eq(chip.text, "1 of 3")
+		assert_eq(chip.text, "1 of 6")
 	var artbox := almanac.find_child("ArtBox", true, false) as Control
 	assert_not_null(artbox, "full-size crop art region")
 	if artbox == null:
@@ -895,11 +914,11 @@ func test_almanac_renders_reference_surface() -> void:
 	var pips := almanac.find_child("GrowthPips", true, false) as Control
 	assert_not_null(pips)
 	if pips != null:
-		assert_eq(pips.get_child_count(), 7)
+		assert_eq(pips.get_child_count(), GameRules.max_growth_nights())
 	var dots := almanac.find_child("PageDots", true, false) as Control
 	assert_not_null(dots)
 	if dots != null:
-		assert_eq(dots.get_child_count(), 3)
+		assert_eq(dots.get_child_count(), GameRules.CropKind.size())
 		var active := dots.get_child(0) as Control
 		assert_true(active.size.x >= 24.0, "active page marker is a pill, not a dot")
 		var idle := dots.get_child(1) as Control
@@ -920,7 +939,21 @@ func test_almanac_still_pages_with_move_keys() -> void:
 	var chip := _frame(almanac).find_child("PageChip", true, false) as Label
 	assert_not_null(chip)
 	if chip != null:
-		assert_eq(chip.text, "2 of 3")
+		assert_eq(chip.text, "2 of 6")
+	assert_false(almanac.store_tag_visible())
+
+	# Past the town crops come the Kumo Mart pages.
+	for _step in 4:
+		await _press("move_right")
+	assert_eq(almanac.selected_kind(), GameRules.CropKind.MELON)
+	assert_eq(almanac.crop_name_text(), "Melon")
+	assert_eq(almanac.crop_seed_text(), "110G")
+	assert_eq(almanac.crop_sell_text(), "200G")
+	assert_eq(almanac.crop_margin_text(), "+90")
+	assert_true(almanac.store_tag_visible())
+	assert_eq(almanac.crop_favourite_text(), "")
+	if chip != null:
+		assert_eq(chip.text, "6 of 6")
 
 func test_almanac_page_dots_page_with_a_pointer() -> void:
 	var almanac := _spawn_panel("res://scenes/ui/almanac_panel.tscn") as AlmanacPanel
@@ -937,7 +970,7 @@ func test_almanac_page_dots_page_with_a_pointer() -> void:
 	assert_eq(almanac.crop_name_text(), "Pumpkin")
 	var chip := _frame(almanac).find_child("PageChip", true, false) as Label
 	if chip != null:
-		assert_eq(chip.text, "3 of 3")
+		assert_eq(chip.text, "3 of 6")
 	await _click(dots.get_child(0) as Control)
 	assert_eq(almanac.selected_kind(), GameRules.CropKind.TURNIP)
 	assert_eq(almanac.crop_name_text(), "Turnip")
@@ -1365,6 +1398,36 @@ func test_calendar_coming_up_wraps_three_crop_names_inside_the_frame() -> void:
 				text_label.get_line_count() >= 2,
 				"en three-crop text wraps instead of widening the phone",
 			)
+
+## HPA-1339: six crops ready on one day keep all six icons in the day cell
+## and read as a count in the coming-up row, inside the phone.
+func test_calendar_six_crops_on_one_day_read_as_a_count() -> void:
+	var calendar := _spawn_panel("res://scenes/ui/calendar_panel.tscn") as CalendarPanel
+	if calendar == null:
+		return
+	var session := GameSession.new()
+	var state := session.state()
+	state["day"] = 5
+	state["weather_history"] = [&"sunny", &"sunny", &"sunny", &"sunny", &"sunny"]
+	var farm: Array = state["farm"]
+	for kind in GameRules.CropKind.size():
+		farm[kind]["tilled"] = true
+		farm[kind]["crop"] = _crop(GameRules.crop_key(kind), GameRules.growth_nights(kind))
+	state["farm"] = farm
+	assert_true(session.restore_state(state))
+	var expected := {
+		"en": "6 crops ready today",
+		"zh_TW": "6 種作物今日可收成",
+		"ja": "6 種が今日収穫できる",
+	}
+	for locale in ["en", "zh_TW", "ja"]:
+		TranslationServer.set_locale(locale)
+		calendar.open_panel(session.snapshot())
+		await _settle()
+		assert_eq(calendar.coming_up_row_texts()[0], expected[locale])
+		assert_eq(calendar.day_state(5)["readiness_kinds"].size(), GameRules.CropKind.size())
+		var frame_rect := _frame(calendar).get_global_rect()
+		assert_eq(frame_rect.size, Vector2(560, 920), "%s keeps the phone size" % locale)
 
 func test_calendar_coming_up_max_rows_stay_inside_the_frame() -> void:
 	var calendar := _spawn_panel("res://scenes/ui/calendar_panel.tscn") as CalendarPanel

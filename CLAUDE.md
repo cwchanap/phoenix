@@ -20,8 +20,12 @@ There is no JavaScript or Tauri runtime in the current checkout.
   tiles, Enter opens the order sheet, Enter there orders, Esc backs out of
   the sheet. Only Enter/keypad Enter open and order (never Space, the
   farming key). Orders work on either map at any hour with no clock cost.
-- Every `2` press advances the selected seed; M
-  chooses the maximum quantity in the Seed Shop or Shipping; O opens Settings
+  On a seed's sheet (HPA-1339) A/D step the quantity and M picks the most
+  the wallet affords.
+- Every `2` press (and a seed-card click) moves to the next seed the Bag
+  holds, via `GameRules.next_held_seed()`, and stays put when no other seed
+  is held; M chooses the maximum quantity in the Seed Shop, Shipping, or a
+  Kumo Mart seed sheet; O opens Settings
   from Pause only; Tab dismisses the visible contextual tip (it stays visible
   over Pause/Settings/Bag/Almanac/Calendar/Kumo Mart and is masked by the
   other modals).
@@ -135,8 +139,25 @@ There is no JavaScript or Tauri runtime in the current checkout.
   stateless buyable-item table. Every item is sold by exactly one store
   (`Store.SEED_SHOP` or `Store.KUMO_MART`); the town Seed Shop rows come
   from it (Turnip/Potato/Pumpkin seeds and the Efficient Can) and Kumo Mart
-  sells only what town never stocks. It owns prices, icons, tool effects and
-  fact-chip copy, the 10G `DELIVERY_FEE`, and the Day 14 order cutoff.
+  sells only what town never stocks: the HPA-1339 specialty seeds
+  (Komatsuna, Eggplant, Melon) and the two tools. It owns prices, icons, tool
+  effects and fact-chip copy, the 10G `DELIVERY_FEE`, the Day 14 order
+  cutoff, and `too_late_to_harvest()` — true once an order placed today
+  would be planted after the crop's `GameRules.last_planting_day()` (last
+  useful order day: Melon 4, Eggplant 9, Komatsuna 11). It only warns: the
+  tile's amber flag and the "Too late to harvest" chip never block an order.
+- HPA-1339 grew `GameRules.CropKind` to six crops: Turnip, Potato, Pumpkin
+  (town) and Komatsuna 2 nights 15G→26G, Eggplant 4 nights 45G→80G, Melon
+  9 nights 110G→200G (Kumo Mart). Every crop table, `CROP_NOTES` (the Bag
+  detail line), the `crops.png` atlas rows and every crop list in the UI key
+  off `CropKind.size()`; no specialty crop beats every town crop on profit
+  per night (`test_no_specialty_crop_beats_every_town_crop_on_profit_per_night`).
+  A crop with no villager fan shows a Kumo Mart tag in the Bag and Almanac
+  instead of the favourite chip. Six crops fit by layout: Bag shelves are one
+  row of six 68 px slots, gift chips and morning shipment rows wrap in a
+  grid, the morning lock clock is 64 px, Calendar names up to three crops a
+  row and counts more, and the Kumo parcel bar fits all five kinds.
+  Three-crop saves fail validation (no schema bump, no migration).
 - `GameSession.order_online()` places a Kumo Mart order: pay at once (the
   first item into an empty parcel also pays the delivery fee, counted toward
   funds), no clock cost, tools one each and never when owned or already in
@@ -144,7 +165,8 @@ There is no JavaScript or Tauri runtime in the current checkout.
   `parcel` (item id -> quantity) is in `state()`, and `sleep()` delivers it
   next to the shipping payout: seeds into the Bag, tools into `owned_tools`,
   and the saved `delivered` list drives the morning summary's Kumo Mart
-  card. Orders ride the one overnight save like every other daytime command
+  card. Seeds may be ordered again into the same parcel (the tile shows a
+  blue "+N"). Orders ride the one overnight save like every other daytime command
   (a deliberate choice, 2026-11-28; no save-on-order checkpoint): that save
   runs after delivery, so normal play only ever writes `parcel` empty, and
   quitting before bed rolls the day back, payment and order together.

@@ -291,6 +291,30 @@ static func icon(texture: Texture2D, size: int = 32) -> TextureRect:
 	result.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return result
 
+## Crop art by GameRules.CropKind: the 64x64 harvested crop, its seed packet
+## and the Almanac painting. Every crop list reads its art here.
+static func crop_texture(kind: int) -> Texture2D:
+	return load("res://assets/ui/crops/%s.png" % GameRules.crop_key(kind)) as Texture2D
+
+static func seed_packet_texture(kind: int) -> Texture2D:
+	return load(CatalogRules.icon_path(CatalogRules.seed_item(kind))) as Texture2D
+
+static func crop_art_texture(kind: int) -> Texture2D:
+	return load("res://assets/ui/crops/%s-art.png" % GameRules.crop_key(kind)) as Texture2D
+
+## The small blue Kumo Mart pill that tags where a crop's seeds are sold.
+static func store_tag(text_value: String) -> PanelContainer:
+	var chip := PanelContainer.new()
+	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	chip.add_theme_stylebox_override(
+		"panel", card(KUMO_SOFT, PILL_RADIUS, [12, 3, 12, 3], false)
+	)
+	var caption := label(text_value, 15, KUMO_INK, 800)
+	caption.name = "Label"
+	chip.add_child(caption)
+	return chip
+
 static func hbox(separation: int) -> HBoxContainer:
 	var result := HBoxContainer.new()
 	result.add_theme_constant_override("separation", separation)

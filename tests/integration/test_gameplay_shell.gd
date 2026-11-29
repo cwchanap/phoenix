@@ -186,22 +186,33 @@ func test_every_seed_cycle_press_advances_selected_seed() -> void:
     var world := _world()
     var badge := _chrome(world.hud).get_node("SeedCard/Row/Tile/Badge/Count") as Label
     var seed_name := _chrome(world.hud).get_node("SeedCard/Row/Info/Name") as Label
-    # Starting seeds are [3, 0, 0]; the badge must track the selected seed, not
-    # always Turnip, or cycling `2` shows the wrong quantity.
+    # Starting seeds are Turnips only, so `2` has nowhere else to go.
     assert_eq(seed_name.text, "Turnip seeds")
-    world.cycle_seed()
-    assert_eq(world._session.snapshot()["selected_seed"], &"potato")
-    assert_eq(badge.text, "×0")
-    assert_eq(seed_name.text, "Potato seeds")
-    world.cycle_seed()
-    assert_eq(world._session.snapshot()["selected_seed"], &"pumpkin")
-    assert_eq(badge.text, "×0")
     world.cycle_seed()
     assert_eq(world._session.snapshot()["selected_seed"], &"turnip")
     assert_eq(badge.text, "×3")
+
+    # HPA-1339: `2` skips every seed the Bag does not hold, and the badge
+    # tracks the selected seed's own count.
+    _give_seeds(world, {&"pumpkin": 1, &"melon": 2})
     world.cycle_seed()
-    assert_eq(world._session.snapshot()["selected_seed"], &"potato")
-    assert_eq(badge.text, "×0")
+    assert_eq(world._session.snapshot()["selected_seed"], &"pumpkin")
+    assert_eq(badge.text, "×1")
+    assert_eq(seed_name.text, "Pumpkin seeds")
+    world.cycle_seed()
+    assert_eq(world._session.snapshot()["selected_seed"], &"melon")
+    assert_eq(badge.text, "×2")
+    assert_eq(seed_name.text, "Melon seeds")
+    world.cycle_seed()
+    assert_eq(world._session.snapshot()["selected_seed"], &"turnip")
+    assert_eq(badge.text, "×3")
+
+func _give_seeds(world: WorldShell, extra: Dictionary) -> void:
+    var state := world._session.state()
+    for key in extra:
+        state["seeds"][key] = extra[key]
+    assert_true(world._session.restore_state(state))
+    world._refresh_from_session()
 
 func test_tip_follows_allowed_phone_menus_and_tab_dismisses_inside_settings() -> void:
     var world := _settings_world()
@@ -710,7 +721,7 @@ func test_market_pill_counts_down_and_bin_pill_shows_tomorrows_payout() -> void:
     assert_eq(market.text, "in 13 days")
     assert_false(bin.visible, "an empty bin shows no payout")
     snapshot["day"] = GameRules.MAX_DAY - 1
-    snapshot["pending_shipment"] = {&"turnip": 2, &"potato": 1, &"pumpkin": 0}
+    snapshot["pending_shipment"] = {&"turnip": 2, &"potato": 1, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
     hud.render(snapshot)
     assert_eq(market.text, "tomorrow")
     assert_true(bin.visible)
@@ -1495,7 +1506,7 @@ func test_shop_keyboard_rows_update_quantity_max_and_enter_request() -> void:
 
     var snapshot := world._session.snapshot()
     snapshot["money"] = 150
-    snapshot["seeds"] = {&"turnip": 3, &"potato": 0, &"pumpkin": 0}
+    snapshot["seeds"] = {&"turnip": 3, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
     hud.render(snapshot)
     hud.open_shop()
     var panel := _panel(hud, "ShopPanel")
@@ -1726,8 +1737,8 @@ func test_shipping_keyboard_rows_update_quantity_max_and_enter_request() -> void
 
     var snapshot := world._session.snapshot()
     snapshot["day"] = GameRules.MAX_DAY
-    snapshot["harvested"] = {&"turnip": 7, &"potato": 0, &"pumpkin": 0}
-    snapshot["pending_shipment"] = {&"turnip": 0, &"potato": 0, &"pumpkin": 0}
+    snapshot["harvested"] = {&"turnip": 7, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
+    snapshot["pending_shipment"] = {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
     hud.render(snapshot)
     hud.open_shipping()
     var panel := _panel(hud, "ShippingPanel")
@@ -1756,7 +1767,7 @@ func test_shipping_stepper_mouse_cancel_click_and_empty_stock_disabled() -> void
         return
 
     var snapshot := world._session.snapshot()
-    snapshot["harvested"] = {&"turnip": 7, &"potato": 0, &"pumpkin": 0}
+    snapshot["harvested"] = {&"turnip": 7, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
     hud.render(snapshot)
     hud.open_shipping()
     var panel := _panel(hud, "ShippingPanel")
@@ -1805,7 +1816,7 @@ func test_shipping_stepper_mouse_cancel_click_and_empty_stock_disabled() -> void
     assert_eq(String(panel.call("selected_action_text")), "Ship 7 · 245G")
     assert_false(minus.disabled)
 
-    snapshot["harvested"] = {&"turnip": 0, &"potato": 0, &"pumpkin": 0}
+    snapshot["harvested"] = {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
     hud.render(snapshot)
     assert_eq(int(panel.call("selected_quantity")), 0)
     assert_eq(String(panel.call("selected_action_text")), "Ship 0 · 0G")
@@ -1960,7 +1971,7 @@ func test_bag_all_pending_crops_show_bin_slots_and_one_payout_summary() -> void:
     if hud == null:
         return
     var state := world._session.state()
-    state["pending_shipment"] = {&"turnip": 1, &"potato": 2, &"pumpkin": 1}
+    state["pending_shipment"] = {&"turnip": 1, &"potato": 2, &"pumpkin": 1, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
     var restored := GameSession.new()
     assert_true(restored.restore_state(state))
     hud.render(restored.snapshot())
@@ -1983,7 +1994,7 @@ func test_bag_empty_bin_line_tracks_live_snapshots_without_closing() -> void:
     if hud == null:
         return
     var empty_state := world._session.state()
-    empty_state["pending_shipment"] = {&"turnip": 0, &"potato": 0, &"pumpkin": 0}
+    empty_state["pending_shipment"] = {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
     var empty := GameSession.new()
     assert_true(empty.restore_state(empty_state))
     hud.render(empty.snapshot())
@@ -2006,7 +2017,7 @@ func test_bag_empty_bin_line_tracks_live_snapshots_without_closing() -> void:
     assert_false(bag.bin_payout_visible())
 
     var loaded_state := empty_state.duplicate(true)
-    loaded_state["pending_shipment"] = {&"turnip": 2, &"potato": 0, &"pumpkin": 0}
+    loaded_state["pending_shipment"] = {&"turnip": 2, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
     var loaded := GameSession.new()
     assert_true(loaded.restore_state(loaded_state))
     hud.render(loaded.snapshot())
@@ -2311,7 +2322,7 @@ func test_read_only_panels_render_rules_and_only_known_calendar_weather() -> voi
         "watered_today": false,
     }
     state["farm"] = farm
-    state["pending_shipment"] = {&"turnip": 4, &"potato": 0, &"pumpkin": 0}
+    state["pending_shipment"] = {&"turnip": 4, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
     var restored := GameSession.new()
     assert_true(restored.restore_state(state))
     hud.render(restored.snapshot())
@@ -2322,17 +2333,17 @@ func test_read_only_panels_render_rules_and_only_known_calendar_weather() -> voi
     assert_eq(bag.detail_economy_text(), "20G buy · 35G sell")
     assert_eq(bag.detail_favourite_text(), "Hana's favourite")
     await get_tree().process_frame
-    assert_eq(bag.detail_description_text(), "Cheapest and fastest; the latest safe planting.")
+    assert_eq(bag.detail_description_text(), "Cheapest and fastest of the town seeds.")
     assert_lte(bag.detail_description_line_count(), 2)
     await _press_panel_action("move_right")
     assert_eq(bag.selected_kind(), GameRules.CropKind.POTATO)
-    assert_eq(bag.detail_description_text(), "Best return per seed coin per night.")
+    assert_eq(bag.detail_description_text(), "Best return per seed coin.")
     assert_lte(bag.detail_description_line_count(), 2)
     await _press_panel_action("move_right")
     assert_eq(bag.selected_kind(), GameRules.CropKind.PUMPKIN)
     assert_eq(
         bag.detail_description_text(),
-        "Best profit per stamina of tending in a sunny season.",
+        "The town's biggest earner per night.",
     )
     assert_lte(bag.detail_description_line_count(), 2)
     await _press_panel_action("move_down")
@@ -2350,7 +2361,7 @@ func test_read_only_panels_render_rules_and_only_known_calendar_weather() -> voi
     for _day in GameRules.MAX_DAY:
         season_weather.append(&"sunny")
     season_end_state["weather_history"] = season_weather
-    season_end_state["pending_shipment"] = {&"turnip": 1, &"potato": 0, &"pumpkin": 0}
+    season_end_state["pending_shipment"] = {&"turnip": 1, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
     var season_end_pending := GameSession.new()
     assert_true(season_end_pending.restore_state(season_end_state))
     hud.render(season_end_pending.snapshot())
@@ -2365,7 +2376,7 @@ func test_read_only_panels_render_rules_and_only_known_calendar_weather() -> voi
     state["day"] = 3
     state["weather"] = &"sunny"
     state["weather_history"] = [&"sunny", &"rainy", &"sunny"]
-    state["pending_shipment"] = {&"turnip": 0, &"potato": 1, &"pumpkin": 0}
+    state["pending_shipment"] = {&"turnip": 0, &"potato": 1, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
     var sparse_pending := GameSession.new()
     assert_true(sparse_pending.restore_state(state))
     hud.render(sparse_pending.snapshot())
@@ -2380,7 +2391,7 @@ func test_read_only_panels_render_rules_and_only_known_calendar_weather() -> voi
     assert_eq(bag.selected_kind(), GameRules.CropKind.POTATO)
     hud.close_bag()
 
-    state["pending_shipment"] = {&"turnip": 0, &"potato": 0, &"pumpkin": 0}
+    state["pending_shipment"] = {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
     var empty_pending := GameSession.new()
     assert_true(empty_pending.restore_state(state))
     hud.render(empty_pending.snapshot())
@@ -2684,6 +2695,9 @@ func test_kumo_mart_order_chain_charges_once_and_returns_to_the_grid() -> void:
     assert_false(world._world_input_enabled)
     await _press_physical_key(KEY_SPACE)
     assert_false(store.is_sheet_open(), "Space stays the farming key under the store")
+    assert_eq(store.selected_item(), &"komatsuna_seeds", "browse opens on the seeds")
+    await _press_panel_action("move_down")
+    assert_eq(store.selected_item(), &"light_hoe")
     await _press_physical_key(KEY_ENTER)
     assert_true(store.is_sheet_open())
     await _press_physical_key(KEY_SPACE)
@@ -2793,7 +2807,7 @@ func test_task8_fixture_values_render_in_social_and_morning_panels() -> void:
         return
 
     var dialogue_snapshot := world._session.snapshot()
-    dialogue_snapshot["harvested"] = {&"turnip": 7, &"potato": 2, &"pumpkin": 0}
+    dialogue_snapshot["harvested"] = {&"turnip": 7, &"potato": 2, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
     var relationships: Dictionary = dialogue_snapshot["relationships"]
     var mira: Dictionary = relationships[&"shopkeeper"]
     mira["points"] = 13
@@ -3024,6 +3038,7 @@ func test_seed_card_click_advances_seed_and_is_gated_under_modals() -> void:
         return
     var card := _chrome(hud).get_node("SeedCard") as Control
     assert_eq(card.mouse_filter, Control.MOUSE_FILTER_STOP)
+    _give_seeds(world, {&"potato": 1, &"pumpkin": 1})
     var click := InputEventMouseButton.new()
     click.button_index = MOUSE_BUTTON_LEFT
     click.pressed = true
@@ -3048,7 +3063,7 @@ func test_day_fourteen_boundary_copy_is_explicit_about_shipped_only() -> void:
         return
     var snapshot := world._session.snapshot()
     snapshot["day"] = GameRules.MAX_DAY
-    snapshot["harvested"] = {&"turnip": 2, &"potato": 0, &"pumpkin": 0}
+    snapshot["harvested"] = {&"turnip": 2, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
     hud.render(snapshot)
 
     hud.open_shipping()
@@ -3500,7 +3515,7 @@ func test_town_villager_e_opens_dialogue_and_gift_chip_updates_session() -> void
     if hud == null:
         return
     var june := VillagerRules.VillagerId.RESIDENT
-    var seeded: Array[int] = [1, 0, 0]
+    var seeded: Array[int] = [1, 0, 0, 0, 0, 0]
     world._session.set("_harvested_counts", seeded)
 
     await _drive_to_town(world)
@@ -3623,7 +3638,7 @@ func test_close_friend_line_one_cannot_be_closed_or_gifted_early() -> void:
     if hud == null:
         return
     var june := VillagerRules.VillagerId.RESIDENT
-    var seeded: Array[int] = [1, 0, 0]
+    var seeded: Array[int] = [1, 0, 0, 0, 0, 0]
     world._session.set("_harvested_counts", seeded)
     var snapshot := world._session.snapshot()
     var lines: Array[String] = VillagerRules.close_friend_dialogue_lines(june)
@@ -3671,7 +3686,7 @@ func test_gift_button_round_trips_through_session_and_updates_open_panel() -> vo
     if hud == null:
         return
     var june := VillagerRules.VillagerId.RESIDENT
-    var seeded: Array[int] = [1, 0, 0]
+    var seeded: Array[int] = [1, 0, 0, 0, 0, 0]
     world._session.set("_harvested_counts", seeded)
     assert_eq(world._session.snapshot()["harvested"][&"turnip"], 1)
 
@@ -3700,7 +3715,7 @@ func test_gift_number_key_gives_the_numbered_chip() -> void:
     if hud == null:
         return
     var june := VillagerRules.VillagerId.RESIDENT
-    var seeded: Array[int] = [1, 1, 0]
+    var seeded: Array[int] = [1, 1, 0, 0, 0, 0]
     world._session.set("_harvested_counts", seeded)
 
     await _open_dialogue(world, june)
@@ -3737,7 +3752,7 @@ func test_gift_number_key_ignores_modified_digit_chords() -> void:
     if hud == null:
         return
     var june := VillagerRules.VillagerId.RESIDENT
-    var seeded: Array[int] = [1, 1, 1]
+    var seeded: Array[int] = [1, 1, 1, 0, 0, 0]
     world._session.set("_harvested_counts", seeded)
 
     await _open_dialogue(world, june)
@@ -4915,6 +4930,9 @@ func test_hold_seed_selection_cancels_the_gesture() -> void:
     world.cycle_seed()
     assert_false(world._action_hold_active)
     assert_null(world._action_hold_action)
+    assert_eq(world._session.snapshot()["selected_seed"], &"turnip", "only Turnips are held")
+    # Potato with none held: the press below binds SEEDS without planting.
+    hud.select_seed_requested.emit(GameRules.CropKind.POTATO)
     assert_eq(world._session.snapshot()["selected_seed"], &"potato")
     _set_target(world, cells[1])
     var cells1_preview := _hold_preview(world, cells[1])

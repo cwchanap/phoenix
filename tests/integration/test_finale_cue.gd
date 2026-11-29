@@ -18,9 +18,9 @@ func _day14_pre_final_state() -> Dictionary:
     for _day in GameRules.MAX_DAY:
         seeded["weather_history"].append(&"sunny")
     seeded["intro_acknowledged"] = true
-    seeded["harvested"] = {&"turnip": 3, &"potato": 0, &"pumpkin": 0}
-    seeded["pending_shipment"] = {&"turnip": 2, &"potato": 0, &"pumpkin": 0}
-    seeded["shipped"] = {&"turnip": 1, &"potato": 0, &"pumpkin": 0}
+    seeded["harvested"] = {&"turnip": 3, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
+    seeded["pending_shipment"] = {&"turnip": 2, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
+    seeded["shipped"] = {&"turnip": 1, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
     assert_eq(SessionStateValidator.state_error(seeded), "")
     assert_true(session.restore_state(seeded))
     return session.state()
