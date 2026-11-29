@@ -25,7 +25,7 @@ to HPA-1338 in Linear.
 | `crops/<crop>.png` | 64×64 | `crop-<crop>-1` |
 | `crops/seed-packet-<crop>.png` | 64×64 | `packet-<crop>-1` |
 | `crops/<crop>-art.png` | 320×200 | komatsuna `-2`, eggplant `-1`, melon `-1` |
-| `../sprites/world-v2/crops.png` rows 4–6 | 128×288 atlas | `growth-<crop>-1` |
+| `../sprites/world-v2/crops.png` rows 4–6 | 256×576 atlas (2x; was 128×288) | `growth-<crop>-1` |
 
 `<crop>` is komatsuna, eggplant and melon. Two candidates were generated per
 item, and the pick was made by eye. The other candidates

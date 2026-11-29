@@ -1,0 +1,14 @@
+{
+  "turnip-1": {"source": "crops-transparent-source.png", "comp": [121, 238, 214, 302], "box": [11, 41, 10, 7]},
+  "turnip-2": {"source": "crops-transparent-source.png", "comp": [427, 179, 581, 306], "box": [8, 35, 16, 13]},
+  "turnip-3": {"source": "crops-transparent-source.png", "comp": [746, 116, 964, 312], "box": [4, 28, 23, 20]},
+  "turnip-4": {"source": "crops-transparent-source.png", "comp": [1096, 71, 1376, 313], "box": [1, 23, 29, 25]},
+  "potato-1": {"source": "crops-transparent-source.png", "comp": [116, 564, 221, 635], "box": [11, 42, 10, 6]},
+  "potato-2": {"source": "potato-stage2-source.png", "comp": [421, 418, 915, 848], "box": [8, 34, 16, 14]},
+  "potato-3": {"source": "crops-transparent-source.png", "comp": [746, 447, 966, 635], "box": [6, 31, 20, 17]},
+  "potato-4": {"source": "crops-transparent-source.png", "comp": [1098, 409, 1373, 652], "box": [3, 26, 25, 22]},
+  "pumpkin-1": {"source": "crops-transparent-source.png", "comp": [106, 900, 227, 973], "box": [11, 42, 9, 6]},
+  "pumpkin-2": {"source": "pumpkin-stage2-source.png", "comp": [496, 662, 937, 1056], "box": [8, 34, 16, 14]},
+  "pumpkin-3": {"source": "crops-transparent-source.png", "comp": [720, 791, 966, 983], "box2x": [13, 67, 37, 29]},
+  "pumpkin-4": {"source": "crops-transparent-source.png", "comp": [1078, 753, 1382, 991], "box": [4, 30, 23, 18]}
+}

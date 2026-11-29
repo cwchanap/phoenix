@@ -402,8 +402,9 @@ The farm-side path runs from the house south through the yard; the gravel
 east drive continues off-map.
 
 The house footprint is `(22,7,3,3)` with derived bottom-center ground anchor
-`(1248,560)`; the `224x192` farmhouse cutout draws its stone base/doorway
-28 px right of frame centre, so `House/Sprite2D.offset` is `(-28,-96)`. Farm
+`(1248,560)`; the `448x384` farmhouse cutout (2x art, drawn at half scale)
+draws its stone base/doorway 28 world px right of frame centre, so
+`House/Sprite2D.offset` is `(-56,-192)` in texture pixels. Farm
 interactable cells are the bed `(23,10)` with contact slice
 `(23,9.75,1,0.25)`, the shipping bin `(22,19)` with the full-cell footprint
 `(22,19,1,1)`, and the truck `(33,12)` with footprint `(33,12,1,1)` and
@@ -438,8 +439,9 @@ The project renders at a single 1080p: a `1920x1080` base viewport with
 `canvas_items`/`keep` stretching, fractional scale, 2D transform pixel snap,
 nearest filtering, and a minimum `960x540` window (`UiSettings`). The world
 Camera2D zooms by `WorldContract.CAMERA_ZOOM` (`3`), so the camera still frames
-a `640x360` world view and one art pixel is `3x3` screen pixels; a higher-res
-art set changes only that constant. Every UI surface is native on the
+a `640x360` world view and one ground/character art pixel is `3x3` screen
+pixels. Props and crops are drawn at twice that density (see the art contract
+below). Every UI surface is native on the
 1920x1080 canvas — the HPA-681 gameplay HUD plus the HPA-682 title, result,
 introduction, and modal panels all draw at scale 1; the HPA-680 3x stopgap
 and its `fit_legacy_*` helpers are gone.
@@ -598,11 +600,24 @@ Sprite-isometric art contract
 - Visible sprites offset upward from the root. The 32x48 player and
   villager frames carry 4 px of transparent padding under the boots, so
   their `Sprite2D.offset` is `(0, -20)` and the soles touch the root.
+- World props and crops are 2x art (HPA-1362): every `cutouts/*.png` frame
+  and `crops.png` frame (64x96) is exactly double its old world-pixel size,
+  area-averaged from the source sheets rather than nearest-neighbour sampled.
+  Each such `Sprite2D` is drawn at `WorldContract.PROP_ART_SCALE` (0.5) with
+  `texture_filter = LINEAR`, so a frame still covers the same world pixels,
+  bottom-centre anchors are unchanged, and the offset is in texture pixels
+  (double the 1x value). A child that must stay 1x pixel art (the crop
+  sparkle) counter-scales and sets `TEXTURE_FILTER_NEAREST`
+  (`FarmView.keep_sparkle_pixel_art()`). Ground, soil, the trucks, the player
+  and villagers are still 1x and still nearest-filtered.
 - Shadows are child sprites on the ground plane, never Y-sort roots.
 - Entities remains the sole Y-sort owner for foreground/occluding world objects;
   the three pier planks are a below-actor `PierDeck` child.
-- Nearest filtering is mandatory; world art scales by the integer
-  `WorldContract.CAMERA_ZOOM` on the 1080p canvas.
+- Nearest filtering is mandatory for 1x art (ground, soil, trucks, player,
+  villagers, UI); world art scales by the integer `WorldContract.CAMERA_ZOOM`
+  on the 1080p canvas. The 2x props and crops above are the one exception:
+  they use the linear filter at `PROP_ART_SCALE`, which is 1.5 screen pixels
+  per texel.
 - Accepted world-v2 runtime art lives under `assets/sprites/world-v2/`:
   `ground/*-phases.png`, `ground/<a>-to-<b>.png`,
   `ground/multi-junctions.png`, `cutouts/*.png`, `crops.png`, and `soil.png`.

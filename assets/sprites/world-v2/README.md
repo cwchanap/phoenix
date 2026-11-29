@@ -12,13 +12,20 @@ export-excluded; nothing under it may be referenced at runtime).
   four phase rows; mask bits are corner `(0,0),(1,0),(0,1),(1,1)`.
 - `ground/multi-junctions.png` + `multi-junctions.json`: the indexed
   three-material corner tiles for the farm layout.
-- `cutouts/*.png`: 50 accepted single-prop cutouts; 96×96 frames unless the
-  review README states a larger multi-cell frame.
-- `crops.png`: 128×288 crop atlas, 32×48 frames, rows Turnip/Potato/Pumpkin/
+- `cutouts/*.png`: 50 accepted single-prop cutouts at **2x**: 192×192 frames
+  unless the review README states a larger multi-cell frame (its sizes, doubled).
+  Drawn at `WorldContract.PROP_ART_SCALE` (0.5) with the linear filter, so
+  every frame covers the same world pixels as before and the bottom-centre
+  anchors do not move; `Sprite2D.offset` is in texture pixels, so it is double
+  the old value. Re-cut from the HPA-861 source sheets with
+  `hpa-861-review/recut_2x.py` (area average, not nearest-neighbour).
+- `crops.png`: 256×576 crop atlas at 2x, 64×96 frames (drawn at half scale like
+  the cutouts, `FarmView.CROP_OFFSET`), rows Turnip/Potato/Pumpkin/
   Komatsuna/Eggplant/Melon and columns growth stages 1–4
-  (`FarmView.CROP_TEXTURE`). Rows 4–6 are the HPA-1338 specialty crops, drawn
-  but not wired until HPA-1339 adds them to `GameRules.CropKind`; recipe in
-  `assets/ui/KUMO-MART-ART.md`.
+  (`FarmView.CROP_TEXTURE`). Rows 4–6 are the HPA-1338 specialty crops;
+  rebuilt by `hpa-861-review/recut_crops_2x.py` (rows 1–3 from the HPA-861
+  sheets, rows 4–6 from the HPA-1338 raw generations, which live in the project
+  files). The original 1x recipe is in `assets/ui/KUMO-MART-ART.md`.
 - `soil.png`: 128×32 tilled/wet soil atlas, 64×32 frames.
 
 HPA-863 pruned the superseded review scaffolding from
