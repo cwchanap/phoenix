@@ -1,0 +1,1052 @@
+{
+ "bamboo": {
+  "source": "plants-transparent-source.png",
+  "comp": [
+   1104,
+   23,
+   1370,
+   342
+  ],
+  "flip": false,
+  "frame": [
+   96,
+   96
+  ],
+  "box": [
+   21,
+   31,
+   54,
+   65
+  ],
+  "iou": 0.843
+ },
+ "bamboo-fence-a": {
+  "source": "fences-transparent-source.png",
+  "comp": [
+   60,
+   513,
+   294,
+   788
+  ],
+  "flip": false,
+  "frame": [
+   96,
+   96
+  ],
+  "box": [
+   26,
+   44,
+   44,
+   52
+  ],
+  "iou": 0.979
+ },
+ "bamboo-fence-b": {
+  "source": "fences-transparent-source.png",
+  "comp": [
+   430,
+   512,
+   666,
+   788
+  ],
+  "flip": false,
+  "frame": [
+   96,
+   96
+  ],
+  "box": [
+   26,
+   45,
+   44,
+   51
+  ],
+  "iou": 0.965
+ },
+ "bamboo-fence-corner": {
+  "source": "fences-transparent-source.png",
+  "comp": [
+   747,
+   516,
+   1098,
+   781
+  ],
+  "flip": false,
+  "frame": [
+   96,
+   96
+  ],
+  "box": [
+   12,
+   42,
+   72,
+   54
+  ],
+  "iou": 0.976
+ },
+ "bamboo-fence-post": {
+  "source": "fences-transparent-source.png",
+  "comp": [
+   1203,
+   524,
+   1267,
+   776
+  ],
+  "flip": true,
+  "frame": [
+   96,
+   96
+  ],
+  "box": [
+   42,
+   52,
+   11,
+   44
+  ],
+  "iou": 0.993
+ },
+ "barrel": {
+  "source": "decor-transparent-source.png",
+  "comp": [
+   1021,
+   145,
+   1158,
+   324
+  ],
+  "flip": false,
+  "frame": [
+   96,
+   96
+  ],
+  "box": [
+   34,
+   59,
+   28,
+   37
+  ],
+  "iou": 0.988
+ },
+ "bench": {
+  "source": "decor-transparent-source.png",
+  "comp": [
+   716,
+   789,
+   992,
+   952
+  ],
+  "flip": false,
+  "frame": [
+   96,
+   96
+  ],
+  "box": [
+   26,
+   71,
+   43,
+   25
+  ],
+  "iou": 0.966
+ },
+ "broadleaf-tree": {
+  "source": "plants-transparent-source.png",
+  "comp": [
+   158,
+   22,
+   449,
+   347
+  ],
+  "flip": false,
+  "frame": [
+   96,
+   96
+  ],
+  "box": [
+   15,
+   23,
+   66,
+   73
+  ],
+  "iou": 0.973
+ },
+ "build-board": {
+  "source": "decor-transparent-source.png",
+  "comp": [
+   1241,
+   399,
+   1490,
+   688
+  ],
+  "flip": false,
+  "frame": [
+   96,
+   96
+  ],
+  "box": [
+   25,
+   42,
+   46,
+   54
+  ],
+  "iou": 0.984
+ },
+ "bush": {
+  "source": "plants-transparent-source.png",
+  "comp": [
+   183,
+   826,
+   391,
+   986
+  ],
+  "flip": false,
+  "frame": [
+   96,
+   96
+  ],
+  "box": [
+   28,
+   66,
+   39,
+   30
+  ],
+  "iou": 0.98
+ },
+ "cafe": {
+  "source": "town-transparent-source.png",
+  "comp": [
+   192,
+   457,
+   769,
+   852
+  ],
+  "flip": false,
+  "frame": [
+   96,
+   96
+  ],
+  "box": [
+   1,
+   32,
+   94,
+   64
+  ],
+  "iou": 0.99
+ },
+ "camphor-tree": {
+  "source": "plants-transparent-source.png",
+  "comp": [
+   970,
+   362,
+   1471,
+   686
+  ],
+  "flip": false,
+  "frame": [
+   160,
+   144
+  ],
+  "box": [
+   16,
+   62,
+   128,
+   82
+  ],
+  "iou": 0.978
+ },
+ "compost": {
+  "source": "decor-transparent-source.png",
+  "comp": [
+   622,
+   453,
+   848,
+   679
+  ],
+  "flip": false,
+  "frame": [
+   96,
+   96
+  ],
+  "box": [
+   30,
+   60,
+   36,
+   36
+  ],
+  "iou": 0.994
+ },
+ "conifer-tree": {
+  "source": "plants-transparent-source.png",
+  "comp": [
+   653,
+   15,
+   871,
+   343
+  ],
+  "flip": false,
+  "frame": [
+   96,
+   96
+  ],
+  "box": [
+   19,
+   10,
+   57,
+   86
+  ],
+  "iou": 0.97
+ },
+ "crate": {
+  "source": "farm-transparent-source.png",
+  "comp": [
+   1070,
+   703,
+   1216,
+   854
+  ],
+  "flip": false,
+  "frame": [
+   96,
+   96
+  ],
+  "box": [
+   33,
+   66,
+   29,
+   30
+  ],
+  "iou": 0.98
+ },
+ "crates": {
+  "source": "decor-transparent-source.png",
+  "comp": [
+   704,
+   115,
+   928,
+   321
+  ],
+  "flip": false,
+  "frame": [
+   96,
+   96
+  ],
+  "box": [
+   26,
+   56,
+   44,
+   40
+  ],
+  "iou": 0.99
+ },
+ "doorstep": {
+  "source": "fences-source.png",
+  "comp": [
+   217,
+   669,
+   362,
+   779
+  ],
+  "flip": false,
+  "frame": [
+   96,
+   96
+  ],
+  "box": [
+   32,
+   72,
+   32,
+   24
+  ],
+  "iou": 0.998
+ },
+ "farmhouse": {
+  "source": "kominka-source.png",
+  "comp": [
+   172,
+   63,
+   1363,
+   988
+  ],
+  "flip": false,
+  "frame": [
+   224,
+   192
+  ],
+  "box": [
+   16,
+   43,
+   192,
+   149
+  ],
+  "iou": 0.995
+ },
+ "flowers": {
+  "source": "decor-transparent-source.png",
+  "comp": [
+   922,
+   482,
+   1191,
+   671
+  ],
+  "flip": false,
+  "frame": [
+   96,
+   96
+  ],
+  "box": [
+   29,
+   70,
+   37,
+   26
+  ],
+  "iou": 0.992
+ },
+ "fruit-tree": {
+  "source": "plants-transparent-source.png",
+  "comp": [
+   597,
+   394,
+   860,
+   681
+  ],
+  "flip": true,
+  "frame": [
+   96,
+   96
+  ],
+  "box": [
+   13,
+   44,
+   48,
+   52
+  ],
+  "iou": 0.979
+ },
+ "greenhouse": {
+  "source": "farm-source.png",
+  "comp": [
+   1314,
+   330,
+   1709,
+   600
+  ],
+  "flip": false,
+  "frame": [
+   320,
+   256
+  ],
+  "box": [
+   50,
+   106,
+   219,
+   150
+  ],
+  "iou": 0.996
+ },
+ "jizo": {
+  "source": "town-source.png",
+  "comp": [
+   1122,
+   718,
+   1206,
+   859
+  ],
+  "flip": false,
+  "frame": [
+   96,
+   96
+  ],
+  "box": [
+   37,
+   60,
+   21,
+   36
+  ],
+  "iou": 0.998
+ },
+ "laundry": {
+  "source": "decor-transparent-source.png",
+  "comp": [
+   363,
+   101,
+   622,
+   315
+  ],
+  "flip": false,
+  "frame": [
+   96,
+   96
+  ],
+  "box": [
+   16,
+   44,
+   63,
+   52
+  ],
+  "iou": 0.938
+ },
+ "mailbox": {
+  "source": "town-source.png",
+  "comp": [
+   565,
+   712,
+   647,
+   857
+  ],
+  "flip": false,
+  "frame": [
+   96,
+   96
+  ],
+  "box": [
+   37,
+   57,
+   22,
+   39
+  ],
+  "iou": 0.998
+ },
+ "market": {
+  "source": "town-transparent-source.png",
+  "comp": [
+   1005,
+   478,
+   1591,
+   863
+  ],
+  "flip": false,
+  "frame": [
+   96,
+   96
+  ],
+  "box": [
+   1,
+   34,
+   94,
+   62
+  ],
+  "iou": 0.989
+ },
+ "persimmon": {
+  "source": "plants-transparent-source.png",
+  "comp": [
+   141,
+   391,
+   442,
+   681
+  ],
+  "flip": false,
+  "frame": [
+   96,
+   96
+  ],
+  "box": [
+   13,
+   29,
+   70,
+   67
+  ],
+  "iou": 0.961
+ },
+ "pier": {
+  "source": "decor-transparent-source.png",
+  "comp": [
+   1100,
+   738,
+   1467,
+   968
+  ],
+  "flip": false,
+  "frame": [
+   96,
+   96
+  ],
+  "box": [
+   16,
+   56,
+   64,
+   40
+  ],
+  "iou": 0.979
+ },
+ "rain-barrel": {
+  "source": "decor-transparent-source.png",
+  "comp": [
+   346,
+   376,
+   546,
+   679
+  ],
+  "flip": false,
+  "frame": [
+   96,
+   96
+  ],
+  "box": [
+   31,
+   44,
+   34,
+   52
+  ],
+  "iou": 0.962
+ },
+ "reeds": {
+  "source": "plants-transparent-source.png",
+  "comp": [
+   1101,
+   727,
+   1340,
+   989
+  ],
+  "flip": false,
+  "frame": [
+   96,
+   96
+  ],
+  "box": [
+   34,
+   63,
+   27,
+   33
+  ],
+  "iou": 0.576
+ },
+ "rocks": {
+  "source": "plants-transparent-source.png",
+  "comp": [
+   635,
+   828,
+   876,
+   989
+  ],
+  "flip": false,
+  "frame": [
+   96,
+   96
+  ],
+  "box": [
+   27,
+   68,
+   42,
+   28
+  ],
+  "iou": 0.984
+ },
+ "scarecrow": {
+  "source": "decor-transparent-source.png",
+  "comp": [
+   50,
+   401,
+   272,
+   679
+  ],
+  "flip": false,
+  "frame": [
+   96,
+   96
+  ],
+  "box": [
+   29,
+   49,
+   37,
+   47
+  ],
+  "iou": 0.898
+ },
+ "seed-shop": {
+  "source": "town-transparent-source.png",
+  "comp": [
+   1032,
+   17,
+   1575,
+   438
+  ],
+  "flip": false,
+  "frame": [
+   96,
+   96
+  ],
+  "box": [
+   1,
+   23,
+   94,
+   73
+  ],
+  "iou": 0.996
+ },
+ "shipping-bin": {
+  "source": "farm-transparent-source.png",
+  "comp": [
+   1468,
+   194,
+   1664,
+   402
+  ],
+  "flip": false,
+  "frame": [
+   96,
+   96
+  ],
+  "box": [
+   28,
+   54,
+   39,
+   42
+  ],
+  "iou": 0.989
+ },
+ "shrine": {
+  "source": "farm-source.png",
+  "comp": [
+   57,
+   648,
+   263,
+   844
+  ],
+  "flip": false,
+  "frame": [
+   160,
+   144
+  ],
+  "box": [
+   16,
+   22,
+   128,
+   122
+  ],
+  "iou": 0.993
+ },
+ "stakes-rope": {
+  "source": "decor-transparent-source.png",
+  "comp": [
+   310,
+   801,
+   632,
+   945
+  ],
+  "flip": false,
+  "frame": [
+   96,
+   96
+  ],
+  "box": [
+   18,
+   69,
+   60,
+   27
+  ],
+  "iou": 0.906
+ },
+ "station": {
+  "source": "town-transparent-source.png",
+  "comp": [
+   178,
+   22,
+   810,
+   430
+  ],
+  "flip": false,
+  "frame": [
+   96,
+   96
+  ],
+  "box": [
+   1,
+   35,
+   94,
+   61
+  ],
+  "iou": 0.991
+ },
+ "stone-lantern": {
+  "source": "farm-transparent-source.png",
+  "comp": [
+   532,
+   681,
+   642,
+   865
+  ],
+  "flip": false,
+  "frame": [
+   96,
+   96
+  ],
+  "box": [
+   36,
+   56,
+   24,
+   40
+  ],
+  "iou": 0.97
+ },
+ "storehouse": {
+  "source": "outbuildings-transparent-source.png",
+  "comp": [
+   146,
+   14,
+   1084,
+   872
+  ],
+  "flip": false,
+  "frame": [
+   320,
+   256
+  ],
+  "box": [
+   48,
+   51,
+   224,
+   205
+  ],
+  "iou": 0.995
+ },
+ "tool-shed": {
+  "source": "outbuildings-transparent-source.png",
+  "comp": [
+   1224,
+   430,
+   1610,
+   853
+  ],
+  "flip": false,
+  "frame": [
+   160,
+   144
+  ],
+  "box": [
+   34,
+   44,
+   91,
+   100
+  ],
+  "iou": 0.992
+ },
+ "torii": {
+  "source": "farm-source.png",
+  "comp": [
+   294,
+   656,
+   502,
+   845
+  ],
+  "flip": false,
+  "frame": [
+   96,
+   96
+  ],
+  "box": [
+   16,
+   38,
+   64,
+   58
+  ],
+  "iou": 0.985
+ },
+ "utility-pole": {
+  "source": "town-source.png",
+  "comp": [
+   1402,
+   624,
+   1516,
+   865
+  ],
+  "flip": false,
+  "frame": [
+   96,
+   96
+  ],
+  "box": [
+   35,
+   41,
+   26,
+   55
+  ],
+  "iou": 0.991
+ },
+ "vending-machine": {
+  "source": "town-source.png",
+  "comp": [
+   809,
+   672,
+   943,
+   865
+  ],
+  "flip": false,
+  "frame": [
+   96,
+   96
+  ],
+  "box": [
+   30,
+   44,
+   36,
+   52
+  ],
+  "iou": 0.997
+ },
+ "village-sign": {
+  "source": "decor-transparent-source.png",
+  "comp": [
+   92,
+   766,
+   222,
+   950
+  ],
+  "flip": false,
+  "frame": [
+   96,
+   96
+  ],
+  "box": [
+   28,
+   40,
+   40,
+   56
+  ],
+  "iou": 0.98
+ },
+ "well": {
+  "source": "farm-transparent-source.png",
+  "comp": [
+   1133,
+   123,
+   1363,
+   403
+  ],
+  "flip": false,
+  "frame": [
+   96,
+   96
+  ],
+  "box": [
+   22,
+   32,
+   52,
+   64
+  ],
+  "iou": 0.987
+ },
+ "wood-fence-a": {
+  "source": "fences-transparent-source.png",
+  "comp": [
+   430,
+   99,
+   667,
+   376
+  ],
+  "flip": true,
+  "frame": [
+   96,
+   96
+  ],
+  "box": [
+   26,
+   44,
+   44,
+   52
+  ],
+  "iou": 0.976
+ },
+ "wood-fence-b": {
+  "source": "fences-transparent-source.png",
+  "comp": [
+   430,
+   99,
+   667,
+   376
+  ],
+  "flip": false,
+  "frame": [
+   96,
+   96
+  ],
+  "box": [
+   26,
+   44,
+   44,
+   52
+  ],
+  "iou": 0.981
+ },
+ "wood-fence-corner": {
+  "source": "fences-transparent-source.png",
+  "comp": [
+   746,
+   103,
+   1100,
+   373
+  ],
+  "flip": false,
+  "frame": [
+   96,
+   96
+  ],
+  "box": [
+   12,
+   41,
+   72,
+   55
+  ],
+  "iou": 0.982
+ },
+ "wood-fence-post": {
+  "source": "fences-transparent-source.png",
+  "comp": [
+   1390,
+   111,
+   1461,
+   363
+  ],
+  "flip": false,
+  "frame": [
+   96,
+   96
+  ],
+  "box": [
+   42,
+   52,
+   12,
+   44
+  ],
+  "iou": 0.996
+ },
+ "woodpile": {
+  "source": "decor-transparent-source.png",
+  "comp": [
+   1237,
+   101,
+   1486,
+   331
+  ],
+  "flip": false,
+  "frame": [
+   96,
+   96
+  ],
+  "box": [
+   23,
+   51,
+   49,
+   45
+  ],
+  "iou": 0.994
+ },
+ "workbench": {
+  "source": "decor-transparent-source.png",
+  "comp": [
+   48,
+   90,
+   293,
+   331
+  ],
+  "flip": false,
+  "frame": [
+   96,
+   96
+  ],
+  "box": [
+   23,
+   48,
+   49,
+   48
+  ],
+  "iou": 0.994
+ }
+}

@@ -71,7 +71,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="PierDeck/PierPlank1" unique_id=1063324294]
 texture = ExtResource("42_pier")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="PierPlank2" type="Node2D" parent="PierDeck" unique_id=617567105]
 position = Vector2(432, 960)
@@ -81,7 +83,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="PierDeck/PierPlank2" unique_id=2007485542]
 texture = ExtResource("42_pier")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="PierPlank3" type="Node2D" parent="PierDeck" unique_id=931916503]
 position = Vector2(400, 976)
@@ -91,7 +95,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="PierDeck/PierPlank3" unique_id=654059030]
 texture = ExtResource("42_pier")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="FarmActionEffects" type="Node2D" parent="." unique_id=253862437]
 z_index = 5
@@ -131,7 +137,9 @@ scale = Vector2(13, 13)
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/House" unique_id=407276040]
 texture = ExtResource("7_xgpii")
-offset = Vector2(-28, -96)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(-56, -192)
 
 [node name="Persimmon" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=510078091]
 position = Vector2(1152, 448)
@@ -141,7 +149,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/Persimmon" unique_id=253068516]
 texture = ExtResource("8_k5518")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="LaundryPole" type="Node2D" parent="Entities" unique_id=1435402939]
 position = Vector2(1152, 480)
@@ -151,7 +161,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/LaundryPole" unique_id=610172839]
 texture = ExtResource("9_swybi")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="Well" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=721349054]
 position = Vector2(1056, 528)
@@ -161,7 +173,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/Well" unique_id=1345259032]
 texture = ExtResource("10_bju01")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="ToolShed" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=1091068626]
 position = Vector2(1408, 608)
@@ -172,7 +186,9 @@ scale = Vector2(9, 9)
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/ToolShed" unique_id=295883255]
 texture = ExtResource("11_uvdsc")
-offset = Vector2(0, -72)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -144)
 
 [node name="Woodpile" type="Node2D" parent="Entities" unique_id=451522433]
 position = Vector2(1472, 608)
@@ -182,7 +198,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/Woodpile" unique_id=1959673857]
 texture = ExtResource("12_yr0r7")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="Workbench" type="Node2D" parent="Entities" unique_id=1627955087]
 position = Vector2(1312, 624)
@@ -192,7 +210,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/Workbench" unique_id=386220244]
 texture = ExtResource("13_pdhth")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="Crates" type="Node2D" parent="Entities" unique_id=465854389]
 position = Vector2(1376, 656)
@@ -202,7 +222,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/Crates" unique_id=1883024071]
 texture = ExtResource("14_o0xw5")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="StoneLanternA" type="Node2D" parent="Entities" unique_id=553037014]
 position = Vector2(1056, 592)
@@ -212,7 +234,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/StoneLanternA" unique_id=820001737]
 texture = ExtResource("15_f7f1o")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="StoneLanternB" type="Node2D" parent="Entities" unique_id=795801154]
 position = Vector2(1152, 640)
@@ -222,7 +246,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/StoneLanternB" unique_id=754915397]
 texture = ExtResource("15_f7f1o")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="Shipping" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=2103597612]
 position = Vector2(864, 688)
@@ -232,7 +258,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/Shipping" unique_id=1989287190]
 texture = ExtResource("3_v5dby")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="Scarecrow" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=137343427]
 position = Vector2(416, 560)
@@ -242,7 +270,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/Scarecrow" unique_id=414827586]
 texture = ExtResource("17_y4tjx")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="RainBarrel" type="Node2D" parent="Entities" unique_id=716944306]
 position = Vector2(736, 752)
@@ -252,7 +282,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/RainBarrel" unique_id=805858436]
 texture = ExtResource("18_kb5va")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="Compost" type="Node2D" parent="Entities" unique_id=1338850769]
 position = Vector2(256, 448)
@@ -262,7 +294,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/Compost" unique_id=1222889258]
 texture = ExtResource("19_446ab")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="Storehouse" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=998071843]
 position = Vector2(912, 464)
@@ -273,7 +307,9 @@ scale = Vector2(19, 19)
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/Storehouse" unique_id=248502575]
 texture = ExtResource("20_i0s58")
-offset = Vector2(0, -128)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -256)
 
 [node name="BuildBoard" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=719861179]
 position = Vector2(896, 512)
@@ -283,7 +319,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BuildBoard" unique_id=1228895895]
 texture = ExtResource("21_o3qlr")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="Shrine" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=1226766590]
 position = Vector2(832, 224)
@@ -294,7 +332,9 @@ scale = Vector2(9, 9)
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/Shrine" unique_id=1329511014]
 texture = ExtResource("22_kd0ts")
-offset = Vector2(0, -72)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -144)
 
 [node name="BenchPond" type="Node2D" parent="Entities" unique_id=264733585]
 position = Vector2(0, 672)
@@ -304,7 +344,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BenchPond" unique_id=1367795842]
 texture = ExtResource("23_mqrdn")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="RockRiverside1" type="Node2D" parent="Entities" unique_id=283381905]
 position = Vector2(96, 752)
@@ -314,7 +356,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/RockRiverside1" unique_id=793574282]
 texture = ExtResource("24_he0va")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="BenchPier" type="Node2D" parent="Entities" unique_id=1004872585]
 position = Vector2(512, 960)
@@ -324,7 +368,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BenchPier" unique_id=951358987]
 texture = ExtResource("23_mqrdn")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="RockRiverside2" type="Node2D" parent="Entities" unique_id=1768761886]
 position = Vector2(608, 1008)
@@ -334,7 +380,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/RockRiverside2" unique_id=2059565574]
 texture = ExtResource("24_he0va")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="Truck" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=101140507]
 position = Vector2(1440, 752)
@@ -356,7 +404,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/Mailbox" unique_id=1538707388]
 texture = ExtResource("26_h0yiw")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="VillageSign" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=214941325]
 position = Vector2(1504, 944)
@@ -366,7 +416,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/VillageSign" unique_id=1925342729]
 texture = ExtResource("27_7xck2")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="VendingMachine" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=434101035]
 position = Vector2(1504, 976)
@@ -376,7 +428,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/VendingMachine" unique_id=1898839427]
 texture = ExtResource("28_hi4vf")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="Jizo" type="Node2D" parent="Entities" unique_id=632666480]
 position = Vector2(1696, 880)
@@ -386,7 +440,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/Jizo" unique_id=842556841]
 texture = ExtResource("29_wtgfi")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="UtilityPole1" type="Node2D" parent="Entities" unique_id=1287729826]
 position = Vector2(1888, 784)
@@ -396,7 +452,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/UtilityPole1" unique_id=1628144676]
 texture = ExtResource("30_omfhf")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="UtilityPole2" type="Node2D" parent="Entities" unique_id=1206774276]
 position = Vector2(1312, 1072)
@@ -406,7 +464,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/UtilityPole2" unique_id=981559051]
 texture = ExtResource("30_omfhf")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="UtilityPole3" type="Node2D" parent="Entities" unique_id=510066117]
 position = Vector2(1120, 1168)
@@ -416,7 +476,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/UtilityPole3" unique_id=897156580]
 texture = ExtResource("30_omfhf")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="UtilityPole4" type="Node2D" parent="Entities" unique_id=1434779913]
 position = Vector2(928, 1264)
@@ -426,7 +488,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/UtilityPole4" unique_id=328227294]
 texture = ExtResource("30_omfhf")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="Greenhouse" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=1490935139]
 position = Vector2(1040, 880)
@@ -437,7 +501,9 @@ scale = Vector2(19, 19)
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/Greenhouse" unique_id=1717731375]
 texture = ExtResource("31_pintd")
-offset = Vector2(0, -128)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -256)
 
 [node name="FruitTree1" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=91745309]
 position = Vector2(1184, 912)
@@ -447,7 +513,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/FruitTree1" unique_id=1149446714]
 texture = ExtResource("32_hutpc")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="FruitTree2" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=1441277937]
 position = Vector2(1280, 960)
@@ -457,7 +525,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/FruitTree2" unique_id=1210631868]
 texture = ExtResource("32_hutpc")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="FruitTree3" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=466260488]
 position = Vector2(1376, 1008)
@@ -467,7 +537,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/FruitTree3" unique_id=2037092219]
 texture = ExtResource("32_hutpc")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="FruitTree4" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=135071540]
 position = Vector2(1088, 960)
@@ -477,7 +549,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/FruitTree4" unique_id=1570796632]
 texture = ExtResource("32_hutpc")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="FruitTree5" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=1143920892]
 position = Vector2(1184, 1008)
@@ -487,7 +561,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/FruitTree5" unique_id=1842940649]
 texture = ExtResource("32_hutpc")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="FruitTree6" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=1145228784]
 position = Vector2(1280, 1056)
@@ -497,7 +573,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/FruitTree6" unique_id=579842032]
 texture = ExtResource("32_hutpc")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="FruitTree7" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=1105847351]
 position = Vector2(992, 1008)
@@ -507,7 +585,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/FruitTree7" unique_id=1921532223]
 texture = ExtResource("32_hutpc")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="FruitTree8" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=1863737996]
 position = Vector2(1088, 1056)
@@ -517,7 +597,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/FruitTree8" unique_id=815876677]
 texture = ExtResource("32_hutpc")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="FruitTree9" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=1339544363]
 position = Vector2(1184, 1104)
@@ -527,7 +609,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/FruitTree9" unique_id=42228482]
 texture = ExtResource("32_hutpc")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="Camphor" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=2077867247]
 position = Vector2(1696, 752)
@@ -538,7 +622,9 @@ scale = Vector2(9, 9)
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/Camphor" unique_id=1460489987]
 texture = ExtResource("33_ujcoa")
-offset = Vector2(0, -72)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -144)
 
 [node name="RockMeadow1" type="Node2D" parent="Entities" unique_id=437736767]
 position = Vector2(1632, 656)
@@ -548,7 +634,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/RockMeadow1" unique_id=1903857474]
 texture = ExtResource("24_he0va")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="Bush1" type="Node2D" parent="Entities" unique_id=67951061]
 position = Vector2(1696, 816)
@@ -558,7 +646,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/Bush1" unique_id=2139820358]
 texture = ExtResource("34_5g6t3")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="Bush2" type="Node2D" parent="Entities" unique_id=537340547]
 position = Vector2(864, 592)
@@ -568,7 +658,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/Bush2" unique_id=181974183]
 texture = ExtResource("34_5g6t3")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="RockMeadow2" type="Node2D" parent="Entities" unique_id=917791807]
 position = Vector2(768, 576)
@@ -578,7 +670,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/RockMeadow2" unique_id=1721563237]
 texture = ExtResource("24_he0va")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="Bush3" type="Node2D" parent="Entities" unique_id=1792010407]
 position = Vector2(1024, 736)
@@ -588,7 +682,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/Bush3" unique_id=1953862432]
 texture = ExtResource("34_5g6t3")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="RockMeadow3" type="Node2D" parent="Entities" unique_id=1885386557]
 position = Vector2(320, 352)
@@ -598,7 +694,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/RockMeadow3" unique_id=489424123]
 texture = ExtResource("24_he0va")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="BambooFence_18_6" type="Node2D" parent="Entities" unique_id=628809232]
 position = Vector2(1152, 416)
@@ -608,7 +706,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BambooFence_18_6" unique_id=1367500453]
 texture = ExtResource("35_j25eg")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="BambooFence_19_6" type="Node2D" parent="Entities" unique_id=975118636]
 position = Vector2(1184, 432)
@@ -618,7 +718,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BambooFence_19_6" unique_id=474702992]
 texture = ExtResource("35_j25eg")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="BambooFence_20_6" type="Node2D" parent="Entities" unique_id=90328809]
 position = Vector2(1216, 448)
@@ -628,7 +730,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BambooFence_20_6" unique_id=186203654]
 texture = ExtResource("35_j25eg")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="BambooFence_21_6" type="Node2D" parent="Entities" unique_id=996015430]
 position = Vector2(1248, 464)
@@ -638,7 +742,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BambooFence_21_6" unique_id=1942913430]
 texture = ExtResource("35_j25eg")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="BambooFence_22_6" type="Node2D" parent="Entities" unique_id=193657103]
 position = Vector2(1280, 480)
@@ -648,7 +754,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BambooFence_22_6" unique_id=1305108437]
 texture = ExtResource("35_j25eg")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="BambooFence_23_6" type="Node2D" parent="Entities" unique_id=1014293230]
 position = Vector2(1312, 496)
@@ -658,7 +766,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BambooFence_23_6" unique_id=534271467]
 texture = ExtResource("35_j25eg")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="BambooFence_24_6" type="Node2D" parent="Entities" unique_id=553485009]
 position = Vector2(1344, 512)
@@ -668,7 +778,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BambooFence_24_6" unique_id=1500780810]
 texture = ExtResource("35_j25eg")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="BambooFence_25_6" type="Node2D" parent="Entities" unique_id=1604539939]
 position = Vector2(1376, 528)
@@ -678,7 +790,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BambooFence_25_6" unique_id=935318851]
 texture = ExtResource("35_j25eg")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="BambooFence_26_6" type="Node2D" parent="Entities" unique_id=1102405796]
 position = Vector2(1408, 544)
@@ -688,7 +802,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BambooFence_26_6" unique_id=487423717]
 texture = ExtResource("35_j25eg")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="BambooFence_27_6" type="Node2D" parent="Entities" unique_id=1029287918]
 position = Vector2(1440, 560)
@@ -698,7 +814,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BambooFence_27_6" unique_id=296108349]
 texture = ExtResource("35_j25eg")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="BambooFence_28_6" type="Node2D" parent="Entities" unique_id=1311929489]
 position = Vector2(1472, 576)
@@ -708,7 +826,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BambooFence_28_6" unique_id=1749568855]
 texture = ExtResource("35_j25eg")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="BambooFence_29_6" type="Node2D" parent="Entities" unique_id=1545580691]
 position = Vector2(1504, 592)
@@ -718,7 +838,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BambooFence_29_6" unique_id=2050301299]
 texture = ExtResource("35_j25eg")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="BambooFence_30_6" type="Node2D" parent="Entities" unique_id=1490419254]
 position = Vector2(1536, 608)
@@ -728,7 +850,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BambooFence_30_6" unique_id=774232600]
 texture = ExtResource("35_j25eg")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="BambooFence_18_7" type="Node2D" parent="Entities" unique_id=312673440]
 position = Vector2(1120, 432)
@@ -738,7 +862,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BambooFence_18_7" unique_id=1094317804]
 texture = ExtResource("36_j8bki")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="BambooFence_18_8" type="Node2D" parent="Entities" unique_id=1782040529]
 position = Vector2(1088, 448)
@@ -748,7 +874,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BambooFence_18_8" unique_id=1668599759]
 texture = ExtResource("36_j8bki")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="BambooFence_18_9" type="Node2D" parent="Entities" unique_id=1006936720]
 position = Vector2(1056, 464)
@@ -758,7 +886,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BambooFence_18_9" unique_id=333827764]
 texture = ExtResource("36_j8bki")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="BambooFence_18_11" type="Node2D" parent="Entities" unique_id=1728493496]
 position = Vector2(992, 496)
@@ -768,7 +898,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BambooFence_18_11" unique_id=1936550302]
 texture = ExtResource("36_j8bki")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="BambooFence_18_12" type="Node2D" parent="Entities" unique_id=2032768661]
 position = Vector2(960, 512)
@@ -778,7 +910,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BambooFence_18_12" unique_id=265052185]
 texture = ExtResource("36_j8bki")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="BambooFence_18_13" type="Node2D" parent="Entities" unique_id=1099534623]
 position = Vector2(928, 528)
@@ -788,7 +922,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BambooFence_18_13" unique_id=2138566831]
 texture = ExtResource("36_j8bki")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="BambooFence_18_14" type="Node2D" parent="Entities" unique_id=541741044]
 position = Vector2(896, 544)
@@ -798,7 +934,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BambooFence_18_14" unique_id=1299453278]
 texture = ExtResource("36_j8bki")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="BambooFence_30_7" type="Node2D" parent="Entities" unique_id=696564638]
 position = Vector2(1504, 624)
@@ -808,7 +946,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BambooFence_30_7" unique_id=178603158]
 texture = ExtResource("36_j8bki")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="BambooFence_30_8" type="Node2D" parent="Entities" unique_id=1079076990]
 position = Vector2(1472, 640)
@@ -818,7 +958,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BambooFence_30_8" unique_id=1166212218]
 texture = ExtResource("36_j8bki")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="BambooFence_30_9" type="Node2D" parent="Entities" unique_id=934147913]
 position = Vector2(1440, 656)
@@ -828,7 +970,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BambooFence_30_9" unique_id=757195322]
 texture = ExtResource("36_j8bki")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="BambooFence_30_10" type="Node2D" parent="Entities" unique_id=684062967]
 position = Vector2(1408, 672)
@@ -838,7 +982,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BambooFence_30_10" unique_id=2121780275]
 texture = ExtResource("36_j8bki")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="BambooFence_30_13" type="Node2D" parent="Entities" unique_id=51028056]
 position = Vector2(1312, 720)
@@ -848,7 +994,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BambooFence_30_13" unique_id=861717218]
 texture = ExtResource("36_j8bki")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="BambooFence_30_14" type="Node2D" parent="Entities" unique_id=1412805135]
 position = Vector2(1280, 736)
@@ -858,7 +1006,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BambooFence_30_14" unique_id=630143924]
 texture = ExtResource("36_j8bki")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="BambooFence_19_14" type="Node2D" parent="Entities" unique_id=1038084572]
 position = Vector2(928, 560)
@@ -868,7 +1018,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BambooFence_19_14" unique_id=1300776076]
 texture = ExtResource("35_j25eg")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="BambooFence_20_14" type="Node2D" parent="Entities" unique_id=1989316959]
 position = Vector2(960, 576)
@@ -878,7 +1030,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BambooFence_20_14" unique_id=163302339]
 texture = ExtResource("35_j25eg")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="BambooFence_21_14" type="Node2D" parent="Entities" unique_id=461522405]
 position = Vector2(992, 592)
@@ -888,7 +1042,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BambooFence_21_14" unique_id=434171711]
 texture = ExtResource("35_j25eg")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="BambooFence_22_14" type="Node2D" parent="Entities" unique_id=1946883299]
 position = Vector2(1024, 608)
@@ -898,7 +1054,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BambooFence_22_14" unique_id=1825672958]
 texture = ExtResource("35_j25eg")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="BambooFence_25_14" type="Node2D" parent="Entities" unique_id=494586601]
 position = Vector2(1120, 656)
@@ -908,7 +1066,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BambooFence_25_14" unique_id=121419340]
 texture = ExtResource("35_j25eg")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="BambooFence_26_14" type="Node2D" parent="Entities" unique_id=889526563]
 position = Vector2(1152, 672)
@@ -918,7 +1078,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BambooFence_26_14" unique_id=1942705573]
 texture = ExtResource("35_j25eg")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="BambooFence_27_14" type="Node2D" parent="Entities" unique_id=338923265]
 position = Vector2(1184, 688)
@@ -928,7 +1090,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BambooFence_27_14" unique_id=1903821671]
 texture = ExtResource("35_j25eg")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="BambooFence_28_14" type="Node2D" parent="Entities" unique_id=1504215188]
 position = Vector2(1216, 704)
@@ -938,7 +1102,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BambooFence_28_14" unique_id=1082414770]
 texture = ExtResource("35_j25eg")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="BambooFence_29_14" type="Node2D" parent="Entities" unique_id=362639749]
 position = Vector2(1248, 720)
@@ -948,7 +1114,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BambooFence_29_14" unique_id=398965096]
 texture = ExtResource("35_j25eg")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="WoodFence_7_18" type="Node2D" parent="Entities" unique_id=1340077701]
 position = Vector2(416, 432)
@@ -958,7 +1126,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/WoodFence_7_18" unique_id=1267479643]
 texture = ExtResource("37_8s68x")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="WoodFence_8_18" type="Node2D" parent="Entities" unique_id=438015506]
 position = Vector2(448, 448)
@@ -968,7 +1138,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/WoodFence_8_18" unique_id=874050768]
 texture = ExtResource("37_8s68x")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="WoodFence_9_18" type="Node2D" parent="Entities" unique_id=1869638126]
 position = Vector2(480, 464)
@@ -978,7 +1150,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/WoodFence_9_18" unique_id=225079147]
 texture = ExtResource("37_8s68x")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="WoodFence_10_18" type="Node2D" parent="Entities" unique_id=205483163]
 position = Vector2(512, 480)
@@ -988,7 +1162,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/WoodFence_10_18" unique_id=1005196867]
 texture = ExtResource("37_8s68x")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="WoodFence_11_18" type="Node2D" parent="Entities" unique_id=968930113]
 position = Vector2(544, 496)
@@ -998,7 +1174,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/WoodFence_11_18" unique_id=1634198380]
 texture = ExtResource("37_8s68x")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="WoodFence_12_18" type="Node2D" parent="Entities" unique_id=591718577]
 position = Vector2(576, 512)
@@ -1008,7 +1186,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/WoodFence_12_18" unique_id=1659475373]
 texture = ExtResource("37_8s68x")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="WoodFence_13_18" type="Node2D" parent="Entities" unique_id=1272708897]
 position = Vector2(608, 528)
@@ -1018,7 +1198,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/WoodFence_13_18" unique_id=959061133]
 texture = ExtResource("37_8s68x")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="WoodFence_14_18" type="Node2D" parent="Entities" unique_id=904824605]
 position = Vector2(640, 544)
@@ -1028,7 +1210,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/WoodFence_14_18" unique_id=771334479]
 texture = ExtResource("37_8s68x")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="WoodFence_15_18" type="Node2D" parent="Entities" unique_id=285295032]
 position = Vector2(672, 560)
@@ -1038,7 +1222,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/WoodFence_15_18" unique_id=1053441347]
 texture = ExtResource("37_8s68x")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="WoodFence_16_18" type="Node2D" parent="Entities" unique_id=450089872]
 position = Vector2(704, 576)
@@ -1048,7 +1234,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/WoodFence_16_18" unique_id=975234345]
 texture = ExtResource("37_8s68x")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="WoodFence_17_18" type="Node2D" parent="Entities" unique_id=655770692]
 position = Vector2(736, 592)
@@ -1058,7 +1246,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/WoodFence_17_18" unique_id=266841747]
 texture = ExtResource("37_8s68x")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="WoodFence_18_18" type="Node2D" parent="Entities" unique_id=447182765]
 position = Vector2(768, 608)
@@ -1068,7 +1258,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/WoodFence_18_18" unique_id=1075157871]
 texture = ExtResource("37_8s68x")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="WoodFence_19_18" type="Node2D" parent="Entities" unique_id=668950230]
 position = Vector2(800, 624)
@@ -1078,7 +1270,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/WoodFence_19_18" unique_id=173817385]
 texture = ExtResource("37_8s68x")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="WoodFence_20_18" type="Node2D" parent="Entities" unique_id=1647558249]
 position = Vector2(832, 640)
@@ -1088,7 +1282,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/WoodFence_20_18" unique_id=301876404]
 texture = ExtResource("37_8s68x")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="WoodFence_21_18" type="Node2D" parent="Entities" unique_id=1061683599]
 position = Vector2(864, 656)
@@ -1098,7 +1294,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/WoodFence_21_18" unique_id=1607245567]
 texture = ExtResource("37_8s68x")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="WoodFence_7_19" type="Node2D" parent="Entities" unique_id=1576854162]
 position = Vector2(384, 448)
@@ -1108,7 +1306,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/WoodFence_7_19" unique_id=1306278406]
 texture = ExtResource("38_ian5c")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="WoodFence_7_20" type="Node2D" parent="Entities" unique_id=1354773126]
 position = Vector2(352, 464)
@@ -1118,7 +1318,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/WoodFence_7_20" unique_id=1443254175]
 texture = ExtResource("38_ian5c")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="WoodFence_7_21" type="Node2D" parent="Entities" unique_id=1815533623]
 position = Vector2(320, 480)
@@ -1128,7 +1330,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/WoodFence_7_21" unique_id=303505382]
 texture = ExtResource("38_ian5c")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="WoodFence_7_22" type="Node2D" parent="Entities" unique_id=575173140]
 position = Vector2(288, 496)
@@ -1138,7 +1342,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/WoodFence_7_22" unique_id=188194849]
 texture = ExtResource("38_ian5c")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="WoodFence_7_23" type="Node2D" parent="Entities" unique_id=256484484]
 position = Vector2(256, 512)
@@ -1148,7 +1354,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/WoodFence_7_23" unique_id=147062791]
 texture = ExtResource("38_ian5c")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="WoodFence_7_24" type="Node2D" parent="Entities" unique_id=657409103]
 position = Vector2(224, 528)
@@ -1158,7 +1366,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/WoodFence_7_24" unique_id=1275785172]
 texture = ExtResource("38_ian5c")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="WoodFence_7_25" type="Node2D" parent="Entities" unique_id=2114059370]
 position = Vector2(192, 544)
@@ -1168,7 +1378,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/WoodFence_7_25" unique_id=1433402123]
 texture = ExtResource("38_ian5c")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="WoodFence_7_26" type="Node2D" parent="Entities" unique_id=343772053]
 position = Vector2(160, 560)
@@ -1178,7 +1390,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/WoodFence_7_26" unique_id=352617721]
 texture = ExtResource("38_ian5c")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="WoodFence_7_27" type="Node2D" parent="Entities" unique_id=360768410]
 position = Vector2(128, 576)
@@ -1188,7 +1402,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/WoodFence_7_27" unique_id=1850617698]
 texture = ExtResource("38_ian5c")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="WoodFence_7_28" type="Node2D" parent="Entities" unique_id=2111125798]
 position = Vector2(96, 592)
@@ -1198,7 +1414,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/WoodFence_7_28" unique_id=2139558767]
 texture = ExtResource("38_ian5c")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="WoodFence_7_29" type="Node2D" parent="Entities" unique_id=1640159071]
 position = Vector2(64, 608)
@@ -1208,7 +1426,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/WoodFence_7_29" unique_id=1199638660]
 texture = ExtResource("38_ian5c")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="WoodFence_7_30" type="Node2D" parent="Entities" unique_id=2055867656]
 position = Vector2(32, 624)
@@ -1218,7 +1438,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/WoodFence_7_30" unique_id=2033319684]
 texture = ExtResource("38_ian5c")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="WoodFence_21_19" type="Node2D" parent="Entities" unique_id=524330078]
 position = Vector2(832, 672)
@@ -1228,7 +1450,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/WoodFence_21_19" unique_id=568763573]
 texture = ExtResource("38_ian5c")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="WoodFence_21_22" type="Node2D" parent="Entities" unique_id=1323475544]
 position = Vector2(736, 720)
@@ -1238,7 +1462,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/WoodFence_21_22" unique_id=1914931074]
 texture = ExtResource("38_ian5c")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="WoodFence_21_23" type="Node2D" parent="Entities" unique_id=2079200825]
 position = Vector2(704, 736)
@@ -1248,7 +1474,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/WoodFence_21_23" unique_id=978364488]
 texture = ExtResource("38_ian5c")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="WoodFence_21_24" type="Node2D" parent="Entities" unique_id=2052066579]
 position = Vector2(672, 752)
@@ -1258,7 +1486,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/WoodFence_21_24" unique_id=463587580]
 texture = ExtResource("38_ian5c")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="WoodFence_21_25" type="Node2D" parent="Entities" unique_id=57208568]
 position = Vector2(640, 768)
@@ -1268,7 +1498,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/WoodFence_21_25" unique_id=1207476950]
 texture = ExtResource("38_ian5c")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="WoodFence_21_26" type="Node2D" parent="Entities" unique_id=704046967]
 position = Vector2(608, 784)
@@ -1278,7 +1510,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/WoodFence_21_26" unique_id=1128513625]
 texture = ExtResource("38_ian5c")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="WoodFence_21_27" type="Node2D" parent="Entities" unique_id=794425380]
 position = Vector2(576, 800)
@@ -1288,7 +1522,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/WoodFence_21_27" unique_id=551723304]
 texture = ExtResource("38_ian5c")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="WoodFence_21_28" type="Node2D" parent="Entities" unique_id=1569714502]
 position = Vector2(544, 816)
@@ -1298,7 +1534,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/WoodFence_21_28" unique_id=1620165073]
 texture = ExtResource("38_ian5c")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="WoodFence_21_29" type="Node2D" parent="Entities" unique_id=239440953]
 position = Vector2(512, 832)
@@ -1308,7 +1546,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/WoodFence_21_29" unique_id=253834855]
 texture = ExtResource("38_ian5c")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="WoodFence_21_30" type="Node2D" parent="Entities" unique_id=467831247]
 position = Vector2(480, 848)
@@ -1318,7 +1558,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/WoodFence_21_30" unique_id=1430021778]
 texture = ExtResource("38_ian5c")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="WoodFence_8_30" type="Node2D" parent="Entities" unique_id=493955722]
 position = Vector2(64, 640)
@@ -1328,7 +1570,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/WoodFence_8_30" unique_id=1908490695]
 texture = ExtResource("37_8s68x")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="WoodFence_9_30" type="Node2D" parent="Entities" unique_id=2066144189]
 position = Vector2(96, 656)
@@ -1338,7 +1582,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/WoodFence_9_30" unique_id=539313464]
 texture = ExtResource("37_8s68x")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="WoodFence_10_30" type="Node2D" parent="Entities" unique_id=1295144316]
 position = Vector2(128, 672)
@@ -1348,7 +1594,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/WoodFence_10_30" unique_id=1679442803]
 texture = ExtResource("37_8s68x")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="WoodFence_11_30" type="Node2D" parent="Entities" unique_id=209347586]
 position = Vector2(160, 688)
@@ -1358,7 +1606,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/WoodFence_11_30" unique_id=405953664]
 texture = ExtResource("37_8s68x")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="WoodFence_12_30" type="Node2D" parent="Entities" unique_id=289484681]
 position = Vector2(192, 704)
@@ -1368,7 +1618,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/WoodFence_12_30" unique_id=1308900305]
 texture = ExtResource("37_8s68x")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="WoodFence_13_30" type="Node2D" parent="Entities" unique_id=402533002]
 position = Vector2(224, 720)
@@ -1378,7 +1630,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/WoodFence_13_30" unique_id=1252563104]
 texture = ExtResource("37_8s68x")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="WoodFence_14_30" type="Node2D" parent="Entities" unique_id=1633592335]
 position = Vector2(256, 736)
@@ -1388,7 +1642,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/WoodFence_14_30" unique_id=1908182343]
 texture = ExtResource("37_8s68x")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="WoodFence_15_30" type="Node2D" parent="Entities" unique_id=762485912]
 position = Vector2(288, 752)
@@ -1398,7 +1654,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/WoodFence_15_30" unique_id=1508230351]
 texture = ExtResource("37_8s68x")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="WoodFence_16_30" type="Node2D" parent="Entities" unique_id=1690205965]
 position = Vector2(320, 768)
@@ -1408,7 +1666,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/WoodFence_16_30" unique_id=740968550]
 texture = ExtResource("37_8s68x")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="WoodFence_17_30" type="Node2D" parent="Entities" unique_id=242836187]
 position = Vector2(352, 784)
@@ -1418,7 +1678,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/WoodFence_17_30" unique_id=1997245184]
 texture = ExtResource("37_8s68x")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="WoodFence_18_30" type="Node2D" parent="Entities" unique_id=42089430]
 position = Vector2(384, 800)
@@ -1428,7 +1690,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/WoodFence_18_30" unique_id=153828932]
 texture = ExtResource("37_8s68x")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="WoodFence_19_30" type="Node2D" parent="Entities" unique_id=2062442226]
 position = Vector2(416, 816)
@@ -1438,7 +1702,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/WoodFence_19_30" unique_id=2070182705]
 texture = ExtResource("37_8s68x")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="WoodFence_20_30" type="Node2D" parent="Entities" unique_id=100334960]
 position = Vector2(448, 832)
@@ -1448,7 +1714,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/WoodFence_20_30" unique_id=467610779]
 texture = ExtResource("37_8s68x")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="Flowers1" type="Node2D" parent="Entities" unique_id=2043239177]
 position = Vector2(1120, 528)
@@ -1458,7 +1726,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/Flowers1" unique_id=1784259651]
 texture = ExtResource("39_flowers")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="Flowers2" type="Node2D" parent="Entities" unique_id=719269331]
 position = Vector2(1248, 592)
@@ -1468,7 +1738,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/Flowers2" unique_id=583324806]
 texture = ExtResource("39_flowers")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="Torii" type="Node2D" parent="Entities" unique_id=125397927]
 position = Vector2(800, 240)
@@ -1478,7 +1750,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/Torii" unique_id=906624206]
 texture = ExtResource("40_torii")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="LotRope1" type="Node2D" parent="Entities" unique_id=1345160045]
 position = Vector2(624, 288)
@@ -1488,7 +1762,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/LotRope1" unique_id=2036682204]
 texture = ExtResource("41_stakes")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="LotRope2" type="Node2D" parent="Entities" unique_id=361708762]
 position = Vector2(768, 352)
@@ -1498,7 +1774,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/LotRope2" unique_id=817060349]
 texture = ExtResource("41_stakes")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="LotRope3" type="Node2D" parent="Entities" unique_id=798641373]
 position = Vector2(464, 368)
@@ -1508,7 +1786,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/LotRope3" unique_id=1102621933]
 texture = ExtResource("41_stakes")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="LotRope4" type="Node2D" parent="Entities" unique_id=1002024889]
 position = Vector2(624, 448)
@@ -1518,7 +1798,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/LotRope4" unique_id=418021795]
 texture = ExtResource("41_stakes")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="LotRope5" type="Node2D" parent="Entities" unique_id=1812750739]
 position = Vector2(784, 528)
@@ -1528,7 +1810,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/LotRope5" unique_id=1392094232]
 texture = ExtResource("41_stakes")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="BambooGroveA1" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=501000001]
 position = Vector2(736, 144)
@@ -1538,7 +1822,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BambooGroveA1" unique_id=501000003]
 texture = ExtResource("43_bamboo")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="BambooGroveA2" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=501000004]
 position = Vector2(768, 160)
@@ -1548,7 +1834,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BambooGroveA2" unique_id=501000006]
 texture = ExtResource("43_bamboo")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="BambooGroveA3" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=501000007]
 position = Vector2(800, 176)
@@ -1558,7 +1846,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BambooGroveA3" unique_id=501000009]
 texture = ExtResource("43_bamboo")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="BambooGroveA4" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=501000019]
 position = Vector2(704, 160)
@@ -1568,7 +1858,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BambooGroveA4" unique_id=501000021]
 texture = ExtResource("43_bamboo")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="BambooGroveA5" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=501000022]
 position = Vector2(736, 176)
@@ -1578,7 +1870,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BambooGroveA5" unique_id=501000024]
 texture = ExtResource("43_bamboo")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="BambooGroveA6" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=501000025]
 position = Vector2(768, 192)
@@ -1588,7 +1882,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BambooGroveA6" unique_id=501000027]
 texture = ExtResource("43_bamboo")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="BambooGroveA7" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=501000028]
 position = Vector2(672, 176)
@@ -1598,7 +1894,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BambooGroveA7" unique_id=501000030]
 texture = ExtResource("43_bamboo")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="BambooGroveA8" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=501000031]
 position = Vector2(704, 192)
@@ -1608,7 +1906,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BambooGroveA8" unique_id=501000033]
 texture = ExtResource("43_bamboo")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="BambooGroveA9" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=501000034]
 position = Vector2(736, 208)
@@ -1618,7 +1918,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BambooGroveA9" unique_id=501000036]
 texture = ExtResource("43_bamboo")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="BambooGroveB1" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=501000010]
 position = Vector2(928, 240)
@@ -1628,7 +1930,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BambooGroveB1" unique_id=501000012]
 texture = ExtResource("43_bamboo")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="BambooGroveB2" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=501000013]
 position = Vector2(960, 256)
@@ -1638,7 +1942,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BambooGroveB2" unique_id=501000015]
 texture = ExtResource("43_bamboo")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="BambooGroveB3" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=501000016]
 position = Vector2(992, 272)
@@ -1648,7 +1954,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BambooGroveB3" unique_id=501000018]
 texture = ExtResource("43_bamboo")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="BambooGroveB4" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=501000037]
 position = Vector2(896, 256)
@@ -1658,7 +1966,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BambooGroveB4" unique_id=501000039]
 texture = ExtResource("43_bamboo")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="BambooGroveB5" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=501000040]
 position = Vector2(928, 272)
@@ -1668,7 +1978,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BambooGroveB5" unique_id=501000042]
 texture = ExtResource("43_bamboo")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="BambooGroveB6" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=501000043]
 position = Vector2(960, 288)
@@ -1678,7 +1990,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BambooGroveB6" unique_id=501000045]
 texture = ExtResource("43_bamboo")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="BambooGroveB7" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=501000046]
 position = Vector2(864, 272)
@@ -1688,7 +2002,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BambooGroveB7" unique_id=501000048]
 texture = ExtResource("43_bamboo")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="BambooGroveB8" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=501000049]
 position = Vector2(896, 288)
@@ -1698,7 +2014,9 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BambooGroveB8" unique_id=501000051]
 texture = ExtResource("43_bamboo")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="BambooGroveB9" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=501000052]
 position = Vector2(928, 304)
@@ -1708,4 +2026,6 @@ texture = ExtResource("9_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BambooGroveB9" unique_id=501000054]
 texture = ExtResource("43_bamboo")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)

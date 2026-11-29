@@ -61,7 +61,9 @@ texture = ExtResource("5_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/Station"]
 texture = ExtResource("3_station")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="SeedShop" type="Node2D" parent="Entities" groups=["player_occluder"]]
 position = Vector2(896, 196.8)
@@ -71,7 +73,9 @@ texture = ExtResource("5_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/SeedShop"]
 texture = ExtResource("3_shop")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="Cafe" type="Node2D" parent="Entities" groups=["player_occluder"]]
 position = Vector2(1024, 260.8)
@@ -81,7 +85,9 @@ texture = ExtResource("5_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/Cafe"]
 texture = ExtResource("3_cafe")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="Market" type="Node2D" parent="Entities" groups=["player_occluder"]]
 position = Vector2(992, 340.8)
@@ -91,7 +97,9 @@ texture = ExtResource("5_shadow")
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/Market"]
 texture = ExtResource("3_market")
-offset = Vector2(0, -48)
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(0, -96)
 
 [node name="Truck" type="Node2D" parent="Entities" groups=["player_occluder"]]
 position = Vector2(544, 208)

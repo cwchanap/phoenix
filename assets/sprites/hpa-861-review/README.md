@@ -32,7 +32,9 @@ given as size and bottom-centre anchor in frame coordinates, are: farmhouse
 (160,256) for 5×4; tool shed, shrine and camphor 160×144 at (80,144) for
 2×2. Other cutouts use 96×96 frames at (48,96). These are provisional and
 still require an in-engine footprint check. `crops-transparent-candidate.png`
-is 128×144 with 32×48 frames and is shown in the review scenes.
+is 128×144 with 32×48 frames and is shown in the review scenes. (Frame sizes
+in this paragraph are the original 1x ones; the shipped art is now 2x, see
+the section below.)
 `soil-states-candidate.png` is a 128×32 dry/wet atlas cropped from the
 generated soil-state sheet. The farm and town prop candidate atlases preserve
 their current 4×2 and 2×2 layouts, respectively.
@@ -160,3 +162,26 @@ output and the scenes still need an in-engine visual check.
 **pumpkin-stage2-source.png**:
 
 > Create one isolated small stage-2 pumpkin crop sprite for the isometric pixel-art farming game in the references. Show a very small unmistakable round orange pumpkin at the base of a young green vine, with one or two leaves. The plant is smaller than the mature pumpkin in the reference sheet. True transparent background, no soil, no pot, no ground, no shadow, bottom-center contact. Warm crisp chunky pixels, no text.
+
+## 2x re-cut (HPA-1362)
+
+The 1x cutouts above were nearest-neighbour downscales of these sheets (the
+farmhouse is 6.2x smaller than its source), so detail turned into noise. The
+runtime art is now re-cut at twice the size with an area-average (box filter on
+premultiplied alpha) from the same source regions; frames are exactly double
+the 1x ones and each prop sits at double its 1x position, so the bottom-centre
+anchors are unchanged.
+
+- `recut_2x.py` + `recut_2x_map.json` rebuild `world-v2/cutouts/*.png`. The map
+  records, per cutout, the source sheet, source region, flip, 1x frame and 1x
+  box; the regions were found by matching each shipped cutout's silhouette to
+  the sheets' connected components (IoU, flips allowed).
+- `recut_crops_2x.py` + `recut_crops_2x_map.json` rebuild `world-v2/crops.png`
+  (rows 1–3 from these sheets, rows 4–6 from the HPA-1338 raw generations in the
+  project files, with the HPA-1338 recipe doubled). The shipped Pumpkin stage 3
+  was a mangled crop (its tendril had been cut into specks), so it is re-cut
+  whole at the stage 4 scale.
+- Magenta fringe: on keyed sheets (no alpha channel) the key colour and its
+  blends are removed from a few-pixel edge band only, so pink flowers survive.
+- Alpha ramps from 0.25 to 0.75 instead of a hard threshold, which gives the
+  linear filter a one-pixel antialiased edge without a halo.
