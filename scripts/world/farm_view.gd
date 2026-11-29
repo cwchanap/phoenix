@@ -6,6 +6,9 @@ const SHADOW_TEXTURE: Texture2D = preload("res://assets/sprites/proof-shadow.png
 const SOIL_TEXTURE: Texture2D = preload("res://assets/sprites/world-v2/soil.png")
 const SPARKLE_TEXTURE: Texture2D = preload("res://assets/sprites/polish/harvest-sparkle.png")
 const SPARKLE_CROP_OFFSET := Vector2(0, -44)
+# crops.png frames are 64x96 (4 stages x 6 crops), drawn at WorldContract.PROP_ART_SCALE
+# so a frame still covers 32x48 world pixels; the offset is half a frame in texture pixels.
+const CROP_OFFSET := Vector2(0, -48)
 const DRY_CROP_TINT := Color("c87c56")
 
 var _farm_soil: Node2D
@@ -15,6 +18,23 @@ var _crop_shadows: Dictionary = {}
 var _crop_sparkles: Dictionary = {}
 var _crop_mature: Dictionary = {}
 var _target_cell: Variant = null
+
+## A crop frame sprite, shared with the harvest pop so both draw the same atlas.
+static func make_crop_sprite() -> Sprite2D:
+    var crop := Sprite2D.new()
+    crop.texture = CROP_TEXTURE
+    crop.hframes = 4
+    crop.vframes = 6
+    crop.scale = Vector2.ONE * WorldContract.PROP_ART_SCALE
+    crop.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+    crop.offset = CROP_OFFSET
+    return crop
+
+## The sparkle is 1x pixel art that hangs off a half-scale, linear crop sprite:
+## undo the inherited scale and filter so it keeps its crisp 1x look and offset.
+static func keep_sparkle_pixel_art(sparkle: Sprite2D) -> void:
+    sparkle.scale = Vector2.ONE / WorldContract.PROP_ART_SCALE
+    sparkle.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
 func _crop_name(cell: Vector2i) -> StringName:
     return StringName("FarmCrop_%d_%d" % [cell.x, cell.y])
@@ -41,12 +61,8 @@ func _ready() -> void:
         crop_shadow.visible = false
         crop_root.add_child(crop_shadow)
 
-        var crop_sprite := Sprite2D.new()
+        var crop_sprite := make_crop_sprite()
         crop_sprite.name = "Sprite2D"
-        crop_sprite.texture = CROP_TEXTURE
-        crop_sprite.hframes = 4
-        crop_sprite.vframes = 6
-        crop_sprite.offset = Vector2(0, -24)
         crop_sprite.visible = false
         crop_root.add_child(crop_sprite)
 
@@ -58,6 +74,7 @@ func _ready() -> void:
         sparkle.frame = 1
         sparkle.offset = SPARKLE_CROP_OFFSET
         sparkle.visible = false
+        keep_sparkle_pixel_art(sparkle)
         crop_sprite.add_child(sparkle)
 
         add_child(crop_root)

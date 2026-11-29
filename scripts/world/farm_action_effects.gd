@@ -139,12 +139,8 @@ func _play_harvest(cell: Vector2i, crop_kind: Variant, player_position: Vector2)
     pop.name = "HarvestPop_%d_%d" % [cell.x, cell.y]
     pop.position = _cell_center(cell)
 
-    var crop := Sprite2D.new()
+    var crop := FarmView.make_crop_sprite()
     crop.name = "Sprite2D"
-    crop.texture = FarmView.CROP_TEXTURE
-    crop.hframes = 4
-    crop.vframes = 6
-    crop.offset = Vector2(0, -24)
     crop.frame = int(crop_kind) * 4 + 3
     pop.add_child(crop)
 
@@ -153,6 +149,7 @@ func _play_harvest(cell: Vector2i, crop_kind: Variant, player_position: Vector2)
     sparkle.texture = SPARKLE_TEXTURE
     sparkle.hframes = 3
     sparkle.offset = FarmView.SPARKLE_CROP_OFFSET
+    FarmView.keep_sparkle_pixel_art(sparkle)
     crop.add_child(sparkle)
 
     var plus_one := Label.new()

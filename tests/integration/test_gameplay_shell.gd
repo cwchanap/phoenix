@@ -910,7 +910,9 @@ func test_crop_roots_are_direct_entities_children_at_cell_centers() -> void:
         assert_eq(crop_sprite.texture.resource_path, "res://assets/sprites/world-v2/crops.png")
         assert_eq(crop_sprite.hframes, 4)
         assert_eq(crop_sprite.vframes, 6)
-        assert_eq(crop_sprite.offset, Vector2(0, -24))
+        assert_eq(crop_sprite.offset, Vector2(0, -48), "64x96 frame, half a frame up")
+        assert_eq(crop_sprite.scale, Vector2.ONE * WorldContract.PROP_ART_SCALE)
+        assert_eq(crop_sprite.texture_filter, CanvasItem.TEXTURE_FILTER_LINEAR)
         assert_false(crop_sprite.visible)
 
 func test_farm_view_refresh_uses_snapshot_presentation_state() -> void:
@@ -3208,6 +3210,10 @@ func test_readiness_sparkle_contract_is_peak_frame_at_documented_offset() -> voi
     # tests/visual/hpa-458/README.md: frame 1 is the 4-point star peak.
     assert_eq(sparkle.frame, 1)
     assert_eq(sparkle.offset, FarmView.SPARKLE_CROP_OFFSET)
+    # The crop sprite is half scale and linear; the 1x sparkle undoes both, so it
+    # keeps its crisp 1x look and its documented -44 px hover.
+    assert_eq(sparkle.scale * (sparkle.get_parent() as Sprite2D).scale, Vector2.ONE)
+    assert_eq(sparkle.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST)
     assert_false(sparkle.visible)
 
 func test_mature_crop_cue_targets_harvest() -> void:
@@ -3402,7 +3408,10 @@ func test_harvest_effect_keeps_premutation_crop_kind_under_entities() -> void:
         var crop := pop.get_node("Sprite2D") as Sprite2D
         assert_eq(crop.texture.resource_path, "res://assets/sprites/world-v2/crops.png")
         assert_eq(crop.frame, GameRules.CropKind.TURNIP * 4 + 3, "mature turnip frame")
+        assert_eq(crop.offset, FarmView.CROP_OFFSET)
+        assert_eq(crop.scale, Vector2.ONE * WorldContract.PROP_ART_SCALE)
         var sparkle := crop.get_node("Sparkle") as Sprite2D
+        assert_eq(sparkle.scale * crop.scale, Vector2.ONE, "sparkle stays 1x under the half-scale crop")
         assert_eq(sparkle.texture.resource_path, "res://assets/sprites/polish/harvest-sparkle.png")
         assert_eq(sparkle.offset, FarmView.SPARKLE_CROP_OFFSET)
         assert_not_null(pop.get_node_or_null("PlusOne"))

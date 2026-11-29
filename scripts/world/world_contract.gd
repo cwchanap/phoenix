@@ -15,9 +15,15 @@ const TRUCK_CELL := Vector2i(33, 12)
 const TRUCK_ARRIVAL := Vector2i(32, 13)
 const TRUCK_FOOTPRINT := Rect2(33.0, 12.0, 1.0, 1.0)
 # One world (art) pixel draws as CAMERA_ZOOM screen pixels on the 1920x1080
-# canvas, so the camera still frames a 640x360 world view. A higher-res art
-# set changes only this value.
+# canvas, so the camera still frames a 640x360 world view.
 const CAMERA_ZOOM := 3.0
+# World prop cutouts and crop frames are authored at twice the world pixel
+# density (a 192x192 frame for a 96x96 cell) and drawn at this scale with a
+# linear filter, so one of their pixels is PROP_ART_SCALE * CAMERA_ZOOM = 1.5
+# screen pixels. Footprints, anchors and offsets stay in world pixels; a
+# sprite's Sprite2D.offset is in texture pixels, so it is twice the world
+# offset. Ground, soil, the player, villagers and trucks are still 1x.
+const PROP_ART_SCALE := 0.5
 const CAMERA_TOP_PADDING := 96.0
 
 const FARM_PATCH := Rect2i(15, 19, 6, 5)

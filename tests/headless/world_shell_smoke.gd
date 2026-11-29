@@ -40,9 +40,10 @@ static func _bamboo_groves() -> Array:
         var local_index := (index % 9) + 1
         groves.append({"node": "BambooGrove%s%d" % [group_letter, local_index], "cell": cells[index]})
     return groves
-# The farmhouse cutout's drawn base is 28 px right of frame centre; its sprite
-# offset centres the base and doorway on the authored 3x3 footprint.
-const HOUSE_ART_OFFSET := Vector2(-28.0, -96.0)
+# The 448x384 farmhouse cutout's drawn base is 56 texture px (28 world px)
+# right of frame centre; its sprite offset centres the base and doorway on the
+# authored 3x3 footprint.
+const HOUSE_ART_OFFSET := Vector2(-56.0, -192.0)
 # Building contact shadows scale at the prop's ground root, like every other
 # prop shadow. Sprite2D.offset is scaled by the sprite's own scale, so the
 # effective centre is position + offset * scale; the smoke checks that it is
@@ -63,24 +64,24 @@ const TOWN_SOURCE_TEXTURES: Array[String] = [
 const EXPECTED_ASSETS := [
     {"path": "res://assets/sprites/player-walk.png", "size": Vector2i(128, 192), "hframes": 4, "vframes": 4},
     {"path": "res://assets/sprites/world-v2/soil.png", "size": Vector2i(128, 32)},
-    {"path": "res://assets/sprites/world-v2/crops.png", "size": Vector2i(128, 288)},
-    {"path": "res://assets/sprites/world-v2/cutouts/shipping-bin.png", "size": Vector2i(96, 96)},
-    {"path": "res://assets/sprites/world-v2/cutouts/farmhouse.png", "size": Vector2i(224, 192)},
-    {"path": "res://assets/sprites/world-v2/cutouts/storehouse.png", "size": Vector2i(320, 256)},
-    {"path": "res://assets/sprites/world-v2/cutouts/greenhouse.png", "size": Vector2i(320, 256)},
-    {"path": "res://assets/sprites/world-v2/cutouts/tool-shed.png", "size": Vector2i(160, 144)},
-    {"path": "res://assets/sprites/world-v2/cutouts/shrine.png", "size": Vector2i(160, 144)},
-    {"path": "res://assets/sprites/world-v2/cutouts/camphor-tree.png", "size": Vector2i(160, 144)},
-    {"path": "res://assets/sprites/world-v2/cutouts/persimmon.png", "size": Vector2i(96, 96)},
-    {"path": "res://assets/sprites/world-v2/cutouts/bamboo-fence-a.png", "size": Vector2i(96, 96)},
-    {"path": "res://assets/sprites/world-v2/cutouts/bamboo-fence-b.png", "size": Vector2i(96, 96)},
-    {"path": "res://assets/sprites/world-v2/cutouts/wood-fence-a.png", "size": Vector2i(96, 96)},
-    {"path": "res://assets/sprites/world-v2/cutouts/wood-fence-b.png", "size": Vector2i(96, 96)},
-    {"path": "res://assets/sprites/world-v2/cutouts/flowers.png", "size": Vector2i(96, 96)},
-    {"path": "res://assets/sprites/world-v2/cutouts/bamboo.png", "size": Vector2i(96, 96)},
-    {"path": "res://assets/sprites/world-v2/cutouts/torii.png", "size": Vector2i(96, 96)},
-    {"path": "res://assets/sprites/world-v2/cutouts/stakes-rope.png", "size": Vector2i(96, 96)},
-    {"path": "res://assets/sprites/world-v2/cutouts/pier.png", "size": Vector2i(96, 96)},
+    {"path": "res://assets/sprites/world-v2/crops.png", "size": Vector2i(256, 576)},
+    {"path": "res://assets/sprites/world-v2/cutouts/shipping-bin.png", "size": Vector2i(192, 192)},
+    {"path": "res://assets/sprites/world-v2/cutouts/farmhouse.png", "size": Vector2i(448, 384)},
+    {"path": "res://assets/sprites/world-v2/cutouts/storehouse.png", "size": Vector2i(640, 512)},
+    {"path": "res://assets/sprites/world-v2/cutouts/greenhouse.png", "size": Vector2i(640, 512)},
+    {"path": "res://assets/sprites/world-v2/cutouts/tool-shed.png", "size": Vector2i(320, 288)},
+    {"path": "res://assets/sprites/world-v2/cutouts/shrine.png", "size": Vector2i(320, 288)},
+    {"path": "res://assets/sprites/world-v2/cutouts/camphor-tree.png", "size": Vector2i(320, 288)},
+    {"path": "res://assets/sprites/world-v2/cutouts/persimmon.png", "size": Vector2i(192, 192)},
+    {"path": "res://assets/sprites/world-v2/cutouts/bamboo-fence-a.png", "size": Vector2i(192, 192)},
+    {"path": "res://assets/sprites/world-v2/cutouts/bamboo-fence-b.png", "size": Vector2i(192, 192)},
+    {"path": "res://assets/sprites/world-v2/cutouts/wood-fence-a.png", "size": Vector2i(192, 192)},
+    {"path": "res://assets/sprites/world-v2/cutouts/wood-fence-b.png", "size": Vector2i(192, 192)},
+    {"path": "res://assets/sprites/world-v2/cutouts/flowers.png", "size": Vector2i(192, 192)},
+    {"path": "res://assets/sprites/world-v2/cutouts/bamboo.png", "size": Vector2i(192, 192)},
+    {"path": "res://assets/sprites/world-v2/cutouts/torii.png", "size": Vector2i(192, 192)},
+    {"path": "res://assets/sprites/world-v2/cutouts/stakes-rope.png", "size": Vector2i(192, 192)},
+    {"path": "res://assets/sprites/world-v2/cutouts/pier.png", "size": Vector2i(192, 192)},
     {"path": "res://assets/sprites/world-v2/ground/grass-phases.png", "size": Vector2i(256, 32)},
     {"path": "res://assets/sprites/world-v2/ground/paving-phases.png", "size": Vector2i(256, 32)},
     {"path": "res://assets/sprites/world-v2/ground/road-phases.png", "size": Vector2i(256, 32)},
@@ -121,6 +122,16 @@ func _expect(condition: bool, message: String) -> bool:
 
 func _expect_vec2(actual: Vector2, expected: Vector2, label: String) -> bool:
     return _expect(actual.distance_to(expected) <= 1e-4, "%s: %s != %s" % [label, actual, expected])
+
+# World prop cutouts are 2x art drawn at half scale with a linear filter.
+func _expect_prop_art(sprite: Sprite2D, label: String) -> bool:
+    return (
+        _expect_vec2(sprite.scale, Vector2.ONE * WorldContract.PROP_ART_SCALE, "%s scale" % label)
+        and _expect(
+            sprite.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR,
+            "%s uses the linear filter" % label,
+        )
+    )
 
 func _expect_vec2i(actual: Vector2i, expected: Vector2i, label: String) -> bool:
     return _expect(actual == expected, "%s: %s != %s" % [label, actual, expected])
@@ -649,6 +660,12 @@ func _run() -> void:
             "%s bottom-center offset" % entry["node"],
         ):
             return
+        # The kei truck is still 1x art; every cutout prop is 2x.
+        if (
+            sprite.texture.resource_path.begins_with(FARM_TEXTURE_DIR)
+            and not _expect_prop_art(sprite, "%s prop art" % entry["node"])
+        ):
+            return
         if footprint.size == Vector2.ONE:
             if not _expect(
                 footprint.position == footprint.position.floor(),
@@ -989,7 +1006,9 @@ func _run() -> void:
             return
         if not _expect(crop_sprite.vframes == 6, "crop %s frame rows" % farm_cell):
             return
-        if not _expect_vec2(crop_sprite.offset, Vector2(0.0, -24.0), "crop %s offset" % farm_cell):
+        if not _expect_vec2(crop_sprite.offset, Vector2(0.0, -48.0), "crop %s offset" % farm_cell):
+            return
+        if not _expect_prop_art(crop_sprite, "crop %s art" % farm_cell):
             return
         if not _expect(not crop_sprite.visible, "crop %s initially hidden" % farm_cell):
             return
@@ -1494,8 +1513,12 @@ func _run() -> void:
         if not _expect(prop_sprite.hframes == 1, "town %s single-frame cutout" % entry.node):
             return
         if not _expect_vec2(
-            prop_sprite.offset, Vector2(0.0, -48.0), "town %s bottom-center offset" % entry.node
+            prop_sprite.offset,
+            Vector2(0.0, -prop_sprite.texture.get_height() * 0.5),
+            "town %s bottom-center offset" % entry.node,
         ):
+            return
+        if not _expect_prop_art(prop_sprite, "town %s prop art" % entry.node):
             return
 
     var town_truck := _entity_root(town_entities, "Truck")
