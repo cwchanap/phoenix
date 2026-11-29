@@ -13,6 +13,19 @@ const PLAYER := WORLD + "/%Player"
 const UP := WorldMath.Facing.UP
 const RIGHT := WorldMath.Facing.RIGHT
 const LEFT := WorldMath.Facing.LEFT
+const DOWN := WorldMath.Facing.DOWN
+const MONEY := CHROME + "/TopRight/Money/Row/Value"
+const SEED_NAME := CHROME + "/SeedCard/Row/Info/Name"
+const SEED_COUNT := CHROME + "/SeedCard/Row/Tile/Badge/Count"
+const KUMO := HUD + "/KumoMartPanel"
+const SHIPPING := HUD + "/ShippingPanel"
+const MORNING := HUD + "/MorningSummaryPanel"
+const SLEEP_CONFIRM := (
+	HUD + "/SleepPanel/Center/PhoneFrame/Screen/Column/BottomBar/Rows/Footer/Row/Actions/Confirm"
+)
+const MORNING_ACKNOWLEDGE := (
+	MORNING + "/Center/PhoneFrame/Screen/Column/BottomBar/Rows/Footer/Row/Actions/Acknowledge"
+)
 
 # Save path the child is told to write via PHOENIX_SAVE_PATH. Kept so the
 # sleep test can assert the file actually exists, pinning the isolation
@@ -399,13 +412,18 @@ func _seed_upgrade_save(path: String, extra_seeds: Dictionary = {}) -> void:
 # before spawn, then Continue instead of New Game. No intro overlay plays
 # (intro is acknowledged in the seed), so no ui_accept tap is needed.
 func _continue_seeded_game(extra_seeds: Dictionary = {}) -> Variant:
+	_save_path = create_temp_dir("phoenix-save-e2e") + "/save.json"
+	_seed_upgrade_save(_save_path, extra_seeds)
+	return await _continue_save(1)
+
+
+# Launch the app on the isolated _save_path and press Continue.
+func _continue_save(expected_day: int) -> Variant:
 	var options := E2ELaunchOptions.new()
 	options.scene_path = "res://scenes/app/app.tscn"
 	var fps := OS.get_environment("PHOENIX_E2E_FIXED_FPS")
 	if fps != "":
 		options.extra_godot_args = PackedStringArray(["--fixed-fps", fps])
-	_save_path = create_temp_dir("phoenix-save-e2e") + "/save.json"
-	_seed_upgrade_save(_save_path, extra_seeds)
 	var settings_path := create_temp_dir("phoenix-settings-e2e") + "/settings.cfg"
 	var settings := ConfigFile.new()
 	settings.set_value("ui", "fullscreen", false)
@@ -423,7 +441,7 @@ func _continue_seeded_game(extra_seeds: Dictionary = {}) -> Variant:
 	assert_bool(await game.click_node("/root/AppRoot/TitleScreen/Menu/Continue")).is_true()
 	assert_bool(await game.wait_for_node(WORLD, 10.0)).is_true()
 	assert_bool(
-		await game.wait_for_property(DAY, "text", "Day 1", 10.0)
+		await game.wait_for_property(DAY, "text", "Day %d" % expected_day, 10.0)
 	).is_true()
 	return game
 
@@ -499,6 +517,197 @@ func test_continue_seeded_save_buys_upgrade_and_waters_with_one_stamina() -> voi
 	if is_failure():
 		return
 	await _assert_stamina(game, 19)
+
+
+# Optional run provenance: with PHOENIX_E2E_CAPTURE_DIR set, each beat of the
+# Kumo Mart scenario saves a screenshot of the live game there.
+func _capture(game, beat: String) -> void:
+	var directory := OS.get_environment("PHOENIX_E2E_CAPTURE_DIR")
+	if directory != "":
+		await game.send_command("screenshot", {"save_path": directory.path_join(beat + ".png")})
+
+
+# Bed -> Sleep confirm -> the next morning's summary, left open for the caller.
+func _sleep_to_morning(game, next_day: int) -> void:
+	await _stand_at_target(game, WorldContract.BED_CELL, UP)
+	await _tap_key(game, KEY_E)
+	assert_bool(
+		await game.wait_for_property(HUD + "/SleepPanel", "visible", true, 5.0)
+	).is_true()
+	assert_bool(await game.click_node(SLEEP_CONFIRM)).is_true()
+	assert_bool(
+		await game.wait_for_property(DAY, "text", "Day %d" % next_day, 10.0)
+	).is_true()
+	assert_bool(await game.wait_for_property(MORNING, "visible", true, 5.0)).is_true()
+
+
+func _start_the_day(game) -> void:
+	assert_bool(await game.click_node(MORNING_ACKNOWLEDGE)).is_true()
+	assert_bool(await game.wait_for_property(MORNING, "visible", false, 5.0)).is_true()
+
+
+# The prompt refreshes on the next frame after a stand; poll until it shows.
+func _prompt_after_stand(game) -> String:
+	var deadline_msec := Time.get_ticks_msec() + 2000
+	var prompt := str(await game.call_method(GAME_HUD, "prompt_text"))
+	while prompt == "" and Time.get_ticks_msec() < deadline_msec:
+		await game.wait_seconds(0.1)
+		prompt = str(await game.call_method(GAME_HUD, "prompt_text"))
+	return prompt
+
+
+# Rain waters every crop and the can is refused on a rainy day, so water
+# only when the prompt offers it, as a player would.
+func _water_unless_raining(game, cell: Vector2i) -> void:
+	await _stand_at_target(game, cell, UP)
+	if not (await _prompt_after_stand(game)).begins_with("[Space] Water"):
+		return
+	await _use_action(game)
+	assert_bool(
+		await game.wait_for_property(_soil_path(cell), "frame", 1, 5.0)
+	).is_true()
+
+
+# HPA-1339 cross-layer proof with real keys only: order a non-unit quantity of
+# Komatsuna on the phone (K, Enter, D/A, M, Enter), sleep, quit on the morning,
+# Continue, then plant, grow, harvest and ship the delivered seeds for 26G each.
+func test_kumo_komatsuna_order_survives_continue_and_ships_for_26g() -> void:
+	var game = await _continue_seeded_game()
+	if game == null or is_failure():
+		return
+	assert_bool(await game.set_property(WORLD, "clock_running", false)).is_true()
+
+	# K opens Kumo Mart on the first seed tile; Enter opens its order sheet.
+	await _tap_key(game, KEY_K)
+	assert_bool(await game.wait_for_property(KUMO, "visible", true, 5.0)).is_true()
+	assert_str(str(await game.call_method(KUMO, "selected_item"))).is_equal("komatsuna_seeds")
+	await _tap_key(game, KEY_ENTER)
+	assert_bool(await game.call_method(KUMO, "is_sheet_open")).is_true()
+	await _tap_key(game, KEY_D)
+	await _tap_key(game, KEY_D)
+	assert_int(int(await game.call_method(KUMO, "selected_quantity"))).is_equal(3)
+	await _tap_key(game, KEY_A)
+	assert_int(int(await game.call_method(KUMO, "selected_quantity"))).is_equal(2)
+	# M takes the most 255G affords with the 10G delivery fee: 16 x 15G + 10G.
+	await _tap_key(game, KEY_M)
+	assert_int(int(await game.call_method(KUMO, "selected_quantity"))).is_equal(16)
+	assert_str(await game.call_method(KUMO, "order_text")).is_equal("Order · 250G")
+	await _capture(game, "01-kumo-sheet-komatsuna-x16")
+	await _tap_key(game, KEY_ENTER)
+	assert_bool(await game.wait_for_property(MONEY, "text", "5G", 5.0)).is_true()
+	assert_bool(await game.call_method(KUMO, "is_sheet_open")).is_false()
+	var tile: Dictionary = await game.call_method(KUMO, "tile_state", [&"komatsuna_seeds"])
+	assert_str(str(tile.get("parcel_count", ""))).is_equal("+16")
+	var parcel: Dictionary = await game.call_method(KUMO, "parcel_state")
+	assert_str(str(parcel.get("chip", ""))).is_equal("Paid 250G")
+	await _capture(game, "02-kumo-parcel-paid-250g")
+	await _tap_key(game, KEY_K)
+	assert_bool(await game.wait_for_property(KUMO, "visible", false, 5.0)).is_true()
+
+	# The parcel arrives overnight beside the shipping payout.
+	await _sleep_to_morning(game, 2)
+	var morning: Dictionary = await game.call_method(MORNING, "summary_state")
+	assert_array(morning.get("delivered", [])).is_equal(["komatsuna_seeds ×16"])
+	assert_str(
+		await game.call_method(MORNING, "save_status_text")
+	).is_equal("Progress saved")
+	await _capture(game, "03-morning-day2-delivered")
+
+	# Quit on the morning and Continue: the saved Bag holds the 16 seeds, the
+	# parcel is empty, and the unacknowledged morning comes back.
+	await close_game(game)
+	var loaded := SaveRepository.new(_save_path).load()
+	assert_str(str(loaded.get("status", ""))).is_equal("loaded")
+	var saved: Dictionary = loaded.get("state", {})
+	var saved_seeds := {}
+	for key in saved.get("seeds", {}):
+		saved_seeds[String(key)] = int(saved["seeds"][key])
+	assert_int(saved_seeds.get("komatsuna", -1)).is_equal(16)
+	assert_dict(saved.get("parcel", {"missing": true})).is_empty()
+	game = await _continue_save(2)
+	if game == null or is_failure():
+		return
+	assert_bool(await game.set_property(WORLD, "clock_running", false)).is_true()
+	assert_bool(await game.wait_for_property(MORNING, "visible", true, 5.0)).is_true()
+	morning = await game.call_method(MORNING, "summary_state")
+	assert_array(morning.get("delivered", [])).is_equal(["komatsuna_seeds ×16"])
+	await _start_the_day(game)
+
+	# 2 skips to the next held seed: Turnip -> Komatsuna.
+	assert_str(await game.get_property(SEED_NAME, "text")).is_equal("Turnip seeds")
+	await _tap_key(game, KEY_2)
+	assert_bool(await game.wait_for_property(SEED_NAME, "text", "Komatsuna seeds", 5.0)).is_true()
+	assert_str(await game.get_property(SEED_COUNT, "text")).is_equal("×16")
+
+	var cells: Array[Vector2i] = [
+		WorldContract.FARM_PATCH.position + Vector2i(4, 3),
+		WorldContract.FARM_PATCH.position + Vector2i(2, 3),
+	]
+	for cell in cells:
+		await _stand_at_target(game, cell, UP)
+		await _use_action(game)
+		assert_bool(
+			await game.wait_for_property(_soil_path(cell), "visible", true, 5.0)
+		).is_true()
+		await _use_action(game)
+		assert_bool(
+			await game.wait_for_property(_crop_path(cell) + "/Sprite2D", "visible", true, 5.0)
+		).is_true()
+		await _water_unless_raining(game, cell)
+		if is_failure():
+			return
+	assert_str(await game.get_property(SEED_COUNT, "text")).is_equal("×14")
+	await _capture(game, "04-day2-komatsuna-planted")
+
+	# Komatsuna grows in two watered nights: Day 2 -> 3 -> ready on Day 4.
+	await _sleep_to_morning(game, 3)
+	await _start_the_day(game)
+	for cell in cells:
+		await _water_unless_raining(game, cell)
+	await _sleep_to_morning(game, 4)
+	await _start_the_day(game)
+	for cell in cells:
+		await _stand_at_target(game, cell, UP)
+		assert_str(await _prompt_after_stand(game)).starts_with("[Space] Harvest Komatsuna")
+		await _use_action(game)
+		assert_bool(
+			await game.wait_for_property(_crop_path(cell) + "/Sprite2D", "visible", false, 5.0)
+		).is_true()
+	await _capture(game, "05-day4-harvested")
+
+	# Ship both at the bin: S to the Komatsuna row, M for all, Enter.
+	await _stand_at_target(game, WorldContract.SHIPPING_CELL, DOWN)
+	assert_str(await _prompt_after_stand(game)).is_equal("[E] Shipping")
+	await _tap_key(game, KEY_E)
+	assert_bool(await game.wait_for_property(SHIPPING, "visible", true, 5.0)).is_true()
+	for _row in GameRules.CropKind.KOMATSUNA:
+		await _tap_key(game, KEY_S)
+	assert_int(int(await game.call_method(SHIPPING, "selected_kind"))).is_equal(
+		GameRules.CropKind.KOMATSUNA
+	)
+	await _tap_key(game, KEY_M)
+	assert_str(
+		await game.call_method(SHIPPING, "selected_action_text")
+	).is_equal("Ship 2 · 52G")
+	await _capture(game, "06-shipping-komatsuna-x2")
+	assert_bool(await game.input_action("ui_accept", true)).is_true()
+	assert_bool(await game.input_action("ui_accept", false)).is_true()
+	assert_int(
+		int(await _wait_for_call_value(game, SHIPPING, "selected_quantity", 0))
+	).is_equal(0)
+	assert_bool(await game.input_action("ui_cancel", true)).is_true()
+	assert_bool(await game.input_action("ui_cancel", false)).is_true()
+	assert_bool(await game.wait_for_property(SHIPPING, "visible", false, 5.0)).is_true()
+
+	# The bin pays 26G per Komatsuna overnight: 5G + 52G.
+	await _sleep_to_morning(game, 5)
+	morning = await game.call_method(MORNING, "summary_state")
+	assert_array(morning.get("shipments", [])).is_equal(
+		[{"name": "Komatsuna ×2", "amount": "52G"}]
+	)
+	await _capture(game, "07-morning-day5-paid-52g")
+	await _start_the_day(game)
+	assert_bool(await game.wait_for_property(MONEY, "text", "57G", 5.0)).is_true()
 
 
 func _find_node_path(game, base: String, node_name: String) -> String:

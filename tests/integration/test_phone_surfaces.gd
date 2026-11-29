@@ -1265,18 +1265,30 @@ func test_morning_long_localized_errors_wrap_fully_without_silent_loss() -> void
 func test_morning_full_content_long_error_keeps_acknowledge_reachable() -> void:
 	var full := _morning_summary()
 	full["crops_withered"] = 2
+	# HPA-1339: all six crops shipped and a five-kind Kumo Mart parcel
+	# (three seed quantities plus both tools).
 	full["shipments"] = [
-		{"crop": &"turnip", "quantity": 2, "amount": 70},
-		{"crop": &"potato", "quantity": 1, "amount": 80},
-		{"crop": &"pumpkin", "quantity": 3, "amount": 300},
+		{"crop": &"turnip", "quantity": 4, "amount": 140},
+		{"crop": &"potato", "quantity": 2, "amount": 150},
+		{"crop": &"pumpkin", "quantity": 1, "amount": 140},
+		{"crop": &"komatsuna", "quantity": 3, "amount": 78},
+		{"crop": &"eggplant", "quantity": 2, "amount": 160},
+		{"crop": &"melon", "quantity": 1, "amount": 200},
 	]
-	full["shipping_income"] = 450
-	full["money_after_shipping"] = 600
-	# HPA-1337: the fullest morning also carries both Kumo Mart tools.
+	full["shipping_income"] = 868
+	full["money_after_shipping"] = 1288
 	full["delivered"] = [
+		{"item": &"komatsuna_seeds", "quantity": 6},
+		{"item": &"eggplant_seeds", "quantity": 2},
+		{"item": &"melon_seeds", "quantity": 1},
 		{"item": &"light_hoe", "quantity": 1},
 		{"item": &"harvest_basket", "quantity": 1},
 	]
+	var delivered_state := [
+		"komatsuna_seeds ×6", "eggplant_seeds ×2", "melon_seeds",
+		"light_hoe", "harvest_basket",
+	]
+	var shipped_kinds := GameRules.CropKind.size()
 	var summary := _morning_panel(full)
 	if summary == null:
 		return
@@ -1295,8 +1307,9 @@ func test_morning_full_content_long_error_keeps_acknowledge_reachable() -> void:
 	var save_hint := summary.find_child("ScrollHint", true, false) as Label
 	var parcel_card := summary.find_child("KumoMartCard", true, false) as Control
 	var lock_clock := summary.find_child("LockTime", true, false) as Control
+	var delivered_icons := summary.find_child("DeliveredIcons", true, false) as Control
 	var shipment_rows: Array[Control] = []
-	for index in 3:
+	for index in shipped_kinds:
 		shipment_rows.append(
 			summary.find_child("Row_%d" % index, true, false) as Control
 		)
@@ -1310,13 +1323,15 @@ func test_morning_full_content_long_error_keeps_acknowledge_reachable() -> void:
 	assert_not_null(save_hint)
 	assert_not_null(parcel_card, "the morning summary carries the parcel card")
 	assert_not_null(lock_clock)
+	assert_not_null(delivered_icons)
 	for row in shipment_rows:
 		assert_not_null(row, "every compact shipment row exists")
 	if (
 		acknowledge == null or diary == null or diary_card == null
 		or diary_heading == null or frame == null
 		or save_status == null or save_card == null or save_hint == null
-		or parcel_card == null or lock_clock == null or shipment_rows.has(null)
+		or parcel_card == null or lock_clock == null or delivered_icons == null
+		or shipment_rows.has(null)
 	):
 		return
 	assert_eq(diary.get_theme_font_size("font_size"), 16)
@@ -1349,10 +1364,10 @@ func test_morning_full_content_long_error_keeps_acknowledge_reachable() -> void:
 			)
 			var shipment_state := summary.summary_state()["shipments"] as Array
 			assert_eq(
-				shipment_state.size(), 3,
-				"%s: all three shipments stay listed" % where,
+				shipment_state.size(), shipped_kinds,
+				"%s: all six shipments stay listed" % where,
 			)
-			for index in 3:
+			for index in shipped_kinds:
 				var row := shipment_rows[index]
 				assert_true(
 					row.is_visible_in_tree(),
@@ -1373,13 +1388,21 @@ func test_morning_full_content_long_error_keeps_acknowledge_reachable() -> void:
 			)
 			assert_true(
 				parcel_card.is_visible_in_tree(),
-				"%s: the parcel card shows both delivered tools" % where,
+				"%s: the parcel card shows all five delivered kinds" % where,
 			)
 			assert_eq(
 				summary.summary_state()["delivered"],
-				["light_hoe", "harvest_basket"],
-				"%s: both delivered tools are listed" % where,
+				delivered_state,
+				"%s: all five delivered kinds are listed" % where,
 			)
+			for slot in delivered_icons.get_children() as Array[Control]:
+				assert_true(
+					slot.is_visible_in_tree()
+						and parcel_card.get_global_rect().grow(0.5).encloses(
+							slot.get_global_rect()
+						),
+					"%s: delivered %s shows inside its card" % [where, slot.name],
+				)
 			assert_true(
 				screen_rect.encloses(parcel_card.get_global_rect()),
 				"%s: the parcel card stays inside the phone" % where,
