@@ -418,6 +418,28 @@ func test_store_and_sheet_stay_inside_the_phone_in_every_language() -> void:
 					"%s %s text fits its pill" % [locale, name],
 				)
 
+# HPA-1339's fullest morning: all six crops shipped and a five-kind parcel
+# (three seed quantities plus both tools).
+const FULLEST_SHIPMENTS := [
+	{"crop": &"turnip", "quantity": 4, "amount": 140},
+	{"crop": &"potato", "quantity": 2, "amount": 150},
+	{"crop": &"pumpkin", "quantity": 1, "amount": 140},
+	{"crop": &"komatsuna", "quantity": 3, "amount": 78},
+	{"crop": &"eggplant", "quantity": 2, "amount": 160},
+	{"crop": &"melon", "quantity": 1, "amount": 200},
+]
+const FULLEST_DELIVERY := [
+	{"item": &"komatsuna_seeds", "quantity": 6},
+	{"item": &"eggplant_seeds", "quantity": 2},
+	{"item": &"melon_seeds", "quantity": 1},
+	{"item": &"light_hoe", "quantity": 1},
+	{"item": &"harvest_basket", "quantity": 1},
+]
+const FULLEST_DELIVERED_STATE := [
+	"komatsuna_seeds ×6", "eggplant_seeds ×2", "melon_seeds",
+	"light_hoe", "harvest_basket",
+]
+
 func _morning(delivered: Array) -> Dictionary:
 	return {
 		"completed_day": 5,
@@ -426,13 +448,9 @@ func _morning(delivered: Array) -> Dictionary:
 		"crops_withered": 2,
 		"next_weather": GameRules.weather_key(GameRules.Weather.SUNNY),
 		"stamina_restored": GameRules.MAX_STAMINA,
-		"shipments": [
-			{"crop": &"turnip", "quantity": 3, "amount": 105},
-			{"crop": &"potato", "quantity": 2, "amount": 150},
-			{"crop": &"pumpkin", "quantity": 1, "amount": 140},
-		],
-		"shipping_income": 395,
-		"money_after_shipping": 420,
+		"shipments": FULLEST_SHIPMENTS,
+		"shipping_income": 868,
+		"money_after_shipping": 1288,
 		"delivered": delivered,
 	}
 
@@ -467,22 +485,54 @@ func test_the_fullest_morning_stays_inside_the_phone_in_every_language() -> void
 	var summary := _spawn(MORNING_SCENE) as MorningSummaryPanel
 	if summary == null:
 		return
-	# Day 6's diary entry is the two-line one in the mockup.
-	var fullest := _morning([
-		{"item": &"light_hoe", "quantity": 1},
-		{"item": &"harvest_basket", "quantity": 1},
-	])
+	# Six crops shipped, two withered, a five-kind parcel, and Day 6's
+	# two-line diary entry: everything the morning can carry at once.
+	var fullest := _morning(FULLEST_DELIVERY)
+	var diary := summary.find_child("DiaryCard", true, false) as Control
+	var diary_line := summary.find_child("DiaryLine", true, false) as Label
+	var actions := summary.find_child("Actions", true, false) as Control
+	var acknowledge := summary.find_child("Acknowledge", true, false) as Control
+	var parcel_card := summary.find_child("KumoMartCard", true, false) as Control
+	var delivered_icons := summary.find_child("DeliveredIcons", true, false) as Control
+	var lock_clock := summary.find_child("LockTime", true, false) as Control
+	for node in [diary, diary_line, actions, acknowledge, parcel_card, delivered_icons, lock_clock]:
+		assert_not_null(node)
+	if [diary, diary_line, actions, acknowledge, parcel_card, delivered_icons, lock_clock].has(null):
+		return
 	for locale in LOCALES:
 		TranslationServer.set_locale(locale)
 		summary.present(fullest)
 		summary.set_save_status(&"saved")
 		summary.visible = true
 		await _settle()
-		_assert_inside_phone(summary, "%s fullest morning" % locale)
-		var diary := summary.find_child("DiaryCard", true, false) as Control
-		var actions := summary.find_child("Actions", true, false) as Control
+		var where := "%s fullest morning" % locale
+		_assert_inside_phone(summary, where)
+		var screen := _screen_rect(summary).grow(0.5)
+		var state := summary.summary_state()
+		assert_eq(state["shipment_mode"], "compact", where)
+		assert_eq((state["shipments"] as Array).size(), GameRules.CropKind.size(), where)
+		for index in GameRules.CropKind.size():
+			var row := summary.find_child("Row_%d" % index, true, false) as Control
+			assert_true(row.is_visible_in_tree(), "%s: shipment row %d shows" % [where, index])
+			assert_true(screen.encloses(row.get_global_rect()), "%s: shipment row %d fits" % [where, index])
+		assert_true(state["withered_visible"], "%s: the withered warning shows" % where)
+		assert_eq(state["delivered"], FULLEST_DELIVERED_STATE, where)
+		var card_rect := parcel_card.get_global_rect().grow(0.5)
+		for slot in delivered_icons.get_children() as Array[Control]:
+			assert_true(slot.is_visible_in_tree(), "%s: %s shows" % [where, slot.name])
+			assert_true(
+				card_rect.encloses(slot.get_global_rect()),
+				"%s: %s stays inside the parcel card" % [where, slot.name],
+			)
+		assert_true(lock_clock.is_visible_in_tree(), "%s: a saved morning keeps the lock clock" % where)
+		assert_eq(
+			diary_line.get_visible_line_count(), diary_line.get_line_count(),
+			"%s: every diary line shows" % where,
+		)
 		assert_true(
 			diary.get_global_rect().end.y <= actions.get_global_rect().position.y,
 			"%s diary clears the save chip and Start button" % locale,
 		)
+		assert_true(acknowledge.is_visible_in_tree(), "%s: Start day shows" % where)
+		assert_true(screen.encloses(acknowledge.get_global_rect()), "%s: Start day fits" % where)
 		_labels_at_least_12px(summary, "%s morning" % locale)
