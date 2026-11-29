@@ -44,6 +44,10 @@ func _store(fields: Dictionary = {}) -> KumoMartPanel:
 	await _settle()
 	return store
 
+## Browse opens on the first seed; the tools shelf is one row down.
+func _to_tools() -> void:
+	await _press(&"move_down")
+
 func _settle() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -109,6 +113,20 @@ func test_browse_is_a_picture_grid_with_one_facts_row_and_an_empty_parcel() -> v
 	if store == null:
 		return
 	assert_eq(store.wallet_text(), "400G")
+	assert_eq(store.selected_item(), &"komatsuna_seeds")
+	assert_eq(store.facts_texts(), ["2 nights", "Sells 26G", "0 held"])
+	assert_not_null(store.find_child("SeedsShelf", true, false))
+	assert_not_null(store.find_child("ToolsShelf", true, false))
+	await _press(&"move_right")
+	assert_eq(store.selected_item(), &"eggplant_seeds")
+	assert_eq(store.facts_texts(), ["4 nights", "Sells 80G", "0 held"])
+	await _press(&"move_right")
+	assert_eq(store.selected_item(), &"melon_seeds")
+	assert_eq(store.facts_texts(), ["9 nights", "Sells 200G", "0 held"])
+	await _press(&"move_right")
+	assert_eq(store.selected_item(), &"komatsuna_seeds", "seed columns wrap")
+
+	await _to_tools()
 	assert_eq(store.selected_item(), &"light_hoe")
 	var hoe := store.tile_state(&"light_hoe")
 	assert_eq(hoe["price"], "180G")
@@ -125,8 +143,6 @@ func test_browse_is_a_picture_grid_with_one_facts_row_and_an_empty_parcel() -> v
 	assert_eq(parcel["chip"], "10G delivery")
 	assert_eq(store.buy_text(), "Buy")
 	assert_true(store.buy_enabled())
-	assert_null(store.find_child("SeedsShelf", true, false), "HPA-1339 adds the Seeds shelf")
-	assert_not_null(store.find_child("ToolsShelf", true, false))
 	_labels_at_least_12px(store, "browse")
 
 	await _press(&"move_right")
@@ -140,6 +156,7 @@ func test_enter_opens_the_order_sheet_enter_orders_and_esc_goes_back() -> void:
 	if store == null:
 		return
 	watch_signals(store)
+	await _to_tools()
 	await _press_key(KEY_ENTER)
 	assert_true(store.is_sheet_open())
 	var receipt := store.receipt_state()
@@ -174,6 +191,7 @@ func test_space_never_opens_the_sheet_or_orders_and_keypad_enter_does() -> void:
 	if store == null:
 		return
 	watch_signals(store)
+	await _to_tools()
 	await _press_key(KEY_SPACE)
 	assert_false(store.is_sheet_open(), "Space is the farming key, not Enter")
 	await _press_key(KEY_KP_ENTER)
@@ -188,6 +206,7 @@ func test_the_fee_counts_when_money_is_short() -> void:
 	var store := await _store({"money": 185})
 	if store == null:
 		return
+	await _to_tools()
 	var hoe := store.tile_state(&"light_hoe")
 	assert_true(hoe["price_red"])
 	assert_eq(store.buy_text(), "Need 190G")
@@ -206,6 +225,7 @@ func test_a_started_parcel_badges_the_tile_and_skips_the_fee() -> void:
 	assert_false(parcel["empty"])
 	assert_eq(parcel["items"], [&"harvest_basket"])
 	assert_eq(parcel["chip"], "Paid 130G")
+	await _to_tools()
 	await _press(&"move_right")
 	assert_eq(store.buy_text(), "Ordered")
 	assert_false(store.buy_enabled())
@@ -220,6 +240,7 @@ func test_owned_tools_show_a_check_and_cannot_be_ordered() -> void:
 	var store := await _store({"owned_tools": [&"light_hoe"]})
 	if store == null:
 		return
+	await _to_tools()
 	var hoe := store.tile_state(&"light_hoe")
 	assert_true(hoe["owned"])
 	assert_false(hoe["in_parcel"])
@@ -247,6 +268,116 @@ func test_day_13_is_the_last_parcel_and_day_14_closes_orders() -> void:
 	)
 	await _press_key(KEY_ENTER)
 	assert_false(closed.is_sheet_open())
+
+## HPA-1339 seed tiles: a seed in the parcel shows a blue "+N" badge and
+## stays orderable; a second order of the same seed adds to it.
+func test_seed_tiles_badge_the_parcel_count_and_stay_orderable() -> void:
+	var store := await _store({"money": 300, "parcel": {&"komatsuna_seeds": 6}})
+	if store == null:
+		return
+	var komatsuna := store.tile_state(&"komatsuna_seeds")
+	assert_true(komatsuna["in_parcel"])
+	assert_eq(komatsuna["parcel_count"], "+6")
+	assert_false(komatsuna["price_red"])
+	assert_eq(store.facts_texts(), ["2 nights", "Sells 26G", "0 held"])
+	assert_eq(store.buy_text(), "Buy", "a seed already in the parcel can be ordered again")
+	assert_true(store.buy_enabled())
+	assert_false(store.tile_state(&"eggplant_seeds")["in_parcel"])
+
+	await _to_tools()
+	assert_eq(store.tile_state(&"light_hoe")["parcel_count"], "", "tools carry no count")
+
+## The order sheet steps a seed's quantity with A/D, M picks the most the
+## wallet affords (fee included on an empty parcel), and Enter orders it.
+func test_the_seed_sheet_steps_quantity_and_orders_that_many() -> void:
+	var store := await _store({"money": 100})
+	if store == null:
+		return
+	watch_signals(store)
+	await _press(&"move_right")
+	assert_eq(store.selected_item(), &"eggplant_seeds")
+	await _press_key(KEY_ENTER)
+	assert_true(store.is_sheet_open())
+	var receipt := store.receipt_state()
+	assert_eq(receipt["quantity"], "×1")
+	assert_eq(receipt["item"], "45G × 1")
+	assert_eq(receipt["total"], "55G")
+	assert_eq(receipt["chips"], ["4 nights", "Sells 80G"])
+	assert_eq(store.order_text(), "Order · 55G")
+
+	await _press(&"move_left")
+	assert_eq(store.selected_quantity(), 1, "the stepper never drops below one")
+	await _press(&"move_right")
+	assert_eq(store.selected_quantity(), 2)
+	assert_eq(store.receipt_state()["item"], "45G × 2")
+	assert_eq(store.receipt_state()["item_value"], "90G")
+	assert_eq(store.order_text(), "Order · 100G")
+	await _press(&"move_right")
+	assert_eq(store.selected_quantity(), 2, "100G affords two Eggplant seeds plus the fee")
+	await _press(&"move_left")
+	await _press(&"panel_max")
+	assert_eq(store.selected_quantity(), 2)
+	_labels_at_least_12px(store, "seed sheet")
+
+	await _press_key(KEY_ENTER)
+	assert_signal_emitted_with_parameters(store, "order_requested", [&"eggplant_seeds", 2])
+
+## Tools keep the one-only sheet: no stepper, quantity one.
+func test_the_tool_sheet_has_no_stepper() -> void:
+	var store := await _store()
+	if store == null:
+		return
+	await _to_tools()
+	await _press_key(KEY_ENTER)
+	assert_eq(store.receipt_state()["quantity"], "")
+	await _press(&"move_right")
+	assert_eq(store.selected_quantity(), 1)
+
+## After a seed's last useful order day the tile carries an amber flag and
+## the facts row warns; the order itself still goes through.
+func test_late_seeds_flag_the_tile_and_warn_without_blocking() -> void:
+	var day_four := await _store({"day": 4})
+	if day_four == null:
+		return
+	assert_false(day_four.tile_state(&"melon_seeds")["too_late"])
+
+	var store := await _store({"day": 5})
+	if store == null:
+		return
+	assert_true(store.tile_state(&"melon_seeds")["too_late"])
+	assert_false(store.tile_state(&"eggplant_seeds")["too_late"])
+	assert_false(store.tile_state(&"light_hoe")["too_late"])
+	await _press(&"move_left")
+	assert_eq(store.selected_item(), &"melon_seeds")
+	assert_eq(store.facts_texts(), ["9 nights", "Too late to harvest"])
+	assert_eq(store.buy_text(), "Buy")
+	assert_true(store.buy_enabled(), "the flag warns but never blocks")
+
+	var late := await _store({"day": 12})
+	if late == null:
+		return
+	for id in [&"komatsuna_seeds", &"eggplant_seeds", &"melon_seeds"]:
+		assert_true(late.tile_state(id)["too_late"], "%s on Day 12" % id)
+
+## Every kind in the parcel, a late flag and the stepper all fit the phone.
+func test_a_full_parcel_and_the_seed_sheet_stay_inside_the_phone_in_every_language() -> void:
+	var full := {
+		&"komatsuna_seeds": 12, &"eggplant_seeds": 2, &"melon_seeds": 1,
+		&"light_hoe": 1, &"harvest_basket": 1,
+	}
+	for locale in LOCALES:
+		TranslationServer.set_locale(locale)
+		var store := await _store({"day": 5, "money": 999, "parcel": full})
+		if store == null:
+			return
+		assert_eq(store.parcel_state()["items"].size(), 5)
+		await _press(&"move_left")
+		_assert_inside_phone(store, "%s full parcel, late Melon" % locale)
+		_labels_at_least_12px(store, "%s full parcel" % locale)
+		await _press_key(KEY_ENTER)
+		await _press(&"panel_max")
+		assert_true(store.is_sheet_open())
+		_assert_inside_phone(store, "%s seed sheet" % locale)
 
 func test_the_store_keeps_one_height_whatever_the_parcel_holds() -> void:
 	var rects: Array[Rect2] = []

@@ -74,7 +74,7 @@ func _press(action: StringName) -> void:
 
 func _dialogue_snapshot() -> Dictionary:
 	var snapshot := GameSession.new().snapshot()
-	snapshot["harvested"] = {&"turnip": 7, &"potato": 2, &"pumpkin": 0}
+	snapshot["harvested"] = {&"turnip": 7, &"potato": 2, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
 	var relationship: Dictionary = snapshot["relationships"][&"shopkeeper"]
 	relationship["points"] = 13
 	relationship["level"] = VillagerRules.relationship_key(
@@ -148,7 +148,7 @@ func _title() -> TitleScreen:
 func _result_data() -> Dictionary:
 	var state := GameSession.new().state()
 	state["day"] = GameRules.MAX_DAY
-	state["shipped"] = {&"turnip": 4, &"potato": 3, &"pumpkin": 2}
+	state["shipped"] = {&"turnip": 4, &"potato": 3, &"pumpkin": 2, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
 	state["money"] = 505
 	state["relationships"][&"shopkeeper"]["points"] = VillagerRules.FRIEND_POINTS
 	state["relationships"][&"resident"]["points"] = VillagerRules.CLOSE_FRIEND_POINTS
@@ -161,15 +161,15 @@ func _tier_result_data(tier: StringName) -> Dictionary:
 	state["finale_triggered"] = true
 	match tier:
 		&"promising_farmer":
-			state["shipped"] = {&"turnip": 4, &"potato": 0, &"pumpkin": 0}
+			state["shipped"] = {&"turnip": 4, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
 			state["relationships"][&"shopkeeper"]["points"] = VillagerRules.FRIEND_POINTS
 		&"heart_of_harvest":
-			state["shipped"] = {&"turnip": 4, &"potato": 3, &"pumpkin": 2}
+			state["shipped"] = {&"turnip": 4, &"potato": 3, &"pumpkin": 2, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
 			state["money"] = 505
 			state["relationships"][&"shopkeeper"]["points"] = VillagerRules.FRIEND_POINTS
 			state["relationships"][&"resident"]["points"] = VillagerRules.CLOSE_FRIEND_POINTS
 		_:
-			state["shipped"] = {&"turnip": 0, &"potato": 0, &"pumpkin": 0}
+			state["shipped"] = {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
 	return ContentRules.build_harvest_result(state)
 
 func _result(save_error: int = OK) -> ResultScreen:
@@ -1855,7 +1855,7 @@ func test_dialogue_action_pill_closes_when_gift_already_given() -> void:
 
 func test_dialogue_action_pill_closes_with_zero_inventory() -> void:
 	var snapshot := _dialogue_snapshot()
-	snapshot["harvested"] = {&"turnip": 0, &"potato": 0, &"pumpkin": 0}
+	snapshot["harvested"] = {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
 	var panel := _present_dialogue(
 		{
 			"code": GameRules.CommandCode.VILLAGER_TALKED,
@@ -2112,7 +2112,7 @@ func test_dialogue_stock_change_releases_focus_from_a_disabled_chip() -> void:
 	await _settle()
 	assert_eq(get_viewport().gui_get_focus_owner(), turnip)
 	var snapshot := _dialogue_snapshot()
-	snapshot["harvested"] = {&"turnip": 0, &"potato": 2, &"pumpkin": 0}
+	snapshot["harvested"] = {&"turnip": 0, &"potato": 2, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
 	panel.present(
 		VillagerRules.VillagerId.SHOPKEEPER,
 		{
@@ -2147,7 +2147,7 @@ func test_dialogue_stock_change_releases_focus_from_a_disabled_chip() -> void:
 
 func test_dialogue_zero_inventory_enter_closes_from_the_anchor() -> void:
 	var snapshot := _dialogue_snapshot()
-	snapshot["harvested"] = {&"turnip": 0, &"potato": 0, &"pumpkin": 0}
+	snapshot["harvested"] = {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
 	var panel := _present_dialogue(
 		{
 			"code": GameRules.CommandCode.VILLAGER_TALKED,
@@ -2848,7 +2848,7 @@ func test_dialogue_gift_hint_hides_on_locked_close_friend_lines() -> void:
 
 func test_dialogue_gift_hint_hides_with_zero_inventory() -> void:
 	var snapshot := _dialogue_snapshot()
-	snapshot["harvested"] = {&"turnip": 0, &"potato": 0, &"pumpkin": 0}
+	snapshot["harvested"] = {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
 	var panel := _present_dialogue(
 		{
 			"code": GameRules.CommandCode.VILLAGER_TALKED,

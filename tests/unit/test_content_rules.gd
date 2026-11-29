@@ -119,10 +119,10 @@ func test_plant_prompt_requires_tilled_empty_soil_and_a_seed() -> void:
     tile["tilled"] = true
     assert_eq(ContentRules.next_tutorial_prompt(snapshot)["id"], &"plant")
 
-    snapshot["seeds"] = {&"turnip": 0, &"potato": 0, &"pumpkin": 0}
+    snapshot["seeds"] = {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
     assert_eq(ContentRules.next_tutorial_prompt(snapshot), {})
 
-    snapshot["seeds"] = {&"turnip": 1, &"potato": 0, &"pumpkin": 0}
+    snapshot["seeds"] = {&"turnip": 1, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
     _plant_crop(snapshot, 0, false)
     assert_eq(ContentRules.next_tutorial_prompt(snapshot)["id"], &"water")
 
@@ -186,7 +186,7 @@ func test_talk_and_gift_prompts_are_town_only() -> void:
     var snapshot := _fresh_snapshot()
     _complete(snapshot, [&"farm_basics", &"plant", &"water", &"sleep"])
     snapshot["day"] = 2
-    snapshot["harvested"] = {&"turnip": 1, &"potato": 0, &"pumpkin": 0}
+    snapshot["harvested"] = {&"turnip": 1, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
     assert_eq(
         ContentRules.next_tutorial_prompt(snapshot)["id"],
         &"shipping",
@@ -205,7 +205,7 @@ func test_talk_and_gift_prompts_are_town_only() -> void:
     _complete(snapshot, [&"talk"])
     assert_eq(ContentRules.next_tutorial_prompt(snapshot)["id"], &"gift")
 
-    snapshot["harvested"] = {&"turnip": 0, &"potato": 0, &"pumpkin": 0}
+    snapshot["harvested"] = {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
     assert_eq(ContentRules.next_tutorial_prompt(snapshot), {})
 
 func test_farm_prompts_hide_in_town_and_resurface_on_the_farm() -> void:
@@ -227,7 +227,7 @@ func test_farm_prompts_hide_in_town_and_resurface_on_the_farm() -> void:
 
     _complete(snapshot, [&"farm_basics", &"plant", &"water", &"sleep", &"talk", &"buy_seeds"])
     _plant_crop(snapshot, 3, false)
-    snapshot["harvested"] = {&"turnip": 1, &"potato": 0, &"pumpkin": 0}
+    snapshot["harvested"] = {&"turnip": 1, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
     snapshot["location"] = GameRules.MapId.TOWN
     assert_eq(
         ContentRules.next_tutorial_prompt(snapshot)["id"],
@@ -266,10 +266,10 @@ func test_shipping_prompt_requires_harvested_inventory() -> void:
         &"buy_seeds",
         &"harvest",
     ])
-    snapshot["harvested"] = {&"turnip": 0, &"potato": 0, &"pumpkin": 0}
+    snapshot["harvested"] = {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
     assert_eq(ContentRules.next_tutorial_prompt(snapshot), {})
 
-    snapshot["harvested"] = {&"turnip": 1, &"potato": 0, &"pumpkin": 0}
+    snapshot["harvested"] = {&"turnip": 1, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
     assert_eq(ContentRules.next_tutorial_prompt(snapshot)["id"], &"shipping")
 
     _complete(snapshot, [&"shipping"])
@@ -293,11 +293,10 @@ func test_no_relevant_incomplete_prompt_returns_empty() -> void:
     assert_eq(ContentRules.next_tutorial_prompt(snapshot), {})
 
 func _counts(values: Array) -> Dictionary:
-    return {
-        &"turnip": values[0],
-        &"potato": values[1],
-        &"pumpkin": values[2],
-    }
+    var result := {}
+    for kind in GameRules.CropKind.size():
+        result[GameRules.crop_key(kind)] = values[kind] if kind < values.size() else 0
+    return result
 
 func _result_for(
     shipped: Array,

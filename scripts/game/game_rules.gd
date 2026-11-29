@@ -1,7 +1,7 @@
 class_name GameRules
 extends RefCounted
 
-enum CropKind { TURNIP, POTATO, PUMPKIN }
+enum CropKind { TURNIP, POTATO, PUMPKIN, KOMATSUNA, EGGPLANT, MELON }
 enum FarmingAction { HOE, SEEDS, WATERING_CAN, HANDS }
 enum Weather { SUNNY, RAINY }
 enum MapId { FARM, TOWN }
@@ -64,17 +64,42 @@ const DRY_NIGHTS_TO_WITHER := 2
 const STARTING_MONEY := 150
 const TRAVEL_MINUTES := 30
 
-const CROP_KEYS: Array[StringName] = [&"turnip", &"potato", &"pumpkin"]
+# Crop tables, indexed by CropKind. The first three grow from town seeds; the
+# last three are the Kumo Mart specialty crops (HPA-1339). Which store sells a
+# seed is CatalogRules' business, not the crop table's.
+const CROP_KEYS: Array[StringName] = [
+    &"turnip", &"potato", &"pumpkin", &"komatsuna", &"eggplant", &"melon",
+]
 const WEATHER_KEYS: Array[StringName] = [&"sunny", &"rainy"]
-const CROP_DISPLAY_NAMES: Array[String] = ["Turnip", "Potato", "Pumpkin"]
-const GROWTH_NIGHTS: Array[int] = [3, 5, 7]
-const SEED_PRICES: Array[int] = [20, 30, 70]
-const SALE_VALUES: Array[int] = [35, 75, 140]
+const CROP_DISPLAY_NAMES: Array[String] = [
+    "Turnip", "Potato", "Pumpkin", "Komatsuna", "Eggplant", "Melon",
+]
+## One line per crop for the Bag detail card; English source text.
+const CROP_NOTES: Array[String] = [
+    "Cheapest and fastest of the town seeds.",
+    "Best return per seed coin.",
+    "The town's biggest earner per night.",
+    "Fastest crop: two nights from seed to harvest. A good late planting.",
+    "Four nights to grow; fills the gap between Turnip and Potato.",
+    "Premium and slow: nine nights. Plant by Day 5 to sell it.",
+]
+const GROWTH_NIGHTS: Array[int] = [3, 5, 7, 2, 4, 9]
+const SEED_PRICES: Array[int] = [20, 30, 70, 15, 45, 110]
+const SALE_VALUES: Array[int] = [35, 75, 140, 26, 80, 200]
 const ACTION_MINUTES: Array[int] = [30, 20, 20, 20]
 const ACTION_STAMINA: Array[int] = [3, 1, 2, 1]
 
 static func starting_seed_counts() -> Array[int]:
-    return [3, 0, 0]
+    var counts := empty_crop_counts()
+    counts[CropKind.TURNIP] = 3
+    return counts
+
+## One zero per crop, in CropKind order.
+static func empty_crop_counts() -> Array[int]:
+    var counts: Array[int] = []
+    counts.resize(CropKind.size())
+    counts.fill(0)
+    return counts
 
 static func crop_key(kind: CropKind) -> StringName:
     return CROP_KEYS[kind]
@@ -84,6 +109,9 @@ static func weather_key(weather: Weather) -> StringName:
 
 static func crop_display_name(kind: CropKind) -> String:
     return CROP_DISPLAY_NAMES[kind]
+
+static func crop_note(kind: CropKind) -> String:
+    return CROP_NOTES[kind]
 
 static func growth_nights(kind: CropKind) -> int:
     return GROWTH_NIGHTS[kind]
@@ -103,6 +131,24 @@ static func action_cost(action: FarmingAction) -> Dictionary:
 static func visual_stage(kind: CropKind, progress: int) -> int:
     var stage := int(floor(float(progress * 3) / float(growth_nights(kind))))
     return mini(3, stage)
+
+## The most nights any crop needs; growth meters size their pips to it.
+static func max_growth_nights() -> int:
+    return GROWTH_NIGHTS.max()
+
+## The seed the `2` key moves to: the next crop after `current`, in CropKind
+## order and wrapping, that `seeds` (crop key -> count, as in snapshots) holds.
+## Stays on `current` when no other seed is held.
+static func next_held_seed(current: CropKind, seeds: Dictionary) -> CropKind:
+    for step in range(1, CropKind.size()):
+        var kind := ((int(current) + step) % CropKind.size()) as CropKind
+        if int(seeds.get(crop_key(kind), 0)) > 0:
+            return kind
+    return current
+
+## The last day a seed planted today can still ripen by the final day.
+static func last_planting_day(kind: CropKind) -> int:
+    return MAX_DAY - growth_nights(kind)
 
 static func is_mature(kind: CropKind, progress: int) -> bool:
     return progress >= growth_nights(kind)

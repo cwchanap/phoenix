@@ -22,14 +22,12 @@ const RAIN_ICON := preload("res://assets/ui/icons/rain.png")
 const STAMINA_ICON := preload("res://assets/ui/icons/stamina.png")
 const COIN_ICON := preload("res://assets/ui/icons/coin.png")
 const SHIPPING_ICON := preload("res://assets/ui/icons/shipping.png")
-const SEED_PACKETS: Array[Texture2D] = [
-	preload("res://assets/ui/crops/seed-packet-turnip.png"),
-	preload("res://assets/ui/crops/seed-packet-potato.png"),
-	preload("res://assets/ui/crops/seed-packet-pumpkin.png"),
-]
 # One hue per crop, indexed by GameRules.CropKind: the seed card's outline,
 # tile, and active dot follow the selected seed.
-const SEED_COLORS: Array[Color] = [UiStyle.VIOLET, Color("d9922e"), UiStyle.ORANGE]
+const SEED_COLORS: Array[Color] = [
+	UiStyle.VIOLET, Color("d9922e"), UiStyle.ORANGE,
+	Color("1f9e6e"), Color("6a35a8"), Color("8dbb22"),
+]
 const KEY_PILLS := [
 	["I", "Bag", UiStyle.ACCENT],
 	["B", "Almanac", UiStyle.BLUE],
@@ -159,7 +157,7 @@ func render(snapshot: Dictionary) -> void:
 	_bin_when.text = "today" if days_left <= 0 else "tomorrow"
 
 	var kind := GameRules.CROP_KEYS.find(snapshot["selected_seed"])
-	_seed_packet.texture = SEED_PACKETS[kind]
+	_seed_packet.texture = UiStyle.seed_packet_texture(kind)
 	_seed_count.text = "×%d" % int(snapshot["seeds"].get(snapshot["selected_seed"], 0))
 	_seed_name.text = tr("%s seeds") % tr(GameRules.crop_display_name(kind))
 	var hue := SEED_COLORS[kind]
@@ -387,7 +385,7 @@ func _build_seed_card() -> void:
 	_seed_tile_box = UiStyle.card(UiStyle.SOFT, 16, [0, 0, 0, 0], false)
 	tile.add_theme_stylebox_override("panel", _seed_tile_box)
 	row.add_child(tile)
-	_seed_packet = UiStyle.icon(SEED_PACKETS[0], 64)
+	_seed_packet = UiStyle.icon(UiStyle.seed_packet_texture(GameRules.CropKind.TURNIP), 64)
 	_seed_packet.name = "Packet"
 	_seed_packet.position = Vector2(10, 10)
 	_seed_packet.size = Vector2(64, 64)

@@ -7,11 +7,6 @@ extends Control
 
 signal close_requested
 
-const ART_TEXTURES: Array[String] = [
-	"res://assets/ui/crops/turnip-art.png",
-	"res://assets/ui/crops/potato-art.png",
-	"res://assets/ui/crops/pumpkin-art.png",
-]
 const ART_GRADIENT: Array[Color] = [Color("bfe8ff"), Color("e9fbe8")]
 const ARTBOX_SIZE := Vector2i(488, 300)
 const ARTBOX_RADIUS := 24
@@ -25,6 +20,8 @@ var _page: Label
 var _art: TextureRect
 var _name: Label
 var _favourite_value: Label
+var _favourite_chip: PanelContainer
+var _store_chip: PanelContainer
 var _pips: Array[Dictionary] = []
 var _growth_value: Label
 var _seed_value: Label
@@ -71,7 +68,10 @@ func crop_margin_text() -> String:
 	return _margin_value.text
 
 func crop_favourite_text() -> String:
-	return _favourite_value.text
+	return _favourite_value.text if _favourite_chip.visible else ""
+
+func store_tag_visible() -> bool:
+	return _store_chip.visible
 
 func _input(event: InputEvent) -> void:
 	if not visible or not event.is_pressed() or event.is_echo():
@@ -157,7 +157,7 @@ func _compose_art(kind: int) -> ImageTexture:
 			Rect2i(0, y, ARTBOX_SIZE.x, 1),
 			stops.sample(float(y) / float(ARTBOX_SIZE.y - 1)),
 		)
-	var art_image := (load(ART_TEXTURES[kind]) as Texture2D).get_image()
+	var art_image := UiStyle.crop_art_texture(kind).get_image()
 	var art_scale := minf(
 		ARTBOX_SIZE.x / float(art_image.get_width()),
 		ARTBOX_SIZE.y / float(art_image.get_height()),
@@ -193,6 +193,10 @@ func _name_row() -> HBoxContainer:
 		UiStyle.card(UiStyle.ACCENT_SOFT, UiStyle.PILL_RADIUS, [10, 3, 12, 3], false),
 	)
 	row.add_child(chip)
+	_favourite_chip = chip
+	_store_chip = UiStyle.store_tag("Kumo Mart")
+	_store_chip.name = "StoreChip"
+	row.add_child(_store_chip)
 	var chip_row := UiStyle.hbox(6)
 	chip_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	chip.add_child(chip_row)
@@ -223,8 +227,8 @@ func _growth_card() -> PanelContainer:
 	pips.name = "GrowthPips"
 	pips.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(pips)
-	for index in 7:
-		var pip := UiStyle.state_pip(Vector2(22, 8))
+	for index in GameRules.max_growth_nights():
+		var pip := UiStyle.state_pip(Vector2(20, 8))
 		pip.name = "Pip_%d" % index
 		pips.add_child(pip)
 		_pips.append({"pip": pip, "on": pip.get_node("On"), "off": pip.get_node("Off")})
@@ -336,7 +340,13 @@ func _update_page() -> void:
 	_art.texture = _art_texture(kind)
 	_name.text = GameRules.crop_display_name(kind)
 	var favourite := VillagerRules.favourite_villager_for_crop(kind)
-	_favourite_value.text = tr("%s's favourite") % tr(VillagerRules.display_name(favourite))
+	_favourite_chip.visible = favourite >= 0
+	_favourite_value.text = (
+		tr("%s's favourite") % tr(VillagerRules.display_name(favourite)) if favourite >= 0 else ""
+	)
+	_store_chip.visible = (
+		CatalogRules.store_for(CatalogRules.seed_item(kind)) == CatalogRules.Store.KUMO_MART
+	)
 	var growth := GameRules.growth_nights(kind)
 	_growth_value.text = tr("%d watered nights") % growth
 	for index in _pips.size():

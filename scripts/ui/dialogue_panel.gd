@@ -7,6 +7,7 @@ signal close_requested
 const HEART_FILLED_ICON := preload("res://assets/ui/icons/heart-filled.png")
 const HEART_OUTLINE_ICON := preload("res://assets/ui/icons/heart-outline.png")
 const DIMMED := Color(1.0, 1.0, 1.0, 0.45)
+const GIFT_COLUMNS := 3
 
 var _villager_id := -1
 var _lines: Array[String] = []
@@ -240,7 +241,12 @@ func _gift_area() -> HBoxContainer:
 	_gift_status.name = "GiftStatus"
 	_gift_status.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(_gift_status)
-	var chips := UiStyle.hbox(12)
+	# Six crops wrap three to a row so the card keeps its docked width.
+	var chips := GridContainer.new()
+	chips.columns = GIFT_COLUMNS
+	chips.add_theme_constant_override("h_separation", 12)
+	chips.add_theme_constant_override("v_separation", 10)
+	chips.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	chips.name = "GiftButtons"
 	chips.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(chips)
@@ -471,9 +477,7 @@ func _render_gift_buttons(suppressed: bool) -> void:
 		card_style.set_border_width_all(3)
 		for state in ["normal", "focus", "hover", "pressed", "disabled"]:
 			button.add_theme_stylebox_override(state, card_style)
-		_gift_icons[kind].texture = load(
-			"res://assets/ui/crops/%s.png" % GameRules.crop_key(kind)
-		) as Texture2D
+		_gift_icons[kind].texture = UiStyle.crop_texture(kind)
 		_gift_counts[kind].text = "%d" % quantity
 		_gift_values[kind].text = (
 			"+%d ♥" % VillagerRules.gift_points(_villager_id, kind)

@@ -382,8 +382,8 @@ func test_continue_with_completed_finale_shows_result_screen() -> void:
     seeded["weather_history"] = []
     for _day in GameRules.MAX_DAY:
         seeded["weather_history"].append(&"sunny")
-    seeded["shipped"] = {&"turnip": 4, &"potato": 3, &"pumpkin": 2}
-    seeded["pending_shipment"] = {&"turnip": 0, &"potato": 0, &"pumpkin": 0}
+    seeded["shipped"] = {&"turnip": 4, &"potato": 3, &"pumpkin": 2, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
+    seeded["pending_shipment"] = {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
     seeded["pending_morning_summary"] = null
     seeded["money"] = 505
     seeded["relationships"][&"shopkeeper"]["points"] = VillagerRules.FRIEND_POINTS
@@ -562,8 +562,8 @@ func _seed_completed_save(repository: SaveRepository) -> void:
     seeded["weather_history"] = []
     for _day in GameRules.MAX_DAY:
         seeded["weather_history"].append(&"sunny")
-    seeded["shipped"] = {&"turnip": 4, &"potato": 3, &"pumpkin": 2}
-    seeded["pending_shipment"] = {&"turnip": 0, &"potato": 0, &"pumpkin": 0}
+    seeded["shipped"] = {&"turnip": 4, &"potato": 3, &"pumpkin": 2, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
+    seeded["pending_shipment"] = {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
     seeded["pending_morning_summary"] = null
     seeded["money"] = 505
     seeded["finale_triggered"] = true

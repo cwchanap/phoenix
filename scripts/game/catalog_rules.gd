@@ -3,8 +3,9 @@ extends RefCounted
 ## The one buyable-item table (HPA-1337). Every item is sold by exactly one
 ## store: the town Seed Shop keeps the staples, and Kumo Mart (the phone
 ## shop) carries only what the town never stocks. Crop growth and sale data
-## stay in GameRules; a seed item points at its crop. A tool item names the
-## farming action it changes and the cost fields it overrides, so
+## stay in GameRules; a seed item points at its crop, so each Kumo Mart
+## specialty seed (HPA-1339) is one row here and one crop there. A tool item
+## names the farming action it changes and the cost fields it overrides, so
 ## `effective_action_cost()` is the one place tool effects apply; Kumo Mart
 ## tools also carry the `fact` chip copy the store shows. Stateless.
 
@@ -17,6 +18,9 @@ const ITEMS: Array[Dictionary] = [
     {"id": &"turnip_seeds", "store": Store.SEED_SHOP, "crop": GameRules.CropKind.TURNIP},
     {"id": &"potato_seeds", "store": Store.SEED_SHOP, "crop": GameRules.CropKind.POTATO},
     {"id": &"pumpkin_seeds", "store": Store.SEED_SHOP, "crop": GameRules.CropKind.PUMPKIN},
+    {"id": &"komatsuna_seeds", "store": Store.KUMO_MART, "crop": GameRules.CropKind.KOMATSUNA},
+    {"id": &"eggplant_seeds", "store": Store.KUMO_MART, "crop": GameRules.CropKind.EGGPLANT},
+    {"id": &"melon_seeds", "store": Store.KUMO_MART, "crop": GameRules.CropKind.MELON},
     {
         "id": &"efficient_can",
         "store": Store.SEED_SHOP,
@@ -71,6 +75,14 @@ static func items_for(store: Store) -> Array[StringName]:
         if entry["store"] == store:
             result.append(entry["id"])
     return result
+
+## The cheapest seed one store sells (the Reinvest card asks about the town's).
+static func cheapest_seed_price(store: Store) -> int:
+    var cheapest := 0
+    for id in items_for(store):
+        if crop_for(id) >= 0 and (cheapest == 0 or price(id) < cheapest):
+            cheapest = price(id)
+    return cheapest
 
 static func store_for(id: StringName) -> Store:
     return item(id)["store"]
@@ -146,6 +158,13 @@ static func orders_open(day: int) -> bool:
 
 static func is_last_parcel_day(day: int) -> bool:
     return day == GameRules.MAX_DAY - 1
+
+## Whether a seed ordered on `day` arrives too late to ripen this season: it
+## lands in the Bag the next morning, so it is planted on day + 1 at the
+## earliest. A warning only; the order still goes through. Tools never are.
+static func too_late_to_harvest(id: StringName, day: int) -> bool:
+    var crop := crop_for(id)
+    return crop >= 0 and day + 1 > GameRules.last_planting_day(crop)
 
 ## What one order takes from the wallet; the first order into an empty parcel
 ## also pays the delivery fee.

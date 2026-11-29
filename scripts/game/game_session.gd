@@ -16,9 +16,9 @@ var _weather_history: Array[StringName] = [GameRules.weather_key(GameRules.Weath
 var _selected_seed: GameRules.CropKind = GameRules.CropKind.TURNIP
 var _money: int = GameRules.STARTING_MONEY
 var _seed_counts: Array[int] = GameRules.starting_seed_counts()
-var _harvested_counts: Array[int] = [0, 0, 0]
-var _pending_shipment_counts: Array[int] = [0, 0, 0]
-var _shipped_counts: Array[int] = [0, 0, 0]
+var _harvested_counts: Array[int] = GameRules.empty_crop_counts()
+var _pending_shipment_counts: Array[int] = GameRules.empty_crop_counts()
+var _shipped_counts: Array[int] = GameRules.empty_crop_counts()
 var _intro_acknowledged := false
 var _tutorial_progress: Dictionary = ContentRules.initial_tutorial_progress()
 var _finale_triggered := false
@@ -730,7 +730,7 @@ func _settle_pending_shipment() -> Dictionary:
     for kind in range(GameRules.CropKind.size()):
         _shipped_counts[kind] += _pending_shipment_counts[kind]
     _money += int(payout["total"])
-    _pending_shipment_counts = [0, 0, 0]
+    _pending_shipment_counts = GameRules.empty_crop_counts()
     return payout
 
 ## Opens today's parcel overnight: seeds go to the bag, tools start working.

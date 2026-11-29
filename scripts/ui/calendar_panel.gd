@@ -13,14 +13,10 @@ const WEATHER_TEXTURES := {
 	&"sunny": "res://assets/ui/icons/sun.png",
 	&"rainy": "res://assets/ui/icons/rain.png",
 }
-const CROP_TEXTURES: Array[String] = [
-	"res://assets/ui/crops/turnip.png",
-	"res://assets/ui/crops/potato.png",
-	"res://assets/ui/crops/pumpkin.png",
-]
 const MARKET_ICON := preload("res://assets/ui/icons/market.png")
 const MOON_ICON := preload("res://assets/ui/icons/moon.png")
 const COMING_UP_CROP_LIMIT := 3
+const COMING_UP_NAMED_CROPS := 3
 const COMING_UP_VIEW_HEIGHT := 176.0
 const COMING_UP_SCROLL_STEP := 44
 
@@ -122,7 +118,10 @@ func day_state(day: int) -> Dictionary:
 func _kind_for_icon(icon: TextureRect) -> int:
 	if icon.texture == null:
 		return -1
-	return CROP_TEXTURES.find(icon.texture.resource_path)
+	for kind in range(GameRules.CropKind.size()):
+		if UiStyle.crop_texture(kind).resource_path == icon.texture.resource_path:
+			return kind
+	return -1
 
 func coming_up_row_texts() -> Array[String]:
 	var texts: Array[String] = []
@@ -181,7 +180,7 @@ func _build() -> void:
 		_legend_chip(
 			"Chip_Earliest",
 			"Earliest harvest",
-			load(CROP_TEXTURES[0]) as Texture2D,
+			UiStyle.crop_texture(GameRules.CropKind.TURNIP),
 			UiStyle.LEAF,
 		)
 	)
@@ -305,12 +304,20 @@ func _day_cell(day: int) -> Dictionary:
 	readiness_icon.name = "ReadinessIcon"
 	readiness_icon.visible = false
 	readiness_icons.add_child(readiness_icon)
+	# Several crops ready the same day wrap three to a row, so all six fit.
+	var multi_grid := GridContainer.new()
+	multi_grid.name = "ReadinessMulti"
+	multi_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	multi_grid.columns = 3
+	multi_grid.add_theme_constant_override("h_separation", 3)
+	multi_grid.add_theme_constant_override("v_separation", 2)
+	readiness_icons.add_child(multi_grid)
 	var multi_icons: Array[TextureRect] = []
-	for multi_index in range(3):
+	for multi_index in range(GameRules.CropKind.size()):
 		var multi_icon := UiStyle.icon(null, 15)
 		multi_icon.name = "ReadinessMultiIcon_%d" % (multi_index + 1)
 		multi_icon.visible = false
-		readiness_icons.add_child(multi_icon)
+		multi_grid.add_child(multi_icon)
 		multi_icons.append(multi_icon)
 	return {
 		"cell": cell,
@@ -449,16 +456,14 @@ func _update_calendar() -> void:
 		var readiness_icon := cell["readiness_icon"] as TextureRect
 		readiness_icon.visible = single
 		if single:
-			readiness_icon.texture = load(CROP_TEXTURES[int(crop_kinds[0])]) as Texture2D
+			readiness_icon.texture = UiStyle.crop_texture(int(crop_kinds[0]))
 		var multi := crop_kinds.size() > 1
 		var multi_icons := cell["multi_icons"] as Array
 		for multi_index in range(multi_icons.size()):
 			var multi_icon := multi_icons[multi_index] as TextureRect
 			multi_icon.visible = multi and multi_index < crop_kinds.size()
 			if multi_icon.visible:
-				multi_icon.texture = load(
-					CROP_TEXTURES[int(crop_kinds[multi_index])]
-				) as Texture2D
+				multi_icon.texture = UiStyle.crop_texture(int(crop_kinds[multi_index]))
 	_update_coming_up(current_day, readiness)
 
 func _coming_up_entries(current_day: int, readiness: Dictionary) -> Array[Dictionary]:
@@ -509,14 +514,19 @@ func _update_coming_up(current_day: int, readiness: Dictionary) -> void:
 			var names: Array[String] = []
 			for kind in entry["kinds"]:
 				icons.add_child(
-					UiStyle.icon(load(CROP_TEXTURES[int(kind)]) as Texture2D, 24)
+					UiStyle.icon(UiStyle.crop_texture(int(kind)), 24)
 				)
 				names.append(tr(GameRules.crop_display_name(int(kind))))
-			text.text = (
-				tr("%s ready today")
-				if int(entry["day"]) == current_day
-				else tr("%s earliest harvest")
-			) % " · ".join(names)
+			var today := int(entry["day"]) == current_day
+			# Up to three names wrap beside the icons; more crops read as a count.
+			if names.size() > COMING_UP_NAMED_CROPS:
+				text.text = (
+					tr("%d crops ready today") if today else tr("%d crops earliest harvest")
+				) % names.size()
+			else:
+				text.text = (
+					tr("%s ready today") if today else tr("%s earliest harvest")
+				) % " · ".join(names)
 		elif entry.has("overflow"):
 			day.text = ""
 			text.text = tr("+%d more earliest days") % int(entry["overflow"])

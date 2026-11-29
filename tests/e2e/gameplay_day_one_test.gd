@@ -376,10 +376,12 @@ func test_shop_purchase_updates_money() -> void:
 # One valid schema-4 save seeded before launch: 255G, unowned efficient can,
 # intro acknowledged, and one tilled/planted/unwatered Turnip on the first
 # contract farm cell.
-func _seed_upgrade_save(path: String) -> void:
+func _seed_upgrade_save(path: String, extra_seeds: Dictionary = {}) -> void:
 	var session := GameSession.new(func() -> float: return 0.9)
 	var seeded := session.state()
 	seeded["money"] = 255
+	for key in extra_seeds:
+		seeded["seeds"][key] = extra_seeds[key]
 	seeded["intro_acknowledged"] = true
 	seeded["farm"][0]["tilled"] = true
 	seeded["farm"][0]["crop"] = {
@@ -396,14 +398,14 @@ func _seed_upgrade_save(path: String) -> void:
 # Single-launch fixture: seed the upgrade save at the isolated PHOENIX_SAVE_PATH
 # before spawn, then Continue instead of New Game. No intro overlay plays
 # (intro is acknowledged in the seed), so no ui_accept tap is needed.
-func _continue_seeded_game() -> Variant:
+func _continue_seeded_game(extra_seeds: Dictionary = {}) -> Variant:
 	var options := E2ELaunchOptions.new()
 	options.scene_path = "res://scenes/app/app.tscn"
 	var fps := OS.get_environment("PHOENIX_E2E_FIXED_FPS")
 	if fps != "":
 		options.extra_godot_args = PackedStringArray(["--fixed-fps", fps])
 	_save_path = create_temp_dir("phoenix-save-e2e") + "/save.json"
-	_seed_upgrade_save(_save_path)
+	_seed_upgrade_save(_save_path, extra_seeds)
 	var settings_path := create_temp_dir("phoenix-settings-e2e") + "/settings.cfg"
 	var settings := ConfigFile.new()
 	settings.set_value("ui", "fullscreen", false)
@@ -807,7 +809,9 @@ func _run_travel_beat(
 
 
 func test_travel_overlay_blocks_input_and_resumes_the_clock() -> void:
-	var game = await _start_new_game()
+	# HPA-1339: `2` and the seed card only cycle through held seeds, so hold
+	# a second kind to prove both stay live before the drive.
+	var game = await _continue_seeded_game({&"potato": 2})
 	if game == null or is_failure():
 		return
 	assert_bool(await game.set_property(WORLD, "clock_running", false)).is_true()

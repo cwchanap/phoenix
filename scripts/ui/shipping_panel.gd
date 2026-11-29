@@ -7,11 +7,6 @@ signal close_requested
 const SHIPPING_ICON := preload("res://assets/ui/icons/shipping.png")
 const WARNING_ICON := preload("res://assets/ui/icons/warning.png")
 const COIN_ICON := preload("res://assets/ui/icons/coin.png")
-const CROP_TEXTURES: Array[Texture2D] = [
-	preload("res://assets/ui/crops/turnip.png"),
-	preload("res://assets/ui/crops/potato.png"),
-	preload("res://assets/ui/crops/pumpkin.png"),
-]
 const DIMMED := Color(1.0, 1.0, 1.0, 0.45)
 
 var _snapshot: Dictionary = {}
@@ -396,7 +391,7 @@ func _update_rows() -> void:
 		(row["meta_value"] as Label).text = (
 			"%dG" % (GameRules.sale_value(kind) * _quantity) if selected else "—"
 		)
-		(row["icon"] as TextureRect).texture = CROP_TEXTURES[kind]
+		(row["icon"] as TextureRect).texture = UiStyle.crop_texture(kind)
 		(row["stepper"] as Control).visible = selected
 		(row["minus"] as Button).disabled = _quantity <= 0
 		(row["plus"] as Button).disabled = _quantity >= held
