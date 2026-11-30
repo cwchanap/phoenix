@@ -30,8 +30,9 @@ clusters and the portrait's clothing and colors. No ground or shadow.
 Right, Down, Left; column 0 idle, columns 1–3 the strides) and
 `assets/sprites/villagers-2x.png` (192×96, Sato-san, Gen-san, Hana) redraw the
 four characters at twice the pixel density, to match the 2x props of HPA-1362.
-`player-walk.png` and `villagers.png` are unchanged and still drawn by the game;
-a follow-up switches the scenes over (scale 0.5, offset `(0, -40)`, linear filter).
+HPA-1384 switched the scenes over (scale 0.5, offset `(0, -40)`, linear filter) and
+deleted the old 32×48 `player-walk.png` and `villagers.png`; the 1x sheets and the
+nearest-neighbour recipe above survive only in git history.
 
 Both sheets were generated on 2026-11-29 on the owner's Mac by codex (`codex exec
 --model gpt-6-luna -c model_reasoning_effort=xhigh`), which called the OpenAI Image

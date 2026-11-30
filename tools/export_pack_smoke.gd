@@ -30,9 +30,9 @@ const TEXTURES := {
 	"res://assets/sprites/world-v2/cutouts/farmhouse.png": Vector2i(448, 384),
 	"res://assets/sprites/world-v2/cutouts/storehouse.png": Vector2i(640, 512),
 	"res://assets/sprites/world-v2/cutouts/bamboo.png": Vector2i(192, 192),
-	"res://assets/sprites/player-walk.png": Vector2i(128, 192),
+	"res://assets/sprites/player-walk-2x.png": Vector2i(256, 384),
 	"res://assets/sprites/kei-truck.png": Vector2i(192, 96),
-	"res://assets/sprites/villagers.png": Vector2i(96, 48),
+	"res://assets/sprites/villagers-2x.png": Vector2i(192, 96),
 	"res://assets/sprites/proof-shadow.png": Vector2i(16, 8),
 }
 const CHECKOUT_ONLY := "res://tests/headless/project_smoke.gd"

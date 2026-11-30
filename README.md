@@ -210,8 +210,8 @@ The game renders at a single 1080p: a `1920x1080` base viewport with
 `canvas_items` stretching, `keep` aspect, fractional scale, a minimum `960x540`
 desktop window, and nearest texture filtering, so text draws at full
 resolution. The world camera zooms by `WorldContract.CAMERA_ZOOM` (`3`): it
-still frames a `640x360` world view and each ground or character art pixel is
-`3x3` screen pixels. Prop and crop art is authored at twice that density and
+still frames a `640x360` world view and each ground art pixel is `3x3` screen
+pixels. Prop, crop and character art is authored at twice that density and
 drawn at `WorldContract.PROP_ART_SCALE` (`0.5`) with linear filtering, so it
 shows twice the detail in the same footprint.
 The windowed size is `1920x1080`, shrunk only when the screen cannot hold it.

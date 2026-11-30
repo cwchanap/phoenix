@@ -313,7 +313,7 @@ There is no JavaScript or Tauri runtime in the current checkout.
   deterministic test opt-out checked only at the `_process` call site;
   fixtures set it false so frames never tick.
 - `scripts/player/player_controller.gd` owns input sampling for
-  movement/facing/targeting plus the `player-walk.png` walk cycle
+  movement/facing/targeting plus the `player-walk-2x.png` walk cycle
   (4x4 facing rows, idle column 0, strides `1→2→3→2` at 8 poses/second
   gated on real velocity with one pose of rest grace), on a
   `CharacterBody2D` carrying the one `Camera2D`. `WorldShell` reparents it
@@ -597,27 +597,31 @@ updating both routes and their exact-value assertions in the same commit.
 Sprite-isometric art contract
 - Ground diamonds are 64×32.
 - Entity roots are bottom-center ground contacts.
-- Visible sprites offset upward from the root. The 32x48 player and
-  villager frames carry 4 px of transparent padding under the boots, so
-  their `Sprite2D.offset` is `(0, -20)` and the soles touch the root.
-- World props and crops are 2x art (HPA-1362): every `cutouts/*.png` frame
-  and `crops.png` frame (64x96) is exactly double its old world-pixel size,
+- Visible sprites offset upward from the root. The 64x96 player and
+  villager frames (2x art, below) carry 8 px of transparent padding under
+  the boots, so their `Sprite2D.offset` is `(0, -40)` texture pixels and the
+  soles touch the root.
+- World props, crops, the player and the villagers are 2x art (HPA-1362,
+  HPA-1361/HPA-1384): every `cutouts/*.png` frame and `crops.png` frame
+  (64x96) is exactly double its old world-pixel size,
   area-averaged from the source sheets rather than nearest-neighbour sampled.
   Each such `Sprite2D` is drawn at `WorldContract.PROP_ART_SCALE` (0.5) with
   `texture_filter = LINEAR`, so a frame still covers the same world pixels,
   bottom-centre anchors are unchanged, and the offset is in texture pixels
   (double the 1x value). A child that must stay 1x pixel art (the crop
   sparkle) counter-scales and sets `TEXTURE_FILTER_NEAREST`
-  (`FarmView.keep_sparkle_pixel_art()`). Ground, soil, the trucks, the player
-  and villagers are still 1x and still nearest-filtered.
+  (`FarmView.keep_sparkle_pixel_art()`). The player (`player-walk-2x.png`,
+  256x384, 4x4 frames of 64x96) and the three villagers (`villagers-2x.png`,
+  192x96, 3 frames of 64x96) follow the same rule, so they still cover a
+  32x48 world-pixel frame. Ground, soil and the trucks are still 1x and still
+  nearest-filtered.
 - Shadows are child sprites on the ground plane, never Y-sort roots.
 - Entities remains the sole Y-sort owner for foreground/occluding world objects;
   the three pier planks are a below-actor `PierDeck` child.
-- Nearest filtering is mandatory for 1x art (ground, soil, trucks, player,
-  villagers, UI); world art scales by the integer `WorldContract.CAMERA_ZOOM`
-  on the 1080p canvas. The 2x props and crops above are the one exception:
-  they use the linear filter at `PROP_ART_SCALE`, which is 1.5 screen pixels
-  per texel.
+- Nearest filtering is mandatory for 1x art (ground, soil, trucks, UI); world
+  art scales by the integer `WorldContract.CAMERA_ZOOM` on the 1080p canvas.
+  The 2x props, crops and characters above are the one exception: they use
+  the linear filter at `PROP_ART_SCALE`, which is 1.5 screen pixels per texel.
 - Accepted world-v2 runtime art lives under `assets/sprites/world-v2/`:
   `ground/*-phases.png`, `ground/<a>-to-<b>.png`,
   `ground/multi-junctions.png`, `cutouts/*.png`, `crops.png`, and `soil.png`.
@@ -628,9 +632,9 @@ Sprite-isometric art contract
   intermediates and `town-art-source.md` were moved to the equally
   `.gdignore`d, export-excluded `assets/sprites/provenance/`. No runtime file
   may reference either folder.
-- `player-walk.png` is the active player sprite (a 4x4 walk-cycle sheet);
-  `proof-shadow.png` remains the shared ground-shadow texture; `villagers.png`
-  renders the three town residents; `kei-truck.png` renders both trucks.
+- `player-walk-2x.png` is the active player sprite (a 4x4 walk-cycle sheet);
+  `proof-shadow.png` remains the shared ground-shadow texture;
+  `villagers-2x.png` renders the three town residents; `kei-truck.png` renders both trucks.
   Only provably unreferenced proof/starting-farm resources were deleted.
 
 Audio generation convention
