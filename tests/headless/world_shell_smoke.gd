@@ -62,7 +62,7 @@ const TOWN_SOURCE_TEXTURES: Array[String] = [
     "res://assets/sprites/world-v2/ground/road-phases.png",
 ]
 const EXPECTED_ASSETS := [
-    {"path": "res://assets/sprites/player-walk.png", "size": Vector2i(128, 192), "hframes": 4, "vframes": 4},
+    {"path": "res://assets/sprites/player-walk-2x.png", "size": Vector2i(256, 384), "hframes": 4, "vframes": 4},
     {"path": "res://assets/sprites/world-v2/soil.png", "size": Vector2i(128, 32)},
     {"path": "res://assets/sprites/world-v2/crops.png", "size": Vector2i(256, 576)},
     {"path": "res://assets/sprites/world-v2/cutouts/shipping-bin.png", "size": Vector2i(192, 192)},
@@ -85,7 +85,7 @@ const EXPECTED_ASSETS := [
     {"path": "res://assets/sprites/world-v2/ground/grass-phases.png", "size": Vector2i(256, 32)},
     {"path": "res://assets/sprites/world-v2/ground/paving-phases.png", "size": Vector2i(256, 32)},
     {"path": "res://assets/sprites/world-v2/ground/road-phases.png", "size": Vector2i(256, 32)},
-    {"path": "res://assets/sprites/villagers.png", "size": Vector2i(96, 48)},
+    {"path": "res://assets/sprites/villagers-2x.png", "size": Vector2i(192, 96), "hframes": 3},
     {"path": "res://assets/sprites/proof-shadow.png", "size": Vector2i(16, 8)},
     {"path": "res://assets/sprites/polish/hoe-overlay.png", "size": Vector2i(72, 24), "hframes": 3},
     {"path": "res://assets/sprites/polish/watering-can-overlay.png", "size": Vector2i(72, 24), "hframes": 3},
@@ -123,7 +123,8 @@ func _expect(condition: bool, message: String) -> bool:
 func _expect_vec2(actual: Vector2, expected: Vector2, label: String) -> bool:
     return _expect(actual.distance_to(expected) <= 1e-4, "%s: %s != %s" % [label, actual, expected])
 
-# World prop cutouts are 2x art drawn at half scale with a linear filter.
+# World prop cutouts, crops and characters are 2x art drawn at half scale with
+# a linear filter.
 func _expect_prop_art(sprite: Sprite2D, label: String) -> bool:
     return (
         _expect_vec2(sprite.scale, Vector2.ONE * WorldContract.PROP_ART_SCALE, "%s scale" % label)
@@ -926,13 +927,16 @@ func _run() -> void:
     if not _expect(player_sprite.frame == 8, "player repaints DOWN idle after enter_map"):
         return
     if not _expect(
-        player_sprite.texture.resource_path == "res://assets/sprites/player-walk.png",
+        player_sprite.texture.resource_path == "res://assets/sprites/player-walk-2x.png",
         "player walk texture",
     ):
         return
-    # The walk frames carry 4 px of transparent padding under the boots, so a
-    # -20 offset lands the soles on the ground-contact root.
-    if not _expect_vec2(player_sprite.offset, Vector2(0.0, -20.0), "player bottom-center offset"):
+    # The 64x96 walk frames carry 8 px of transparent padding under the boots,
+    # so a -40 texture-pixel offset (-20 world px at half scale) lands the
+    # soles on the ground-contact root.
+    if not _expect_vec2(player_sprite.offset, Vector2(0.0, -40.0), "player bottom-center offset"):
+        return
+    if not _expect_prop_art(player_sprite, "player art"):
         return
     # Only the Player subtree is physics-interpolated (the app root opts out),
     # so it moves every rendered frame on high-refresh displays.
@@ -1519,6 +1523,31 @@ func _run() -> void:
         ):
             return
         if not _expect_prop_art(prop_sprite, "town %s prop art" % entry.node):
+            return
+
+    var villager_frames := {"VillagerShopkeeper": 0, "VillagerFarmer": 1, "VillagerResident": 2}
+    for villager_name in villager_frames:
+        var villager := _entity_root(town_entities, villager_name)
+        if not _expect_names(villager, ["Shadow", "Sprite2D"], "town %s entity" % villager_name):
+            return
+        var villager_sprite := villager.get_node("Sprite2D") as Sprite2D
+        if not _expect(
+            villager_sprite.texture.resource_path == "res://assets/sprites/villagers-2x.png",
+            "town %s texture" % villager_name,
+        ):
+            return
+        if not _expect(villager_sprite.hframes == 3, "town %s frame columns" % villager_name):
+            return
+        if not _expect(
+            villager_sprite.frame == villager_frames[villager_name],
+            "town %s idle frame" % villager_name,
+        ):
+            return
+        if not _expect_vec2(
+            villager_sprite.offset, Vector2(0.0, -40.0), "town %s bottom-center offset" % villager_name
+        ):
+            return
+        if not _expect_prop_art(villager_sprite, "town %s art" % villager_name):
             return
 
     var town_truck := _entity_root(town_entities, "Truck")
