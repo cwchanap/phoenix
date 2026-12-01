@@ -34,6 +34,31 @@ const TEXTURES := {
 	"res://assets/sprites/kei-truck.png": Vector2i(192, 96),
 	"res://assets/sprites/villagers-2x.png": Vector2i(192, 96),
 	"res://assets/sprites/proof-shadow.png": Vector2i(16, 8),
+	"res://assets/sprites/world-v2/town/station.png": Vector2i(704, 480),
+	"res://assets/sprites/world-v2/town/school.png": Vector2i(704, 576),
+	"res://assets/sprites/world-v2/town/market-hall.png": Vector2i(512, 384),
+	"res://assets/sprites/world-v2/town/seed-shop.png": Vector2i(448, 384),
+	"res://assets/sprites/world-v2/town/cafe.png": Vector2i(448, 384),
+	"res://assets/sprites/world-v2/town/post-office.png": Vector2i(448, 384),
+	"res://assets/sprites/world-v2/town/house-a.png": Vector2i(448, 384),
+	"res://assets/sprites/world-v2/town/house-b.png": Vector2i(448, 384),
+	"res://assets/sprites/world-v2/town/shop-house-a.png": Vector2i(448, 448),
+	"res://assets/sprites/world-v2/town/shop-house-b.png": Vector2i(448, 480),
+	"res://assets/sprites/world-v2/town/koban.png": Vector2i(320, 288),
+	"res://assets/sprites/world-v2/town/sandbox.png": Vector2i(320, 288),
+	"res://assets/sprites/world-v2/town/bus-stop.png": Vector2i(256, 192),
+	"res://assets/sprites/world-v2/town/swing.png": Vector2i(256, 192),
+	"res://assets/sprites/world-v2/town/slide.png": Vector2i(256, 192),
+	"res://assets/sprites/world-v2/town/cherry-tree.png": Vector2i(192, 192),
+	"res://assets/sprites/world-v2/town/bicycle-rack.png": Vector2i(192, 192),
+	"res://assets/sprites/world-v2/town/nobori.png": Vector2i(192, 192),
+	"res://assets/sprites/world-v2/town/curve-mirror.png": Vector2i(192, 192),
+	"res://assets/sprites/world-v2/town/street-lamp.png": Vector2i(192, 224),
+	"res://assets/sprites/world-v2/town/railway-track.png": Vector2i(96, 48),
+	"res://assets/sprites/world-v2/town/crosswalk-road-x-2.png": Vector2i(128, 64),
+	"res://assets/sprites/world-v2/town/crosswalk-road-y-2.png": Vector2i(128, 64),
+	"res://assets/sprites/world-v2/town/crosswalk-road-x-3.png": Vector2i(160, 80),
+	"res://assets/sprites/world-v2/town/crosswalk-road-y-3.png": Vector2i(160, 80),
 }
 const CHECKOUT_ONLY := "res://tests/headless/project_smoke.gd"
 # Source provenance is .gdignore'd in the checkout and excluded from the
@@ -61,6 +86,7 @@ const PROVENANCE_IMPORTED: Array[String] = [
 	"res://assets/sprites/hpa-861-review/farm-source.png",
 	"res://assets/sprites/provenance/town-art-cutouts.png",
 	"res://assets/sprites/provenance/town-truck-views.png",
+	"res://assets/sprites/hpa-1363-review/raw/station-2.png",
 ]
 
 func _packed_files(directory: String) -> PackedStringArray:
