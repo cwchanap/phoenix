@@ -147,7 +147,9 @@ def next_output_index(job_id: str) -> int:
     return highest + 1
 
 
-def save_candidates(job: dict[str, Any], n: int, payload: dict[str, Any], use_fidelity: bool) -> list[str]:
+def save_candidates(
+    job: dict[str, Any], n: int, payload: dict[str, Any], use_fidelity: bool, outputs: list[str]
+) -> list[str]:
     data = payload.get("data")
     if not isinstance(data, list) or not data:
         raise JobError("API response did not contain image data")
@@ -155,7 +157,6 @@ def save_candidates(job: dict[str, Any], n: int, payload: dict[str, Any], use_fi
     start_index = next_output_index(job["id"])
     usage = payload.get("usage")
     timestamp = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
-    outputs: list[str] = []
 
     for offset, item in enumerate(data):
         if not isinstance(item, dict) or not isinstance(item.get("b64_json"), str):
@@ -215,7 +216,7 @@ def run_job(job: dict[str, Any], n: int, api_key: str) -> JobResult:
                     payload = response.json()
                 except ValueError as error:
                     raise JobError(f"API returned invalid JSON: {error}") from error
-                outputs = save_candidates(job, n, payload, use_fidelity)
+                save_candidates(job, n, payload, use_fidelity, outputs)
                 note = "input_fidelity_rejected_retried_without_it" if fidelity_fallback else None
                 return JobResult(job["id"], "ok", time.monotonic() - started, outputs, note=note)
 
@@ -271,6 +272,8 @@ def main() -> int:
         parser.error("--n must be at least 1")
     if args.all == bool(args.ids):
         parser.error("provide job ids or --all")
+    if len(set(args.ids)) != len(args.ids):
+        parser.error("repeated job ids; use --n for more candidates")
 
     try:
         jobs = load_jobs()

@@ -108,6 +108,10 @@ func _render(sheet: Dictionary, out_dir: String) -> void:
 		await process_frame
 	await RenderingServer.frame_post_draw
 	var img := vp.get_texture().get_image()
-	img.save_png(out_dir.path_join(String(sheet["name"]) + ".png"))
-	print("saved ", sheet["name"], " ", img.get_size())
+	var path := out_dir.path_join(String(sheet["name"]) + ".png")
+	var error := img.save_png(path)
+	if error != OK:
+		push_error("save_png failed err=%d path=%s (does <out_dir> exist?)" % [error, path])
+	else:
+		print("saved ", sheet["name"], " ", img.get_size())
 	vp.queue_free()

@@ -100,5 +100,6 @@ the houses and shop-houses both as drawn and mirrored. `layout.py` writes
 
 ```bash
 python layout.py
+mkdir -p <out_dir>
 godot --path ../../.. --script "$PWD/contact_sheet.gd" -- "$PWD/layout.json" <out_dir>
 ```
