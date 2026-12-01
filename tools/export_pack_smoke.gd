@@ -42,11 +42,14 @@ const CHECKOUT_ONLY := "res://tests/headless/project_smoke.gd"
 # with ResourceLoader. Any packed entry beneath either folder is a failure.
 const PROVENANCE_DIRS: Array[String] = [
 	"res://assets/sprites/hpa-861-review",
+	"res://assets/sprites/hpa-1363-review",
 	"res://assets/sprites/provenance",
 ]
 const PROVENANCE_RAW: Array[String] = [
 	"res://assets/sprites/hpa-861-review/farm-source.png",
 	"res://assets/sprites/hpa-861-review/README.md",
+	"res://assets/sprites/hpa-1363-review/README.md",
+	"res://assets/sprites/hpa-1363-review/raw/station-2.png",
 	"res://assets/sprites/provenance/starting-farm-tiles-source.webp",
 	"res://assets/sprites/provenance/starting-farm-props-source.webp",
 	"res://assets/sprites/provenance/town-art-source.webp",

@@ -1,0 +1,26 @@
+{
+  "model": "gpt-image-2",
+  "size": "1024x1024",
+  "quality": "high",
+  "n": 2,
+  "input_fidelity": null,
+  "image_paths": [
+    "guides/street-lamp.png",
+    "refs/ref-props.png"
+  ],
+  "prompt": "A Japanese town street lamp on a 1 by 1 cell footprint: a slim dark grey-green metal pole on a small base, with a small lantern-shaped lamp head at the top with warm cream glass. The first image is a flat-shaded massing guide drawn in this game's exact 2:1 isometric projection. It fixes the subject's footprint, position on the canvas, size, height, roof shape and which face carries the entrance. Paint the finished subject over it: keep the same base corners on the same ground diamond, the same outline and proportions within a few pixels, and put the details where the guide marks them. The guide's flat colours hint at the intended colours; replace its flat shading with full pixel-art detail and texture. Do not draw the guide's dark construction lines. Style: refined 16-bit Japanese farming-RPG pixel art that matches the buildings and props in the second image exactly in palette, outline weight, shading and light direction (light from the top left, so the lower-left faces are lit and the lower-right faces are in soft shade): warm earthy saturated colours, dark brown outlines about one art pixel wide, crisp square pixel clusters on one regular grid, shading in flat colour steps, no anti-aliasing, no blur, no soft gradients, no painterly brushwork. The second image is a contact sheet on a grey backdrop, so copy its style only, not its subjects or its backdrop. Background: one flat solid pure magenta (#FF00FF) fill everywhere outside the subject, exactly like the guide. No ground, grass, pavement or base tile, no cast shadow, no gradient, no frame, no labels, and no letters, numbers or readable text anywhere; sign boards stay blank or carry a simple symbol.",
+  "usage": {
+    "input_tokens": 5850,
+    "input_tokens_details": {
+      "image_tokens": 5120,
+      "text_tokens": 730
+    },
+    "output_tokens": 14048,
+    "output_tokens_details": {
+      "image_tokens": 14048,
+      "text_tokens": 0
+    },
+    "total_tokens": 19898
+  },
+  "timestamp_utc": "2026-11-30T06:14:02.052759Z"
+}

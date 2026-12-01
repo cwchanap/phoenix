@@ -1,0 +1,7 @@
+{
+  "tool": "codex built-in image generation",
+  "reference": "refs/ref-ground.png",
+  "prompt": "Zebra crosswalk stripes seen from directly above (top-down, orthographic, no perspective): eight parallel white painted road stripes, evenly spaced, each running straight up and down, slightly worn and chipped at the edges with a few small paint cracks. Pixel art in the same palette and texture style as the ground tiles in the image. Background: one flat solid pure magenta (#FF00FF) fill between and around the stripes, with no road, asphalt, ground or shadow.",
+  "source_file": "~/.codex/generated_images/01a22f3f-eafd-7202-ab73-c5c934b786b7/exec-bcb5a70e-b0af-44c1-b114-c3684cfb0474.png",
+  "timestamp_utc": "2026-12-01T01:40:17Z"
+}
