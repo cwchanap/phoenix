@@ -1,0 +1,63 @@
+{
+ "station": {
+  "raw": "raw/station-2.png"
+ },
+ "school": {
+  "raw": "raw/school-2.png"
+ },
+ "market-hall": {
+  "raw": "raw/market-hall-2.png"
+ },
+ "seed-shop": {
+  "raw": "raw/seed-shop-1.png"
+ },
+ "cafe": {
+  "raw": "raw/cafe-1.png"
+ },
+ "post-office": {
+  "raw": "raw/post-office-1.png"
+ },
+ "koban": {
+  "raw": "raw/koban-1.png"
+ },
+ "house-a": {
+  "raw": "raw/house-a-2.png"
+ },
+ "house-b": {
+  "raw": "raw/house-b-1.png"
+ },
+ "shop-house-a": {
+  "raw": "raw/shop-house-a-1.png"
+ },
+ "shop-house-b": {
+  "raw": "raw/shop-house-b-2.png"
+ },
+ "bus-stop": {
+  "raw": "raw/bus-stop-1.png"
+ },
+ "swing": {
+  "raw": "raw/swing-1.png"
+ },
+ "slide": {
+  "raw": "raw/slide-1.png"
+ },
+ "sandbox": {
+  "raw": "raw/sandbox-1.png"
+ },
+ "cherry-tree": {
+  "raw": "raw/cherry-tree-1.png"
+ },
+ "street-lamp": {
+  "raw": "raw/street-lamp-1.png",
+  "scale": 1.45
+ },
+ "bicycle-rack": {
+  "raw": "raw/bicycle-rack-1.png"
+ },
+ "nobori": {
+  "raw": "raw/nobori-2.png"
+ },
+ "curve-mirror": {
+  "raw": "raw/curve-mirror-1.png"
+ }
+}

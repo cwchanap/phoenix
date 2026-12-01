@@ -1,0 +1,26 @@
+{
+  "model": "gpt-image-2",
+  "size": "1536x1024",
+  "quality": "high",
+  "n": 2,
+  "input_fidelity": null,
+  "image_paths": [
+    "guides/station.png",
+    "refs/ref-buildings.png"
+  ],
+  "prompt": "A small rural Japanese railway station, one storey, a 7 by 3 cell footprint, its long front facing the lower left onto the station plaza. A wide central entrance with glazed wooden sliding doors under a small porch roof, a round white analogue clock above the porch, and a long plain cream name board with no letters on the roof front above the entrance. Cream plaster walls with dark timber posts and beams, wooden-framed windows, a small ticket window, a low stone plinth, and a hipped roof of slate-blue glazed kawara tiles like today's small station in the bottom row of the second image. On the far side (upper right, the track side) the edge of a long platform canopy on thin posts shows behind the roof. It is a building of a quiet rural Japanese town in the Showa or Heisei era, drawn at the same scale and detail as the farmhouse in the second image, and it must read as clearly bigger than the small kei truck there. The first image is a flat-shaded massing guide drawn in this game's exact 2:1 isometric projection. It fixes the subject's footprint, position on the canvas, size, height, roof shape and which face carries the entrance. Paint the finished subject over it: keep the same base corners on the same ground diamond, the same outline and proportions within a few pixels, and put the details where the guide marks them. The guide's flat colours hint at the intended colours; replace its flat shading with full pixel-art detail and texture. Do not draw the guide's dark construction lines. Style: refined 16-bit Japanese farming-RPG pixel art that matches the buildings and props in the second image exactly in palette, outline weight, shading and light direction (light from the top left, so the lower-left faces are lit and the lower-right faces are in soft shade): warm earthy saturated colours, dark brown outlines about one art pixel wide, crisp square pixel clusters on one regular grid, shading in flat colour steps, no anti-aliasing, no blur, no soft gradients, no painterly brushwork. The second image is a contact sheet on a grey backdrop, so copy its style only, not its subjects or its backdrop. Background: one flat solid pure magenta (#FF00FF) fill everywhere outside the subject, exactly like the guide. No ground, grass, pavement or base tile, no cast shadow, no gradient, no frame, no labels, and no letters, numbers or readable text anywhere; sign boards stay blank or carry a simple symbol.",
+  "usage": {
+    "input_tokens": 7192,
+    "input_tokens_details": {
+      "image_tokens": 6144,
+      "text_tokens": 1048
+    },
+    "output_tokens": 10976,
+    "output_tokens_details": {
+      "image_tokens": 10976,
+      "text_tokens": 0
+    },
+    "total_tokens": 18168
+  },
+  "timestamp_utc": "2026-11-30T06:07:48.213014Z"
+}
