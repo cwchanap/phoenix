@@ -1,0 +1,25 @@
+{
+  "model": "gpt-image-2",
+  "size": "1024x1536",
+  "quality": "high",
+  "n": 2,
+  "input_fidelity": null,
+  "image_paths": [
+    "refs/ref-ground.png"
+  ],
+  "prompt": "A seamless straight railway track seen from directly above (top-down, orthographic, no perspective), running straight up and down from the top edge to the bottom edge of the image: two parallel steel rails with bright top highlights, evenly spaced dark brown wooden sleepers crossing under them, and small metal tie plates. The track fills about 60 percent of the width. Pixel art in the same palette and texture style as the ground tiles in the image. Background: one flat solid pure magenta (#FF00FF) fill between the sleepers and outside the track, with no gravel, ballast, ground or shadow.",
+  "usage": {
+    "input_tokens": 3326,
+    "input_tokens_details": {
+      "image_tokens": 3072,
+      "text_tokens": 254
+    },
+    "output_tokens": 10976,
+    "output_tokens_details": {
+      "image_tokens": 10976,
+      "text_tokens": 0
+    },
+    "total_tokens": 14302
+  },
+  "timestamp_utc": "2026-11-30T06:14:12.750032Z"
+}

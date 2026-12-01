@@ -27,6 +27,39 @@ export-excluded; nothing under it may be referenced at runtime).
   sheets, rows 4–6 from the HPA-1338 raw generations, which live in the project
   files). The original 1x recipe is in `assets/ui/KUMO-MART-ART.md`.
 - `soil.png`: 128×32 tilled/wet soil atlas, 64×32 frames.
+- `town/`: the HPA-1363 buildings, street props and ground decals for the
+  bigger town (generation record in `assets/sprites/hpa-1363-review/README.md`).
+  Buildings and props are 2x art like `cutouts/`: draw each `Sprite2D` at
+  `WorldContract.PROP_ART_SCALE` with the linear filter and
+  `offset = (0, -frame height / 2)` under a root at
+  `WorldMath.footprint_ground_anchor()` (the footprint's horizontal centre on
+  its south corner's row); frames are `(w + h) * 64 + 64` wide. Entrances and
+  shop fronts face the lower left (+y face); the market hall's open front
+  faces the lower right (+x face). `house-*` and `shop-house-*` also work
+  mirrored (`flip_h`, same square footprint and anchor). Small overhangs
+  outside the footprint are art, not footprint: the cafe's hanging sign, the
+  market hall's eaves and the station's track-side canopy.
+
+  | Sprite | Footprint (x × y) | Frame |
+  | --- | --- | --- |
+  | `station.png` (canopy on the −y track side) | 7 × 3 | 704 × 480 |
+  | `school.png` | 7 × 3 | 704 × 576 |
+  | `market-hall.png` | 3 × 4 | 512 × 384 |
+  | `seed-shop.png`, `cafe.png`, `post-office.png`, `house-a.png`, `house-b.png` | 3 × 3 | 448 × 384 |
+  | `shop-house-a.png` / `shop-house-b.png` | 3 × 3 | 448 × 448 / 448 × 480 |
+  | `koban.png`, `sandbox.png` | 2 × 2 | 320 × 288 |
+  | `bus-stop.png`, `swing.png` | 2 × 1 | 256 × 192 |
+  | `slide.png` | 1 × 2 | 256 × 192 |
+  | `cherry-tree.png`, `bicycle-rack.png`, `nobori.png`, `curve-mirror.png` | 1 × 1 | 192 × 192 |
+  | `street-lamp.png` | 1 × 1 | 192 × 224 |
+
+  The decals stay 1x like the ground: scale 1, nearest filter, the same
+  anchor and `offset = (0, -frame height / 2)`, drawn below actors.
+  `railway-track.png` (96 × 48) is one cell of track along x on a 2-cell bed
+  (footprint 1 × 2); repeat it every cell, or `flip_h` it for a track along y
+  (footprint 2 × 1). `crosswalk-road-x-<n>.png` crosses an n-cell road that
+  runs along x (footprint 2 × n), `crosswalk-road-y-<n>.png` one along y
+  (footprint n × 2), for n = 2 (128 × 64) and 3 (160 × 80).
 
 HPA-863 pruned the superseded review scaffolding from
 `assets/sprites/hpa-861-review/`: the redundant `ground-v2/*-00..11.png`

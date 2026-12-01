@@ -1,0 +1,26 @@
+{
+  "model": "gpt-image-2",
+  "size": "1536x1024",
+  "quality": "high",
+  "n": 2,
+  "input_fidelity": null,
+  "image_paths": [
+    "guides/market-hall.png",
+    "refs/ref-buildings.png"
+  ],
+  "prompt": "The town's covered Harvest Market hall, one storey, a 3 by 4 cell footprint. Its long lower-right face (the dark opening in the guide) is an open front with no wall, only timber posts and a cream valance, so you can see inside: wooden tables with crates and baskets of turnips, pumpkins, potatoes, leafy greens and persimmons, and paper lanterns hanging from the beams. Wooden walls with a couple of windows on the lower-left face, and a green tiled hipped roof like today's produce stall in the bottom row of the second image. It is a building of a quiet rural Japanese town in the Showa or Heisei era, drawn at the same scale and detail as the farmhouse in the second image, and it must read as clearly bigger than the small kei truck there. The first image is a flat-shaded massing guide drawn in this game's exact 2:1 isometric projection. It fixes the subject's footprint, position on the canvas, size, height, roof shape and which face carries the entrance. Paint the finished subject over it: keep the same base corners on the same ground diamond, the same outline and proportions within a few pixels, and put the details where the guide marks them. The guide's flat colours hint at the intended colours; replace its flat shading with full pixel-art detail and texture. Do not draw the guide's dark construction lines. Style: refined 16-bit Japanese farming-RPG pixel art that matches the buildings and props in the second image exactly in palette, outline weight, shading and light direction (light from the top left, so the lower-left faces are lit and the lower-right faces are in soft shade): warm earthy saturated colours, dark brown outlines about one art pixel wide, crisp square pixel clusters on one regular grid, shading in flat colour steps, no anti-aliasing, no blur, no soft gradients, no painterly brushwork. The second image is a contact sheet on a grey backdrop, so copy its style only, not its subjects or its backdrop. Background: one flat solid pure magenta (#FF00FF) fill everywhere outside the subject, exactly like the guide. No ground, grass, pavement or base tile, no cast shadow, no gradient, no frame, no labels, and no letters, numbers or readable text anywhere; sign boards stay blank or carry a simple symbol.",
+  "usage": {
+    "input_tokens": 7126,
+    "input_tokens_details": {
+      "image_tokens": 6144,
+      "text_tokens": 982
+    },
+    "output_tokens": 10976,
+    "output_tokens_details": {
+      "image_tokens": 10976,
+      "text_tokens": 0
+    },
+    "total_tokens": 18102
+  },
+  "timestamp_utc": "2026-11-30T06:11:04.846538Z"
+}

@@ -1,0 +1,26 @@
+{
+  "model": "gpt-image-2",
+  "size": "1024x1024",
+  "quality": "high",
+  "n": 2,
+  "input_fidelity": null,
+  "image_paths": [
+    "guides/shop-house-a.png",
+    "refs/ref-buildings.png"
+  ],
+  "prompt": "A two-storey shop-house on a Japanese shotengai shopping street, a 3 by 3 cell footprint. The ground floor is a small greengrocer and general store open on the lower-left face, with an orange and cream striped awning, crates of produce and goods at the front, and a plain coloured sign board above the awning with a simple shape and no letters. The upper floor is living space with windows and a small balcony rail with a potted plant. Cream plaster walls and a dark grey tiled hipped roof. It is a building of a quiet rural Japanese town in the Showa or Heisei era, drawn at the same scale and detail as the farmhouse in the second image, and it must read as clearly bigger than the small kei truck there. The first image is a flat-shaded massing guide drawn in this game's exact 2:1 isometric projection. It fixes the subject's footprint, position on the canvas, size, height, roof shape and which face carries the entrance. Paint the finished subject over it: keep the same base corners on the same ground diamond, the same outline and proportions within a few pixels, and put the details where the guide marks them. The guide's flat colours hint at the intended colours; replace its flat shading with full pixel-art detail and texture. Do not draw the guide's dark construction lines. Style: refined 16-bit Japanese farming-RPG pixel art that matches the buildings and props in the second image exactly in palette, outline weight, shading and light direction (light from the top left, so the lower-left faces are lit and the lower-right faces are in soft shade): warm earthy saturated colours, dark brown outlines about one art pixel wide, crisp square pixel clusters on one regular grid, shading in flat colour steps, no anti-aliasing, no blur, no soft gradients, no painterly brushwork. The second image is a contact sheet on a grey backdrop, so copy its style only, not its subjects or its backdrop. Background: one flat solid pure magenta (#FF00FF) fill everywhere outside the subject, exactly like the guide. No ground, grass, pavement or base tile, no cast shadow, no gradient, no frame, no labels, and no letters, numbers or readable text anywhere; sign boards stay blank or carry a simple symbol. The sprite is also used mirrored left to right, so keep it free of text and of details that would look wrong when flipped.",
+  "usage": {
+    "input_tokens": 6138,
+    "input_tokens_details": {
+      "image_tokens": 5120,
+      "text_tokens": 1018
+    },
+    "output_tokens": 14048,
+    "output_tokens_details": {
+      "image_tokens": 14048,
+      "text_tokens": 0
+    },
+    "total_tokens": 20186
+  },
+  "timestamp_utc": "2026-11-30T06:12:32.508735Z"
+}
