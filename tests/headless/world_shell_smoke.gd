@@ -82,6 +82,13 @@ const EXPECTED_ASSETS := [
     {"path": "res://assets/sprites/world-v2/cutouts/torii.png", "size": Vector2i(192, 192)},
     {"path": "res://assets/sprites/world-v2/cutouts/stakes-rope.png", "size": Vector2i(192, 192)},
     {"path": "res://assets/sprites/world-v2/cutouts/pier.png", "size": Vector2i(192, 192)},
+    # HPA-1278 hills art: the cliff pieces are 2:1 sheared (64 texels across and
+    # 32 down per cell, 112 texel face), so their sizes carry the contract.
+    {"path": "res://assets/sprites/world-v2/cutouts/cedar.png", "size": Vector2i(192, 192)},
+    {"path": "res://assets/sprites/world-v2/cutouts/cliff-left.png", "size": Vector2i(64, 144)},
+    {"path": "res://assets/sprites/world-v2/cutouts/cliff-mid.png", "size": Vector2i(128, 176)},
+    {"path": "res://assets/sprites/world-v2/cutouts/cliff-right.png", "size": Vector2i(128, 144)},
+    {"path": "res://assets/sprites/world-v2/cutouts/mine-mouth.png", "size": Vector2i(79, 136)},
     {"path": "res://assets/sprites/world-v2/ground/grass-phases.png", "size": Vector2i(256, 32)},
     {"path": "res://assets/sprites/world-v2/ground/paving-phases.png", "size": Vector2i(256, 32)},
     {"path": "res://assets/sprites/world-v2/ground/road-phases.png", "size": Vector2i(256, 32)},

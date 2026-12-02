@@ -75,6 +75,31 @@ export-excluded; nothing under it may be referenced at runtime).
   runs along x (footprint 2 × n), `crosswalk-road-y-<n>.png` one along y
   (footprint n × 2), for n = 2 (128 × 64) and 3 (160 × 80).
 
+HPA-1278 added the hills and mine art. The picked sources, prompts and build
+script are not in git: they are in the project files under
+`next-mechanics/art/hpa-1278/` (`raw/` the picked generations with their JSON
+records, `recipe/` the jobs, reference sheets, `picks.json` and `build.py`, run
+as `python build.py --raw ../raw --out <repo>/assets`):
+
+- `cutouts/{cedar,boulder,ore-vein,bamboo-clump,reed-bed,clay-bank}.png` and
+  `<spot>-used.png`: 192x192 spot props, ready and used-up frames sharing one
+  canvas and ground contact (bottom-centre), so a spot swaps its texture in
+  place.
+- `cutouts/cliff-left.png`, `cliff-mid.png`, `cliff-right.png` and
+  `mine-mouth.png`: the quarry wall, sheared to the 2:1 projection. One cell
+  along the wall is 64 texels across and 32 down, the face is 112 texels tall.
+  A piece's base edge runs from `(0, 112)` to `(64 * cells, 112 + 32 * cells)`;
+  place each piece so that edge lies on the wall's base line along +x and
+  chain the next one where it ends. `cliff-left` is 1 cell (64x144),
+  `cliff-mid` 2 cells and repeats seamlessly (128x176), `cliff-right` is 1
+  cell (128x144): its darker one-cell side face rises from the end of the
+  base edge, so the canvas is wider than `64 * cells`. The
+  mine mouth is an overlay (79x136): its left post stands at `(0, 96)` on its
+  canvas and its base follows the same slope.
+- `assets/ui/icons/{wood,stone,iron-ore,bamboo,reed,clay,bamboo-basket,
+  charcoal,clay-pot,axe,sharp-axe,pickaxe,sturdy-pickaxe}.png`: 64x64 item
+  icons.
+
 HPA-863 pruned the superseded review scaffolding from
 `assets/sprites/hpa-861-review/`: the redundant `ground-v2/*-00..11.png`
 splits, `tiles/`, individual `cutouts/crop-*.png` stages, candidate atlases,
