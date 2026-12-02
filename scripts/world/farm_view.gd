@@ -6,8 +6,9 @@ const SHADOW_TEXTURE: Texture2D = preload("res://assets/sprites/proof-shadow.png
 const SOIL_TEXTURE: Texture2D = preload("res://assets/sprites/world-v2/soil.png")
 const SPARKLE_TEXTURE: Texture2D = preload("res://assets/sprites/polish/harvest-sparkle.png")
 const SPARKLE_CROP_OFFSET := Vector2(0, -44)
-# crops.png frames are 64x96 (4 stages x 6 crops), drawn at WorldContract.PROP_ART_SCALE
+# crops.png frames are 64x96 (4 stages x 12 crop rows), drawn at WorldContract.PROP_ART_SCALE
 # so a frame still covers 32x48 world pixels; the offset is half a frame in texture pixels.
+# Rows 7-12 (the HPA-1277 seasonal crops) are drawn ahead of the crops that use them.
 const CROP_OFFSET := Vector2(0, -48)
 const DRY_CROP_TINT := Color("c87c56")
 
@@ -24,7 +25,7 @@ static func make_crop_sprite() -> Sprite2D:
     var crop := Sprite2D.new()
     crop.texture = CROP_TEXTURE
     crop.hframes = 4
-    crop.vframes = 6
+    crop.vframes = 12
     crop.scale = Vector2.ONE * WorldContract.PROP_ART_SCALE
     crop.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
     crop.offset = CROP_OFFSET

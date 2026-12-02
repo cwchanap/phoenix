@@ -86,9 +86,13 @@ func test_every_item_icon_and_fact_icon_loads() -> void:
         if texture != null:
             assert_eq(texture.get_size(), Vector2(64, 64), path)
 
-## HPA-1338 art contract for the specialty crops' UI art.
+## HPA-1338 art contract for the specialty crops' UI art, extended in HPA-1277 to
+## the six seasonal crops (their art waits for HPA-1272 to wire them in).
 func test_specialty_crop_art_has_the_contract_sizes() -> void:
-    for crop in ["komatsuna", "eggplant", "melon"]:
+    for crop in [
+        "komatsuna", "eggplant", "melon",
+        "strawberry", "tomato", "corn", "sweet-potato", "daikon", "napa-cabbage",
+    ]:
         var expected := {}
         expected["res://assets/ui/crops/%s.png" % crop] = Vector2(64, 64)
         expected["res://assets/ui/crops/seed-packet-%s.png" % crop] = Vector2(64, 64)

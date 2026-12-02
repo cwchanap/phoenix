@@ -19,13 +19,27 @@ export-excluded; nothing under it may be referenced at runtime).
   anchors do not move; `Sprite2D.offset` is in texture pixels, so it is double
   the old value. Re-cut from the HPA-861 source sheets with
   `hpa-861-review/recut_2x.py` (area average, not nearest-neighbour).
-- `crops.png`: 256×576 crop atlas at 2x, 64×96 frames (drawn at half scale like
+- `crops.png`: 256×1152 crop atlas at 2x, 64×96 frames (drawn at half scale like
   the cutouts, `FarmView.CROP_OFFSET`), rows Turnip/Potato/Pumpkin/
-  Komatsuna/Eggplant/Melon and columns growth stages 1–4
-  (`FarmView.CROP_TEXTURE`). Rows 4–6 are the HPA-1338 specialty crops;
-  rebuilt by `hpa-861-review/recut_crops_2x.py` (rows 1–3 from the HPA-861
+  Komatsuna/Eggplant/Melon/Strawberry/Tomato/Corn/Sweet potato/Daikon/Napa
+  cabbage and columns growth stages 1–4 (`FarmView.CROP_TEXTURE`, 12 `vframes`).
+  Rows 1–6 are the historical six-row atlas: rows 4–6 are the HPA-1338 specialty
+  crops, rebuilt by `hpa-861-review/recut_crops_2x.py` (rows 1–3 from the HPA-861
   sheets, rows 4–6 from the HPA-1338 raw generations, which live in the project
-  files). The original 1x recipe is in `assets/ui/KUMO-MART-ART.md`.
+  files). That script writes a 256×576 six-row atlas to `world-v2/crops.png` by
+  default, so running it now would overwrite the 12-row atlas: always pass an
+  explicit scratch output path. The original 1x recipe is in
+  `assets/ui/KUMO-MART-ART.md`. Rows 7–12 are the HPA-1277 seasonal crops
+  (Strawberry spring; Tomato and Corn summer; Sweet potato autumn; Daikon and
+  Napa cabbage winter), appended by a one-off build script that leaves rows 1–6
+  untouched. The picked sources, prompts and that script are not in git: they
+  are in the project files under `next-mechanics/art/hpa-1277/` (`raw/` the
+  picked generations with their JSON records, `recipe/` the jobs, reference
+  sheets, `picks.json` and `build.py`, run as `python build.py --raw ../raw --out
+  <repo>/assets`). Their UI icons,
+  Almanac pictures and seed packets are `assets/ui/crops/<crop>*.png`
+  (`strawberry`, `tomato`, `corn`, `sweet-potato`, `daikon`, `napa-cabbage`).
+  The game draws them once HPA-1272 adds the crops.
 - `soil.png`: 128×32 tilled/wet soil atlas, 64×32 frames.
 - `town/`: the HPA-1363 buildings, street props and ground decals for the
   bigger town (generation record in `assets/sprites/hpa-1363-review/README.md`).

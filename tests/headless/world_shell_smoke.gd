@@ -64,7 +64,7 @@ const TOWN_SOURCE_TEXTURES: Array[String] = [
 const EXPECTED_ASSETS := [
     {"path": "res://assets/sprites/player-walk-2x.png", "size": Vector2i(256, 384), "hframes": 4, "vframes": 4},
     {"path": "res://assets/sprites/world-v2/soil.png", "size": Vector2i(128, 32)},
-    {"path": "res://assets/sprites/world-v2/crops.png", "size": Vector2i(256, 576)},
+    {"path": "res://assets/sprites/world-v2/crops.png", "size": Vector2i(256, 1152)},
     {"path": "res://assets/sprites/world-v2/cutouts/shipping-bin.png", "size": Vector2i(192, 192)},
     {"path": "res://assets/sprites/world-v2/cutouts/farmhouse.png", "size": Vector2i(448, 384)},
     {"path": "res://assets/sprites/world-v2/cutouts/storehouse.png", "size": Vector2i(640, 512)},
@@ -1008,7 +1008,7 @@ func _run() -> void:
             return
         if not _expect(crop_sprite.hframes == 4, "crop %s frame columns" % farm_cell):
             return
-        if not _expect(crop_sprite.vframes == 6, "crop %s frame rows" % farm_cell):
+        if not _expect(crop_sprite.vframes == 12, "crop %s frame rows" % farm_cell):
             return
         if not _expect_vec2(crop_sprite.offset, Vector2(0.0, -48.0), "crop %s offset" % farm_cell):
             return
