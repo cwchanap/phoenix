@@ -15,7 +15,7 @@ const SCENES: Array[String] = [
 	"res://scenes/world/town_tileset.tres",
 ]
 const TEXTURES := {
-	"res://assets/sprites/world-v2/crops.png": Vector2i(256, 576),
+	"res://assets/sprites/world-v2/crops.png": Vector2i(256, 1152),
 	"res://assets/sprites/world-v2/soil.png": Vector2i(128, 32),
 	"res://assets/sprites/world-v2/cutouts/shipping-bin.png": Vector2i(192, 192),
 	"res://assets/sprites/world-v2/cutouts/station.png": Vector2i(192, 192),
