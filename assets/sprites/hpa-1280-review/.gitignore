@@ -1,0 +1,6 @@
+raw/
+refs/
+out/
+sheets/
+__pycache__/
+jobs.json
