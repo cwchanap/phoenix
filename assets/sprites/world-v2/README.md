@@ -12,7 +12,7 @@ export-excluded; nothing under it may be referenced at runtime).
   four phase rows; mask bits are corner `(0,0),(1,0),(0,1),(1,1)`.
 - `ground/multi-junctions.png` + `multi-junctions.json`: the indexed
   three-material corner tiles for the farm layout.
-- `cutouts/*.png`: 50 accepted single-prop cutouts at **2x**: 192×192 frames
+- `cutouts/*.png`: 50 accepted single-prop cutouts (HPA-861, plus the seven HPA-1279 house pieces below) at **2x**: 192×192 frames
   unless the review README states a larger multi-cell frame (its sizes, doubled).
   Drawn at `WorldContract.PROP_ART_SCALE` (0.5) with the linear filter, so
   every frame covers the same world pixels as before and the bottom-centre
@@ -99,6 +99,37 @@ as `python build.py --raw ../raw --out <repo>/assets`):
 - `assets/ui/icons/{wood,stone,iron-ore,bamboo,reed,clay,bamboo-basket,
   charcoal,clay-pot,axe,sharp-axe,pickaxe,sturdy-pickaxe}.png`: 64x64 item
   icons.
+
+- `house/` and seven more `cutouts/` pieces: the HPA-1279 house interior
+  (generation record in `assets/sprites/hpa-1279-review/README.md`). Nothing
+  loads them yet. Cell `(0,0)` is the room's north corner, +x runs down the
+  right and +y down the left, and both back walls stand on the north corner:
+  - `floor-phases.png` (256 × 32, 1x, nearest) is the plank floor in the
+    ground's four-phase layout, pick by cell parity `posmod(x,2) + 2*posmod(y,2)`
+    from the room's own `(0,0)`; the board seams wrap, so any size tiles.
+  - The walls and the door are 2x art at `PROP_ART_SCALE`, one cell along a
+    wall = 64 texels across and 32 down, face 144 texels (72 px) tall.
+    `wall-right.png` (640 × 464) covers 10 cells along the `y = 0` edge with
+    its top-left at `(corner.x, corner.y - 72 px)`; `wall-left.png`
+    (512 × 400) covers 8 cells along the `x = 0` edge with its top-right at
+    `(corner.x, corner.y - 72 px)` and has a window two cells from the
+    corner. Posts fall on every second cell. Both are drawn behind everything
+    in the room; the left wall is the right-hand art mirrored and 14% darker.
+  - `door-right.png` / `door-left.png` (128 × 208) are a sliding front door
+    for one two-cell bay, drawn on top of the wall over cells `c` and `c + 1`
+    (even `c` from the corner). Right: top-left = wall top-left + `(64c, 32c)`
+    texels. Left: top-left = `(corner.x - 64(c + 2), corner.y - 144 + 32c)`
+    texels. Its threshold stands on the wall's foot line.
+  - Furniture is cut like the `town/` props (frame `(w + h) * 64 + 64` wide,
+    anchor on the footprint's south corner row): `house/futon.png` 2 × 1
+    (256 × 192; `flip_h` with the footprint turned 1 × 2 to lie along the
+    other wall), `cutouts/tatami-mat.png` 2 × 2 (320 × 192, flat: draw it
+    below actors like a decal), `low-table.png` and `folding-screen.png`
+    2 × 1 (256 × 192), `floor-cushion.png`, `bamboo-shelf.png`,
+    `paper-lantern.png` and `clay-brazier.png` 1 × 1 (192 × 192). The
+    existing `stone-lantern.png` is reused, only its icon is new.
+  - Bag icons are `assets/ui/icons/<piece>.png`, 64 × 64, one per cutout
+    above plus `stone-lantern` (eight in all; the futon has none).
 
 HPA-863 pruned the superseded review scaffolding from
 `assets/sprites/hpa-861-review/`: the redundant `ground-v2/*-00..11.png`
