@@ -1,0 +1,218 @@
+[
+ {
+  "id": "floor",
+  "images": [
+   "refs/ref-ground.png"
+  ],
+  "size": "1024x1024",
+  "prompt": "A seamless tileable texture of old wooden plank flooring seen from directly above (top-down, orthographic, no perspective): about eleven straight boards of warm honey-brown wood running horizontally, each a little different in tone with visible wood grain, knots, pale joints where board ends meet staggered between rows, a few nail heads and fine dark gaps between boards. Worn and polished like an old farmhouse floor. The texture fills the whole canvas edge to edge with no border, no vignette, no shadow, no objects and no lighting gradient. Pixel art in the same palette and texture style as the ground tiles in the second image (copy their style only), crisp square pixel clusters, flat colour steps, no anti-aliasing."
+ },
+ {
+  "id": "tatami",
+  "images": [
+   "guides/tatami.png",
+   "refs/ref-ground.png"
+  ],
+  "size": "1024x1024",
+  "prompt": "The first image is a flat guide: two tatami mats side by side forming a square, seen from directly above on a magenta background. Paint the finished tatami over it, keeping the same square and the same two mats (top-down, orthographic, no perspective): each mat is a long rectangle running up and down, woven rush in pale green-gold with fine lengthwise weave lines and slight tone variation, with a dark indigo cloth border (heri) along both long edges of each mat and a neat seam between the two mats. Pixel art in the same style as the ground tiles in the second image (copy their palette and texture style only). Crisp square pixel clusters, flat colour steps, no anti-aliasing, no shadow, no text. Background: one flat solid pure magenta (#FF00FF) fill outside the square, exactly like the guide."
+ },
+ {
+  "id": "wall-right",
+  "images": [
+   "guides/wall-right.png",
+   "refs/ref-house.png"
+  ],
+  "size": "1536x1024",
+  "prompt": "The inside face of one wall of an old Japanese farmhouse for a cozy isometric farming game, seen STRAIGHT ON (a flat front elevation: no perspective, nothing drawn on a diagonal, no floor, no ceiling, no room). The first image is a flat colour guide of the wall: a thick dark timber beam along the top, a low wooden skirting board along the bottom, sand-cream plaster between, and dark timber posts at regular intervals (the posts at the two ends are cut in half by the canvas edge of the strip). Paint the finished wall over it with the strip in exactly the same position and size, and keep every post, the beam and the skirting where the guide has them. The plaster is a warm cream with subtle trowel texture, a few hairline cracks and faint stains; the timber is dark brown with wood grain and a few nail heads; it matches the farmhouse walls and timber in the second image in palette and detail. Lit evenly, no cast shadows. This wall is 10 cells long. It is plain between the posts, with no window and no door, so furniture can stand against it. Style: refined 16-bit Japanese farming-RPG pixel art that matches the farmhouse in the second image exactly in palette, outline weight, shading and light direction (light from the top left, so the lower-left faces are lit and the lower-right faces are in soft shade): warm earthy saturated colours, dark brown outlines about one art pixel wide, crisp square pixel clusters on one regular grid, shading in flat colour steps, no anti-aliasing, no blur, no soft gradients, no painterly brushwork. The second image is a contact sheet on a grey backdrop, so copy its style only, not its subjects or its backdrop. No text, letters or numbers. Background: one flat solid pure magenta (#FF00FF) fill everywhere outside the subject, exactly like the guide. No ground, floor, grass or base tile, no cast shadow, no gradient, no frame. Do not use magenta or hot pink anywhere in the subject itself."
+ },
+ {
+  "id": "wall-left",
+  "images": [
+   "guides/wall-left.png",
+   "refs/ref-house.png"
+  ],
+  "size": "1536x1024",
+  "prompt": "The inside face of one wall of an old Japanese farmhouse for a cozy isometric farming game, seen STRAIGHT ON (a flat front elevation: no perspective, nothing drawn on a diagonal, no floor, no ceiling, no room). The first image is a flat colour guide of the wall: a thick dark timber beam along the top, a low wooden skirting board along the bottom, sand-cream plaster between, and dark timber posts at regular intervals (the posts at the two ends are cut in half by the canvas edge of the strip). Paint the finished wall over it with the strip in exactly the same position and size, and keep every post, the beam and the skirting where the guide has them. The plaster is a warm cream with subtle trowel texture, a few hairline cracks and faint stains; the timber is dark brown with wood grain and a few nail heads; it matches the farmhouse walls and timber in the second image in palette and detail. Lit evenly, no cast shadows. This wall is 8 cells long and has exactly one window, in the second bay as the guide shows: a wooden-framed shoji window of cream paper panels with a lattice, a thin wooden sill, and nothing visible outside it. Everywhere else it is plain plaster between the posts. Style: refined 16-bit Japanese farming-RPG pixel art that matches the farmhouse in the second image exactly in palette, outline weight, shading and light direction (light from the top left, so the lower-left faces are lit and the lower-right faces are in soft shade): warm earthy saturated colours, dark brown outlines about one art pixel wide, crisp square pixel clusters on one regular grid, shading in flat colour steps, no anti-aliasing, no blur, no soft gradients, no painterly brushwork. The second image is a contact sheet on a grey backdrop, so copy its style only, not its subjects or its backdrop. No text, letters or numbers. Background: one flat solid pure magenta (#FF00FF) fill everywhere outside the subject, exactly like the guide. No ground, floor, grass or base tile, no cast shadow, no gradient, no frame. Do not use magenta or hot pink anywhere in the subject itself."
+ },
+ {
+  "id": "door",
+  "images": [
+   "guides/door.png",
+   "refs/ref-house.png"
+  ],
+  "size": "1024x1024",
+  "prompt": "The inside face of one two-cell bay of a wall of an old Japanese farmhouse for a cozy isometric farming game, seen STRAIGHT ON (a flat front elevation: no perspective, nothing drawn on a diagonal, no floor, no ceiling, no room). The first image is a flat colour guide of the wall: a thick dark timber beam along the top, a low wooden skirting board along the bottom, sand-cream plaster between, and dark timber posts at regular intervals (the posts at the two ends are cut in half by the canvas edge of the strip). Paint the finished wall over it with the strip in exactly the same position and size, and keep every post, the beam and the skirting where the guide has them. The plaster is a warm cream with subtle trowel texture, a few hairline cracks and faint stains; the timber is dark brown with wood grain and a few nail heads; it matches the farmhouse walls and timber in the second image in palette and detail. Lit evenly, no cast shadows. This bay holds the front door, seen from inside: a pair of wooden sliding doors (hikido) in a dark timber frame, each panel a warm wood lattice with a cream frosted washi paper pane above and solid wood boards below, a heavy lintel just under the top beam, and a worn grey stone step across the bottom as the guide shows. Style: refined 16-bit Japanese farming-RPG pixel art that matches the farmhouse in the second image exactly in palette, outline weight, shading and light direction (light from the top left, so the lower-left faces are lit and the lower-right faces are in soft shade): warm earthy saturated colours, dark brown outlines about one art pixel wide, crisp square pixel clusters on one regular grid, shading in flat colour steps, no anti-aliasing, no blur, no soft gradients, no painterly brushwork. The second image is a contact sheet on a grey backdrop, so copy its style only, not its subjects or its backdrop. No text, letters or numbers. Background: one flat solid pure magenta (#FF00FF) fill everywhere outside the subject, exactly like the guide. No ground, floor, grass or base tile, no cast shadow, no gradient, no frame. Do not use magenta or hot pink anywhere in the subject itself."
+ },
+ {
+  "id": "low-table",
+  "images": [
+   "guides/low-table.png",
+   "refs/ref-props.png"
+  ],
+  "size": "1536x1024",
+  "prompt": "A low Japanese tea table (chabudai) on a 2 by 1 cell footprint, its long side running toward the lower right: a plain rectangular tabletop of warm honey-brown wood with visible wood grain and a slightly darker edge, on four short chunky square legs, about knee height. Nothing on top of it. It is indoor furniture for the inside of an old Japanese farmhouse, in warm honey-brown wood, cream paper and indigo cloth that match the farmhouse in the second image.  The first image is a flat-shaded massing guide drawn in this game's exact 2:1 isometric projection. It fixes the subject's footprint, position on the canvas, size and height. Paint the finished subject over it: keep the same base corners on the same ground diamond and the same outline and proportions within a few pixels. The guide's flat colours only hint at the intended colours and shapes; replace its flat shading with full pixel-art detail and texture, and do not draw the guide's dark construction lines. Style: refined 16-bit Japanese farming-RPG pixel art that matches the farmhouse and props in the second image exactly in palette, outline weight, shading and light direction (light from the top left, so the lower-left faces are lit and the lower-right faces are in soft shade): warm earthy saturated colours, dark brown outlines about one art pixel wide, crisp square pixel clusters on one regular grid, shading in flat colour steps, no anti-aliasing, no blur, no soft gradients, no painterly brushwork. The second image is a contact sheet on a grey backdrop, so copy its style only, not its subjects or its backdrop. No text, letters or numbers. Background: one flat solid pure magenta (#FF00FF) fill everywhere outside the subject, exactly like the guide. No ground, floor, grass or base tile, no cast shadow, no gradient, no frame. Do not use magenta or hot pink anywhere in the subject itself. The game also shows this sprite mirrored left to right, so keep the lighting soft and the design free of text and of details that would look wrong when flipped."
+ },
+ {
+  "id": "floor-cushion",
+  "images": [
+   "guides/floor-cushion.png",
+   "refs/ref-props.png"
+  ],
+  "size": "1024x1024",
+  "prompt": "A square floor cushion (zabuton) on a 1 by 1 cell footprint: a plump flat square cushion of indigo-blue cotton with tidy piped edges, a small tufted button at the centre and cream stitching, resting directly on the floor. It is indoor furniture for the inside of an old Japanese farmhouse, in warm honey-brown wood, cream paper and indigo cloth that match the farmhouse in the second image.  The first image is a flat-shaded massing guide drawn in this game's exact 2:1 isometric projection. It fixes the subject's footprint, position on the canvas, size and height. Paint the finished subject over it: keep the same base corners on the same ground diamond and the same outline and proportions within a few pixels. The guide's flat colours only hint at the intended colours and shapes; replace its flat shading with full pixel-art detail and texture, and do not draw the guide's dark construction lines. Style: refined 16-bit Japanese farming-RPG pixel art that matches the farmhouse and props in the second image exactly in palette, outline weight, shading and light direction (light from the top left, so the lower-left faces are lit and the lower-right faces are in soft shade): warm earthy saturated colours, dark brown outlines about one art pixel wide, crisp square pixel clusters on one regular grid, shading in flat colour steps, no anti-aliasing, no blur, no soft gradients, no painterly brushwork. The second image is a contact sheet on a grey backdrop, so copy its style only, not its subjects or its backdrop. No text, letters or numbers. Background: one flat solid pure magenta (#FF00FF) fill everywhere outside the subject, exactly like the guide. No ground, floor, grass or base tile, no cast shadow, no gradient, no frame. Do not use magenta or hot pink anywhere in the subject itself. The game also shows this sprite mirrored left to right, so keep the lighting soft and the design free of text and of details that would look wrong when flipped."
+ },
+ {
+  "id": "bamboo-shelf",
+  "images": [
+   "guides/bamboo-shelf.png",
+   "refs/ref-props.png"
+  ],
+  "size": "1024x1024",
+  "prompt": "A small free-standing open bamboo shelving unit on a 1 by 1 cell footprint: four pale yellow-green bamboo poles with clear segment nodes as corner posts and four flat shelves of split bamboo slats, with a few small things on the shelves: a little terracotta pot with a green sprout, a folded indigo cloth and a wooden tray. Open at the front and the sides. It is indoor furniture for the inside of an old Japanese farmhouse, in warm honey-brown wood, cream paper and indigo cloth that match the farmhouse in the second image.  The first image is a flat-shaded massing guide drawn in this game's exact 2:1 isometric projection. It fixes the subject's footprint, position on the canvas, size and height. Paint the finished subject over it: keep the same base corners on the same ground diamond and the same outline and proportions within a few pixels. The guide's flat colours only hint at the intended colours and shapes; replace its flat shading with full pixel-art detail and texture, and do not draw the guide's dark construction lines. Style: refined 16-bit Japanese farming-RPG pixel art that matches the farmhouse and props in the second image exactly in palette, outline weight, shading and light direction (light from the top left, so the lower-left faces are lit and the lower-right faces are in soft shade): warm earthy saturated colours, dark brown outlines about one art pixel wide, crisp square pixel clusters on one regular grid, shading in flat colour steps, no anti-aliasing, no blur, no soft gradients, no painterly brushwork. The second image is a contact sheet on a grey backdrop, so copy its style only, not its subjects or its backdrop. No text, letters or numbers. Background: one flat solid pure magenta (#FF00FF) fill everywhere outside the subject, exactly like the guide. No ground, floor, grass or base tile, no cast shadow, no gradient, no frame. Do not use magenta or hot pink anywhere in the subject itself. The game also shows this sprite mirrored left to right, so keep the lighting soft and the design free of text and of details that would look wrong when flipped."
+ },
+ {
+  "id": "paper-lantern",
+  "images": [
+   "guides/paper-lantern.png",
+   "refs/ref-props.png"
+  ],
+  "size": "1024x1024",
+  "prompt": "A Japanese floor paper lantern (andon) on a 1 by 1 cell footprint: a tall square lantern with a dark wood base and a dark wood frame, every side panel glowing warm cream-yellow washi paper with fine wooden lattice lines, and a flat dark wooden cap on top. It is lit, with a soft yellow glow inside the paper only and no light cast on the floor. It is indoor furniture for the inside of an old Japanese farmhouse, in warm honey-brown wood, cream paper and indigo cloth that match the farmhouse in the second image.  The first image is a flat-shaded massing guide drawn in this game's exact 2:1 isometric projection. It fixes the subject's footprint, position on the canvas, size and height. Paint the finished subject over it: keep the same base corners on the same ground diamond and the same outline and proportions within a few pixels. The guide's flat colours only hint at the intended colours and shapes; replace its flat shading with full pixel-art detail and texture, and do not draw the guide's dark construction lines. Style: refined 16-bit Japanese farming-RPG pixel art that matches the farmhouse and props in the second image exactly in palette, outline weight, shading and light direction (light from the top left, so the lower-left faces are lit and the lower-right faces are in soft shade): warm earthy saturated colours, dark brown outlines about one art pixel wide, crisp square pixel clusters on one regular grid, shading in flat colour steps, no anti-aliasing, no blur, no soft gradients, no painterly brushwork. The second image is a contact sheet on a grey backdrop, so copy its style only, not its subjects or its backdrop. No text, letters or numbers. Background: one flat solid pure magenta (#FF00FF) fill everywhere outside the subject, exactly like the guide. No ground, floor, grass or base tile, no cast shadow, no gradient, no frame. Do not use magenta or hot pink anywhere in the subject itself. The game also shows this sprite mirrored left to right, so keep the lighting soft and the design free of text and of details that would look wrong when flipped."
+ },
+ {
+  "id": "folding-screen",
+  "images": [
+   "guides/folding-screen.png",
+   "refs/ref-props.png"
+  ],
+  "size": "1536x1024",
+  "prompt": "A four-panel Japanese folding screen (byobu) on a 2 by 1 cell footprint, standing in a zigzag as the guide shows, the long side running toward the lower right. Dark wood frame, cream washi paper panels painted with a simple pine and distant mountain landscape in muted blue, green and gold. No text. It is indoor furniture for the inside of an old Japanese farmhouse, in warm honey-brown wood, cream paper and indigo cloth that match the farmhouse in the second image.  The first image is a flat-shaded massing guide drawn in this game's exact 2:1 isometric projection. It fixes the subject's footprint, position on the canvas, size and height. Paint the finished subject over it: keep the same base corners on the same ground diamond and the same outline and proportions within a few pixels. The guide's flat colours only hint at the intended colours and shapes; replace its flat shading with full pixel-art detail and texture, and do not draw the guide's dark construction lines. Style: refined 16-bit Japanese farming-RPG pixel art that matches the farmhouse and props in the second image exactly in palette, outline weight, shading and light direction (light from the top left, so the lower-left faces are lit and the lower-right faces are in soft shade): warm earthy saturated colours, dark brown outlines about one art pixel wide, crisp square pixel clusters on one regular grid, shading in flat colour steps, no anti-aliasing, no blur, no soft gradients, no painterly brushwork. The second image is a contact sheet on a grey backdrop, so copy its style only, not its subjects or its backdrop. No text, letters or numbers. Background: one flat solid pure magenta (#FF00FF) fill everywhere outside the subject, exactly like the guide. No ground, floor, grass or base tile, no cast shadow, no gradient, no frame. Do not use magenta or hot pink anywhere in the subject itself. The game also shows this sprite mirrored left to right, so keep the lighting soft and the design free of text and of details that would look wrong when flipped."
+ },
+ {
+  "id": "clay-brazier",
+  "images": [
+   "guides/clay-brazier.png",
+   "refs/ref-props.png"
+  ],
+  "size": "1024x1024",
+  "prompt": "A Japanese clay brazier (hibachi) on a 1 by 1 cell footprint: a round squat terracotta-brown clay pot with a thick rim, a bed of glowing orange-red charcoal and grey ash inside it, and a pair of iron tongs leaning on the rim. Knee height. No flames and no smoke. It is indoor furniture for the inside of an old Japanese farmhouse, in warm honey-brown wood, cream paper and indigo cloth that match the farmhouse in the second image.  The first image is a flat-shaded massing guide drawn in this game's exact 2:1 isometric projection. It fixes the subject's footprint, position on the canvas, size and height. Paint the finished subject over it: keep the same base corners on the same ground diamond and the same outline and proportions within a few pixels. The guide's flat colours only hint at the intended colours and shapes; replace its flat shading with full pixel-art detail and texture, and do not draw the guide's dark construction lines. Style: refined 16-bit Japanese farming-RPG pixel art that matches the farmhouse and props in the second image exactly in palette, outline weight, shading and light direction (light from the top left, so the lower-left faces are lit and the lower-right faces are in soft shade): warm earthy saturated colours, dark brown outlines about one art pixel wide, crisp square pixel clusters on one regular grid, shading in flat colour steps, no anti-aliasing, no blur, no soft gradients, no painterly brushwork. The second image is a contact sheet on a grey backdrop, so copy its style only, not its subjects or its backdrop. No text, letters or numbers. Background: one flat solid pure magenta (#FF00FF) fill everywhere outside the subject, exactly like the guide. No ground, floor, grass or base tile, no cast shadow, no gradient, no frame. Do not use magenta or hot pink anywhere in the subject itself. The game also shows this sprite mirrored left to right, so keep the lighting soft and the design free of text and of details that would look wrong when flipped."
+ },
+ {
+  "id": "futon",
+  "images": [
+   "guides/futon.png",
+   "refs/ref-props.png"
+  ],
+  "size": "1536x1024",
+  "prompt": "A Japanese futon bed laid directly on the floor, a 2 by 1 cell footprint with the head end at the upper left: a thick white mattress with a visible edge, a rumpled indigo-blue quilted duvet covering the lower-right two thirds, a white sheet folded over the duvet's top edge, and a plump white pillow at the head end. Soft and inviting. It is indoor furniture for the inside of an old Japanese farmhouse, in warm honey-brown wood, cream paper and indigo cloth that match the farmhouse in the second image.  The first image is a flat-shaded massing guide drawn in this game's exact 2:1 isometric projection. It fixes the subject's footprint, position on the canvas, size and height. Paint the finished subject over it: keep the same base corners on the same ground diamond and the same outline and proportions within a few pixels. The guide's flat colours only hint at the intended colours and shapes; replace its flat shading with full pixel-art detail and texture, and do not draw the guide's dark construction lines. Style: refined 16-bit Japanese farming-RPG pixel art that matches the farmhouse and props in the second image exactly in palette, outline weight, shading and light direction (light from the top left, so the lower-left faces are lit and the lower-right faces are in soft shade): warm earthy saturated colours, dark brown outlines about one art pixel wide, crisp square pixel clusters on one regular grid, shading in flat colour steps, no anti-aliasing, no blur, no soft gradients, no painterly brushwork. The second image is a contact sheet on a grey backdrop, so copy its style only, not its subjects or its backdrop. No text, letters or numbers. Background: one flat solid pure magenta (#FF00FF) fill everywhere outside the subject, exactly like the guide. No ground, floor, grass or base tile, no cast shadow, no gradient, no frame. Do not use magenta or hot pink anywhere in the subject itself. The game also shows this sprite mirrored left to right, so keep the lighting soft and the design free of text and of details that would look wrong when flipped."
+ },
+ {
+  "id": "icon-tatami",
+  "images": [
+   "refs/ref-icons.png"
+  ],
+  "size": "1024x1024",
+  "prompt": "This is a 64 by 64 pixel inventory item icon with the same framing, size on canvas, detail level and highlight as the reference icons (the Light Hoe, the Harvest Basket, the Parcel and the six crops), drawn slightly from above like them. Draw ONE subject, centred, filling about 80 percent of the canvas with empty space all round. Item: tatami mat. A single woven rush tatami mat seen from above at a slight angle: pale green-gold weave with a dark indigo cloth border along its long edges, lying flat. Style: refined 16-bit Japanese farming-RPG pixel art that matches the reference image exactly in palette, outline weight, shading and light direction (light from the top left): warm earthy saturated colours, dark brown outlines about one art pixel wide, crisp square pixel clusters on one regular grid, shading in flat colour steps, no anti-aliasing, no blur, no soft gradients, no painterly brushwork. The reference image is a contact sheet of art already in the game on a grey backdrop, so copy its style only, never its subjects, its layout or its backdrop. No text, letters, numbers, frame, border or cast shadow. Background: one flat solid pure magenta (#FF00FF) fill everywhere outside the subject, . No ground, floor, grass or base tile, no cast shadow, no gradient, no frame. Do not use magenta or hot pink anywhere in the subject itself."
+ },
+ {
+  "id": "icon-low-table",
+  "images": [
+   "refs/ref-icons.png"
+  ],
+  "size": "1024x1024",
+  "prompt": "This is a 64 by 64 pixel inventory item icon with the same framing, size on canvas, detail level and highlight as the reference icons (the Light Hoe, the Harvest Basket, the Parcel and the six crops), drawn slightly from above like them. Draw ONE subject, centred, filling about 80 percent of the canvas with empty space all round. Item: low table. A low rectangular honey-brown wooden tea table on four short chunky legs, plain top, seen from slightly above. Style: refined 16-bit Japanese farming-RPG pixel art that matches the reference image exactly in palette, outline weight, shading and light direction (light from the top left): warm earthy saturated colours, dark brown outlines about one art pixel wide, crisp square pixel clusters on one regular grid, shading in flat colour steps, no anti-aliasing, no blur, no soft gradients, no painterly brushwork. The reference image is a contact sheet of art already in the game on a grey backdrop, so copy its style only, never its subjects, its layout or its backdrop. No text, letters, numbers, frame, border or cast shadow. Background: one flat solid pure magenta (#FF00FF) fill everywhere outside the subject, . No ground, floor, grass or base tile, no cast shadow, no gradient, no frame. Do not use magenta or hot pink anywhere in the subject itself."
+ },
+ {
+  "id": "icon-floor-cushion",
+  "images": [
+   "refs/ref-icons.png"
+  ],
+  "size": "1024x1024",
+  "prompt": "This is a 64 by 64 pixel inventory item icon with the same framing, size on canvas, detail level and highlight as the reference icons (the Light Hoe, the Harvest Basket, the Parcel and the six crops), drawn slightly from above like them. Draw ONE subject, centred, filling about 80 percent of the canvas with empty space all round. Item: floor cushion. One plump square indigo-blue zabuton cushion with a small tufted button at the centre and cream piping. Style: refined 16-bit Japanese farming-RPG pixel art that matches the reference image exactly in palette, outline weight, shading and light direction (light from the top left): warm earthy saturated colours, dark brown outlines about one art pixel wide, crisp square pixel clusters on one regular grid, shading in flat colour steps, no anti-aliasing, no blur, no soft gradients, no painterly brushwork. The reference image is a contact sheet of art already in the game on a grey backdrop, so copy its style only, never its subjects, its layout or its backdrop. No text, letters, numbers, frame, border or cast shadow. Background: one flat solid pure magenta (#FF00FF) fill everywhere outside the subject, . No ground, floor, grass or base tile, no cast shadow, no gradient, no frame. Do not use magenta or hot pink anywhere in the subject itself."
+ },
+ {
+  "id": "icon-bamboo-shelf",
+  "images": [
+   "refs/ref-icons.png"
+  ],
+  "size": "1024x1024",
+  "prompt": "This is a 64 by 64 pixel inventory item icon with the same framing, size on canvas, detail level and highlight as the reference icons (the Light Hoe, the Harvest Basket, the Parcel and the six crops), drawn slightly from above like them. Draw ONE subject, centred, filling about 80 percent of the canvas with empty space all round. Item: bamboo shelf. A small open shelving unit of pale yellow-green bamboo poles with three slatted shelves holding a tiny terracotta pot with a green sprout and a folded indigo cloth. Style: refined 16-bit Japanese farming-RPG pixel art that matches the reference image exactly in palette, outline weight, shading and light direction (light from the top left): warm earthy saturated colours, dark brown outlines about one art pixel wide, crisp square pixel clusters on one regular grid, shading in flat colour steps, no anti-aliasing, no blur, no soft gradients, no painterly brushwork. The reference image is a contact sheet of art already in the game on a grey backdrop, so copy its style only, never its subjects, its layout or its backdrop. No text, letters, numbers, frame, border or cast shadow. Background: one flat solid pure magenta (#FF00FF) fill everywhere outside the subject, . No ground, floor, grass or base tile, no cast shadow, no gradient, no frame. Do not use magenta or hot pink anywhere in the subject itself."
+ },
+ {
+  "id": "icon-paper-lantern",
+  "images": [
+   "refs/ref-icons.png"
+  ],
+  "size": "1024x1024",
+  "prompt": "This is a 64 by 64 pixel inventory item icon with the same framing, size on canvas, detail level and highlight as the reference icons (the Light Hoe, the Harvest Basket, the Parcel and the six crops), drawn slightly from above like them. Draw ONE subject, centred, filling about 80 percent of the canvas with empty space all round. Item: paper lantern. A tall square Japanese floor lantern (andon) with a dark wood frame and glowing warm cream-yellow paper panels. Style: refined 16-bit Japanese farming-RPG pixel art that matches the reference image exactly in palette, outline weight, shading and light direction (light from the top left): warm earthy saturated colours, dark brown outlines about one art pixel wide, crisp square pixel clusters on one regular grid, shading in flat colour steps, no anti-aliasing, no blur, no soft gradients, no painterly brushwork. The reference image is a contact sheet of art already in the game on a grey backdrop, so copy its style only, never its subjects, its layout or its backdrop. No text, letters, numbers, frame, border or cast shadow. Background: one flat solid pure magenta (#FF00FF) fill everywhere outside the subject, . No ground, floor, grass or base tile, no cast shadow, no gradient, no frame. Do not use magenta or hot pink anywhere in the subject itself."
+ },
+ {
+  "id": "icon-folding-screen",
+  "images": [
+   "refs/ref-icons.png"
+  ],
+  "size": "1024x1024",
+  "prompt": "This is a 64 by 64 pixel inventory item icon with the same framing, size on canvas, detail level and highlight as the reference icons (the Light Hoe, the Harvest Basket, the Parcel and the six crops), drawn slightly from above like them. Draw ONE subject, centred, filling about 80 percent of the canvas with empty space all round. Item: folding screen. A four-panel Japanese folding screen (byobu) in a zigzag, dark wood frame, cream paper panels with a simple blue-green mountain painting. Style: refined 16-bit Japanese farming-RPG pixel art that matches the reference image exactly in palette, outline weight, shading and light direction (light from the top left): warm earthy saturated colours, dark brown outlines about one art pixel wide, crisp square pixel clusters on one regular grid, shading in flat colour steps, no anti-aliasing, no blur, no soft gradients, no painterly brushwork. The reference image is a contact sheet of art already in the game on a grey backdrop, so copy its style only, never its subjects, its layout or its backdrop. No text, letters, numbers, frame, border or cast shadow. Background: one flat solid pure magenta (#FF00FF) fill everywhere outside the subject, . No ground, floor, grass or base tile, no cast shadow, no gradient, no frame. Do not use magenta or hot pink anywhere in the subject itself."
+ },
+ {
+  "id": "icon-stone-lantern",
+  "images": [
+   "refs/ref-icons.png"
+  ],
+  "size": "1024x1024",
+  "prompt": "This is a 64 by 64 pixel inventory item icon with the same framing, size on canvas, detail level and highlight as the reference icons (the Light Hoe, the Harvest Basket, the Parcel and the six crops), drawn slightly from above like them. Draw ONE subject, centred, filling about 80 percent of the canvas with empty space all round. Item: stone lantern. A small grey granite Japanese garden lantern (tourou) with a flat cap, a lit warm-yellow window and a stacked stone base, in the style of the one in the farm scenery. Style: refined 16-bit Japanese farming-RPG pixel art that matches the reference image exactly in palette, outline weight, shading and light direction (light from the top left): warm earthy saturated colours, dark brown outlines about one art pixel wide, crisp square pixel clusters on one regular grid, shading in flat colour steps, no anti-aliasing, no blur, no soft gradients, no painterly brushwork. The reference image is a contact sheet of art already in the game on a grey backdrop, so copy its style only, never its subjects, its layout or its backdrop. No text, letters, numbers, frame, border or cast shadow. Background: one flat solid pure magenta (#FF00FF) fill everywhere outside the subject, . No ground, floor, grass or base tile, no cast shadow, no gradient, no frame. Do not use magenta or hot pink anywhere in the subject itself."
+ },
+ {
+  "id": "icon-clay-brazier",
+  "images": [
+   "refs/ref-icons.png"
+  ],
+  "size": "1024x1024",
+  "prompt": "This is a 64 by 64 pixel inventory item icon with the same framing, size on canvas, detail level and highlight as the reference icons (the Light Hoe, the Harvest Basket, the Parcel and the six crops), drawn slightly from above like them. Draw ONE subject, centred, filling about 80 percent of the canvas with empty space all round. Item: clay brazier. A round squat terracotta clay hibachi pot with a thick rim, glowing orange-red charcoal inside and iron tongs resting on the rim. Style: refined 16-bit Japanese farming-RPG pixel art that matches the reference image exactly in palette, outline weight, shading and light direction (light from the top left): warm earthy saturated colours, dark brown outlines about one art pixel wide, crisp square pixel clusters on one regular grid, shading in flat colour steps, no anti-aliasing, no blur, no soft gradients, no painterly brushwork. The reference image is a contact sheet of art already in the game on a grey backdrop, so copy its style only, never its subjects, its layout or its backdrop. No text, letters, numbers, frame, border or cast shadow. Background: one flat solid pure magenta (#FF00FF) fill everywhere outside the subject, . No ground, floor, grass or base tile, no cast shadow, no gradient, no frame. Do not use magenta or hot pink anywhere in the subject itself."
+ },
+ {
+  "id": "iconm-tatami-mat",
+  "images": [
+   "refs/sprite-tatami-mat.png",
+   "refs/ref-icons.png"
+  ],
+  "size": "1024x1024",
+  "prompt": "The first image is the finished in-game sprite of a piece of furniture for a cozy isometric farming game, on a grey backdrop. Draw the bag inventory icon of exactly that piece: the same object with the same design, shape, colours and details, redrawn as a 64 by 64 pixel icon with the same framing, size on canvas, detail level and highlight as the reference icons in the second image (the Light Hoe, the Harvest Basket, the Parcel and the six crops), drawn slightly from above like them. Draw ONE subject, centred, filling about 80 percent of the canvas with empty space all round. The piece is a patch of two woven tatami mats side by side forming a square: draw that whole two-mat patch, not a single mat. Style: refined 16-bit Japanese farming-RPG pixel art that matches the second image exactly in palette, outline weight, shading and light direction (light from the top left): warm earthy saturated colours, dark brown outlines about one art pixel wide, crisp square pixel clusters on one regular grid, shading in flat colour steps, no anti-aliasing, no blur, no soft gradients, no painterly brushwork. The reference image is a contact sheet of art already in the game on a grey backdrop, so copy its style only, never its subjects, its layout or its backdrop. No text, letters, numbers, frame, border or cast shadow. Background: one flat solid pure magenta (#FF00FF) fill everywhere outside the subject, . No ground, floor, grass or base tile, no cast shadow, no gradient, no frame. Do not use magenta or hot pink anywhere in the subject itself."
+ },
+ {
+  "id": "iconm-low-table",
+  "images": [
+   "refs/sprite-low-table.png",
+   "refs/ref-icons.png"
+  ],
+  "size": "1024x1024",
+  "prompt": "The first image is the finished in-game sprite of a piece of furniture for a cozy isometric farming game, on a grey backdrop. Draw the bag inventory icon of exactly that piece: the same object with the same design, shape, colours and details, redrawn as a 64 by 64 pixel icon with the same framing, size on canvas, detail level and highlight as the reference icons in the second image (the Light Hoe, the Harvest Basket, the Parcel and the six crops), drawn slightly from above like them. Draw ONE subject, centred, filling about 80 percent of the canvas with empty space all round. Style: refined 16-bit Japanese farming-RPG pixel art that matches the second image exactly in palette, outline weight, shading and light direction (light from the top left): warm earthy saturated colours, dark brown outlines about one art pixel wide, crisp square pixel clusters on one regular grid, shading in flat colour steps, no anti-aliasing, no blur, no soft gradients, no painterly brushwork. The reference image is a contact sheet of art already in the game on a grey backdrop, so copy its style only, never its subjects, its layout or its backdrop. No text, letters, numbers, frame, border or cast shadow. Background: one flat solid pure magenta (#FF00FF) fill everywhere outside the subject, . No ground, floor, grass or base tile, no cast shadow, no gradient, no frame. Do not use magenta or hot pink anywhere in the subject itself."
+ },
+ {
+  "id": "iconm-bamboo-shelf",
+  "images": [
+   "refs/sprite-bamboo-shelf.png",
+   "refs/ref-icons.png"
+  ],
+  "size": "1024x1024",
+  "prompt": "The first image is the finished in-game sprite of a piece of furniture for a cozy isometric farming game, on a grey backdrop. Draw the bag inventory icon of exactly that piece: the same object with the same design, shape, colours and details, redrawn as a 64 by 64 pixel icon with the same framing, size on canvas, detail level and highlight as the reference icons in the second image (the Light Hoe, the Harvest Basket, the Parcel and the six crops), drawn slightly from above like them. Draw ONE subject, centred, filling about 80 percent of the canvas with empty space all round. Style: refined 16-bit Japanese farming-RPG pixel art that matches the second image exactly in palette, outline weight, shading and light direction (light from the top left): warm earthy saturated colours, dark brown outlines about one art pixel wide, crisp square pixel clusters on one regular grid, shading in flat colour steps, no anti-aliasing, no blur, no soft gradients, no painterly brushwork. The reference image is a contact sheet of art already in the game on a grey backdrop, so copy its style only, never its subjects, its layout or its backdrop. No text, letters, numbers, frame, border or cast shadow. Background: one flat solid pure magenta (#FF00FF) fill everywhere outside the subject, . No ground, floor, grass or base tile, no cast shadow, no gradient, no frame. Do not use magenta or hot pink anywhere in the subject itself."
+ },
+ {
+  "id": "iconm-paper-lantern",
+  "images": [
+   "refs/sprite-paper-lantern.png",
+   "refs/ref-icons.png"
+  ],
+  "size": "1024x1024",
+  "prompt": "The first image is the finished in-game sprite of a piece of furniture for a cozy isometric farming game, on a grey backdrop. Draw the bag inventory icon of exactly that piece: the same object with the same design, shape, colours and details, redrawn as a 64 by 64 pixel icon with the same framing, size on canvas, detail level and highlight as the reference icons in the second image (the Light Hoe, the Harvest Basket, the Parcel and the six crops), drawn slightly from above like them. Draw ONE subject, centred, filling about 80 percent of the canvas with empty space all round. Style: refined 16-bit Japanese farming-RPG pixel art that matches the second image exactly in palette, outline weight, shading and light direction (light from the top left): warm earthy saturated colours, dark brown outlines about one art pixel wide, crisp square pixel clusters on one regular grid, shading in flat colour steps, no anti-aliasing, no blur, no soft gradients, no painterly brushwork. The reference image is a contact sheet of art already in the game on a grey backdrop, so copy its style only, never its subjects, its layout or its backdrop. No text, letters, numbers, frame, border or cast shadow. Background: one flat solid pure magenta (#FF00FF) fill everywhere outside the subject, . No ground, floor, grass or base tile, no cast shadow, no gradient, no frame. Do not use magenta or hot pink anywhere in the subject itself."
+ },
+ {
+  "id": "iconm-clay-brazier",
+  "images": [
+   "refs/sprite-clay-brazier.png",
+   "refs/ref-icons.png"
+  ],
+  "size": "1024x1024",
+  "prompt": "The first image is the finished in-game sprite of a piece of furniture for a cozy isometric farming game, on a grey backdrop. Draw the bag inventory icon of exactly that piece: the same object with the same design, shape, colours and details, redrawn as a 64 by 64 pixel icon with the same framing, size on canvas, detail level and highlight as the reference icons in the second image (the Light Hoe, the Harvest Basket, the Parcel and the six crops), drawn slightly from above like them. Draw ONE subject, centred, filling about 80 percent of the canvas with empty space all round. Style: refined 16-bit Japanese farming-RPG pixel art that matches the second image exactly in palette, outline weight, shading and light direction (light from the top left): warm earthy saturated colours, dark brown outlines about one art pixel wide, crisp square pixel clusters on one regular grid, shading in flat colour steps, no anti-aliasing, no blur, no soft gradients, no painterly brushwork. The reference image is a contact sheet of art already in the game on a grey backdrop, so copy its style only, never its subjects, its layout or its backdrop. No text, letters, numbers, frame, border or cast shadow. Background: one flat solid pure magenta (#FF00FF) fill everywhere outside the subject, . No ground, floor, grass or base tile, no cast shadow, no gradient, no frame. Do not use magenta or hot pink anywhere in the subject itself."
+ }
+]

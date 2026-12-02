@@ -1,0 +1,28 @@
+{
+  "floor": {
+    "k": 2,
+    "boards": 6
+  },
+  "tatami": 1,
+  "wall-right": 4,
+  "wall-left": 3,
+  "door": 4,
+  "low-table": 1,
+  "floor-cushion": 1,
+  "bamboo-shelf": 1,
+  "paper-lantern": 2,
+  "folding-screen": 1,
+  "clay-brazier": {
+    "k": 1,
+    "scale": 0.85
+  },
+  "futon": 1,
+  "icon-floor-cushion": 1,
+  "icon-folding-screen": 1,
+  "icon-stone-lantern": 1,
+  "iconm-tatami-mat": 1,
+  "iconm-low-table": 1,
+  "iconm-bamboo-shelf": 1,
+  "iconm-paper-lantern": 1,
+  "iconm-clay-brazier": 1
+}

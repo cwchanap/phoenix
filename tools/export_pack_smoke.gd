@@ -59,6 +59,19 @@ const TEXTURES := {
 	"res://assets/sprites/world-v2/town/crosswalk-road-y-2.png": Vector2i(128, 64),
 	"res://assets/sprites/world-v2/town/crosswalk-road-x-3.png": Vector2i(160, 80),
 	"res://assets/sprites/world-v2/town/crosswalk-road-y-3.png": Vector2i(160, 80),
+	"res://assets/sprites/world-v2/house/floor-phases.png": Vector2i(256, 32),
+	"res://assets/sprites/world-v2/house/wall-right.png": Vector2i(640, 464),
+	"res://assets/sprites/world-v2/house/wall-left.png": Vector2i(512, 400),
+	"res://assets/sprites/world-v2/house/door-right.png": Vector2i(128, 208),
+	"res://assets/sprites/world-v2/house/door-left.png": Vector2i(128, 208),
+	"res://assets/sprites/world-v2/house/futon.png": Vector2i(256, 192),
+	"res://assets/sprites/world-v2/cutouts/tatami-mat.png": Vector2i(320, 192),
+	"res://assets/sprites/world-v2/cutouts/low-table.png": Vector2i(256, 192),
+	"res://assets/sprites/world-v2/cutouts/floor-cushion.png": Vector2i(192, 192),
+	"res://assets/sprites/world-v2/cutouts/bamboo-shelf.png": Vector2i(192, 192),
+	"res://assets/sprites/world-v2/cutouts/paper-lantern.png": Vector2i(192, 192),
+	"res://assets/sprites/world-v2/cutouts/folding-screen.png": Vector2i(256, 192),
+	"res://assets/sprites/world-v2/cutouts/clay-brazier.png": Vector2i(192, 192),
 }
 const CHECKOUT_ONLY := "res://tests/headless/project_smoke.gd"
 # Source provenance is .gdignore'd in the checkout and excluded from the
@@ -68,6 +81,7 @@ const CHECKOUT_ONLY := "res://tests/headless/project_smoke.gd"
 const PROVENANCE_DIRS: Array[String] = [
 	"res://assets/sprites/hpa-861-review",
 	"res://assets/sprites/hpa-1363-review",
+	"res://assets/sprites/hpa-1279-review",
 	"res://assets/sprites/provenance",
 ]
 const PROVENANCE_RAW: Array[String] = [
@@ -75,6 +89,7 @@ const PROVENANCE_RAW: Array[String] = [
 	"res://assets/sprites/hpa-861-review/README.md",
 	"res://assets/sprites/hpa-1363-review/README.md",
 	"res://assets/sprites/hpa-1363-review/raw/station-2.png",
+	"res://assets/sprites/hpa-1279-review/README.md",
 	"res://assets/sprites/provenance/starting-farm-tiles-source.webp",
 	"res://assets/sprites/provenance/starting-farm-props-source.webp",
 	"res://assets/sprites/provenance/town-art-source.webp",
