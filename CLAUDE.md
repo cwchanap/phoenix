@@ -149,7 +149,8 @@ There is no JavaScript or Tauri runtime in the current checkout.
 - HPA-1339 grew `GameRules.CropKind` to six crops: Turnip, Potato, Pumpkin
   (town) and Komatsuna 2 nights 15G→26G, Eggplant 4 nights 45G→80G, Melon
   9 nights 110G→200G (Kumo Mart). Every crop table, `CROP_NOTES` (the Bag
-  detail line), the `crops.png` atlas rows and every crop list in the UI key
+  detail line), the `crops.png` atlas rows (its last six, HPA-1277's seasonal
+  crops, are art that waits for HPA-1272) and every crop list in the UI key
   off `CropKind.size()`; no specialty crop beats every town crop on profit
   per night (`test_no_specialty_crop_beats_every_town_crop_on_profit_per_night`).
   A crop with no villager fan shows a Kumo Mart tag in the Bag and Almanac
