@@ -91,8 +91,9 @@ def board_joints(img):
 def periodic_floor(path, rows=None, boards=8):
     """Cut the plank picture into a patch that wraps in both directions."""
     img = np.array(Image.open(path).convert("RGB")).astype(np.float32)
-    joints = [j for j in board_joints(img) if 24 < j < img.shape[0] - 24]
-    if rows is None:
+    joints = None
+    if rows is None:  # an explicit crop skips detection, which fails on a picture with no clear joints
+        joints = [j for j in board_joints(img) if 24 < j < img.shape[0] - 24]
         rows = [joints[0], joints[boards]]
     print("floor: board joints at rows", joints, "-> cut", rows)
     patch = img[rows[0]:rows[1]]
