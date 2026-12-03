@@ -82,9 +82,9 @@ const EXPECTED_ASSETS := [
     {"path": "res://assets/sprites/world-v2/cutouts/torii.png", "size": Vector2i(192, 192)},
     {"path": "res://assets/sprites/world-v2/cutouts/stakes-rope.png", "size": Vector2i(192, 192)},
     {"path": "res://assets/sprites/world-v2/cutouts/pier.png", "size": Vector2i(192, 192)},
-    # HPA-1278 hills art: the cliff pieces are 2:1 sheared (64 texels across and
-    # 32 down per cell, 112 texel face), so their sizes carry the contract.
-    {"path": "res://assets/sprites/world-v2/cutouts/cedar.png", "size": Vector2i(192, 192)},
+    # HPA-1278 cliff pieces are 2:1 sheared (64 texels across and 32 down per
+    # cell, 112 texel face), so their sizes carry the contract. The spot props
+    # and item icons are pinned by _expected_assets() below.
     {"path": "res://assets/sprites/world-v2/cutouts/cliff-left.png", "size": Vector2i(64, 144)},
     {"path": "res://assets/sprites/world-v2/cutouts/cliff-mid.png", "size": Vector2i(128, 176)},
     {"path": "res://assets/sprites/world-v2/cutouts/cliff-right.png", "size": Vector2i(128, 144)},
@@ -104,6 +104,25 @@ const EXPECTED_ASSETS := [
     {"path": "res://assets/sprites/polish/river-ripple.png", "size": Vector2i(192, 32), "hframes": 3},
     {"path": "res://assets/sprites/polish/house-window-light.png", "size": Vector2i(96, 96)},
 ]
+# HPA-1278: each gatherable spot's ready and used-up frames share one 192x192
+# canvas so a spot swaps its texture in place, and the item icons are 64x64.
+const HPA_1278_SPOTS := ["cedar", "boulder", "ore-vein", "bamboo-clump", "reed-bed", "clay-bank"]
+const HPA_1278_ICONS := [
+    "wood", "stone", "iron-ore", "bamboo", "reed", "clay", "bamboo-basket",
+    "charcoal", "clay-pot", "axe", "sharp-axe", "pickaxe", "sturdy-pickaxe",
+]
+
+func _expected_assets() -> Array:
+    var entries: Array = EXPECTED_ASSETS.duplicate()
+    for spot in HPA_1278_SPOTS:
+        for suffix in ["", "-used"]:
+            entries.append({
+                "path": "res://assets/sprites/world-v2/cutouts/%s%s.png" % [spot, suffix],
+                "size": Vector2i(192, 192),
+            })
+    for icon in HPA_1278_ICONS:
+        entries.append({"path": "res://assets/ui/icons/%s.png" % icon, "size": Vector2i(64, 64)})
+    return entries
 
 func _fail(message: String) -> void:
     push_error(message)
@@ -1664,7 +1683,7 @@ func _run() -> void:
     ):
         return
 
-    for entry in EXPECTED_ASSETS:
+    for entry in _expected_assets():
         var texture := load(entry.path) as Texture2D
         if not _expect(texture != null, "%s must import" % entry.path):
             return
