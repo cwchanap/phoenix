@@ -110,16 +110,18 @@ as `python build.py --raw ../raw --out <repo>/assets`):
   - The walls and the door are 2x art at `PROP_ART_SCALE`, one cell along a
     wall = 64 texels across and 32 down, face 144 texels (72 px) tall.
     `wall-right.png` (640 × 464) covers 10 cells along the `y = 0` edge with
-    its top-left at `(corner.x, corner.y - 72 px)`; `wall-left.png`
+    its top-left at `(corner.x, corner.y - 72)`; `wall-left.png`
     (512 × 400) covers 8 cells along the `x = 0` edge with its top-right at
-    `(corner.x, corner.y - 72 px)` and has a window two cells from the
+    `(corner.x, corner.y - 72)` (world pixels) and has a window two cells from the
     corner. Posts fall on every second cell. Both are drawn behind everything
     in the room; the left wall is the right-hand art mirrored and 14% darker.
   - `door-right.png` / `door-left.png` (128 × 208) are a sliding front door
     for one two-cell bay, drawn on top of the wall over cells `c` and `c + 1`
-    (even `c` from the corner). Right: top-left = wall top-left + `(64c, 32c)`
-    texels. Left: top-left = `(corner.x - 64(c + 2), corner.y - 144 + 32c)`
-    texels. Its threshold stands on the wall's foot line.
+    (even `c` from the corner). In world pixels at `PROP_ART_SCALE` 0.5 (top-left
+    coordinates, `centered = false`), right: `(corner.x + 32c, corner.y - 72 + 16c)`;
+    left: `(corner.x - 32(c + 2), corner.y - 72 + 16c)`. For example, right `c = 6`
+    sits `(+192, +96)` from the wall's top-left. Its threshold stands on the wall's
+    foot line.
   - Furniture is cut like the `town/` props (frame `(w + h) * 64 + 64` wide,
     anchor on the footprint's south corner row): `house/futon.png` 2 × 1
     (256 × 192; `flip_h` with the footprint turned 1 × 2 to lie along the
