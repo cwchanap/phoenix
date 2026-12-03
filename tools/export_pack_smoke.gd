@@ -72,6 +72,14 @@ const TEXTURES := {
 	"res://assets/sprites/world-v2/cutouts/paper-lantern.png": Vector2i(192, 192),
 	"res://assets/sprites/world-v2/cutouts/folding-screen.png": Vector2i(256, 192),
 	"res://assets/sprites/world-v2/cutouts/clay-brazier.png": Vector2i(192, 192),
+	"res://assets/ui/icons/tatami-mat.png": Vector2i(64, 64),
+	"res://assets/ui/icons/low-table.png": Vector2i(64, 64),
+	"res://assets/ui/icons/floor-cushion.png": Vector2i(64, 64),
+	"res://assets/ui/icons/bamboo-shelf.png": Vector2i(64, 64),
+	"res://assets/ui/icons/paper-lantern.png": Vector2i(64, 64),
+	"res://assets/ui/icons/folding-screen.png": Vector2i(64, 64),
+	"res://assets/ui/icons/stone-lantern.png": Vector2i(64, 64),
+	"res://assets/ui/icons/clay-brazier.png": Vector2i(64, 64),
 }
 const CHECKOUT_ONLY := "res://tests/headless/project_smoke.gd"
 # Source provenance is .gdignore'd in the checkout and excluded from the
