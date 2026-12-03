@@ -203,6 +203,18 @@ def can_block(pour_block):
 BEHIND_ROWS = {0: 29, 1: 29, 2: 40, 3: 29}
 
 
+def shift(fr, dx, dy):
+    """Translate a frame by whole pixels; what leaves the frame is dropped, never wrapped."""
+    if dx == 0 and dy == 0:
+        return fr
+    out = np.zeros_like(fr)
+    h, w = fr.shape[:2]
+    out[max(dy, 0) : h + min(dy, 0), max(dx, 0) : w + min(dx, 0)] = fr[
+        max(-dy, 0) : h + min(-dy, 0), max(-dx, 0) : w + min(-dx, 0)
+    ]
+    return out
+
+
 def behind_body(tool, pose, depth):
     """Erase the tool's pixels where the pose's body is, in the first `depth` rows of its silhouette."""
     body = pose[..., 3] > 0
@@ -229,7 +241,7 @@ def overlays():
             for c in range(4):
                 fr = darken_ring(small[r * FH : (r + 1) * FH, c * FW : (c + 1) * FW])
                 dx, dy = nudges.get(tool, {}).get(f"{r},{c}", (0, 0))
-                fr = np.roll(np.roll(fr, dy, 0), dx, 1)
+                fr = shift(fr, dx, dy)
                 if tool != "can":  # the can hangs at the hip, well below the face
                     fr = behind_body(fr, swing[r * FH : (r + 1) * FH, c * FW : (c + 1) * FW], BEHIND_ROWS[r])
                 small[r * FH : (r + 1) * FH, c * FW : (c + 1) * FW] = fr

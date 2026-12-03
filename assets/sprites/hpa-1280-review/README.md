@@ -15,8 +15,11 @@ rows in the walk sheet's facing order (`WorldMath.Facing`: **UP/back, RIGHT, DOW
 columns are the four key frames of the action. Frame `(row, col)` of an overlay lines up with
 frame `(row, col)` of its pose: Swing carries the hoe, axe and pickaxe, Pour carries the can,
 Crouch has no overlay. In game: same `Sprite2D` setup as the player (scale 0.5,
-`offset (0, -40)`, linear filter), overlay frame index = pose frame index, overlay drawn above
-the farmer (it is a top layer; the fists are the gripping point).
+`offset (0, -40)`, linear filter), overlay drawn above the farmer (it is a top layer; the
+fists are the gripping point). Cut each sheet into its 256x384 blocks and give every block its own
+4x4 grid (`region_rect` at `x = 256 * block`, `hframes = 4`, `vframes = 4`): then the overlay frame
+index equals the pose frame index. Indexed over a whole texture the two do not line up, since the
+pose sheet is 12 frames wide and the overlay sheet 16.
 
 | Pose | Frames, left to right |
 | --- | --- |
