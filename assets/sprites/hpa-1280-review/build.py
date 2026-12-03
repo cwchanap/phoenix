@@ -209,6 +209,8 @@ def shift(fr, dx, dy):
         return fr
     out = np.zeros_like(fr)
     h, w = fr.shape[:2]
+    if abs(dx) >= w or abs(dy) >= h:  # shifted entirely out of the frame
+        return out
     out[max(dy, 0) : h + min(dy, 0), max(dx, 0) : w + min(dx, 0)] = fr[
         max(-dy, 0) : h + min(-dy, 0), max(-dx, 0) : w + min(-dx, 0)
     ]
