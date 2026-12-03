@@ -69,7 +69,11 @@ size to within 2%.
    inside.
 3. **Overlays.** The picked pose sheet enlarged 4x was the layout reference, so the hoe, axe and
    pickaxe sheets are reduced by exactly 4 with no per-frame placement. The watering can is the
-   exception, see below.
+   exception, see below. The overlay is drawn above the farmer, so each frame is then erased where his
+   own silhouette is (`build.py behind_body`): his head hides the tool in the side and back views and
+   his head, chest and arms hide it down to the belt facing the viewer. A handle swung past his face
+   passes behind it instead of covering it, and does not sprout out of his chin. The tool is simply
+   behind him there; no game code is involved.
 4. **Outline match.** The 2.6 model draws softer outlines than the sheet HPA-1361 made (median
    outline luminance 38 against 28). The one-pixel silhouette outline of every pose and overlay
    frame is darkened by a gain of 0.78 (`post_common.darken_ring`, alpha untouched) so a pose
@@ -83,7 +87,7 @@ Asked to draw the can in the farmer's hand, the model ignored both the pose and 
 dot on the fist and put a large can across the chest and face. So `can-sheet` draws only the
 can, and `build.py can_block` scales each can by 0.7 (area average) and hangs it under the fist of
 its Pour frame (`CAN_BELOW`, `CAN_OUT`; the fist is the far end of the arm in the band between
-the chin and the boots, `fist_markers`). It is kept inside the frame. The first Pour candidates
+the chin and the boots, `fist_markers`). It is kept inside the frame with one clear pixel at the edge. The first Pour candidates
 stretched the arm out, which left no room for a can in a 64 px frame, so the Pour pose was
 regenerated with a bent, compact arm.
 
@@ -91,13 +95,22 @@ regenerated with a bent, compact arm.
 
 | Job | Pick | Why |
 | --- | --- | --- |
-| `pose-swing` | 2 | raise frame keeps the face visible in the front view (candidate 1 covered it with the fists) |
-| `pose-pour` | 5 | candidates 1 to 4 stretched the arm to the frame edge; of the compact ones 5 holds the stance (6 drifted into a walking stride) |
+| `pose-swing` | 3 | round three (below): the back view shows the raised arms, and the raise frame keeps the face clear in the front view (candidates 1 and 2 covered it with the fists or showed an idle back view) |
+| `pose-pour` | 7 | round three: the whole upper body bows and comes back, as much frame-to-frame change as the walk, and the arm stays bent and compact (candidates 1 to 6 barely moved or stretched the arm to the frame edge) |
 | `pose-crouch` | 2 | the stand frame is the most upright, so it flows back into idle |
-| `tool-hoe` | 3 | round two: a flat blade at a right angle on a thin handle in every frame (round one read as a hammer or pick) |
-| `tool-axe` | 3 | round two: consistent head, thin handle, head down at the ground in the strike frames |
-| `tool-pickaxe` | 3 | round two: consistent pick head, handle sloping through the fists |
+| `tool-hoe` | 6 | round three, drawn over the round-three Swing sheet: a flat blade on a thin handle in every frame, at least 95 px visible after the face cut |
+| `tool-axe` | 6 | round three: the head reaches the ground in the strike frames in every view (candidate 5 held it at the hip in the back view) |
+| `tool-pickaxe` | 6 | round three: consistent pick head, handle through the fists, at least 87 px visible after the face cut |
 | `can-sheet` | 5 | the finest pixels (4 px outline); 1 to 4 were coarse (8 px) or the same size |
+
+Round three (3 Dec) answered the owner's review of the first build: the tool covered the face in the
+front view, the Pour barely moved and the back-view Swing looked idle. Pose prompts changed: the Swing
+prompt no longer says the fists are hidden in the back view and instead describes the back-view frames
+(arms raised with elbows out, arms swinging down beside the head, bent far forward, straightening up);
+the Pour prompt makes the upper body bow forward about 20 and 35 degrees and tip the head and hat down,
+with the arm still bent and compact and the boots planted. The three tool overlays were then drawn again
+over the new Swing sheet with the round-two prompt, and the can-sheet stayed. The earlier candidates are
+kept in the project files.
 
 Round one of the overlays (candidates 1 and 2) drew thick 6 px handles that covered the face in the
 front and back views and a hoe that looked like a pick; round two added a size, a face-clearance
