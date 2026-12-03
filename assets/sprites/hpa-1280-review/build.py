@@ -18,7 +18,9 @@ Recipe (the HPA-1361 player-sheet one, plus the registration rules for poses):
   frame with no jump and the body does not slide between the frames of a pose;
 - overlays: the pose sheet enlarged 4x was the layout reference, so each overlay sheet is just
   reduced by exactly 4 with no per-frame placement (`nudges.json` holds any whole-pixel fix
-  made after looking at the composite).
+  made after looking at the composite); the tool is then erased where the farmer's head (and, facing the
+  viewer, his torso) is (`behind_body`), so a handle passes behind the face and the hat instead of
+  covering them.
 """
 import json
 import sys
@@ -184,8 +186,8 @@ def can_block(pour_block):
         s = -1 if r == 3 else 1
         tx = fx + (s * CAN_OUT if r in (1, 3) else 0)
         x0, y0 = int(round(tx - cx)), int(round(fy + CAN_BELOW - cy))
-        x0 = int(np.clip(x0, 0, FW - small.shape[1]))  # a can hung from a far fist stays inside the frame
-        y0 = int(np.clip(y0, 0, FH - small.shape[0]))
+        x0 = int(np.clip(x0, 1, FW - 1 - small.shape[1]))  # a can hung from a far fist stays inside the frame,
+        y0 = int(np.clip(y0, 1, FH - 1 - small.shape[0]))  # with one clear pixel at the edge
         frame = np.zeros((FH, FW, 4), np.uint8)
         sy0, sx0 = max(0, y0), max(0, x0)
         sy1, sx1 = min(FH, y0 + small.shape[0]), min(FW, x0 + small.shape[1])
@@ -194,9 +196,27 @@ def can_block(pour_block):
     return block
 
 
+# How far down from the top of the silhouette the farmer hides the tool, per grid row (art px). The overlay is
+# drawn above him, so a handle swung past his face would cover it. Seen from behind or from the side only
+# his head hides the tool (29 px, hat to chin); facing the viewer his head, chest and arms hide it down to
+# the belt (40 px), which keeps a handle from sprouting out of his chin.
+BEHIND_ROWS = {0: 29, 1: 29, 2: 40, 3: 29}
+
+
+def behind_body(tool, pose, depth):
+    """Erase the tool's pixels where the pose's body is, in the first `depth` rows of its silhouette."""
+    body = pose[..., 3] > 0
+    top = np.nonzero(body.any(1))[0].min()
+    out = tool.copy()
+    rows = slice(top, top + depth)
+    out[rows][body[rows]] = 0
+    return out
+
+
 def overlays():
     nudges = json.loads((ROOT / "nudges.json").read_text()) if (ROOT / "nudges.json").exists() else {}
     actions = np.array(Image.open(SPRITES / "player-actions-2x.png").convert("RGBA"))
+    swing = actions[:, : FW * 4]
     blocks = []
     for tool in TOOLS:
         if tool == "can":
@@ -209,7 +229,10 @@ def overlays():
             for c in range(4):
                 fr = darken_ring(small[r * FH : (r + 1) * FH, c * FW : (c + 1) * FW])
                 dx, dy = nudges.get(tool, {}).get(f"{r},{c}", (0, 0))
-                small[r * FH : (r + 1) * FH, c * FW : (c + 1) * FW] = np.roll(np.roll(fr, dy, 0), dx, 1)
+                fr = np.roll(np.roll(fr, dy, 0), dx, 1)
+                if tool != "can":  # the can hangs at the hip, well below the face
+                    fr = behind_body(fr, swing[r * FH : (r + 1) * FH, c * FW : (c + 1) * FW], BEHIND_ROWS[r])
+                small[r * FH : (r + 1) * FH, c * FW : (c + 1) * FW] = fr
         blocks.append(small)
         print("%s done" % tool)
     Image.fromarray(np.concatenate(blocks, axis=1)).save(SPRITES / "tool-overlays-2x.png")
