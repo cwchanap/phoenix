@@ -63,6 +63,10 @@ const TOWN_SOURCE_TEXTURES: Array[String] = [
 ]
 const EXPECTED_ASSETS := [
     {"path": "res://assets/sprites/player-walk-2x.png", "size": Vector2i(256, 384), "hframes": 4, "vframes": 4},
+    # HPA-1280: the full-sheet grids only validate every 64x96 cell. Runtime
+    # selects each 256x384 block as its own 4x4 grid (the sheets are not yet used).
+    {"path": "res://assets/sprites/player-actions-2x.png", "size": Vector2i(768, 384), "hframes": 12, "vframes": 4},
+    {"path": "res://assets/sprites/tool-overlays-2x.png", "size": Vector2i(1024, 384), "hframes": 16, "vframes": 4},
     {"path": "res://assets/sprites/world-v2/soil.png", "size": Vector2i(128, 32)},
     {"path": "res://assets/sprites/world-v2/crops.png", "size": Vector2i(256, 1152)},
     {"path": "res://assets/sprites/world-v2/cutouts/shipping-bin.png", "size": Vector2i(192, 192)},
