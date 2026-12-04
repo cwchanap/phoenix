@@ -1266,7 +1266,8 @@ func test_morning_full_content_long_error_keeps_acknowledge_reachable() -> void:
 	var full := _morning_summary()
 	full["crops_withered"] = 2
 	# HPA-1339: all six crops shipped and a five-kind Kumo Mart parcel
-	# (three seed quantities plus both tools).
+	# (three seed quantities plus both tools). HPA-1270: the bag was full, so
+	# some seeds overflowed into the warehouse and the overflow headline shows.
 	full["shipments"] = [
 		{"crop": &"turnip", "quantity": 4, "amount": 140},
 		{"crop": &"potato", "quantity": 2, "amount": 150},
@@ -1278,12 +1279,13 @@ func test_morning_full_content_long_error_keeps_acknowledge_reachable() -> void:
 	full["shipping_income"] = 868
 	full["money_after_shipping"] = 1288
 	full["delivered"] = [
-		{"item": &"komatsuna_seeds", "quantity": 6},
-		{"item": &"eggplant_seeds", "quantity": 2},
-		{"item": &"melon_seeds", "quantity": 1},
-		{"item": &"light_hoe", "quantity": 1},
-		{"item": &"harvest_basket", "quantity": 1},
+		{"item": &"komatsuna_seeds", "quantity": 6, "warehoused": 4},
+		{"item": &"eggplant_seeds", "quantity": 2, "warehoused": 2},
+		{"item": &"melon_seeds", "quantity": 1, "warehoused": 1},
+		{"item": &"light_hoe", "quantity": 1, "warehoused": 0},
+		{"item": &"harvest_basket", "quantity": 1, "warehoused": 0},
 	]
+	var warehoused := 7
 	var delivered_state := [
 		"komatsuna_seeds ×6", "eggplant_seeds ×2", "melon_seeds",
 		"light_hoe", "harvest_basket",
@@ -1308,6 +1310,9 @@ func test_morning_full_content_long_error_keeps_acknowledge_reachable() -> void:
 	var parcel_card := summary.find_child("KumoMartCard", true, false) as Control
 	var lock_clock := summary.find_child("LockTime", true, false) as Control
 	var delivered_icons := summary.find_child("DeliveredIcons", true, false) as Control
+	var overflow_line: Label = null
+	if parcel_card != null:
+		overflow_line = parcel_card.find_child("Headline", true, false) as Label
 	var shipment_rows: Array[Control] = []
 	for index in shipped_kinds:
 		shipment_rows.append(
@@ -1324,6 +1329,7 @@ func test_morning_full_content_long_error_keeps_acknowledge_reachable() -> void:
 	assert_not_null(parcel_card, "the morning summary carries the parcel card")
 	assert_not_null(lock_clock)
 	assert_not_null(delivered_icons)
+	assert_not_null(overflow_line, "the parcel card carries the overflow headline")
 	for row in shipment_rows:
 		assert_not_null(row, "every compact shipment row exists")
 	if (
@@ -1331,7 +1337,7 @@ func test_morning_full_content_long_error_keeps_acknowledge_reachable() -> void:
 		or diary_heading == null or frame == null
 		or save_status == null or save_card == null or save_hint == null
 		or parcel_card == null or lock_clock == null or delivered_icons == null
-		or shipment_rows.has(null)
+		or overflow_line == null or shipment_rows.has(null)
 	):
 		return
 	assert_eq(diary.get_theme_font_size("font_size"), 16)
@@ -1403,6 +1409,23 @@ func test_morning_full_content_long_error_keeps_acknowledge_reachable() -> void:
 						),
 					"%s: delivered %s shows inside its card" % [where, slot.name],
 				)
+			assert_eq(
+				summary.summary_state()["delivery_overflow"],
+				tr("Bag full: %d went to the warehouse") % warehoused,
+				"%s: the overflow headline counts the warehoused seeds" % where,
+			)
+			assert_true(
+				overflow_line.is_visible_in_tree()
+					and parcel_card.get_global_rect().grow(0.5).encloses(
+						overflow_line.get_global_rect()
+					),
+				"%s: the overflow headline shows inside its card" % where,
+			)
+			assert_eq(
+				overflow_line.get_visible_line_count(),
+				overflow_line.get_line_count(),
+				"%s: the overflow headline keeps every wrapped line" % where,
+			)
 			assert_true(
 				screen_rect.encloses(parcel_card.get_global_rect()),
 				"%s: the parcel card stays inside the phone" % where,

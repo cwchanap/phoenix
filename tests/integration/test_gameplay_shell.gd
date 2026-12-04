@@ -8645,3 +8645,28 @@ func test_harvest_into_a_full_bag_toasts_and_keeps_the_crop() -> void:
     assert_eq(hud.toast_text(), "Bag full. Send items home with I.")
     var index := WorldContract.farm_cells().find(cell)
     assert_not_null(world._session.snapshot()["farm"][index]["crop"], "the crop stays planted")
+
+## The Seed Shop swallows I while it is open, so its Bag full toast says to
+## close the shop first; the farming prompt above keeps the direct I hint.
+func test_seed_shop_into_a_full_bag_toasts_close_the_shop_first() -> void:
+    var world := _world()
+    if world == null:
+        return
+    var hud := _hud(world)
+    if hud == null:
+        return
+    var state := world._session.state()
+    state["bag"] = {&"potato": ItemRules.STACK_SIZE * ItemRules.BAG_STACKS}
+    assert_true(world._session.restore_state(state))
+    world._refresh_from_session()
+    await _drive_to_town(world)
+    await _place_target(world, TownContract.SHOP_CELL, WorldMath.Facing.UP)
+    world.interact()
+    var shop := _panel(hud, "ShopPanel") as ShopPanel
+    assert_true(shop.visible)
+    var money := int(world._session.snapshot()["money"])
+    shop.buy_requested.emit(GameRules.CropKind.TURNIP, 1)
+    assert_eq(hud.toast_text(), "Bag full. Close the shop, then send items home with I.")
+    assert_eq(int(world._session.snapshot()["money"]), money)
+    assert_true(shop.visible)
+    hud.close_shop()

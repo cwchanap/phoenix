@@ -522,6 +522,10 @@ func feedback_text(code: GameRules.CommandCode) -> String:
 ## Refusals raise one red toast; any other result clears a stale one.
 func show_feedback(code: GameRules.CommandCode) -> void:
     var text := feedback_text(code)
+    # The Seed Shop swallows I while it is open, so its Bag full refusal
+    # names the step that works from there; the farming prompt keeps the I hint.
+    if code == GameRules.CommandCode.BAG_FULL and _shop_panel.visible:
+        text = "Bag full. Close the shop, then send items home with I."
     if text != "":
         _toast_label.text = text
         _toast.visible = true
