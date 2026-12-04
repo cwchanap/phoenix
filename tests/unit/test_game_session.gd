@@ -65,7 +65,7 @@ func _sleep_and_ack(session: GameSession) -> void:
     )
 
 func _seed_harvested(session: GameSession, counts: Array[int]) -> void:
-    session.set("_harvested_counts", counts)
+    BagFixture.set_harvested(session, counts)
     var harvested: Dictionary = session.snapshot()["harvested"]
     for kind in GameRules.CropKind.size():
         assert_eq(harvested[GameRules.crop_key(kind)], counts[kind])
@@ -118,7 +118,7 @@ func _water_target_session(stamina: int, upgraded: bool, weather: StringName = &
 func test_new_session_has_exact_starter_state() -> void:
     var session := GameSession.new(func() -> float: return 0.9)
     var snapshot := session.snapshot()
-    assert_eq(snapshot.size(), 21)
+    assert_eq(snapshot.size(), 23)
     assert_eq(snapshot.keys(), [
         "day",
         "time_minutes",
@@ -128,6 +128,8 @@ func test_new_session_has_exact_starter_state() -> void:
         "weather_history",
         "selected_seed",
         "money",
+        "bag",
+        "warehouse",
         "seeds",
         "harvested",
         "pending_shipment",
@@ -142,6 +144,8 @@ func test_new_session_has_exact_starter_state() -> void:
         "parcel",
         "location",
     ])
+    assert_eq(snapshot["bag"], {&"turnip_seeds": 3})
+    assert_eq(snapshot["warehouse"], {})
     assert_eq(snapshot["max_stamina"], GameRules.MAX_STAMINA)
     assert_eq(snapshot["day"], 1)
     assert_eq(snapshot["time_minutes"], GameRules.DAY_START_MINUTES)
@@ -247,7 +251,7 @@ func test_state_is_deeply_isolated_and_excludes_derived_fields() -> void:
     assert_false(mutable_state.has("max_stamina"))
     assert_false(mutable_state.has("location"))
     assert_false(mutable_state["relationships"][&"resident"].has("level"))
-    mutable_state["harvested"][&"turnip"] = 99
+    mutable_state["bag"][&"turnip"] = 99
     mutable_state["relationships"][&"resident"]["points"] = 99
     mutable_state["farm"][0]["tilled"] = true
     mutable_state["tutorial"][&"farm_basics"] = true
@@ -255,7 +259,7 @@ func test_state_is_deeply_isolated_and_excludes_derived_fields() -> void:
     mutable_state["weather_history"][0] = &"rainy"
 
     var fresh := session.state()
-    assert_eq(fresh["harvested"][&"turnip"], 1)
+    assert_eq(fresh["bag"][&"turnip"], 1)
     assert_eq(fresh["relationships"][&"resident"]["points"], 1)
     assert_false(fresh["farm"][0]["tilled"])
     assert_false(fresh["tutorial"][&"farm_basics"])
@@ -647,7 +651,7 @@ func test_only_settled_shipments_enable_shipping_flavor() -> void:
     var no_shipment_literal := "Turnips are quick. Potatoes want patience. Pumpkins want faith."
 
     var harvested_state := _talk_session(12, true, [0, 0, 0, 0, 0, 0]).state()
-    harvested_state["harvested"] = {&"turnip": 2, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
+    BagFixture.harvested(harvested_state, {&"turnip": 2, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
     var harvested_only := GameSession.new(func() -> float: return 0.9)
     assert_true(harvested_only.restore_state(harvested_state))
     _drive_to_town(harvested_only)
@@ -1681,14 +1685,14 @@ func _day14_session_from(state: Dictionary, session: GameSession = null) -> Game
     assert_eq(snapshot["day"], GameRules.MAX_DAY)
     assert_null(snapshot["pending_morning_summary"])
     assert_false(snapshot["finale_triggered"])
-    for field in ["harvested", "pending_shipment", "shipped", "seeds", "money"]:
+    for field in ["bag", "pending_shipment", "shipped", "money"]:
         if state.has(field):
             assert_eq(snapshot[field], state[field])
     return session
 
 func _day14_pre_final_state() -> Dictionary:
     return {
-        "harvested": {&"turnip": 2, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0},
+        "bag": {&"turnip_seeds": 3, &"turnip": 2},
         "pending_shipment": {&"turnip": 1, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0},
         "shipped": {&"turnip": 1, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0},
     }
@@ -1732,7 +1736,7 @@ func test_day_fourteen_market_completes_the_canonical_terminal_state() -> void:
     assert_true(state["finale_triggered"])
     assert_eq(state["day"], GameRules.MAX_DAY)
     assert_null(state["pending_morning_summary"])
-    assert_eq(state["harvested"], {&"turnip": 2, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
+    assert_eq(state["bag"], {&"turnip_seeds": 3, &"turnip": 2})
     assert_eq(state["shipped"], {&"turnip": 2, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
     assert_eq(state["pending_shipment"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
     assert_eq(state["money"], GameRules.STARTING_MONEY + 35)
@@ -2302,7 +2306,7 @@ func _benchmark_session(upgraded: bool) -> GameSession:
     var seeded := session.state()
     seeded["money"] = 0 if upgraded else CatalogRules.price(&"efficient_can")
     seeded["owned_tools"] = [&"efficient_can"] if upgraded else []
-    seeded["seeds"] = {&"turnip": 0, &"potato": 0, &"pumpkin": 10, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
+    BagFixture.seeds(seeded, {&"turnip": 0, &"potato": 0, &"pumpkin": 10, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
     seeded["selected_seed"] = &"pumpkin"
     for index in 10:
         seeded["farm"][index]["tilled"] = true

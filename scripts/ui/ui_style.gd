@@ -641,6 +641,43 @@ static func primary_action(
 ) -> Button:
 	return _pill_button(primary_action_pill(key_text, caption, colors))
 
+## Paints a primary_action() on or off: off is the flat grey of the mockups.
+static func set_primary_action(
+	button: Button, text_value: String, enabled: bool, colors: Array[Color] = ACCENT_GRADIENT
+) -> void:
+	button.disabled = not enabled
+	var pill := button.get_node("Pill") as Control
+	(pill.get_node("Gradient") as TextureRect).texture = gradient_texture(
+		colors if enabled else OFF_GRADIENT
+	)
+	var caption := pill.find_child("Text", true, false) as Label
+	caption.text = text_value
+	caption.add_theme_color_override("font_color", CARD if enabled else OFF_INK)
+	var key := pill.find_child("Key", true, false) as PanelContainer
+	var key_box := key.get_theme_stylebox("panel") as StyleBoxFlat
+	key_box.bg_color = Color(1.0, 1.0, 1.0, 0.22) if enabled else CARD
+	(key.get_child(0) as Label).add_theme_color_override(
+		"font_color", CARD if enabled else OFF_INK
+	)
+
+static func primary_action_text(button: Button) -> String:
+	return ((button.get_node("Pill") as Control).find_child("Text", true, false) as Label).text
+
+## Enter or keypad Enter only, like MarketConfirmPanel: Space is the farming
+## key and must never open a sheet or confirm a phone order or transfer.
+static func is_enter_key(event: InputEvent) -> bool:
+	var key := event as InputEventKey
+	if (
+		key == null
+		or key.ctrl_pressed
+		or key.alt_pressed
+		or key.shift_pressed
+		or key.meta_pressed
+	):
+		return false
+	var code := key.keycode if key.keycode != KEY_NONE else key.physical_keycode
+	return code == KEY_ENTER or code == KEY_KP_ENTER
+
 static func ghost_action_pill(key_text: String, caption: String) -> PanelContainer:
 	var pill := PanelContainer.new()
 	pill.name = "Pill"

@@ -35,7 +35,7 @@ func _shop_snapshot(money: int, seeds: Dictionary = {}, upgraded := false) -> Di
 	var session := GameSession.new()
 	var state := session.state()
 	state["money"] = money
-	state["seeds"] = _counts(seeds)
+	BagFixture.seeds(state, _counts(seeds))
 	state["owned_tools"] = [&"efficient_can"] if upgraded else []
 	assert_true(session.restore_state(state))
 	return session.snapshot()
@@ -49,7 +49,7 @@ func _shipping_snapshot(
 	state["weather_history"] = []
 	for _index in day:
 		state["weather_history"].append(&"sunny")
-	state["harvested"] = _counts(harvested)
+	BagFixture.harvested(state, _counts(harvested))
 	state["pending_shipment"] = _counts(pending)
 	assert_true(session.restore_state(state))
 	return session.snapshot()

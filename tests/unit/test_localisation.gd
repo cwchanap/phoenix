@@ -89,6 +89,9 @@ func _rules_strings() -> Array[String]:
         var entry := CatalogRules.item(item_id)
         if entry.has("fact"):
             result.append(String(entry["fact"]))
+    for list in [ItemRules.SORT_NAMES, ItemRules.TYPE_NAMES, BagPanel.TYPE_LEGEND]:
+        for text in list:
+            result.append(String(text))
     for opening_text in [
         ContentRules.OPENING_SPEAKER,
         ContentRules.OPENING_ROLE,

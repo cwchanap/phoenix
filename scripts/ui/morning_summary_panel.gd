@@ -38,6 +38,7 @@ var _shipment_empty: Label
 var _money: Label
 var _delivery_card: PanelContainer
 var _delivery_icons: HBoxContainer
+var _delivery_overflow: Label
 var _diary_line: Label
 var _diary_heading: Label
 var _diary_card: PanelContainer
@@ -138,6 +139,11 @@ func _render_shipment_row(row: Dictionary, shipment: Dictionary) -> void:
 ## item, with a count when more than one arrived.
 func _render_delivery(delivered: Array) -> void:
 	_delivery_card.visible = not delivered.is_empty()
+	var warehoused := 0
+	for line in delivered:
+		warehoused += int(line.get("warehoused", 0))
+	_delivery_overflow.visible = warehoused > 0
+	_delivery_overflow.text = tr("Bag full: %d went to the warehouse") % warehoused
 	for child in _delivery_icons.get_children():
 		_delivery_icons.remove_child(child)
 		child.queue_free()
@@ -301,6 +307,7 @@ func summary_state() -> Dictionary:
 		"money_text": _money.text,
 		"delivery_visible": _delivery_card.visible,
 		"delivered": _delivery_state(),
+		"delivery_overflow": _delivery_overflow.text if _delivery_overflow.visible else "",
 		"diary_line": _diary_line.text,
 		"action_text": _action_text.text,
 		"save_badge_visible": _save_badge.visible,
@@ -424,7 +431,9 @@ func _build() -> void:
 	_delivery_card.name = "KumoMartCard"
 	_delivery_card.visible = false
 	(delivery["header"] as Label).text = "KUMO MART · DELIVERED"
-	(delivery["headline"] as Label).visible = false
+	# Shown only when the bag was full and part of the parcel went home.
+	_delivery_overflow = delivery["headline"] as Label
+	_delivery_overflow.visible = false
 	_delivery_icons = UiStyle.hbox(14)
 	_delivery_icons.name = "DeliveredIcons"
 	_delivery_icons.custom_minimum_size = Vector2(0, 30)

@@ -6,6 +6,7 @@ const DEFAULT_MUSIC := 4
 const DEFAULT_SOUND := 7
 const DEFAULT_FULLSCREEN := false
 const DEFAULT_TUTORIAL_CARDS := true
+const DEFAULT_BAG_SORT := ItemRules.SortOrder.TYPE
 # The one windowed size: the 1920x1080 base viewport at 1:1. It shrinks only
 # when a smaller screen cannot hold it.
 const WINDOW_SIZE := Vector2i(1920, 1080)
@@ -21,6 +22,8 @@ var sound: int = DEFAULT_SOUND
 var fullscreen: bool = DEFAULT_FULLSCREEN
 var tutorial_cards: bool = DEFAULT_TUTORIAL_CARDS
 var language: String = default_language(OS.get_locale())
+## The Bag app's sort order (HPA-1270), shared by its Bag and Warehouse tabs.
+var bag_sort: ItemRules.SortOrder = DEFAULT_BAG_SORT
 var _path: String
 # Transient, never saved: the fullscreen value apply_window() last applied.
 var _window_applied := false
@@ -50,6 +53,9 @@ static func load(path: String = DEFAULT_PATH) -> UiSettings:
     var language_value: Variant = config.get_value(_SECTION, "language", settings.language)
     if language_value is String and LANGUAGES.has(language_value):
         settings.language = language_value
+    var sort_value: Variant = config.get_value(_SECTION, "bag_sort", "")
+    if (sort_value is String or sort_value is StringName) and ItemRules.SORT_KEYS.has(StringName(sort_value)):
+        settings.bag_sort = ItemRules.SORT_KEYS.find(StringName(sort_value)) as ItemRules.SortOrder
     return settings
 
 ## Maps an OS locale such as `ja_JP`, `zh_Hant_HK` or `zh_TW` to a supported
@@ -88,6 +94,12 @@ func set_language(value: String) -> Error:
     if not LANGUAGES.has(value):
         return ERR_INVALID_PARAMETER
     language = value
+    return _save()
+
+func set_bag_sort(order: int) -> Error:
+    if order < 0 or order >= ItemRules.SortOrder.size():
+        return ERR_INVALID_PARAMETER
+    bag_sort = order as ItemRules.SortOrder
     return _save()
 
 func apply_language() -> void:
@@ -147,4 +159,5 @@ func _save() -> Error:
     config.set_value(_SECTION, "fullscreen", fullscreen)
     config.set_value(_SECTION, "tutorial_cards", tutorial_cards)
     config.set_value(_SECTION, "language", language)
+    config.set_value(_SECTION, "bag_sort", String(ItemRules.SORT_KEYS[bag_sort]))
     return config.save(_path)

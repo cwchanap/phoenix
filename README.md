@@ -59,10 +59,15 @@ no post-game or free play.
 | Esc | Close the open modal |
 | Tab | Dismiss the visible contextual tip |
 | `I` / `B` / `C` / `K` | Open or close Bag / Almanac / Calendar / Kumo Mart when the world is available |
-| `M` | Select the maximum quantity in Seed Shop or Shipping |
+| `M` | Select the maximum quantity in Seed Shop, Shipping, a Kumo Mart seed, or the Bag send sheet |
 | `O` | Open Settings from Pause |
 
 Every `2` press advances the selected seed, including the first press.
+In the Bag app, Q and E switch between the Bag (40 stacks) and the
+Warehouse (100 stacks), R changes the sort (Type, Count, Value, Name, kept
+between sessions), and Enter opens the send sheet: A/D set the amount, M
+takes all, Enter moves it. Items go to the warehouse from anywhere and come
+back only at home on the farm.
 Bag, Almanac, Calendar, and Kumo Mart each gate movement and close with the same key;
 pressed while Pause is up, the same keys open that app in the modal slot.
 Tab dismisses the visible contextual tip, including while Pause, Settings,

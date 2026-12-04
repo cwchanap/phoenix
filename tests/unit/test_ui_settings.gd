@@ -109,3 +109,17 @@ func test_min_window_size_never_exceeds_the_fitted_window() -> void:
     assert_eq(UiSettings.min_window_size(Vector2i(2560, 1400)), UiSettings.MIN_WINDOW_SIZE)
     assert_eq(UiSettings.min_window_size(Vector2i(800, 600)), Vector2i(720, 405))
     assert_eq(UiSettings.min_window_size(Vector2i.ZERO), UiSettings.MIN_WINDOW_SIZE)
+
+func test_bag_sort_defaults_to_type_and_is_remembered_by_name() -> void:
+    var settings := UiSettings.load(TEST_PATH)
+    assert_eq(settings.bag_sort, ItemRules.SortOrder.TYPE)
+    assert_eq(settings.set_bag_sort(ItemRules.SortOrder.VALUE), OK)
+    assert_eq(settings.set_bag_sort(7), ERR_INVALID_PARAMETER)
+    assert_eq(UiSettings.load(TEST_PATH).bag_sort, ItemRules.SortOrder.VALUE)
+    var config := ConfigFile.new()
+    assert_eq(config.load(TEST_PATH), OK)
+    assert_eq(config.get_value("ui", "bag_sort"), "value", "saved by name, not enum number")
+
+    config.set_value("ui", "bag_sort", "price")
+    assert_eq(config.save(TEST_PATH), OK)
+    assert_eq(UiSettings.load(TEST_PATH).bag_sort, ItemRules.SortOrder.TYPE)

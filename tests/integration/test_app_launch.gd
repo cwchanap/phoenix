@@ -337,7 +337,7 @@ func test_continue_restores_one_dry_night_and_wither_summary() -> void:
     assert_null(saved_state["farm"][0]["crop"])
     assert_eq(saved_state["farm"][1]["crop"]["dry_nights"], 1)
     assert_eq(saved_state["pending_morning_summary"]["crops_withered"], 1)
-    assert_eq(SaveFileCodec.SCHEMA_VERSION, 5)
+    assert_eq(SaveFileCodec.SCHEMA_VERSION, 6)
     assert_eq(repository.save(saved_state), OK)
     var save_file := FileAccess.open(TEST_PATH, FileAccess.READ)
     assert_not_null(save_file)
@@ -345,7 +345,7 @@ func test_continue_restores_one_dry_night_and_wither_summary() -> void:
         return
     var encoded_save := JSON.parse_string(save_file.get_as_text()) as Dictionary
     save_file.close()
-    assert_eq(encoded_save["schema_version"], 5.0)
+    assert_eq(encoded_save["schema_version"], 6.0)
     var loaded := repository.load()
     assert_eq(loaded["status"], &"loaded")
     assert_eq(loaded["state"]["pending_morning_summary"]["crops_withered"], 1)

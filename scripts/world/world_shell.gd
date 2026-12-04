@@ -89,6 +89,8 @@ func _ready() -> void:
     hud.tool_requested.connect(_on_tool_requested)
     hud.order_requested.connect(_on_order_requested)
     hud.deposit_requested.connect(_on_deposit_requested)
+    hud.store_requested.connect(_on_store_requested)
+    hud.take_requested.connect(_on_take_requested)
     hud.sleep_requested.connect(_on_sleep_requested)
     hud.market_confirmed.connect(_on_market_confirmed)
     hud.gift_requested.connect(_on_gift_requested)
@@ -537,6 +539,13 @@ func _on_tool_requested(item_id: StringName) -> void:
 ## Kumo Mart orders come from the phone, so they need no target cell.
 func _on_order_requested(item_id: StringName, quantity: int) -> void:
     _finish_command(_session.order_online(item_id, quantity))
+
+## Bag transfers come from the phone too: the session checks the map.
+func _on_store_requested(item_id: StringName, quantity: int) -> void:
+    _finish_command(_session.send_to_warehouse(item_id, quantity))
+
+func _on_take_requested(item_id: StringName, quantity: int) -> void:
+    _finish_command(_session.take_from_warehouse(item_id, quantity))
 
 func _on_deposit_requested(kind: int, quantity: int) -> void:
     _finish_command(_session.deposit_crop(kind, quantity, _submit_target_cell()))
