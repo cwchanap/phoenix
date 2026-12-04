@@ -1869,6 +1869,12 @@ func test_the_month_report_then_the_morning_summary_gate_the_next_day() -> void:
         GameRules.CommandCode.DAY_SUMMARY_PENDING,
     )
     assert_false(session.advance_clock(1))
+    # The morning summary waits for the report: an early acknowledgment is
+    # refused and changes nothing.
+    assert_eq(
+        session.acknowledge_morning_summary(),
+        GameRules.CommandCode.DAY_SUMMARY_PENDING,
+    )
     _assert_unchanged(session, pending)
 
     assert_eq(session.acknowledge_month_report(), GameRules.CommandCode.MONTH_REPORT_CLOSED)
@@ -2074,7 +2080,59 @@ func test_representative_reinvestment_route_reaches_promising() -> void:
     var april := session.snapshot()
     assert_eq([CalendarRules.date(april["day"])["month"], CalendarRules.date(april["day"])["day"]], [4, 1])
     assert_eq(april["location"], GameRules.MapId.FARM)
-    assert_eq(session.hoe(WorldContract.farm_cells()[3]), GameRules.CommandCode.SOIL_TILLED)
+    var april_cell: Vector2i = WorldContract.farm_cells()[3]
+    assert_eq(session.hoe(april_cell), GameRules.CommandCode.SOIL_TILLED)
+
+    # April ships one Potato, so the next report must not repeat March.
+    _drive_to_town(session)
+    assert_eq(
+        session.buy_seeds(GameRules.CropKind.POTATO, 1, TownContract.SHOP_CELL),
+        GameRules.CommandCode.SEEDS_PURCHASED,
+    )
+    _drive_home(session)
+    assert_eq(session.select_seed(GameRules.CropKind.POTATO), GameRules.CommandCode.SEED_SELECTED)
+    assert_eq(session.plant(april_cell), GameRules.CommandCode.CROP_PLANTED)
+    for _night in GameRules.growth_nights(GameRules.CropKind.POTATO):
+        assert_eq(session.water(april_cell), GameRules.CommandCode.CROP_WATERED)
+        _sleep_and_ack(session)
+    assert_eq(session.harvest(april_cell), GameRules.CommandCode.CROP_HARVESTED)
+    assert_eq(
+        session.deposit_crop(GameRules.CropKind.POTATO, 1, WorldContract.SHIPPING_CELL),
+        GameRules.CommandCode.CROP_DEPOSITED,
+    )
+    _sleep_and_ack(session)  # 7 April, the Potato is paid
+    var paid := session.snapshot()
+    assert_eq(paid["month_shipped"][&"potato"], 1)
+    assert_eq(paid["month_shipped"][&"turnip"], 0, "March's Turnips left with March's report")
+    assert_eq(paid["shipped"][&"turnip"], 5)
+    assert_eq(paid["shipped"][&"potato"], 1)
+
+    # 30 April ends by bed: the 1 May report counts April alone.
+    var april_end := MARKET_DAY + CalendarRules.month_length(4)
+    while int(session.snapshot()["day"]) < april_end:
+        _sleep_and_ack(session)
+    assert_eq(session.snapshot()["weather_history"].size(), CalendarRules.month_length(4))
+    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    var may := session.snapshot()
+    assert_eq([CalendarRules.date(may["day"])["month"], CalendarRules.date(may["day"])["day"]], [5, 1])
+    var may_report := ContentRules.build_month_report(may)
+    assert_eq(may_report["shipped_count"], 1)
+    assert_eq(may_report["shipped_value"], GameRules.sale_value(GameRules.CropKind.POTATO))
+    assert_eq(may["pending_morning_summary"]["month_shipped"][&"potato"], 1)
+    assert_eq(may["pending_morning_summary"]["month_shipped"][&"turnip"], 0)
+    assert_eq(may["shipped"][&"turnip"], 5, "lifetime counts keep March")
+    assert_eq(may["shipped"][&"potato"], 1)
+    for kind in range(GameRules.CropKind.size()):
+        assert_eq(may["month_shipped"][GameRules.crop_key(kind)], 0, "May's counts start over")
+    assert_eq(may["weather_history"].size(), 1, "May's weather starts over")
+    assert_eq(SessionStateValidator.state_error(session.state()), "")
+    assert_eq(
+        session.acknowledge_morning_summary(),
+        GameRules.CommandCode.DAY_SUMMARY_PENDING,
+    )
+    assert_eq(session.acknowledge_month_report(), GameRules.CommandCode.MONTH_REPORT_CLOSED)
+    assert_eq(session.acknowledge_morning_summary(), GameRules.CommandCode.DAY_STARTED)
+    assert_eq(session.hoe(WorldContract.farm_cells()[4]), GameRules.CommandCode.SOIL_TILLED)
 
 func test_upgrade_purchase_keeps_reinvestment_route_intact() -> void:
     # Economy-safety clone of the representative route: the same five Turnips

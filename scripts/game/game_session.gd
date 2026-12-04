@@ -833,6 +833,9 @@ func _deliver_parcel() -> Array[Dictionary]:
 func acknowledge_morning_summary() -> GameRules.CommandCode:
     if _pending_morning_summary == null:
         return GameRules.CommandCode.NO_DAY_SUMMARY
+    # A month's report is read before its morning summary.
+    if _pending_morning_summary["month_shipped"] != null:
+        return GameRules.CommandCode.DAY_SUMMARY_PENDING
     _pending_morning_summary = null
     return GameRules.CommandCode.DAY_STARTED
 
