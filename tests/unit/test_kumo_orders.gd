@@ -13,6 +13,9 @@ func _session_with(fields: Dictionary) -> GameSession:
 
 func _sleep_and_wake(session: GameSession) -> void:
     assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    # A month's last night leaves its report to read before the summary.
+    if session.snapshot()["pending_morning_summary"]["month_shipped"] != null:
+        assert_eq(session.acknowledge_month_report(), GameRules.CommandCode.MONTH_REPORT_CLOSED)
     assert_eq(session.acknowledge_morning_summary(), GameRules.CommandCode.DAY_STARTED)
 
 func _sleep_to(session: GameSession, day: int) -> void:
