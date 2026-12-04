@@ -239,7 +239,8 @@ There is no JavaScript or Tauri runtime in the current checkout.
   `MonthReportPanel` (`ContentRules.build_month_report()`, the result tiers
   per month) before the morning summary; `acknowledge_month_report()`
   (`MONTH_REPORT_CLOSED`) clears only `month_shipped`, and the summary then
-  shows as on any morning. WorldShell saves once after either route.
+  shows as on any morning; `acknowledge_morning_summary()` refuses with
+  `DAY_SUMMARY_PENDING` while the report is still pending. WorldShell saves once after either route.
 - `FarmSoil` in `scenes/world/farm_map.tscn` holds the non-Y-sorted farm
   ground decals. `Entities` (scripted as `scripts/world/farm_view.gd`,
   `FarmView`, a `FarmMap` child) remains the one Y-sort owner and renders
@@ -647,7 +648,9 @@ at the 31 March town market, with drive-time minutes pinned.
 `test_real_command_route_reaches_heart_of_the_harvest()`
 pins the Heart route: three town days of Hana talk plus a favourite Turnip
 gift (18 Close Friend points) and 325G shipped through real commands, ending
-at the 31 March town market; both then start 1 April. Do not retune balance or social values without
+at the 31 March town market; both then start 1 April, and the Promising
+route goes on to ship one April Potato and sleep through 30 April into a
+1 May report that counts April alone. Do not retune balance or social values without
 updating both routes and their exact-value assertions in the same commit.
 
 Sprite-isometric art contract
