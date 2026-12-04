@@ -129,7 +129,7 @@ func _day14_pre_final_state() -> Dictionary:
     for _day in GameRules.MAX_DAY:
         seeded["weather_history"].append(&"sunny")
     seeded["intro_acknowledged"] = true
-    seeded["harvested"] = {&"turnip": 3, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
+    BagFixture.harvested(seeded, {&"turnip": 3, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
     seeded["pending_shipment"] = {&"turnip": 2, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
     seeded["shipped"] = {&"turnip": 1, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
     assert_eq(SessionStateValidator.state_error(seeded), "")
@@ -332,7 +332,7 @@ func test_terminal_settlement_pays_pending_once_and_keeps_carried_crops() -> voi
     assert_eq(int(state["money"]), GameRules.STARTING_MONEY + 2 * 35)
     assert_eq(state["shipped"], {&"turnip": 3, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
     assert_eq(state["pending_shipment"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
-    assert_eq(state["harvested"], {&"turnip": 3, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
+    assert_eq(state["bag"], {&"turnip_seeds": 3, &"turnip": 3}, "carried crops stay in the bag")
     var expected_result := ContentRules.build_harvest_result(state)
     assert_eq(int(expected_result["shipped_count"]), 3)
     await _await_world_teardown(app)
@@ -584,7 +584,7 @@ func test_kumo_order_rides_the_sleep_save_and_arrives_once_after_continue() -> v
     assert_eq(saved["owned_tools"], [&"light_hoe"])
     assert_eq(
         saved["pending_morning_summary"]["delivered"],
-        [{"item": &"light_hoe", "quantity": 1}],
+        [{"item": &"light_hoe", "quantity": 1, "warehoused": 0}],
     )
     app.queue_free()
     await get_tree().process_frame

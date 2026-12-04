@@ -180,7 +180,7 @@ func _input(event: InputEvent) -> void:
 	if is_sheet_open():
 		if event.is_action_pressed("ui_cancel"):
 			close_sheet()
-		elif _is_enter(event):
+		elif UiStyle.is_enter_key(event):
 			_order()
 		elif event.is_action_pressed("move_left"):
 			_adjust_quantity(-1)
@@ -200,26 +200,11 @@ func _input(event: InputEvent) -> void:
 		_move_column(-1)
 	elif event.is_action_pressed("move_right"):
 		_move_column(1)
-	elif _is_enter(event):
+	elif UiStyle.is_enter_key(event):
 		open_sheet()
 	else:
 		return
 	get_viewport().set_input_as_handled()
-
-## Enter or keypad Enter only, like MarketConfirmPanel: Space is the farming
-## key and must never open the sheet or place a nonrefundable order.
-static func _is_enter(event: InputEvent) -> bool:
-	var key := event as InputEventKey
-	if (
-		key == null
-		or key.ctrl_pressed
-		or key.alt_pressed
-		or key.shift_pressed
-		or key.meta_pressed
-	):
-		return false
-	var code := key.keycode if key.keycode != KEY_NONE else key.physical_keycode
-	return code == KEY_ENTER or code == KEY_KP_ENTER
 
 static func _is_move(event: InputEvent) -> bool:
 	for action in [&"move_up", &"move_down", &"move_left", &"move_right"]:
@@ -1026,22 +1011,8 @@ func _update_sheet(parcel: Dictionary) -> void:
 	var purchase := _purchase(item_id)
 	_set_action(_order_button, tr("Order · %dG") % total, bool(purchase["enabled"]))
 
-## Paints a primary pill on or off: off is the flat grey of the mockup.
 func _set_action(button: Button, text_value: String, enabled: bool) -> void:
-	button.disabled = not enabled
-	var pill := button.get_node("Pill") as Control
-	(pill.get_node("Gradient") as TextureRect).texture = UiStyle.gradient_texture(
-		UiStyle.KUMO_ACTION_GRADIENT if enabled else UiStyle.OFF_GRADIENT
-	)
-	var text := pill.find_child("Text", true, false) as Label
-	text.text = text_value
-	text.add_theme_color_override("font_color", UiStyle.CARD if enabled else UiStyle.OFF_INK)
-	var key := pill.find_child("Key", true, false) as PanelContainer
-	var key_box := key.get_theme_stylebox("panel") as StyleBoxFlat
-	key_box.bg_color = Color(1.0, 1.0, 1.0, 0.22) if enabled else UiStyle.CARD
-	(key.get_child(0) as Label).add_theme_color_override(
-		"font_color", UiStyle.CARD if enabled else UiStyle.OFF_INK
-	)
+	UiStyle.set_primary_action(button, text_value, enabled, UiStyle.KUMO_ACTION_GRADIENT)
 
 func _action_text(button: Button) -> String:
-	return ((button.get_node("Pill") as Control).find_child("Text", true, false) as Label).text
+	return UiStyle.primary_action_text(button)

@@ -124,8 +124,8 @@ func test_sleep_delivers_the_parcel_and_tools_work_the_next_morning() -> void:
     assert_eq(morning["money"], money_after_orders)
     var summary: Dictionary = morning["pending_morning_summary"]
     assert_eq(summary["delivered"], [
-        {"item": &"light_hoe", "quantity": 1},
-        {"item": &"harvest_basket", "quantity": 1},
+        {"item": &"light_hoe", "quantity": 1, "warehoused": 0},
+        {"item": &"harvest_basket", "quantity": 1, "warehoused": 0},
     ])
     assert_eq(session.acknowledge_morning_summary(), GameRules.CommandCode.DAY_STARTED)
 
@@ -210,7 +210,7 @@ func test_komatsuna_ordered_today_is_planted_tomorrow_and_ships_for_its_sale_val
     assert_eq(morning["day"], 2)
     assert_eq(morning["seeds"][&"komatsuna"], 1)
     assert_eq(morning["pending_morning_summary"]["delivered"], [
-        {"item": &"komatsuna_seeds", "quantity": 1},
+        {"item": &"komatsuna_seeds", "quantity": 1, "warehoused": 0},
     ])
     assert_eq(session.acknowledge_morning_summary(), GameRules.CommandCode.DAY_STARTED)
 
@@ -279,7 +279,7 @@ func test_melon_ordered_on_day_five_still_orders_but_misses_the_market() -> void
 ## three town crops fails validation, so Continue stays disabled.
 func test_a_three_crop_save_is_rejected() -> void:
     var state := GameSession.new(func() -> float: return 0.9).state()
-    for field in ["seeds", "harvested", "pending_shipment", "shipped"]:
+    for field in ["pending_shipment", "shipped"]:
         var counts: Dictionary = state[field]
         for key in [&"komatsuna", &"eggplant", &"melon"]:
             counts.erase(key)

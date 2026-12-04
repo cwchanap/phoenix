@@ -1,0 +1,207 @@
+class_name ItemRules
+extends RefCounted
+## The one table of everything the player can hold (HPA-1270). A store (the
+## bag or the warehouse) is a map of item id -> count; stacks are worked out
+## from the counts at STACK_SIZE apiece, so there are no slot positions to
+## manage. Seeds keep their CatalogRules ids and crops their GameRules keys;
+## later tickets add materials, crafted goods and furniture as new rows here.
+## Prices stay in GameRules and CatalogRules. Stateless.
+
+enum ItemType { SEED, CROP }
+enum SortOrder { TYPE, COUNT, VALUE, NAME }
+
+const STACK_SIZE := 99
+const BAG_STACKS := 40
+const WAREHOUSE_STACKS := 100
+
+## Persisted spelling of each SortOrder (UiSettings), and its chip caption.
+const SORT_KEYS: Array[StringName] = [&"type", &"count", &"value", &"name"]
+const SORT_NAMES: Array[String] = ["Type", "Count", "Value", "Name"]
+## One caption per ItemType; English source text, views translate it.
+const TYPE_NAMES: Array[String] = ["Seeds", "Crop"]
+
+const ITEMS: Array[Dictionary] = [
+    {"id": &"turnip_seeds", "type": ItemType.SEED, "crop": GameRules.CropKind.TURNIP},
+    {"id": &"potato_seeds", "type": ItemType.SEED, "crop": GameRules.CropKind.POTATO},
+    {"id": &"pumpkin_seeds", "type": ItemType.SEED, "crop": GameRules.CropKind.PUMPKIN},
+    {"id": &"komatsuna_seeds", "type": ItemType.SEED, "crop": GameRules.CropKind.KOMATSUNA},
+    {"id": &"eggplant_seeds", "type": ItemType.SEED, "crop": GameRules.CropKind.EGGPLANT},
+    {"id": &"melon_seeds", "type": ItemType.SEED, "crop": GameRules.CropKind.MELON},
+    {"id": &"turnip", "type": ItemType.CROP, "crop": GameRules.CropKind.TURNIP},
+    {"id": &"potato", "type": ItemType.CROP, "crop": GameRules.CropKind.POTATO},
+    {"id": &"pumpkin", "type": ItemType.CROP, "crop": GameRules.CropKind.PUMPKIN},
+    {"id": &"komatsuna", "type": ItemType.CROP, "crop": GameRules.CropKind.KOMATSUNA},
+    {"id": &"eggplant", "type": ItemType.CROP, "crop": GameRules.CropKind.EGGPLANT},
+    {"id": &"melon", "type": ItemType.CROP, "crop": GameRules.CropKind.MELON},
+]
+
+static func ids() -> Array[StringName]:
+    var result: Array[StringName] = []
+    for entry in ITEMS:
+        result.append(entry["id"])
+    return result
+
+static func has_item(id: StringName) -> bool:
+    return _index(id) >= 0
+
+static func item(id: StringName) -> Dictionary:
+    var index := _index(id)
+    assert(index >= 0, "unknown item: %s" % id)
+    return ITEMS[index]
+
+static func type_of(id: StringName) -> ItemType:
+    return item(id)["type"]
+
+## The crop a seed grows or a crop is, or -1 for an item with no crop.
+static func crop_for(id: StringName) -> int:
+    return int(item(id).get("crop", -1))
+
+static func seed_item(kind: GameRules.CropKind) -> StringName:
+    return _find(ItemType.SEED, kind)
+
+static func crop_item(kind: GameRules.CropKind) -> StringName:
+    return _find(ItemType.CROP, kind)
+
+## What the shipping bin pays for one, or -1 when it cannot be sold.
+static func sale_value(id: StringName) -> int:
+    if type_of(id) == ItemType.CROP:
+        return GameRules.sale_value(crop_for(id))
+    return -1
+
+static func is_sellable(id: StringName) -> bool:
+    return sale_value(id) >= 0
+
+## English source text; views translate the crop name inside it.
+static func display_name(id: StringName) -> String:
+    var crop_name := GameRules.crop_display_name(crop_for(id))
+    return "%s seeds" % crop_name if type_of(id) == ItemType.SEED else crop_name
+
+static func icon_path(id: StringName) -> String:
+    if type_of(id) == ItemType.SEED:
+        return CatalogRules.icon_path(id)
+    return "res://assets/ui/crops/%s.png" % GameRules.crop_key(crop_for(id))
+
+static func note(id: StringName) -> String:
+    return GameRules.crop_note(crop_for(id))
+
+## The bag a new run starts with.
+static func starting_bag() -> Dictionary:
+    var counts := GameRules.starting_seed_counts()
+    var bag: Dictionary = {}
+    for kind in range(GameRules.CropKind.size()):
+        bag[seed_item(kind)] = counts[kind]
+    return canonical(bag)
+
+## Stacks `count` of one item fills.
+static func stacks_for(count: int) -> int:
+    return (maxi(count, 0) + STACK_SIZE - 1) / STACK_SIZE
+
+static func stacks_used(store: Dictionary) -> int:
+    var total := 0
+    for id in store:
+        total += stacks_for(int(store[id]))
+    return total
+
+## The most of `id` that `store` takes without opening a stack past `limit`.
+## A store already over its limit (an overflowed parcel) can still top up a
+## stack it holds, but never opens a new one.
+static func room_for(store: Dictionary, id: StringName, limit: int) -> int:
+    var held := count_in(store, id)
+    var others := stacks_used(store) - stacks_for(held)
+    var cap := maxi(limit, others + stacks_for(held))
+    return maxi(0, (cap - others) * STACK_SIZE - held)
+
+static func fits(store: Dictionary, id: StringName, quantity: int, limit: int) -> bool:
+    return quantity <= room_for(store, id, limit)
+
+static func count_in(store: Dictionary, id: StringName) -> int:
+    return int(store.get(id, store.get(String(id), 0)))
+
+## A copy of `store` with `quantity` more of `id`, limits unchecked.
+static func added(store: Dictionary, id: StringName, quantity: int) -> Dictionary:
+    var result := store.duplicate()
+    result[id] = count_in(store, id) + quantity
+    return canonical(result)
+
+## A copy of `store` with `quantity` fewer of `id`; the caller checks the count.
+static func removed(store: Dictionary, id: StringName, quantity: int) -> Dictionary:
+    assert(count_in(store, id) >= quantity)
+    return added(store, id, -quantity)
+
+## A copy of `store` with StringName keys in table order and zero rows dropped.
+static func canonical(store: Dictionary) -> Dictionary:
+    var result: Dictionary = {}
+    for id in ids():
+        var count := count_in(store, id)
+        if count > 0:
+            result[id] = count
+    return result
+
+## Crop key -> count of one item type in `store`, every crop present: the
+## seed and harvested views older panels read from the snapshot.
+static func crop_counts(store: Dictionary, type: ItemType) -> Dictionary:
+    var result: Dictionary = {}
+    for kind in range(GameRules.CropKind.size()):
+        result[GameRules.crop_key(kind)] = count_in(store, _find(type, kind))
+    return result
+
+## One `{"item", "count"}` per stack of `store`, in `order`: an item past
+## STACK_SIZE splits into full stacks then its remainder. Ties fall back to
+## table order. `names` (id -> shown name) orders NAME; it defaults to the
+## English source names. Unsellable items go last by VALUE.
+static func sorted_stacks(store: Dictionary, order: SortOrder, names: Dictionary = {}) -> Array[Dictionary]:
+    var stacks: Array[Dictionary] = []
+    for id in canonical(store):
+        var count := count_in(store, id)
+        var rank := _index(id)
+        var name: String = names.get(id, display_name(id))
+        var ordinal := 0
+        while count > 0:
+            var size := mini(count, STACK_SIZE)
+            stacks.append({"item": id, "count": size, "_rank": rank, "_ordinal": ordinal, "_name": name})
+            count -= size
+            ordinal += 1
+    stacks.sort_custom(_before.bind(order))
+    for stack in stacks:
+        stack.erase("_rank")
+        stack.erase("_ordinal")
+        stack.erase("_name")
+    return stacks
+
+static func next_sort(order: SortOrder) -> SortOrder:
+    return ((int(order) + 1) % SortOrder.size()) as SortOrder
+
+static func _before(a: Dictionary, b: Dictionary, order: SortOrder) -> bool:
+    match order:
+        SortOrder.TYPE:
+            var a_type := type_of(a["item"])
+            var b_type := type_of(b["item"])
+            if a_type != b_type:
+                return a_type < b_type
+        SortOrder.COUNT:
+            if a["count"] != b["count"]:
+                return a["count"] > b["count"]
+        SortOrder.VALUE:
+            var a_value := sale_value(a["item"])
+            var b_value := sale_value(b["item"])
+            if a_value != b_value:
+                return a_value > b_value
+        SortOrder.NAME:
+            if a["_name"] != b["_name"]:
+                return String(a["_name"]).naturalnocasecmp_to(b["_name"]) < 0
+    if a["_rank"] != b["_rank"]:
+        return a["_rank"] < b["_rank"]
+    return a["_ordinal"] < b["_ordinal"]
+
+static func _find(type: ItemType, kind: int) -> StringName:
+    for entry in ITEMS:
+        if entry["type"] == type and int(entry.get("crop", -1)) == kind:
+            return entry["id"]
+    assert(false, "no item of type %d for crop %d" % [type, kind])
+    return &""
+
+static func _index(id: StringName) -> int:
+    for index in ITEMS.size():
+        if ITEMS[index]["id"] == id:
+            return index
+    return -1

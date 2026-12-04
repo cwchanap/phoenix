@@ -429,11 +429,11 @@ const FULLEST_SHIPMENTS := [
 	{"crop": &"melon", "quantity": 1, "amount": 200},
 ]
 const FULLEST_DELIVERY := [
-	{"item": &"komatsuna_seeds", "quantity": 6},
-	{"item": &"eggplant_seeds", "quantity": 2},
-	{"item": &"melon_seeds", "quantity": 1},
-	{"item": &"light_hoe", "quantity": 1},
-	{"item": &"harvest_basket", "quantity": 1},
+	{"item": &"komatsuna_seeds", "quantity": 6, "warehoused": 4},
+	{"item": &"eggplant_seeds", "quantity": 2, "warehoused": 2},
+	{"item": &"melon_seeds", "quantity": 1, "warehoused": 0},
+	{"item": &"light_hoe", "quantity": 1, "warehoused": 0},
+	{"item": &"harvest_basket", "quantity": 1, "warehoused": 0},
 ]
 const FULLEST_DELIVERED_STATE := [
 	"komatsuna_seeds ×6", "eggplant_seeds ×2", "melon_seeds",
@@ -480,6 +480,13 @@ func test_the_morning_parcel_card_shows_only_when_a_parcel_came() -> void:
 	summary.present(_morning([{"item": &"harvest_basket", "quantity": 3}]))
 	await _settle()
 	assert_eq(summary.summary_state()["delivered"], ["harvest_basket ×3"])
+	assert_eq(summary.summary_state()["delivery_overflow"], "")
+
+	# HPA-1270: a parcel that did not fit the bag says where the rest went.
+	summary.present(_morning([{"item": &"melon_seeds", "quantity": 5, "warehoused": 3}]))
+	await _settle()
+	assert_eq(summary.summary_state()["delivery_overflow"], "Bag full: 3 went to the warehouse")
+	assert_true((card.find_child("Headline", true, false) as Label).visible)
 
 func test_the_fullest_morning_stays_inside_the_phone_in_every_language() -> void:
 	var summary := _spawn(MORNING_SCENE) as MorningSummaryPanel
@@ -518,6 +525,13 @@ func test_the_fullest_morning_stays_inside_the_phone_in_every_language() -> void
 		assert_true(state["withered_visible"], "%s: the withered warning shows" % where)
 		assert_eq(state["delivered"], FULLEST_DELIVERED_STATE, where)
 		var card_rect := parcel_card.get_global_rect().grow(0.5)
+		# HPA-1270: the bag-full line rides the same card.
+		assert_ne(state["delivery_overflow"], "", "%s: the overflow line shows" % where)
+		var overflow := parcel_card.find_child("Headline", true, false) as Control
+		assert_true(
+			card_rect.encloses(overflow.get_global_rect()),
+			"%s: the overflow line stays inside the parcel card" % where,
+		)
 		for slot in delivered_icons.get_children() as Array[Control]:
 			assert_true(slot.is_visible_in_tree(), "%s: %s shows" % [where, slot.name])
 			assert_true(

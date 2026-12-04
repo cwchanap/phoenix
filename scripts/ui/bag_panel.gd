@@ -1,54 +1,104 @@
 class_name BagPanel
 extends Control
-## The bag phone app (HPA-682): a code-built PhoneFrame holding the seeds,
-## harvested and shipping-bin shelves (one slot per crop, six since HPA-1339)
-## plus the selected item's detail card, which tags Kumo Mart crops.
-## Selection and counts come from the session snapshot; the panel owns no
-## gameplay state and closes through GameHud's I/Esc paths.
+## The Bag phone app (HPA-682, inventory since HPA-1270): two tabs, Bag and
+## Warehouse, each a grid of stacks (ItemRules: one tile per stack, up to 99
+## of one item) under a "used / limit" meter and a shared sort row. Q and E
+## pick the tab, R cycles the sort, WASD moves, and Enter opens a bottom
+## sheet that sends the stack to the warehouse or, on the farm only, brings
+## it back to the bag. Code-built on PhoneFrame like Kumo Mart; the panel
+## owns the tab, cursor, sheet and quantity only. GameHud owns the modal and
+## the sort preference; WorldShell sends transfers to the session.
 
 signal close_requested
+signal store_requested(item_id: StringName, quantity: int)
+signal take_requested(item_id: StringName, quantity: int)
+signal sort_changed(order: int)
 
-const SHELF_NAMES: Array[String] = ["SEEDS", "HARVESTED", "IN THE SHIPPING BIN"]
-const SHELF_KEYS: Array[StringName] = [&"seeds", &"harvested", &"pending_shipment"]
-const SHIPPING_ICON := preload("res://assets/ui/icons/shipping.png")
-const HEART_ICON := preload("res://assets/ui/icons/heart-filled.png")
+enum Tab { BAG, WAREHOUSE }
+
+const COLUMNS := 6
+const VISIBLE_ROWS := 3
 const SLOT_SIZE := Vector2(68, 68)
+const SLOT_GAP := 8
 const SLOT_ICON := 48
+const SHIPPING_ICON := preload("res://assets/ui/icons/shipping.png")
+const BAG_ICON := preload("res://assets/ui/icons/bag.png")
+const COIN_ICON := preload("res://assets/ui/icons/coin.png")
+const GROWTH_ICON := preload("res://assets/ui/icons/growth.png")
+const HEART_ICON := preload("res://assets/ui/icons/heart-filled.png")
+## The kura cutout stands in as the warehouse icon; it is 2x world art, so
+## it is cropped to the building and drawn with the linear filter.
+const STOREHOUSE_ART := preload("res://assets/sprites/world-v2/cutouts/storehouse.png")
+const STOREHOUSE_REGION := Rect2(96, 102, 448, 410)
+## Tile fill and legend dot per ItemRules.ItemType.
+const TYPE_FILLS: Array[Color] = [UiStyle.ACCENT_SOFT, UiStyle.MINT]
+const TYPE_DOTS: Array[Color] = [Color("ff8fb4"), Color("5fd49a")]
+const TYPE_LEGEND: Array[String] = ["Seeds", "Crops"]
 const GLOW := Color(1.0, 0.24, 0.5, 0.38)
-const DIMMED := Color(1.0, 1.0, 1.0, 0.35)
+const SCRIM := Color(UiStyle.INK, 0.46)
+const LIMITS: Array[int] = [ItemRules.BAG_STACKS, ItemRules.WAREHOUSE_STACKS]
 
 var _snapshot: Dictionary = {}
-var _shelf := 0
-var _selected_kind := GameRules.CropKind.TURNIP
+var _tab := Tab.BAG
+var _sort := ItemRules.SortOrder.TYPE
+var _cursor := 0
+var _stacks: Array[Dictionary] = []
+var _sheet_open := false
+var _sheet_item: StringName = &""
+var _quantity := 1
+var _storehouse_icon: AtlasTexture
 var _frame: PhoneFrame
-var _totals: Label
-var _shelf_titles: Array[Label] = []
-var _shelf_boxes: Array[StyleBoxFlat] = []
-var _shelf_slots: Array[Array] = []
-var _bin_payout: Control
-var _bin_empty: Label
-var _bin_grid: GridContainer
-var _bin_count: Label
-var _bin_payout_note: Label
-var _bin_payout_value: Label
+var _meter_label: Label
+var _meter_bar: HudChrome.Bar
+var _tab_boxes: Array[Dictionary] = []
+var _sort_chips: Array[Dictionary] = []
+var _scroll: ScrollContainer
+var _grid: GridContainer
+var _tiles: Array[Dictionary] = []
+var _grid_empty: Label
+var _legend: HBoxContainer
+var _info_icon: TextureRect
+var _info_title: Label
+var _info_note: Label
+var _info_value: Label
 var _detail_title: Label
-var _detail_description: Label
-var _detail_growth_text: Label
-var _detail_economy: Label
+var _detail_type: Label
+var _detail_type_chip: PanelContainer
 var _detail_favourite: Label
 var _detail_favourite_chip: PanelContainer
 var _detail_store_chip: PanelContainer
-var _detail_pips: Array[Dictionary] = []
+var _detail_description: Label
+var _detail_chips: HFlowContainer
+var _detail_action_row: HBoxContainer
+var _action_button: Button
+var _action_note: Label
+var _scrim: Panel
+var _sheet: PanelContainer
+var _sheet_icon: TextureRect
+var _sheet_tile_box: StyleBoxFlat
+var _sheet_name: Label
+var _sheet_chips: HFlowContainer
+var _quantity_label: Label
+var _minus: Button
+var _plus: Button
+var _max: Button
+var _max_caption: Label
+var _sheet_meters: Array[Dictionary] = []
+var _confirm_button: Button
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	_storehouse_icon = AtlasTexture.new()
+	_storehouse_icon.atlas = STOREHOUSE_ART
+	_storehouse_icon.region = STOREHOUSE_REGION
 	_build()
 	visible = false
 	_update_view()
 
 func open_panel(snapshot: Dictionary) -> void:
-	_shelf = 0
-	_selected_kind = GameRules.CropKind.TURNIP
+	_tab = Tab.BAG
+	_cursor = 0
+	_sheet_open = false
 	present(snapshot)
 	visible = true
 
@@ -56,11 +106,29 @@ func present(snapshot: Dictionary) -> void:
 	_snapshot = snapshot.duplicate(true)
 	_update_view()
 
-func selected_shelf() -> int:
-	return _shelf
+## GameHud applies the saved preference; only R reports a change back.
+func set_sort_order(order: int) -> void:
+	_sort = clampi(order, 0, ItemRules.SortOrder.size() - 1) as ItemRules.SortOrder
+	_update_view()
 
-func selected_kind() -> int:
-	return _selected_kind
+func sort_order() -> int:
+	return _sort
+
+func cycle_sort() -> void:
+	_sort = ItemRules.next_sort(_sort)
+	_cursor = 0
+	sort_changed.emit(_sort)
+	_update_view()
+
+func selected_tab() -> int:
+	return _tab
+
+func select_tab(tab: int) -> void:
+	if _sheet_open or tab == _tab:
+		return
+	_tab = tab as Tab
+	_cursor = 0
+	_update_view()
 
 ## GameHud.render() supplies the session clock already formatted.
 func set_status_time(time_text: String) -> void:
@@ -69,18 +137,59 @@ func set_status_time(time_text: String) -> void:
 func status_time_text() -> String:
 	return _frame.status_time_text()
 
-## Read-only seams for tests: the selected item's detail and the bin payout.
+## The open tab's stacks in display order, as `{"item", "count"}`.
+func stacks() -> Array[Dictionary]:
+	return _stacks.duplicate(true)
+
+func selected_stack() -> Dictionary:
+	return _stacks[_cursor].duplicate() if _cursor < _stacks.size() else {}
+
+func is_sheet_open() -> bool:
+	return _sheet_open
+
+## Opens the send (or bring) sheet for the selected stack when it can move.
+func open_sheet() -> void:
+	var stack := selected_stack()
+	if stack.is_empty() or not bool(_transfer_state(stack["item"])["enabled"]):
+		return
+	_sheet_item = stack["item"]
+	_sheet_open = true
+	_quantity = clampi(int(stack["count"]), 1, _max_quantity(_sheet_item))
+	_update_view()
+
+func close_sheet() -> void:
+	_sheet_open = false
+	_update_view()
+
+## GameHud calls this once the session moved the items: back to the grid.
+func transfer_done() -> void:
+	close_sheet()
+
+func selected_quantity() -> int:
+	return _quantity
+
+## Read-only seams for tests.
+func meter_text() -> String:
+	return _meter_label.text
+
+func tab_text(tab: int) -> String:
+	var entry: Dictionary = _tab_boxes[tab]
+	return "%s %s" % [(entry["label"] as Label).text, (entry["count"] as Label).text]
+
+func sort_chip_selected(order: int) -> bool:
+	return (_sort_chips[order]["box"] as StyleBoxFlat).bg_color == UiStyle.INK
+
 func detail_title_text() -> String:
 	return _detail_title.text
+
+func detail_type_text() -> String:
+	return _detail_type.text if _detail_type_chip.visible else ""
 
 func detail_description_text() -> String:
 	return _detail_description.text
 
-func detail_description_line_count() -> int:
-	return _detail_description.get_line_count()
-
-func detail_economy_text() -> String:
-	return _detail_economy.text
+func detail_chip_texts() -> Array[String]:
+	return _chip_texts(_detail_chips)
 
 func detail_favourite_text() -> String:
 	return _detail_favourite.text if _detail_favourite_chip.visible else ""
@@ -88,102 +197,188 @@ func detail_favourite_text() -> String:
 func detail_store_tag_visible() -> bool:
 	return _detail_store_chip.visible
 
-func bin_slot_visible(kind: int) -> bool:
-	return (_shelf_slots[2][kind]["slot"] as Control).visible
+func action_text() -> String:
+	return UiStyle.primary_action_text(_action_button) if _detail_action_row.visible else ""
 
-func bin_payout_visible() -> bool:
-	return _bin_payout.visible
+func action_enabled() -> bool:
+	return _detail_action_row.visible and not _action_button.disabled
 
-func bin_payout_value_text() -> String:
-	return _bin_payout_value.text
+func action_note_text() -> String:
+	return _action_note.text if _action_note.visible else ""
 
-func bin_payout_note_text() -> String:
-	return _bin_payout_note.text
+func info_title_text() -> String:
+	return _info_title.text
+
+func info_note_text() -> String:
+	return _info_note.text
+
+func info_value_text() -> String:
+	return _info_value.text if _info_value.visible else ""
+
+func sheet_state() -> Dictionary:
+	var meters: Array[String] = []
+	for meter in _sheet_meters:
+		meters.append((meter["value"] as Label).text)
+	return {
+		"name": _sheet_name.text,
+		"quantity": _quantity_label.text,
+		"chips": _chip_texts(_sheet_chips),
+		"max": _max_caption.text,
+		"meters": meters,
+		"action": UiStyle.primary_action_text(_confirm_button),
+	}
+
+func phone_frame() -> PhoneFrame:
+	return _frame
 
 func _input(event: InputEvent) -> void:
 	if not visible or not event.is_pressed() or event.is_echo():
 		return
+	if _sheet_open:
+		if event.is_action_pressed("ui_cancel"):
+			close_sheet()
+		elif UiStyle.is_enter_key(event):
+			_confirm()
+		elif event.is_action_pressed("move_left"):
+			_adjust_quantity(-1)
+		elif event.is_action_pressed("move_right"):
+			_adjust_quantity(1)
+		elif event.is_action_pressed("panel_max"):
+			_select_max()
+		elif not _is_panel_key(event):
+			return
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("move_up"):
-		_select_shelf(-1)
+		_move_cursor(-COLUMNS)
 	elif event.is_action_pressed("move_down"):
-		_select_shelf(1)
+		_move_cursor(COLUMNS)
 	elif event.is_action_pressed("move_left"):
-		_select_kind(-1)
+		_move_cursor(-1)
 	elif event.is_action_pressed("move_right"):
-		_select_kind(1)
+		_move_cursor(1)
+	elif event.is_action_pressed("panel_tab_left"):
+		select_tab(Tab.BAG)
+	elif event.is_action_pressed("panel_tab_right"):
+		select_tab(Tab.WAREHOUSE)
+	elif event.is_action_pressed("panel_sort"):
+		cycle_sort()
+	elif UiStyle.is_enter_key(event):
+		open_sheet()
 	else:
 		return
 	get_viewport().set_input_as_handled()
 
-func _select_shelf(delta: int) -> void:
-	_choose_shelf(posmod(_shelf + delta, SHELF_NAMES.size()))
+## The sheet swallows the grid's keys so nothing moves behind it.
+static func _is_panel_key(event: InputEvent) -> bool:
+	for action in [
+		&"move_up", &"move_down", &"panel_tab_left", &"panel_tab_right", &"panel_sort",
+	]:
+		if event.is_action_pressed(action):
+			return true
+	return false
 
-func _choose_shelf(shelf: int) -> void:
-	_shelf = shelf
-	if _shelf == 2:
-		var first_pending_kind := _first_available_kind(2)
-		if first_pending_kind >= 0:
-			_selected_kind = first_pending_kind
+func _move_cursor(delta: int) -> void:
+	if _stacks.is_empty():
+		return
+	var target := _cursor + delta
+	if absi(delta) == 1:
+		target = posmod(target, _stacks.size())
+	elif target < 0 or target >= _stacks.size():
+		return
+	_cursor = target
 	_update_view()
 
-func _choose_slot(shelf: int, kind: int) -> void:
-	_shelf = shelf
-	_selected_kind = kind
+func _select_index(index: int) -> void:
+	if _sheet_open:
+		return
+	if index == _cursor:
+		open_sheet()
+		return
+	_cursor = index
 	_update_view()
 
-func _shelf_gui_input(event: InputEvent, shelf: int) -> void:
+func _tile_gui_input(event: InputEvent, index: int) -> void:
 	var click := event as InputEventMouseButton
 	if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
-		_choose_shelf(shelf)
+		_select_index(index)
 
-func _slot_gui_input(event: InputEvent, shelf: int, kind: int) -> void:
+func _tab_gui_input(event: InputEvent, tab: int) -> void:
 	var click := event as InputEventMouseButton
 	if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
-		_choose_slot(shelf, kind)
+		select_tab(tab)
 
-func _select_kind(delta: int) -> void:
-	if _shelf != 2:
-		_selected_kind = posmod(_selected_kind + delta, GameRules.CropKind.size())
+func _scrim_gui_input(event: InputEvent) -> void:
+	var click := event as InputEventMouseButton
+	if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
+		close_sheet()
+
+func _confirm() -> void:
+	if not _sheet_open or not bool(_transfer_state(_sheet_item)["enabled"]):
+		return
+	if _tab == Tab.BAG:
+		store_requested.emit(_sheet_item, _quantity)
 	else:
-		for _step in GameRules.CropKind.size():
-			_selected_kind = posmod(_selected_kind + delta, GameRules.CropKind.size())
-			if _count_for(2, _selected_kind) > 0:
-				break
+		take_requested.emit(_sheet_item, _quantity)
+
+func _adjust_quantity(delta: int) -> void:
+	if not _sheet_open:
+		return
+	_quantity = clampi(_quantity + delta, 1, _max_quantity(_sheet_item))
 	_update_view()
 
-func _first_available_kind(shelf: int) -> int:
-	for kind in range(GameRules.CropKind.size()):
-		if _count_for(shelf, kind) > 0:
-			return kind
-	return -1
+func _select_max() -> void:
+	if not _sheet_open:
+		return
+	_quantity = _max_quantity(_sheet_item)
+	_update_view()
 
-func _counts_for(shelf: int) -> Dictionary:
-	return _snapshot.get(SHELF_KEYS[shelf], {})
+func _store(tab: int) -> Dictionary:
+	return ItemRules.canonical(_snapshot.get("bag" if tab == Tab.BAG else "warehouse", {}))
 
-func _count_for(shelf: int, kind: int) -> int:
-	var counts := _counts_for(shelf)
-	return int(counts.get(GameRules.crop_key(kind), 0))
+func _used(tab: int) -> int:
+	return ItemRules.stacks_used(_store(tab))
 
-func _total_for(shelf: int) -> int:
-	var total := 0
-	for kind in range(GameRules.CropKind.size()):
-		total += _count_for(shelf, kind)
-	return total
+func _other(tab: int) -> int:
+	return Tab.WAREHOUSE if tab == Tab.BAG else Tab.BAG
+
+## How many of `item_id` the open tab can move: what it holds, capped by the
+## room the other store has. Zero when nothing fits.
+func _max_quantity(item_id: StringName) -> int:
+	var target := _other(_tab)
+	var room := ItemRules.room_for(_store(target), item_id, LIMITS[target])
+	return mini(ItemRules.count_in(_store(_tab), item_id), room)
+
+func _at_home() -> bool:
+	return _snapshot.get("location", GameRules.MapId.FARM) == GameRules.MapId.FARM
+
+## Whether the selected item can move now, and the action pill's caption.
+func _transfer_state(item_id: StringName) -> Dictionary:
+	if _tab == Tab.WAREHOUSE and not _at_home():
+		return {"enabled": false, "text": tr("Bring to bag"), "note": tr("At home only")}
+	if _max_quantity(item_id) <= 0:
+		return {
+			"enabled": false,
+			"text": tr("Warehouse full") if _tab == Tab.BAG else tr("Bag full"),
+			"note": "",
+		}
+	return {
+		"enabled": true,
+		"text": tr("Send to warehouse") if _tab == Tab.BAG else tr("Bring to bag"),
+		"note": "" if _tab == Tab.BAG else tr("At home only"),
+	}
+
+## The shown name of an item, translated; NAME sorting uses it too.
+func _item_name(item_id: StringName) -> String:
+	var crop_name := tr(GameRules.crop_display_name(ItemRules.crop_for(item_id)))
+	if ItemRules.type_of(item_id) == ItemRules.ItemType.SEED:
+		return tr("%s seeds") % crop_name
+	return crop_name
 
 func _build() -> void:
 	_frame = UiStyle.phone_mount(self)
 	_frame.set_app_header("Bag", "かばん")
-	var chip := PanelContainer.new()
-	chip.name = "Totals"
-	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	chip.add_theme_stylebox_override(
-		"panel",
-		UiStyle.card(Color(1.0, 1.0, 1.0, 0.22), UiStyle.PILL_RADIUS, [12, 5, 12, 5], false),
-	)
-	_frame.app_header_accessory().add_child(chip)
-	_totals = UiStyle.label("", 15, UiStyle.CARD, 800)
-	_totals.name = "TotalsChip"
-	chip.add_child(_totals)
+	_build_meter_chip()
 
 	var layout := MarginContainer.new()
 	layout.name = "Layout"
@@ -192,133 +387,218 @@ func _build() -> void:
 		layout.add_theme_constant_override("margin_" + side[0], side[1])
 	layout.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_frame.content_mount().add_child(layout)
-	var column := UiStyle.vbox(8)
+	var column := UiStyle.vbox(6)
 	column.name = "Column"
 	layout.add_child(column)
 
-	for shelf in SHELF_NAMES.size():
-		column.add_child(_shelf_card(shelf))
-	column.add_child(_detail_card())
+	column.add_child(_build_tabs())
+	column.add_child(_build_grid_card())
+	column.add_child(_build_info_row())
+	column.add_child(_build_detail_card())
 	_build_footer()
+	_build_sheet()
 
-func _shelf_card(shelf: int) -> PanelContainer:
-	var card := PanelContainer.new()
-	card.name = "Shelf_%d" % shelf
-	card.mouse_filter = Control.MOUSE_FILTER_STOP
-	card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	card.gui_input.connect(_shelf_gui_input.bind(shelf))
-	var box := UiStyle.card(UiStyle.CARD, 20, [16, 10, 16, 10], false)
-	box.shadow_color = Color(0.16, 0.04, 0.16, 0.06)
-	box.shadow_size = 14
-	box.shadow_offset = Vector2(0, 4)
-	box.border_color = UiStyle.LINE
-	box.set_border_width_all(1)
-	_shelf_boxes.append(box)
-	card.add_theme_stylebox_override("panel", box)
-	var column := UiStyle.vbox(6)
-	column.name = "Rows"
-	card.add_child(column)
-	var title := UiStyle.label(SHELF_NAMES[shelf], 14, UiStyle.INK_MUTED, 900)
-	title.name = "Title"
-	_shelf_titles.append(title)
-	column.add_child(title)
-	if shelf == 2:
-		_bin_empty = UiStyle.label("The bin is empty", 16, UiStyle.INK_MUTED, 700)
-		_bin_empty.name = "BinEmpty"
-		_bin_empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		column.add_child(_bin_empty)
-	var grid := GridContainer.new()
-	grid.name = "Grid"
-	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	grid.columns = GameRules.CropKind.size()
-	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", 8)
-	column.add_child(grid)
-	if shelf == 2:
-		_bin_grid = grid
-	var slot_row: Array = []
-	for kind in range(GameRules.CropKind.size()):
-		var slot := _slot(kind)
-		var slot_control := slot["slot"] as Control
-		slot_control.gui_input.connect(_slot_gui_input.bind(shelf, kind))
-		grid.add_child(slot_control)
-		slot_row.append(slot)
-	_shelf_slots.append(slot_row)
-	if shelf == 2:
-		_bin_payout = UiStyle.hbox(14)
-		_bin_payout.name = "BinPayout"
-		_bin_payout.alignment = BoxContainer.ALIGNMENT_CENTER
-		column.add_child(_bin_payout)
-		var icon := UiStyle.icon(SHIPPING_ICON, 24)
-		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		_bin_payout.add_child(icon)
-		var info := UiStyle.vbox(2)
-		info.name = "Info"
-		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		_bin_payout.add_child(info)
-		_bin_count = UiStyle.label("", 16, UiStyle.INK, 800)
-		_bin_count.name = "BinCount"
-		info.add_child(_bin_count)
-		_bin_payout_note = UiStyle.label("", 13, UiStyle.INK_MUTED, 700)
-		_bin_payout_note.name = "Note"
-		info.add_child(_bin_payout_note)
-		_bin_payout_value = UiStyle.label("+0G", 22, UiStyle.LEAF_DEEP, 900)
-		_bin_payout_value.name = "Value"
-		_bin_payout_value.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		_bin_payout.add_child(_bin_payout_value)
+func _build_meter_chip() -> void:
+	var chip := PanelContainer.new()
+	chip.name = "Meter"
+	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chip.add_theme_stylebox_override(
+		"panel",
+		UiStyle.card(Color(1.0, 1.0, 1.0, 0.22), UiStyle.PILL_RADIUS, [14, 5, 14, 5], false),
+	)
+	_frame.app_header_accessory().add_child(chip)
+	var row := UiStyle.hbox(10)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	chip.add_child(row)
+	_meter_label = UiStyle.label("", 18, UiStyle.CARD, 900)
+	_meter_label.name = "Value"
+	row.add_child(_meter_label)
+	_meter_bar = HudChrome.Bar.new(8, 84, Color(1.0, 1.0, 1.0, 0.45))
+	_meter_bar.name = "Bar"
+	_meter_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(_meter_bar)
+
+func _build_tabs() -> PanelContainer:
+	var track := PanelContainer.new()
+	track.name = "Tabs"
+	track.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	track.add_theme_stylebox_override(
+		"panel", UiStyle.card(UiStyle.CARD, 22, [5, 4, 5, 4], false)
+	)
+	var row := UiStyle.hbox(6)
+	row.name = "Row"
+	track.add_child(row)
+	for tab in Tab.size():
+		var key := "Q" if tab == Tab.BAG else "E"
+		var button := PanelContainer.new()
+		button.name = "Tab_%d" % tab
+		button.mouse_filter = Control.MOUSE_FILTER_STOP
+		button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.custom_minimum_size = Vector2(0, 40)
+		button.gui_input.connect(_tab_gui_input.bind(tab))
+		# No content margin: the active fill spans the whole tab.
+		var box := UiStyle.card(UiStyle.CARD, 18, [0, 0, 0, 0], false)
+		button.add_theme_stylebox_override("panel", box)
+		row.add_child(button)
+		var fill := UiStyle.gradient_surface(UiStyle.ACCENT_GRADIENT, 18)
+		fill.name = "Fill"
+		button.add_child(fill)
+		var content := UiStyle.hbox(8)
+		content.name = "Content"
+		content.alignment = BoxContainer.ALIGNMENT_CENTER
+		button.add_child(content)
+		var cap := UiStyle.keycap(key, true)
+		cap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var caption := UiStyle.label("Bag" if tab == Tab.BAG else "Warehouse", 17, UiStyle.INK_MUTED, 900)
+		caption.name = "Label"
+		caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var count := UiStyle.label("", 15, UiStyle.INK_MUTED, 700)
+		count.name = "Count"
+		count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		if tab == Tab.BAG:
+			content.add_child(cap)
+		content.add_child(caption)
+		content.add_child(count)
+		if tab == Tab.WAREHOUSE:
+			content.add_child(cap)
+		_tab_boxes.append({"fill": fill, "label": caption, "count": count})
+	return track
+
+func _build_grid_card() -> PanelContainer:
+	var card := _card("Stacks", [16, 10, 16, 8])
+	var rows := UiStyle.vbox(6)
+	rows.name = "Rows"
+	card.add_child(rows)
+
+	var sort_row := UiStyle.hbox(6)
+	sort_row.name = "Sort"
+	rows.add_child(sort_row)
+	var sort_caption := UiStyle.label("SORT", 14, UiStyle.INK_MUTED, 900)
+	sort_caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	sort_row.add_child(sort_caption)
+	for order in ItemRules.SortOrder.size():
+		var chip := PanelContainer.new()
+		chip.name = "Sort_%s" % ItemRules.SORT_KEYS[order]
+		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var box := UiStyle.card(UiStyle.SOFT, UiStyle.PILL_RADIUS, [11, 2, 11, 2], false)
+		chip.add_theme_stylebox_override("panel", box)
+		var caption := UiStyle.label(ItemRules.SORT_NAMES[order], 15, UiStyle.INK_MUTED, 800)
+		caption.name = "Label"
+		chip.add_child(caption)
+		sort_row.add_child(chip)
+		_sort_chips.append({"box": box, "label": caption})
+	var spacer := Control.new()
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sort_row.add_child(spacer)
+	var change := UiStyle.hit_button(UiStyle.key_hint("R", "change", 14), Vector2(0, 30))
+	change.name = "SortButton"
+	change.pressed.connect(cycle_sort)
+	sort_row.add_child(change)
+
+	_scroll = ScrollContainer.new()
+	_scroll.name = "Scroll"
+	_scroll.mouse_filter = Control.MOUSE_FILTER_PASS
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	_scroll.custom_minimum_size = Vector2(
+		0, VISIBLE_ROWS * SLOT_SIZE.y + (VISIBLE_ROWS - 1) * SLOT_GAP
+	)
+	rows.add_child(_scroll)
+	_grid = GridContainer.new()
+	_grid.name = "Grid"
+	_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_grid.columns = COLUMNS
+	_grid.add_theme_constant_override("h_separation", SLOT_GAP)
+	_grid.add_theme_constant_override("v_separation", SLOT_GAP)
+	_scroll.add_child(_grid)
+	_grid_empty = UiStyle.label("", 16, UiStyle.INK_MUTED, 700)
+	_grid_empty.name = "Empty"
+	_grid_empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_grid_empty.custom_minimum_size = Vector2(400, 0)
+	_grid.add_child(_grid_empty)
+
+	_legend = UiStyle.hbox(14)
+	_legend.name = "Legend"
+	rows.add_child(_legend)
+	for type in TYPE_LEGEND.size():
+		var entry := UiStyle.hbox(6)
+		entry.name = TYPE_LEGEND[type]
+		var dot := Panel.new()
+		dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		dot.custom_minimum_size = Vector2(12, 12)
+		dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		dot.add_theme_stylebox_override("panel", UiStyle.card(TYPE_DOTS[type], 4, [0, 0, 0, 0], false))
+		entry.add_child(dot)
+		var caption := UiStyle.label(TYPE_LEGEND[type], 14, UiStyle.INK_MUTED, 800)
+		caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		entry.add_child(caption)
+		_legend.add_child(entry)
 	return card
 
-func _slot(kind: int) -> Dictionary:
-	var slot := Panel.new()
-	slot.name = "Slot_%d" % kind
-	slot.mouse_filter = Control.MOUSE_FILTER_STOP
-	slot.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	slot.custom_minimum_size = SLOT_SIZE
-	var icon := UiStyle.icon(null, SLOT_ICON)
-	icon.name = "Icon"
-	icon.anchor_left = 0.5
-	icon.anchor_right = 0.5
-	icon.anchor_top = 0.5
-	icon.anchor_bottom = 0.5
-	icon.offset_left = -SLOT_ICON / 2.0
-	icon.offset_right = SLOT_ICON / 2.0
-	icon.offset_top = -SLOT_ICON / 2.0
-	icon.offset_bottom = SLOT_ICON / 2.0
-	icon.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	icon.grow_vertical = Control.GROW_DIRECTION_BOTH
-	slot.add_child(icon)
-	var count := UiStyle.label("", 16, UiStyle.INK, 900)
-	count.name = "Count"
-	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	count.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	count.anchor_left = 1.0
-	count.anchor_right = 1.0
-	count.anchor_top = 1.0
-	count.anchor_bottom = 1.0
-	count.offset_left = -30.0
-	count.offset_right = -4.0
-	count.offset_top = -22.0
-	count.offset_bottom = 0.0
-	count.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	count.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	slot.add_child(count)
-	return {"slot": slot, "icon": icon, "count": count}
+## One stack tile, pooled: the grid grows to the largest store shown.
+func _tile(index: int) -> Dictionary:
+	while _tiles.size() <= index:
+		var slot := Panel.new()
+		slot.name = "Slot_%d" % _tiles.size()
+		# PASS lets the wheel reach the scroll container under the tiles.
+		slot.mouse_filter = Control.MOUSE_FILTER_PASS
+		slot.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		slot.custom_minimum_size = SLOT_SIZE
+		slot.gui_input.connect(_tile_gui_input.bind(_tiles.size()))
+		var icon := UiStyle.icon(null, SLOT_ICON)
+		icon.name = "Icon"
+		icon.position = (SLOT_SIZE - Vector2(SLOT_ICON, SLOT_ICON)) / 2.0
+		icon.size = Vector2(SLOT_ICON, SLOT_ICON)
+		slot.add_child(icon)
+		var count := UiStyle.label("", 16, UiStyle.INK, 900)
+		count.name = "Count"
+		count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		count.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+		count.position = Vector2(SLOT_SIZE.x - 34.0, SLOT_SIZE.y - 24.0)
+		count.size = Vector2(30.0, 22.0)
+		slot.add_child(count)
+		_grid.add_child(slot)
+		_tiles.append({"slot": slot, "icon": icon, "count": count})
+	return _tiles[index]
 
-func _detail_card() -> PanelContainer:
-	var card := PanelContainer.new()
-	card.name = "Detail"
-	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+## The row under the grid: the shipping bin on the Bag tab, a reminder of
+## where stored items come back out on the Warehouse tab.
+func _build_info_row() -> PanelContainer:
+	var card := _card("Info", [16, 5, 18, 5])
+	var row := UiStyle.hbox(14)
+	row.name = "Row"
+	card.add_child(row)
+	_info_icon = UiStyle.icon(SHIPPING_ICON, 28)
+	_info_icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	_info_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(_info_icon)
+	var text := UiStyle.vbox(0)
+	text.name = "Text"
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(text)
+	_info_title = UiStyle.label("", 16, UiStyle.INK, 800)
+	_info_title.name = "Title"
+	text.add_child(_info_title)
+	_info_note = UiStyle.label("", 13, UiStyle.INK_MUTED, 700)
+	_info_note.name = "Note"
+	text.add_child(_info_note)
+	_info_value = UiStyle.label("", 22, UiStyle.LEAF_DEEP, 900)
+	_info_value.name = "Value"
+	_info_value.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(_info_value)
+	return card
+
+func _build_detail_card() -> PanelContainer:
+	var card := _card("Detail", [16, 10, 16, 10])
 	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var box := UiStyle.card(UiStyle.CARD, 20, [16, 10, 16, 10], false)
-	box.shadow_color = Color(0.16, 0.04, 0.16, 0.06)
-	box.shadow_size = 14
-	box.shadow_offset = Vector2(0, 4)
-	card.add_theme_stylebox_override("panel", box)
 	var column := UiStyle.vbox(6)
 	card.add_child(column)
 
-	var top := UiStyle.hbox(10)
+	var top := UiStyle.hbox(8)
 	top.name = "Top"
 	column.add_child(top)
 	_detail_title = UiStyle.label("", 22, UiStyle.INK, 900)
@@ -348,37 +628,40 @@ func _detail_card() -> PanelContainer:
 	_detail_store_chip = UiStyle.store_tag("Kumo Mart")
 	_detail_store_chip.name = "StoreChip"
 	top.add_child(_detail_store_chip)
+	_detail_type_chip = PanelContainer.new()
+	_detail_type_chip.name = "TypeChip"
+	_detail_type_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_detail_type_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top.add_child(_detail_type_chip)
+	_detail_type = UiStyle.label("", 15, UiStyle.LEAF_DEEP, 800)
+	_detail_type.name = "Label"
+	_detail_type_chip.add_child(_detail_type)
 
 	_detail_description = UiStyle.label("", 16, UiStyle.INK_MUTED, 600)
 	_detail_description.name = "Description"
 	_detail_description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_detail_description.custom_minimum_size = Vector2(0, 40)
+	# Two lines fit under the grid; the longest crop notes wrap once.
+	_detail_description.max_lines_visible = 2
 	column.add_child(_detail_description)
 
-	var bottom := UiStyle.hbox(12)
-	bottom.name = "Bottom"
-	column.add_child(bottom)
-	var pips := UiStyle.hbox(4)
-	pips.name = "Pips"
-	pips.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	bottom.add_child(pips)
-	for index in GameRules.max_growth_nights():
-		var pip := UiStyle.state_pip(Vector2(16, 8))
-		pip.name = "Pip_%d" % index
-		pips.add_child(pip)
-		_detail_pips.append({"pip": pip, "on": pip.get_node("On"), "off": pip.get_node("Off")})
-	_detail_growth_text = UiStyle.label("", 16, UiStyle.INK, 800)
-	_detail_growth_text.name = "Text"
-	_detail_growth_text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	bottom.add_child(_detail_growth_text)
-	var economy_spacer := Control.new()
-	economy_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	economy_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bottom.add_child(economy_spacer)
-	_detail_economy = UiStyle.label("", 16, UiStyle.INK, 800)
-	_detail_economy.name = "Label"
-	_detail_economy.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	bottom.add_child(_detail_economy)
+	_detail_chips = HFlowContainer.new()
+	_detail_chips.name = "Chips"
+	_detail_chips.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_detail_chips.add_theme_constant_override("h_separation", 8)
+	_detail_chips.add_theme_constant_override("v_separation", 8)
+	column.add_child(_detail_chips)
+
+	_detail_action_row = UiStyle.hbox(14)
+	_detail_action_row.name = "Action"
+	column.add_child(_detail_action_row)
+	_action_button = UiStyle.primary_action("Enter", "")
+	_action_button.name = "ActionButton"
+	_action_button.pressed.connect(open_sheet)
+	_detail_action_row.add_child(_action_button)
+	_action_note = UiStyle.label("", 15, UiStyle.INK_MUTED, 800)
+	_action_note.name = "Note"
+	_action_note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_detail_action_row.add_child(_action_note)
 	return card
 
 func _build_footer() -> void:
@@ -391,6 +674,7 @@ func _build_footer() -> void:
 	var move := UiStyle.label("move", 15, UiStyle.INK_MUTED, 800)
 	move.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	footer.add_child(move)
+	footer.add_child(UiStyle.key_hint("R", "sort"))
 	var spacer := Control.new()
 	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -400,104 +684,430 @@ func _build_footer() -> void:
 	close_button.pressed.connect(close_requested.emit)
 	footer.add_child(close_button)
 
+func _build_sheet() -> void:
+	var overlay := _frame.overlay_mount()
+	_scrim = Panel.new()
+	_scrim.name = "Scrim"
+	_scrim.mouse_filter = Control.MOUSE_FILTER_STOP
+	_scrim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_scrim.add_theme_stylebox_override(
+		"panel", UiStyle.card(SCRIM, PhoneFrame.SCREEN_RADIUS, [0, 0, 0, 0], false)
+	)
+	_scrim.gui_input.connect(_scrim_gui_input)
+	overlay.add_child(_scrim)
+
+	_sheet = PanelContainer.new()
+	_sheet.name = "Sheet"
+	_sheet.mouse_filter = Control.MOUSE_FILTER_STOP
+	_sheet.anchor_left = 0.0
+	_sheet.anchor_right = 1.0
+	_sheet.anchor_top = 1.0
+	_sheet.anchor_bottom = 1.0
+	_sheet.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	var box := UiStyle.card(UiStyle.CARD, 40, [26, 14, 26, PhoneFrame.HOME_HEIGHT + 8], false)
+	box.corner_radius_bottom_left = PhoneFrame.SCREEN_RADIUS
+	box.corner_radius_bottom_right = PhoneFrame.SCREEN_RADIUS
+	box.shadow_color = Color(UiStyle.INK, 0.28)
+	box.shadow_size = 40
+	box.shadow_offset = Vector2(0, -12)
+	_sheet.add_theme_stylebox_override("panel", box)
+	overlay.add_child(_sheet)
+	var column := UiStyle.vbox(16)
+	column.name = "Column"
+	_sheet.add_child(column)
+
+	var grab := Panel.new()
+	grab.name = "Grab"
+	grab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	grab.custom_minimum_size = Vector2(64, 6)
+	grab.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	grab.add_theme_stylebox_override("panel", UiStyle.card(UiStyle.LINE, 3, [0, 0, 0, 0], false))
+	column.add_child(grab)
+
+	var hero := UiStyle.hbox(18)
+	hero.name = "Hero"
+	column.add_child(hero)
+	var hero_tile := PanelContainer.new()
+	hero_tile.name = "Tile"
+	hero_tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hero_tile.custom_minimum_size = Vector2(112, 112)
+	_sheet_tile_box = UiStyle.card(UiStyle.ACCENT_SOFT, 26, [0, 0, 0, 0], false)
+	hero_tile.add_theme_stylebox_override("panel", _sheet_tile_box)
+	hero.add_child(hero_tile)
+	_sheet_icon = UiStyle.icon(null, 96)
+	_sheet_icon.name = "Icon"
+	hero_tile.add_child(_sheet_icon)
+	var hero_text := UiStyle.vbox(8)
+	hero_text.name = "Text"
+	hero_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hero_text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hero.add_child(hero_text)
+	_sheet_name = UiStyle.label("", 30, UiStyle.INK, 900)
+	_sheet_name.name = "Name"
+	hero_text.add_child(_sheet_name)
+	_sheet_chips = HFlowContainer.new()
+	_sheet_chips.name = "Chips"
+	_sheet_chips.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_sheet_chips.add_theme_constant_override("h_separation", 8)
+	_sheet_chips.add_theme_constant_override("v_separation", 8)
+	hero_text.add_child(_sheet_chips)
+
+	column.add_child(_build_stepper())
+
+	var meters := PanelContainer.new()
+	meters.name = "Meters"
+	meters.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	meters.add_theme_stylebox_override(
+		"panel", UiStyle.card(UiStyle.SOFT, 20, [18, 12, 18, 12], false)
+	)
+	column.add_child(meters)
+	var meter_rows := UiStyle.vbox(10)
+	meters.add_child(meter_rows)
+	for tab in Tab.size():
+		var row := UiStyle.hbox(12)
+		row.name = "Meter_%d" % tab
+		meter_rows.add_child(row)
+		var caption := UiStyle.label("Bag" if tab == Tab.BAG else "Warehouse", 17, UiStyle.INK_MUTED, 800)
+		caption.custom_minimum_size = Vector2(110, 0)
+		caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(caption)
+		var bar := HudChrome.Bar.new(10, 0, UiStyle.LINE)
+		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(bar)
+		var value := UiStyle.label("", 18, UiStyle.INK, 900)
+		value.name = "Value"
+		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		value.custom_minimum_size = Vector2(130, 0)
+		row.add_child(value)
+		_sheet_meters.append({"bar": bar, "value": value})
+
+	_confirm_button = UiStyle.primary_action("Enter", "")
+	_confirm_button.name = "ConfirmButton"
+	_confirm_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_confirm_button.pressed.connect(_confirm)
+	column.add_child(_confirm_button)
+
+	var keys := UiStyle.hbox(4)
+	keys.name = "Keys"
+	column.add_child(keys)
+	for key in ["A", "D"]:
+		var cap := UiStyle.keycap(key, true)
+		cap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		keys.add_child(cap)
+	var amount := UiStyle.label("amount", 15, UiStyle.INK_MUTED, 800)
+	amount.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	keys.add_child(amount)
+	var gap := Control.new()
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gap.custom_minimum_size = Vector2(10, 0)
+	keys.add_child(gap)
+	keys.add_child(UiStyle.key_hint("M", "all"))
+	var spacer := Control.new()
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	keys.add_child(spacer)
+	var back := UiStyle.hit_button(UiStyle.key_hint("Esc", "back"))
+	back.name = "BackButton"
+	back.pressed.connect(close_sheet)
+	keys.add_child(back)
+
+## The quantity stepper: − (A), the count, + (D) and all (M).
+func _build_stepper() -> HBoxContainer:
+	var stepper := UiStyle.hbox(14)
+	stepper.name = "Stepper"
+	stepper.alignment = BoxContainer.ALIGNMENT_CENTER
+	_minus = _step_button("−", "A")
+	_minus.pressed.connect(_adjust_quantity.bind(-1))
+	stepper.add_child(_minus.get_parent())
+	var pill := PanelContainer.new()
+	pill.name = "Quantity"
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pill.custom_minimum_size = Vector2(120, 64)
+	pill.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	var box := UiStyle.card(UiStyle.CARD, 20, [10, 0, 10, 0], false)
+	box.border_color = UiStyle.ACCENT
+	box.set_border_width_all(3)
+	pill.add_theme_stylebox_override("panel", box)
+	stepper.add_child(pill)
+	_quantity_label = UiStyle.label("×1", 34, UiStyle.ACCENT_DEEP, 900)
+	_quantity_label.name = "Value"
+	_quantity_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_quantity_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	pill.add_child(_quantity_label)
+	_plus = _step_button("+", "D")
+	_plus.pressed.connect(_adjust_quantity.bind(1))
+	stepper.add_child(_plus.get_parent())
+	_max = UiStyle.max_button("")
+	_max.custom_minimum_size = Vector2(0, 56)
+	_max.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_max.pressed.connect(_select_max)
+	stepper.add_child(_max)
+	_max_caption = _max.get_child(0).get_child(1) as Label
+	_max_caption.name = "Caption"
+	return stepper
+
+func _step_button(text_value: String, key_text: String) -> Button:
+	var holder := UiStyle.vbox(2)
+	holder.name = "Step_%s" % key_text
+	var button := UiStyle.stepper_button(text_value)
+	button.custom_minimum_size = Vector2(56, 56)
+	button.add_theme_font_size_override("font_size", 30)
+	button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	holder.add_child(button)
+	var cap := UiStyle.keycap(key_text, true)
+	cap.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	holder.add_child(cap)
+	return button
+
+func _card(node_name: String, padding: Array) -> PanelContainer:
+	var card := PanelContainer.new()
+	card.name = node_name
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var box := UiStyle.card(UiStyle.CARD, 20, padding, false)
+	box.shadow_color = Color(0.16, 0.04, 0.16, 0.06)
+	box.shadow_size = 14
+	box.shadow_offset = Vector2(0, 4)
+	card.add_theme_stylebox_override("panel", box)
+	return card
+
+## A soft pill with an icon and a caption, for the detail and sheet chips.
+func _chip(icon: Texture2D, text_value: String, fill: Color = UiStyle.SOFT) -> PanelContainer:
+	var chip := PanelContainer.new()
+	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chip.add_theme_stylebox_override(
+		"panel", UiStyle.card(fill, UiStyle.PILL_RADIUS, [10, 4, 14, 4], false)
+	)
+	var row := UiStyle.hbox(6)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	chip.add_child(row)
+	var picture := UiStyle.icon(icon, 22)
+	if icon == _storehouse_icon:
+		picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	picture.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(picture)
+	var caption := UiStyle.label(text_value, 17, UiStyle.INK, 800)
+	caption.name = "Label"
+	caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(caption)
+	return chip
+
+func _fill_chips(flow: HFlowContainer, item_id: StringName, with_economy: bool) -> void:
+	for child in flow.get_children():
+		flow.remove_child(child)
+		child.queue_free()
+	flow.add_child(_chip(BAG_ICON, tr("In bag %d") % ItemRules.count_in(_store(Tab.BAG), item_id)))
+	flow.add_child(_chip(
+		_storehouse_icon, tr("Stored %d") % ItemRules.count_in(_store(Tab.WAREHOUSE), item_id)
+	))
+	if not with_economy:
+		return
+	if ItemRules.is_sellable(item_id):
+		flow.add_child(_chip(COIN_ICON, tr("Sells %dG") % ItemRules.sale_value(item_id), UiStyle.WARN))
+	else:
+		flow.add_child(_chip(
+			GROWTH_ICON,
+			tr("%d nights") % GameRules.growth_nights(ItemRules.crop_for(item_id)),
+			UiStyle.MINT,
+		))
+
+static func _chip_texts(flow: HFlowContainer) -> Array[String]:
+	var result: Array[String] = []
+	for chip in flow.get_children():
+		if chip.is_queued_for_deletion():
+			continue
+		var caption := chip.find_child("Label", true, false) as Label
+		if caption != null:
+			result.append(caption.text)
+	return result
+
 func _update_view() -> void:
 	if _frame == null:
 		return
-	if _shelf == 2 and _count_for(2, _selected_kind) == 0:
-		var first_pending_kind := _first_available_kind(2)
-		if first_pending_kind >= 0:
-			_selected_kind = first_pending_kind
-	_totals.text = tr("%d seeds · %d crops") % [_total_for(0), _total_for(1)]
-	for shelf in SHELF_NAMES.size():
-		var selected := shelf == _shelf
-		_shelf_titles[shelf].add_theme_color_override(
-			"font_color", UiStyle.ACCENT if selected else UiStyle.INK_MUTED
-		)
-		var shelf_box := _shelf_boxes[shelf]
-		shelf_box.border_color = UiStyle.ACCENT if selected else UiStyle.LINE
-		shelf_box.set_border_width_all(2 if selected else 1)
-		for kind in range(GameRules.CropKind.size()):
-			var slot: Dictionary = _shelf_slots[shelf][kind]
-			var slot_panel := slot["slot"] as Panel
-			var amount := _count_for(shelf, kind)
-			slot_panel.visible = shelf != 2 or amount > 0
-			(slot["icon"] as TextureRect).texture = (
-				UiStyle.seed_packet_texture(kind) if shelf == 0 else UiStyle.crop_texture(kind)
-			)
-			(slot["icon"] as TextureRect).modulate = (
-				Color.WHITE if amount > 0 else DIMMED
-			)
-			var slot_selected := selected and kind == _selected_kind
-			var slot_box := UiStyle.card(
-				UiStyle.ACCENT_SOFT if slot_selected else UiStyle.SOFT,
-				16,
-				[0, 0, 0, 0],
-				false,
-			)
-			slot_box.border_color = (
-				UiStyle.ACCENT if slot_selected else Color(1.0, 1.0, 1.0, 0.0)
-			)
-			slot_box.set_border_width_all(3)
-			if slot_selected:
-				slot_box.shadow_color = GLOW
-				slot_box.shadow_size = 12
-				slot_box.shadow_offset = Vector2(0, 6)
-			slot_panel.add_theme_stylebox_override("panel", slot_box)
-			var count := slot["count"] as Label
-			count.visible = amount > 0
-			count.text = "%d" % amount
-	_update_bin_payout()
+	var names: Dictionary = {}
+	var store := _store(_tab)
+	for item_id in store:
+		names[item_id] = _item_name(item_id)
+	_stacks = ItemRules.sorted_stacks(store, _sort, names)
+	_cursor = clampi(_cursor, 0, maxi(0, _stacks.size() - 1))
+	if _sheet_open and ItemRules.count_in(store, _sheet_item) == 0:
+		_sheet_open = false
+	_update_meters()
+	_update_sort_chips()
+	_update_grid()
+	_update_info()
 	_update_detail()
+	_update_sheet()
 
-func _update_bin_payout() -> void:
-	var payout_total := 0
-	var pending := 0
-	for kind in range(GameRules.CropKind.size()):
-		var amount := _count_for(2, kind)
-		payout_total += amount * GameRules.sale_value(kind)
-		pending += amount
-	_bin_payout.visible = pending > 0
-	_bin_empty.visible = pending == 0
-	_bin_grid.visible = pending > 0
-	_bin_count.text = tr("%d crops in the bin") % pending
-	_bin_payout_note.text = (
-		"Paid at season end"
-		if int(_snapshot.get("day", 1)) >= GameRules.MAX_DAY
-		else "Pays out tomorrow morning"
+func _update_meters() -> void:
+	var used := _used(_tab)
+	var limit: int = LIMITS[_tab]
+	_meter_label.text = "%d / %d" % [used, limit]
+	_meter_bar.set_value(
+		float(used) / float(limit), UiStyle.gradient_texture([UiStyle.CARD, UiStyle.CARD])
 	)
-	_bin_payout_value.text = "+%dG" % payout_total
+	for tab in Tab.size():
+		var active := tab == _tab
+		var entry: Dictionary = _tab_boxes[tab]
+		(entry["fill"] as Control).visible = active
+		var caption := entry["label"] as Label
+		caption.add_theme_color_override("font_color", UiStyle.CARD if active else UiStyle.INK)
+		var count := entry["count"] as Label
+		count.text = "%d / %d" % [_used(tab), LIMITS[tab]]
+		count.add_theme_color_override(
+			"font_color", Color(UiStyle.CARD, 0.85) if active else UiStyle.INK_MUTED
+		)
+
+func _update_sort_chips() -> void:
+	for order in _sort_chips.size():
+		var entry: Dictionary = _sort_chips[order]
+		var active := order == _sort
+		(entry["box"] as StyleBoxFlat).bg_color = UiStyle.INK if active else UiStyle.SOFT
+		(entry["label"] as Label).add_theme_color_override(
+			"font_color", UiStyle.CARD if active else UiStyle.INK_MUTED
+		)
+
+func _update_grid() -> void:
+	_grid_empty.visible = _stacks.is_empty()
+	_grid_empty.text = (
+		"Your bag is empty." if _tab == Tab.BAG else "Nothing stored yet. Send items here from the Bag tab."
+	)
+	_legend.visible = not _stacks.is_empty()
+	if not _stacks.is_empty():
+		_tile(_stacks.size() - 1)
+	for index in _tiles.size():
+		var tile: Dictionary = _tiles[index]
+		var slot := tile["slot"] as Panel
+		slot.visible = index < _stacks.size()
+		if not slot.visible:
+			continue
+		var stack: Dictionary = _stacks[index]
+		var item_id: StringName = stack["item"]
+		(tile["icon"] as TextureRect).texture = load(ItemRules.icon_path(item_id)) as Texture2D
+		(tile["count"] as Label).text = "%d" % int(stack["count"])
+		var selected := index == _cursor
+		var box := UiStyle.card(TYPE_FILLS[ItemRules.type_of(item_id)], 16, [0, 0, 0, 0], false)
+		box.border_color = UiStyle.ACCENT if selected else Color(1.0, 1.0, 1.0, 0.0)
+		box.set_border_width_all(3)
+		if selected:
+			box.shadow_color = GLOW
+			box.shadow_size = 12
+			box.shadow_offset = Vector2(0, 6)
+		slot.add_theme_stylebox_override("panel", box)
+	_scroll_to_cursor.call_deferred()
+
+## Keeps the selected row inside the three visible rows.
+func _scroll_to_cursor() -> void:
+	if _stacks.is_empty():
+		_scroll.scroll_vertical = 0
+		return
+	var row_height := int(SLOT_SIZE.y) + SLOT_GAP
+	var top := (_cursor / COLUMNS) * row_height
+	var view := int(_scroll.custom_minimum_size.y)
+	if top < _scroll.scroll_vertical:
+		_scroll.scroll_vertical = top
+	elif top + int(SLOT_SIZE.y) > _scroll.scroll_vertical + view:
+		_scroll.scroll_vertical = top + int(SLOT_SIZE.y) - view
+
+func _update_info() -> void:
+	if _tab == Tab.BAG:
+		_info_icon.texture = SHIPPING_ICON
+		_info_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		var pending: Dictionary = _snapshot.get("pending_shipment", {})
+		var count := 0
+		for kind in range(GameRules.CropKind.size()):
+			count += int(pending.get(GameRules.crop_key(kind), 0))
+		var payout := int(GameRules.shipment_payout(pending)["total"]) if count > 0 else 0
+		_info_title.text = tr("%d crops in the bin") % count if count > 0 else "The bin is empty"
+		_info_note.text = (
+			"Paid at season end"
+			if int(_snapshot.get("day", 1)) >= GameRules.MAX_DAY
+			else "Pays out tomorrow morning"
+		)
+		_info_value.visible = count > 0
+		_info_value.text = "+%dG" % payout
+	else:
+		_info_icon.texture = _storehouse_icon
+		_info_icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		_info_title.text = "Stored at home"
+		_info_note.text = "Items come back out only on the farm."
+		_info_value.visible = false
 
 func _update_detail() -> void:
-	var kind := _selected_kind
-	var crop_name := tr(GameRules.crop_display_name(kind))
-	_detail_title.text = tr("%s seeds") % crop_name if _shelf == 0 else crop_name
-	var shelf_count := _count_for(_shelf, kind)
-	var description := GameRules.crop_note(kind)
-	if _shelf == 1:
-		description = tr("%d harvested and ready for the shipping bin.") % shelf_count
-	elif _shelf == 2:
-		description = (
-			"Payout is collected at season end."
-			if int(_snapshot.get("day", 1)) >= GameRules.MAX_DAY
-			else "Payout is collected tomorrow morning."
+	var stack := selected_stack()
+	var empty := stack.is_empty()
+	_detail_chips.visible = not empty
+	_detail_action_row.visible = not empty
+	_detail_type_chip.visible = not empty
+	if empty:
+		_detail_title.text = "Bag" if _tab == Tab.BAG else "Warehouse"
+		_detail_description.text = (
+			"Harvests and seeds land here." if _tab == Tab.BAG else "Send items here from the Bag tab."
 		)
-	_detail_description.text = description
-	var growth := GameRules.growth_nights(kind)
-	_detail_growth_text.text = tr("%d nights") % growth
-	for index in _detail_pips.size():
-		var pip: Dictionary = _detail_pips[index]
-		(pip["on"] as Control).visible = index < growth
-		(pip["off"] as Control).visible = index >= growth
-	_detail_economy.text = tr("%dG buy · %dG sell") % [
-		GameRules.seed_price(kind),
-		GameRules.sale_value(kind),
-	]
+		_detail_favourite_chip.visible = false
+		_detail_store_chip.visible = false
+		return
+	var item_id: StringName = stack["item"]
+	var type := ItemRules.type_of(item_id)
+	_detail_title.text = _item_name(item_id)
+	_detail_type.text = ItemRules.TYPE_NAMES[type]
+	_detail_type.add_theme_color_override(
+		"font_color", UiStyle.ACCENT_DEEP if type == ItemRules.ItemType.SEED else UiStyle.LEAF_DEEP
+	)
+	_detail_type_chip.add_theme_stylebox_override(
+		"panel", UiStyle.card(TYPE_FILLS[type], UiStyle.PILL_RADIUS, [10, 3, 10, 3], false)
+	)
+	_detail_description.text = ItemRules.note(item_id)
 	# A crop shows its fan, or where to reorder it when nobody favours it.
+	var kind := ItemRules.crop_for(item_id)
 	var favourite := VillagerRules.favourite_villager_for_crop(kind)
 	_detail_favourite_chip.visible = favourite >= 0
 	_detail_favourite.text = (
 		tr("%s's favourite") % tr(VillagerRules.display_name(favourite)) if favourite >= 0 else ""
 	)
 	_detail_store_chip.visible = (
-		CatalogRules.store_for(CatalogRules.seed_item(kind)) == CatalogRules.Store.KUMO_MART
+		favourite < 0
+		and CatalogRules.store_for(CatalogRules.seed_item(kind)) == CatalogRules.Store.KUMO_MART
 	)
+	_fill_chips(_detail_chips, item_id, true)
+	var transfer := _transfer_state(item_id)
+	UiStyle.set_primary_action(_action_button, String(transfer["text"]), bool(transfer["enabled"]))
+	_action_note.text = String(transfer["note"])
+	_action_note.visible = _action_note.text != ""
+
+func _update_sheet() -> void:
+	_scrim.visible = _sheet_open
+	_sheet.visible = _sheet_open
+	if not _sheet_open:
+		return
+	var item_id := _sheet_item
+	var maximum := _max_quantity(item_id)
+	_quantity = clampi(_quantity, 1, maxi(1, maximum))
+	_sheet_icon.texture = load(ItemRules.icon_path(item_id)) as Texture2D
+	_sheet_tile_box.bg_color = TYPE_FILLS[ItemRules.type_of(item_id)]
+	_sheet_name.text = _item_name(item_id)
+	_fill_chips(_sheet_chips, item_id, false)
+	_quantity_label.text = "×%d" % _quantity
+	_minus.disabled = _quantity <= 1
+	_plus.disabled = _quantity >= maximum
+	_max.disabled = _plus.disabled
+	_max_caption.text = tr("all %d") % maximum
+	# Each meter shows its stacks now and after the move.
+	var source := _store(_tab)
+	var target := _store(_other(_tab))
+	var after := {
+		_tab: ItemRules.removed(source, item_id, mini(_quantity, ItemRules.count_in(source, item_id))),
+		_other(_tab): ItemRules.added(target, item_id, _quantity),
+	}
+	for tab in Tab.size():
+		var meter: Dictionary = _sheet_meters[tab]
+		var used_after := ItemRules.stacks_used(after[tab])
+		var limit: int = LIMITS[tab]
+		(meter["bar"] as HudChrome.Bar).set_value(
+			float(used_after) / float(limit), UiStyle.gradient_texture(UiStyle.ACCENT_GRADIENT)
+		)
+		(meter["value"] as Label).text = "%d → %d / %d" % [_used(tab), used_after, limit]
+	var caption := (
+		tr("Send %d to warehouse") % _quantity if _tab == Tab.BAG else tr("Bring %d to bag") % _quantity
+	)
+	UiStyle.set_primary_action(_confirm_button, caption, bool(_transfer_state(item_id)["enabled"]))

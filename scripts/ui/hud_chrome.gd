@@ -22,6 +22,7 @@ const RAIN_ICON := preload("res://assets/ui/icons/rain.png")
 const STAMINA_ICON := preload("res://assets/ui/icons/stamina.png")
 const COIN_ICON := preload("res://assets/ui/icons/coin.png")
 const SHIPPING_ICON := preload("res://assets/ui/icons/shipping.png")
+const BAG_ICON := preload("res://assets/ui/icons/bag.png")
 # One hue per crop, indexed by GameRules.CropKind: the seed card's outline,
 # tile, and active dot follow the selected seed.
 const SEED_COLORS: Array[Color] = [
@@ -85,6 +86,9 @@ var _stamina: Bar
 var _stamina_value: Label
 var _money: Label
 var _market: Label
+var _bag_box: StyleBoxFlat
+var _bag_used: Label
+var _bag_limit: Label
 var _bin: Control
 var _bin_amount: Label
 var _bin_when: Label
@@ -144,6 +148,9 @@ func render(snapshot: Dictionary) -> void:
 	_stamina_value.add_theme_color_override("font_color", UiStyle.BAD if low else UiStyle.LEAF_DEEP)
 
 	_money.text = "%dG" % int(snapshot["money"])
+	var bag_used := ItemRules.stacks_used(ItemRules.canonical(snapshot.get("bag", {})))
+	_bag_used.text = "%d" % bag_used
+	_bag_box.bg_color = UiStyle.BAD if bag_used >= ItemRules.BAG_STACKS else UiStyle.ORANGE
 	var days_left := GameRules.MAX_DAY - day
 	if days_left <= 0:
 		_market.text = "today — ship crops, then visit the market"
@@ -168,6 +175,10 @@ func render(snapshot: Dictionary) -> void:
 		_seed_dots[index].add_theme_stylebox_override("panel", _seed_dot_on if index == kind else _dot_off)
 	_seed_badge.reset_size()
 	_seed_badge.position = Vector2(90, 90) - _seed_badge.size
+
+## The HUD bag meter as one line ("Bag 9 / 40"); a test seam.
+func bag_meter_text() -> String:
+	return "%s %s %s" % [tr("Bag"), _bag_used.text, _bag_limit.text]
 
 ## Shows the prompt bubble with its pointer tip above `anchor`, the target
 ## cell's centre in screen coordinates. Empty parts are hidden.
@@ -337,6 +348,20 @@ func _build_top_right() -> void:
 	sub.name = "SubInfo"
 	sub.size_flags_horizontal = Control.SIZE_SHRINK_END
 	column.add_child(sub)
+	# HPA-1270: bag stacks used of the limit, red once the bag is full.
+	var bag := _pill("Bag", [14, 6, 18, 6], 8, true, UiStyle.ORANGE)
+	bag.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_bag_box = bag.get_theme_stylebox("panel") as StyleBoxFlat
+	sub.add_child(bag)
+	var bag_row := bag.get_node("Row")
+	bag_row.add_child(UiStyle.icon(BAG_ICON, 28))
+	bag_row.add_child(UiStyle.label("Bag", 17, UiStyle.CARD, 800))
+	_bag_used = UiStyle.label("", 20, UiStyle.CARD, 900)
+	_bag_used.name = "Used"
+	bag_row.add_child(_bag_used)
+	_bag_limit = UiStyle.label("/ %d" % ItemRules.BAG_STACKS, 15, Color(1.0, 1.0, 1.0, 0.85), 800)
+	_bag_limit.name = "Limit"
+	bag_row.add_child(_bag_limit)
 	var market := _pill("Market", [16, 6, 16, 6], 8, true, UiStyle.BLUE)
 	market.size_flags_horizontal = Control.SIZE_SHRINK_END
 	sub.add_child(market)

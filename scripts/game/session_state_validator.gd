@@ -74,13 +74,24 @@ static func state_error(candidate: Variant) -> String:
     if not bool(money_result["ok"]):
         return String(money_result["error"])
 
-    for counts_key in ["seeds", "harvested", "pending_shipment"]:
-        var counts_result := _dict_field(state, counts_key, counts_key)
-        if not bool(counts_result["ok"]):
-            return String(counts_result["error"])
-        var counts_error := _counts_state_error(counts_result["value"])
-        if counts_error != "":
-            return counts_error
+    var pending_result := _dict_field(state, "pending_shipment", "pending_shipment")
+    if not bool(pending_result["ok"]):
+        return String(pending_result["error"])
+    var pending_error := _counts_state_error(pending_result["value"])
+    if pending_error != "":
+        return pending_error
+
+    # The bag never exceeds its limit; the warehouse may, after a parcel
+    # overflowed into it.
+    for store_key in ["bag", "warehouse"]:
+        var store_result := _dict_field(state, store_key, store_key)
+        if not bool(store_result["ok"]):
+            return String(store_result["error"])
+        var store_error := _store_state_error(store_result["value"], store_key)
+        if store_error != "":
+            return store_error
+    if ItemRules.stacks_used(ItemRules.canonical(state["bag"])) > ItemRules.BAG_STACKS:
+        return "bag holds more stacks than its limit"
 
     var intro_result := _bool_field(
         state,
@@ -254,6 +265,19 @@ static func _counts_state_error(value: Dictionary) -> String:
         var count_result := _non_negative_named_int(value, key, "crop count %s" % key)
         if not bool(count_result["ok"]):
             return String(count_result["error"])
+    return ""
+
+static func _store_state_error(value: Dictionary, label: String) -> String:
+    for key in value:
+        var item_result := _named(key, ItemRules.ids(), "%s item %s" % [label, key])
+        if not bool(item_result["ok"]):
+            return String(item_result["error"])
+        var item_id: StringName = item_result["value"]
+        var count_result := _whole_int(value[key], "%s %s" % [label, item_id])
+        if not bool(count_result["ok"]):
+            return String(count_result["error"])
+        if int(count_result["value"]) <= 0:
+            return "%s %s must be positive" % [label, item_id]
     return ""
 
 static func _tutorial_state_error(value: Dictionary) -> String:
@@ -596,7 +620,7 @@ static func _morning_summary_state_error(
         if not bool(line_result["ok"]):
             return String(line_result["error"])
         var line: Dictionary = line_result["value"]
-        if line.size() != 2:
+        if line.size() != 3:
             return "delivered[%d] has an invalid shape" % index
         var item_result := _named_field(
             line,
@@ -611,4 +635,11 @@ static func _morning_summary_state_error(
             return String(quantity_result["error"])
         if int(quantity_result["value"]) <= 0:
             return "delivered[%d].quantity must be positive" % index
+        var warehoused_result := _non_negative_int_field(
+            line, "warehoused", "delivered[%d].warehoused" % index
+        )
+        if not bool(warehoused_result["ok"]):
+            return String(warehoused_result["error"])
+        if int(warehoused_result["value"]) > int(quantity_result["value"]):
+            return "delivered[%d].warehoused exceeds its quantity" % index
     return ""
