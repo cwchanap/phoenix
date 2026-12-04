@@ -337,7 +337,7 @@ func test_continue_restores_one_dry_night_and_wither_summary() -> void:
     assert_null(saved_state["farm"][0]["crop"])
     assert_eq(saved_state["farm"][1]["crop"]["dry_nights"], 1)
     assert_eq(saved_state["pending_morning_summary"]["crops_withered"], 1)
-    assert_eq(SaveFileCodec.SCHEMA_VERSION, 6)
+    assert_eq(SaveFileCodec.SCHEMA_VERSION, 7)
     assert_eq(repository.save(saved_state), OK)
     var save_file := FileAccess.open(TEST_PATH, FileAccess.READ)
     assert_not_null(save_file)
@@ -345,7 +345,7 @@ func test_continue_restores_one_dry_night_and_wither_summary() -> void:
         return
     var encoded_save := JSON.parse_string(save_file.get_as_text()) as Dictionary
     save_file.close()
-    assert_eq(encoded_save["schema_version"], 6.0)
+    assert_eq(encoded_save["schema_version"], 7.0)
     var loaded := repository.load()
     assert_eq(loaded["status"], &"loaded")
     assert_eq(loaded["state"]["pending_morning_summary"]["crops_withered"], 1)
@@ -374,43 +374,49 @@ func test_continue_restores_one_dry_night_and_wither_summary() -> void:
         "the restored pending summary renders the next day's diary",
     )
 
-func test_continue_with_completed_finale_shows_result_screen() -> void:
+## HPA-1271: a save written on a report morning continues in game, with the
+## month report in front of the 1 April summary. There is no result screen.
+func test_continue_on_a_report_morning_shows_the_month_report_in_game() -> void:
     var repository := SaveRepository.new(TEST_PATH)
     var session := GameSession.new(func() -> float: return 0.9)
     var seeded := session.state()
-    seeded["day"] = GameRules.MAX_DAY
+    seeded["day"] = 31
     seeded["weather_history"] = []
-    for _day in GameRules.MAX_DAY:
+    for _day in 31:
         seeded["weather_history"].append(&"sunny")
+    seeded["intro_acknowledged"] = true
     seeded["shipped"] = {&"turnip": 4, &"potato": 3, &"pumpkin": 2, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
-    seeded["pending_shipment"] = {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
-    seeded["pending_morning_summary"] = null
+    seeded["month_shipped"] = seeded["shipped"].duplicate()
     seeded["money"] = 505
     seeded["relationships"][&"shopkeeper"]["points"] = VillagerRules.FRIEND_POINTS
     seeded["relationships"][&"resident"]["points"] = VillagerRules.CLOSE_FRIEND_POINTS
-    seeded["finale_triggered"] = true
     assert_true(session.restore_state(seeded))
-    var completed := session.state()
-    assert_eq(SessionStateValidator.state_error(completed), "")
-    var expected := ContentRules.build_harvest_result(completed)
+    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    var report_morning := session.state()
+    assert_eq(SessionStateValidator.state_error(report_morning), "")
+    var expected := ContentRules.build_month_report(session.snapshot())
     assert_eq(expected["shipped_count"], 9)
     assert_eq(expected["shipped_value"], 645)
     assert_eq(expected["tier"], &"heart_of_harvest")
     assert_eq(expected["villager"], "Hana")
-    assert_eq(repository.save(completed), OK)
+    assert_eq(repository.save(report_morning), OK)
 
     var app := _spawn_app(repository)
     if app == null:
         return
     var title := app.get_node("TitleScreen") as TitleScreen
     assert_false((title.get_node("Menu/Continue") as Button).disabled)
+    assert_eq(title.selected_action(), &"continue")
     title.continue_requested.emit()
+    await get_tree().process_frame
 
-    assert_null(app.get_node_or_null("World"))
-    var result := app.get_node("ResultScreen") as ResultScreen
+    var world := _stop_world_clock(app)
+    assert_eq(int(world._session.state()["day"]), 32)
+    var result := world.hud.get_node("HudRoot/MonthReportPanel") as MonthReportPanel
     assert_true(result.visible)
+    assert_false((world.hud.get_node("HudRoot/MorningSummaryPanel") as Control).visible)
     assert_eq(result.featured_villager_name(), expected["villager"])
-    var result_state := result.result_state()
+    var result_state := result.report_state()
     assert_eq(result_state["hearts"][&"shopkeeper"], [true, true, false])
     assert_eq(result_state["hearts"][&"farmer"], [false, false, false])
     assert_eq(result_state["hearts"][&"resident"], [true, true, true])
@@ -418,7 +424,7 @@ func test_continue_with_completed_finale_shows_result_screen() -> void:
     assert_eq(
         result_state["tier_line"],
         expected["epilogue"],
-        "completed-run Continue renders the tier epilogue",
+        "the report renders the tier epilogue",
     )
     assert_eq(
         result_state["stats"],
@@ -439,7 +445,8 @@ func test_continue_with_completed_finale_shows_result_screen() -> void:
         assert_eq(result_state["levels"][key], level_name)
         assert_eq(result_state["quotes"][key], "“%s”" % String(villager["line"]))
         assert_eq(result_state["featured"][key], String(villager["name"]) == expected["villager"])
-    assert_eq(result_state["save_status"], "")
+    assert_eq(result_state["kicker"], "Harvest Market · March, Year 1")
+    assert_eq(result_state["start"], "Start 1 April")
 
 func _seed_unfinished_day(repository: SaveRepository, day: int) -> void:
     var session := GameSession.new(func() -> float: return 0.9)
@@ -506,100 +513,6 @@ func test_unfinished_save_explicit_new_game_still_launches_day_one() -> void:
     assert_eq(still_saved["status"], &"loaded")
     assert_eq(still_saved["state"], existing_before)
 
-func test_completed_save_defaults_to_new_game_and_enter_starts_day_one() -> void:
-    var repository := SaveRepository.new(TEST_PATH)
-    _seed_completed_save(repository)
-
-    var app := _spawn_app(repository)
-    if app == null:
-        return
-    var title := app.get_node("TitleScreen") as TitleScreen
-    var continue_button := title.get_node("Menu/Continue") as Button
-    assert_false(continue_button.disabled)
-    assert_eq(title.selected_action(), &"new_game")
-
-    _push_action(title, &"ui_accept")
-    await get_tree().process_frame
-
-    assert_false((app.get_node("ResultScreen") as ResultScreen).visible)
-    var world := _stop_world_clock(app)
-    assert_eq(world._session.state()["day"], 1)
-
-func test_completed_save_return_to_title_does_not_reenter_result() -> void:
-    var repository := SaveRepository.new(TEST_PATH)
-    _seed_completed_save(repository)
-
-    var app := _spawn_app(repository)
-    if app == null:
-        return
-    var title := app.get_node("TitleScreen") as TitleScreen
-    var result := app.get_node("ResultScreen") as ResultScreen
-    assert_eq(title.selected_action(), &"new_game")
-
-    _push_action(title, &"move_up")
-    assert_eq(title.selected_action(), &"continue")
-    _push_action(title, &"ui_accept")
-    await get_tree().process_frame
-    assert_true(result.visible)
-    assert_null(app.get_node_or_null("World"))
-
-    _push_action(result, &"ui_cancel")
-    await get_tree().process_frame
-    assert_false(result.visible)
-    assert_true(title.visible)
-    assert_eq(title.selected_action(), &"new_game")
-
-    _push_action(title, &"ui_accept")
-    await get_tree().process_frame
-    assert_false(result.visible)
-    var world := _stop_world_clock(app)
-    assert_eq(world._session.state()["day"], 1)
-
-func _seed_completed_save(repository: SaveRepository) -> void:
-    var session := GameSession.new(func() -> float: return 0.9)
-    var seeded := session.state()
-    seeded["day"] = GameRules.MAX_DAY
-    seeded["weather_history"] = []
-    for _day in GameRules.MAX_DAY:
-        seeded["weather_history"].append(&"sunny")
-    seeded["shipped"] = {&"turnip": 4, &"potato": 3, &"pumpkin": 2, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
-    seeded["pending_shipment"] = {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
-    seeded["pending_morning_summary"] = null
-    seeded["money"] = 505
-    seeded["finale_triggered"] = true
-    assert_true(session.restore_state(seeded))
-    assert_eq(repository.save(session.state()), OK)
-
-func test_result_screen_keyboard_enter_and_esc_drive_app_flow() -> void:
-    var repository := SaveRepository.new(TEST_PATH)
-    _seed_completed_save(repository)
-    var app := _spawn_app(repository)
-    if app == null:
-        return
-    var title := app.get_node("TitleScreen") as TitleScreen
-    title.continue_requested.emit()
-    await get_tree().process_frame
-    var result := app.get_node("ResultScreen") as ResultScreen
-    assert_true(result.visible)
-
-    # Esc returns to the title without launching a world.
-    _push_action(result, &"ui_cancel")
-    await get_tree().process_frame
-    assert_false(result.visible)
-    assert_true((app.get_node("TitleScreen") as TitleScreen).visible)
-    assert_null(app.get_node_or_null("World"))
-
-    # Continue back to the result, then Enter starts a new game world.
-    title.continue_requested.emit()
-    await get_tree().process_frame
-    assert_true((app.get_node("ResultScreen") as ResultScreen).visible)
-    _push_action(result, &"ui_accept")
-    await get_tree().process_frame
-    assert_false((app.get_node("ResultScreen") as ResultScreen).visible)
-    var world := _stop_world_clock(app)
-    assert_not_null(world)
-    assert_eq(world._session.state()["day"], 1)
-
 func test_native_ui_roots_fill_the_1080p_canvas() -> void:
     # HPA-682 native roots draw at scale 1 on the full 1920x1080 canvas.
     var app := _spawn_app(SaveRepository.new(TEST_PATH))
@@ -607,10 +520,8 @@ func test_native_ui_roots_fill_the_1080p_canvas() -> void:
         return
     var canvas := Rect2(Vector2.ZERO, Vector2(UiSettings.WINDOW_SIZE))
     var title := app.get_node("TitleScreen") as TitleScreen
-    var result := app.get_node("ResultScreen") as ResultScreen
-    for root in [title, result] as Array[Control]:
-        assert_eq(root.scale, Vector2.ONE)
-        assert_eq(root.get_global_rect(), canvas)
+    assert_eq(title.scale, Vector2.ONE)
+    assert_eq(title.get_global_rect(), canvas)
 
     title.new_game_requested.emit()
     await get_tree().process_frame
@@ -633,6 +544,7 @@ func test_native_ui_roots_fill_the_1080p_canvas() -> void:
         "SettingsPanel",
         "SleepPanel",
         "MorningSummaryPanel",
+        "MonthReportPanel",
         "MarketConfirmPanel",
         "TravelOverlay",
     ]:
@@ -646,7 +558,7 @@ func test_native_ui_roots_fill_the_1080p_canvas() -> void:
 func test_save_warning_label_fills_its_row_and_stays_contained() -> void:
     var repository := SaveRepository.new(TEST_PATH)
     var incompatible := GameSession.new(func() -> float: return 0.9).state()
-    incompatible["day"] = GameRules.MAX_DAY + 1
+    incompatible["day"] = 0
     assert_eq(repository.save(incompatible), OK)
 
     var window := get_window()
@@ -741,7 +653,7 @@ func test_title_enter_keycap_marks_only_the_selected_action() -> void:
 func test_title_keyboard_skips_disabled_continue_and_enter_starts_new_game() -> void:
     var repository := SaveRepository.new(TEST_PATH)
     var incompatible := GameSession.new(func() -> float: return 0.9).state()
-    incompatible["day"] = GameRules.MAX_DAY + 1
+    incompatible["day"] = 0
     assert_eq(repository.save(incompatible), OK)
 
     var app := _spawn_app(repository)
@@ -759,7 +671,7 @@ func test_title_keyboard_skips_disabled_continue_and_enter_starts_new_game() -> 
 func test_incompatible_slot_refuses_continue_but_new_game_still_launches() -> void:
     var repository := SaveRepository.new(TEST_PATH)
     var incompatible := GameSession.new(func() -> float: return 0.9).state()
-    incompatible["day"] = GameRules.MAX_DAY + 1
+    incompatible["day"] = 0
     assert_eq(repository.save(incompatible), OK)
 
     var app := _spawn_app(repository)
@@ -919,16 +831,15 @@ func test_new_game_keeps_valid_existing_slot_unchanged() -> void:
     assert_eq(existing["status"], &"loaded")
     assert_eq(existing["state"], existing_before)
 
-func test_title_result_and_opening_render_as_native_1080p_controls() -> void:
+func test_title_and_opening_render_as_native_1080p_controls() -> void:
     var app := _spawn_app(SaveRepository.new(TEST_PATH))
     if app == null:
         return
     var canvas := Rect2(Vector2.ZERO, Vector2(UiSettings.WINDOW_SIZE))
     var title := app.get_node("TitleScreen") as TitleScreen
-    var result := app.get_node("ResultScreen") as ResultScreen
-    for root in [title, result] as Array[Control]:
-        assert_eq(root.scale, Vector2.ONE)
-        assert_eq(root.get_global_rect(), canvas)
+    assert_eq(title.scale, Vector2.ONE)
+    assert_eq(title.get_global_rect(), canvas)
+    assert_null(app.get_node_or_null("ResultScreen"), "HPA-1271 removed the result screen")
 
     var new_game := title.get_node_or_null("Menu/NewGame") as Button
     var continue_button := title.get_node_or_null("Menu/Continue") as Button
@@ -938,8 +849,6 @@ func test_title_result_and_opening_render_as_native_1080p_controls() -> void:
         assert_false(new_game.disabled)
         assert_true(continue_button.disabled)
     assert_not_null(title.get_node_or_null("Menu/Status/Row/Label") as Label)
-    assert_not_null(result.get_node_or_null("Actions/NewGame") as Button)
-    assert_not_null(result.get_node_or_null("Actions/ReturnToTitle") as Button)
 
     title.new_game_requested.emit()
     await get_tree().process_frame

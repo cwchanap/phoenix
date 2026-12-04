@@ -11,7 +11,7 @@ static func state_error(candidate: Variant) -> String:
     if not bool(day_result["ok"]):
         return String(day_result["error"])
     var day := int(day_result["value"])
-    if day < 1 or day > GameRules.MAX_DAY:
+    if day < 1:
         return "day is out of range"
 
     var time_result := _int_field(state, "time_minutes", "time_minutes")
@@ -45,8 +45,8 @@ static func state_error(candidate: Variant) -> String:
     if not bool(weather_history_result["ok"]):
         return String(weather_history_result["error"])
     var weather_history: Array = weather_history_result["value"]
-    if weather_history.size() != day:
-        return "weather_history must contain one entry per day"
+    if weather_history.size() != CalendarRules.day_of_month(day):
+        return "weather_history must contain one entry per day of this month"
     for index in weather_history.size():
         var history_weather := _named(
             weather_history[index],
@@ -115,6 +115,13 @@ static func state_error(candidate: Variant) -> String:
     if shipped_error != "":
         return shipped_error
 
+    var month_shipped_result := _dict_field(state, "month_shipped", "month_shipped")
+    if not bool(month_shipped_result["ok"]):
+        return String(month_shipped_result["error"])
+    var month_shipped_error := _counts_state_error(month_shipped_result["value"])
+    if month_shipped_error != "":
+        return month_shipped_error
+
     var expected_cells := WorldContract.farm_cells()
     var farm_result := _array_field(state, "farm", "farm")
     if not bool(farm_result["ok"]):
@@ -155,11 +162,7 @@ static func state_error(candidate: Variant) -> String:
     var parcel_result := _dict_field(state, "parcel", "parcel")
     if not bool(parcel_result["ok"]):
         return String(parcel_result["error"])
-    var parcel_error := _parcel_state_error(parcel_result["value"], tools_result["value"], day)
-    if parcel_error != "":
-        return parcel_error
-
-    return _finale_state_error(state)
+    return _parcel_state_error(parcel_result["value"], tools_result["value"])
 
 static func _field(map: Dictionary, key: String, label: String) -> Dictionary:
     if not map.has(key):
@@ -303,9 +306,7 @@ static func _owned_tools_state_error(value: Array) -> String:
         seen.append(tool_result["value"])
     return ""
 
-static func _parcel_state_error(value: Dictionary, owned_tools: Array, day: int) -> String:
-    if not value.is_empty() and not CatalogRules.orders_open(day):
-        return "parcel must be empty on the final day"
+static func _parcel_state_error(value: Dictionary, owned_tools: Array) -> String:
     var online := CatalogRules.items_for(CatalogRules.Store.KUMO_MART)
     var owned := CatalogRules.canonical_tools(owned_tools)
     for key in value:
@@ -321,27 +322,6 @@ static func _parcel_state_error(value: Dictionary, owned_tools: Array, day: int)
             return "parcel %s must be positive" % item_id
         if CatalogRules.is_tool_item(item_id) and (quantity != 1 or owned.has(item_id)):
             return "parcel %s must be one tool not yet owned" % item_id
-    return ""
-
-static func _finale_state_error(state: Dictionary) -> String:
-    var finale_result := _bool_field(state, "finale_triggered", "finale_triggered")
-    if not bool(finale_result["ok"]):
-        return String(finale_result["error"])
-    if not bool(finale_result["value"]):
-        return ""
-    if int(state["day"]) < GameRules.MAX_DAY:
-        return "finale_triggered requires the final day"
-    if state["pending_morning_summary"] != null:
-        return "finale_triggered cannot leave a pending morning summary"
-    for kind in range(GameRules.CropKind.size()):
-        var key := GameRules.crop_key(kind)
-        var count_field := named_dictionary_value(
-            state["pending_shipment"],
-            key,
-            "crop count %s" % key,
-        )
-        if int(count_field["value"]) > 0:
-            return "finale_triggered cannot leave a pending shipment"
     return ""
 
 static func _farm_state_error(value: Array, expected_cells: Array[Vector2i]) -> String:
@@ -480,7 +460,7 @@ static func _morning_summary_state_error(
     if not bool(summary_result["ok"]):
         return String(summary_result["error"])
     var summary: Dictionary = summary_result["value"]
-    if summary.size() != 10:
+    if summary.size() != 11:
         return "pending_morning_summary has an invalid shape"
 
     var completed_day_result := _int_field(
@@ -491,14 +471,14 @@ static func _morning_summary_state_error(
     if not bool(completed_day_result["ok"]):
         return String(completed_day_result["error"])
     var completed_day := int(completed_day_result["value"])
-    if completed_day < 1 or completed_day >= GameRules.MAX_DAY:
+    if completed_day < 1:
         return "completed_day is out of range"
 
     var next_day_result := _int_field(summary, "next_day", "next_day")
     if not bool(next_day_result["ok"]):
         return String(next_day_result["error"])
     var next_day := int(next_day_result["value"])
-    if next_day < 1 or next_day > GameRules.MAX_DAY:
+    if next_day < 1:
         return "next_day is out of range"
 
     if next_day != int(state["day"]):
@@ -642,4 +622,16 @@ static func _morning_summary_state_error(
             return String(warehoused_result["error"])
         if int(warehoused_result["value"]) > int(quantity_result["value"]):
             return "delivered[%d].warehoused exceeds its quantity" % index
-    return ""
+
+    # The month report rides the summary of the night that closed a month.
+    var month_field := _field(summary, "month_shipped", "pending_morning_summary.month_shipped")
+    if not bool(month_field["ok"]):
+        return String(month_field["error"])
+    if month_field["value"] == null:
+        return ""
+    var month_result := _dictionary(month_field["value"], "pending_morning_summary.month_shipped")
+    if not bool(month_result["ok"]):
+        return String(month_result["error"])
+    if not CalendarRules.is_market_day(completed_day):
+        return "pending_morning_summary.month_shipped needs a month's last day"
+    return _counts_state_error(month_result["value"])

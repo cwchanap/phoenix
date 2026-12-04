@@ -89,10 +89,10 @@ For me? That is kind of you.,送我的？你真貼心。,私に？ 優しいね�
 Potatoes? You remembered.,馬鈴薯？你還記得。,ジャガイモ？ 覚えててくれたんだね。
 A pumpkin like this is hard to argue with.,這樣的南瓜，誰都挑不出毛病。,こんなカボチャには、文句のつけようがない。
 Turnips! My favourite. Perfect choice.,蕪菁！我的最愛。選得真好。,カブ！ 大好物なの。さすがだね。
-"A quiet first season, but the field is yours now.",雖然是平靜的第一季，但那塊田現在是你的了。,静かな最初の季節だったけど、あの畑はもうあんたのものだよ。
+"A quiet month, but the field is yours now.",雖然是平靜的一個月，但那塊田現在是你的了。,静かなひと月だったけど、あの畑はもうあんたのものだよ。
 You kept my counter busy. That was good for both of us.,你讓我的櫃台忙個不停。這對我們都好。,あんたのおかげで店が忙しかった。お互いのためになったね。
-You came in for seeds and stayed for the town. Come back in spring.,你為了種子而來，卻為了小鎮留下。春天再來吧。,種を買いに来て、町に居ついたね。春にまたおいで。
-Every farmer starts with one tilled square. Plant twice as many in spring.,每個農夫都是從一格翻好的土開始的。春天種兩倍吧。,どんな農家も耕した一マスから始まる。春は倍植えろ。
+You came in for seeds and stayed for the town.,你為了種子而來，卻為了小鎮留下。,種を買いに来て、町に居ついたね。
+Every farmer starts with one tilled square. Plant twice as many next month.,每個農夫都是從一格翻好的土開始的。下個月種兩倍吧。,どんな農家も耕した一マスから始まる。来月は倍植えろ。
 Your rows grew as steady as any I ever kept.,你的田壟長得跟我當年顧的一樣穩。,お前の畝は、わしが手入れしたどの畝にも負けんくらい安定しとった。
 I would trust you with my own field. A farmer has no higher words.,我願意把自己的田交給你。農夫沒有比這更高的讚美了。,わしの畑を任せてもいい。農家にとってこれ以上の言葉はない。
 Town noticed someone new working the old field.,鎮上的人都注意到有新人在耕那塊老田。,あの古い畑で新しい人が働いてるって、町のみんなが気づいてたよ。
@@ -112,11 +112,9 @@ Best return per seed coin.,每塊種子錢的報酬最高。,種代1Gあたり�
 The town's biggest earner per night.,鎮上作物中每晚賺最多的。,町の作物で一晩あたり一番稼げる。
 "Fastest crop: two nights from seed to harvest. A good late planting.",長得最快的作物：從播種到收成只要兩晚，適合季末補種。,一番早い作物。種まきから収穫まで2晩。終盤の植え付けに向く。
 Four nights to grow; fills the gap between Turnip and Potato.,四晚就能收成，正好補上蕪菁和馬鈴薯之間的空檔。,4晩で育つ。カブとジャガイモの間を埋める作物。
-"Premium and slow: nine nights. Plant by Day 5 to sell it.",高價但長得慢：要九晚。第 5 天前種下才賣得到。,高級だけど遅い。9晩かかる。売るには5日目までに植えよう。
+Premium and slow: nine nights from seed to harvest.,高價但長得慢：從播種到收成要九晚。,高級だけど遅い。種から収穫まで9晩かかる。
 %d harvested and ready for the shipping bin.,已收成 %d 個，可以放進出貨箱。,%d 個収穫済み。出荷箱に入れられる。
-Payout is collected at season end.,貨款在季末結算。,代金はシーズン終了時に受け取る。
 Payout is collected tomorrow morning.,貨款在明天早上入帳。,代金は明日の朝に受け取る。
-Paid at season end,季末入帳,シーズン終了時に入金
 Pays out tomorrow morning,明早入帳,明朝に入金
 %d crops in the bin,出貨箱內 %d 個作物,出荷箱に %d 個の作物
 The bin is empty,出貨箱是空的,出荷箱は空です
@@ -136,32 +134,22 @@ SELL,賣價,売値
 MARGIN,利潤,利益
 %d watered nights,澆水 %d 晚,水やり %d 晩
 SEASON,季節,シーズン
-MARKET TODAY,今天是市集,今日は市
 %d DAYS TO MARKET,距離市集 %d 天,市まであと %d 日
 TODAY,今天,今日
 EARLIEST,最快,最短
 MARKET,市集,市
-LAST NIGHT,最後一晚,最後の夜
 watered    rain did it for you,已澆水    雨水幫你澆了,水やり済み    雨がやってくれた
 KNOWN WEATHER THROUGH DAY %d · EARLIEST READINESS,已知天氣至第 %d 天 · 最快收成日,%d 日目までの天気 · 最短の収穫日
 Coming Up,即將到來,もうすぐ
 Season,季節,シーズン
-MARKET IN %d,距離市集 %d 天,市まであと %d 日
 %s earliest harvest,%s 最早收成,%s の最短収穫
 %s ready today,%s 今日可收成,%s は今日収穫できる
 %d crops ready today,%d 種作物今日可收成,%d 種が今日収穫できる
 %d crops earliest harvest,%d 種作物最早收成,%d 種の最短収穫
 +%d more earliest days,還有 %d 個最早收成日,あと %d 日分の最短収穫日
-Last night to grow,最後一晚生長,育てられる最後の夜
 Town harvest market,鎮上豐收市集,町の収穫市
-Weather is known through today.,天氣到今天為止已知。,天気は今日まで分かる。
-Weather is known through Day %d.,天氣到第 %d 天為止已知。,天気は %d 日目まで分かる。
-Weather is not recorded yet.,尚無天氣記錄。,天気の記録はまだない。
 Today,今天,今日
 Market,市集,市
-Last night,最後一晚,最後の夜
-Earliest harvest,最早收成,最短収穫
-Earliest days need nightly watering.,最早收成日需要每晚澆水。,最短の収穫日には毎晩の水やりが必要。
 W/S more,W/S 還有更多,W/S さらに表示
 +%d relationship point,好感度 +%d,好感度 +%d
 +%d relationship points,好感度 +%d,好感度 +%d
@@ -191,7 +179,7 @@ HANDS,雙手,素手
 Till soil,翻土,耕す
 Plant,播種,種まき
 Water,澆水,水やり
-Day 14 — this ends the season and settles the bin.,第 14 天——這會結束本季並結算出貨箱。,14日目——これでシーズンが終わり、出荷箱が精算される。
+Harvest Market day. Sleeping through it settles the bin and shows this month's report.,今天是豐收市集日。睡過去也會結算出貨箱，並顯示本月報告。,今日は収穫市の日。寝て過ごしても出荷箱が精算され、今月のレポートが表示される。
 No target.,沒有目標。,対象がない。
 That is not a farm cell.,那裡不是田地。,そこは畑ではない。
 Soil is already tilled.,土已經翻好了。,土はもう耕してある。
@@ -215,7 +203,7 @@ Acknowledge the morning summary first.,請先確認早晨摘要。,先に朝の�
 No morning summary.,沒有早晨摘要。,朝のまとめはない。
 Nothing to interact with.,這裡沒有可以互動的東西。,調べられるものがない。
 Gift already given today.,今天已經送過禮物了。,今日はもう贈り物をした。
-The Harvest Market opens on Day 14.,豐收市集在第 14 天開張。,収穫市は14日目に開かれる。
+The Harvest Market opens on the last day of the month.,豐收市集在每個月最後一天開張。,収穫市は月の最終日に開かれる。
 Stand at the Harvest Market.,請站到豐收市集前。,収穫市の前に立とう。
 Save failed — this morning is not persisted.,存檔失敗——今天早上的進度沒有保存。,セーブ失敗——今朝の進行は保存されていない。
 WEATHER,天氣,天気
@@ -234,8 +222,8 @@ No shipping payout,沒有出貨收入,出荷の支払いなし
 Balance,餘額,残高
 %d CROP WITHERED,%d 株作物枯萎了,作物が %d 株枯れた
 %d CROPS WITHERED,%d 株作物枯萎了,作物が %d 株枯れた
-Start day %d,開始第 %d 天,%d 日目を始める
-Diary · Day %d,日記 · 第 %d 天,日記 · %d日目
+Start %s,開始 %s,%sを始める
+Diary · %s,日記 · %s,日記 · %s
 Progress saved,進度已儲存,セーブしました
 SAVE ERROR,存檔錯誤,セーブエラー
 No crops shipped.,沒有出貨任何作物。,出荷した作物はない。
@@ -252,8 +240,8 @@ I can usually tell which patch needs care without a dashboard.,哪塊田需要�
 There is no perfect farming algorithm. The soil keeps proving it.,沒有完美的耕作演算法。土壤一直證明這件事。,完璧な農業のアルゴリズムなんてない。土がそれを証明し続けている。
 The truck can take me to town. It can also bring me home.,貨車能載我去鎮上，也能載我回家。,軽トラは町まで運んでくれる。家まで連れて帰ってもくれる。
 The place is still rough around the edges. So am I.,這地方還是有些粗糙。我也是。,この場所はまだ荒れている。俺もだ。
-The harvest market is close. The field gets the final review.,豐收市集近了。最後的驗收交給田地。,収穫市が近い。最後のレビューは畑が受ける。
-I used to count releases. Tomorrow I'll count what grew.,以前我數發版次數。明天我要數長出來的東西。,昔はリリースを数えていた。明日は育ったものを数える。
+The harvest market is at the end of the month. The field will get its first review.,豐收市集在月底。田地要迎來第一次驗收。,収穫市は月末だ。畑が初めてのレビューを受ける。
+I used to count releases. Now I count what grew.,以前我數發版次數。現在我數長出來的東西。,昔はリリースを数えていた。今は育ったものを数える。
 "Whatever happens at the market, this is the first thing I chose for myself.",不管市集結果如何，這是我第一次為自己做的選擇。,市でどうなっても、これは俺が自分のために選んだ最初のものだ。
 BEGIN DAY 1,開始第 1 天,1日目を始める
 CONTROLS,操作說明,操作方法
@@ -264,15 +252,12 @@ Switch seed,切換種子,種を切り替え
 Back to the game,回到遊戲,ゲームに戻る
 Paused,暫停中,一時停止中
 Settings,設定,設定
-SEASON COMPLETE,本季結束,シーズン終了
-CROPS SHIPPED,出貨作物,出荷した作物
-SHIPPED VALUE,出貨總額,出荷額
-FINAL MONEY,最終金錢,最終所持金
+Crops shipped in %s,%s出貨作物,%sに出荷した作物
+%s earnings,%s收入,%sの売上
 Title,標題畫面,タイトル
 Shipped: %d crops · %dG,出貨：%d 個作物 · %dG,出荷：作物 %d 個 · %dG
 Final money: %dG,最終金錢：%dG,最終所持金：%dG
 Closest villager: %s,最親近的村民：%s,一番親しい村人：%s
-Final result was not saved.,最終結果沒有存檔。,最終結果は保存されていない。
 SETTINGS,設定,設定
 Music,音樂,音楽
 Sound,音效,効果音
@@ -291,7 +276,7 @@ row,切換列,行を移動
 change,調整,変更
 done,完成,完了
 Shipping bin,出貨箱,出荷箱
-Day 14 — only crops deposited here count toward the finale. Anything still in the bag scores nothing.,第 14 天——只有放進這裡的作物才會計入結局。還留在背包裡的不算分。,14日目——ここに入れた作物だけがフィナーレに数えられる。かばんに残ったものは点にならない。
+Harvest Market day. Only crops shipped here count in this month's report; crops left in the bag do not.,今天是豐收市集日。只有放進這裡的作物才會計入本月報告，留在背包裡的不算。,今日は収穫市の日。ここに入れた作物だけが今月のレポートに数えられ、かばんに残ったものは数えられない。
 %d in bag · %dG each,背包內 %d 個 · 每個 %dG,所持 %d 個 · 1個 %dG
 M ALL,M 全部,M 全部
 VALUE,價值,金額
@@ -311,18 +296,16 @@ Need %dG,需要 %dG,%dG 必要
 OWNED,已擁有,購入済み
 Buy %d · %dG,購買 %d · %dG,買う %d · %dG
 Sleep until morning?,要睡到早上嗎？,朝まで眠りますか？
-Finish the season?,要結束這一季嗎？,シーズンを終えますか？
+Sleep through the market?,要睡過市集嗎？,収穫市を寝て過ごしますか？
 Sleep,睡覺,眠る
 Crops you watered today grow overnight.,今天澆過水的作物會在夜裡生長。,今日水やりした作物は一晩で育つ。
 Alarm,鬧鐘,アラーム
-Day %d · wake up,第 %d 天 · 起床,%d日目 · 起床
+%s · wake up,%s · 起床,%s · 起床
 not yet,還不要,まだ
 Godot 4.7.1 · 1080p,Godot 4.7.1 · 1080p,Godot 4.7.1 · 1080p
-Day %d,第 %d 天,%d日目
 Fieldwork until %s,田間工作到 %s,畑仕事は %s まで
 in %d days,還有 %d 天,あと %d 日
 tomorrow,明天,明日
-today,今天,今日
 "today — ship crops, then visit the market",今天——先出貨，再去市集,今日——出荷してから市へ
 Bin,出貨箱,出荷箱
 Space,空白鍵,スペース
@@ -347,9 +330,9 @@ dismiss,關閉,閉じる
 quantity,數量,数量
 max,最多,最大
 all,全部,全部
-HARVEST MARKET · DAY %d,豐收市集 · 第 %d 天,収穫市 · %d日目
-End the season?,要結束這一季嗎？,シーズンを終えますか？
-The market settles your shipments and friendships and shows your result. You can't keep playing after this.,市集會結算你的出貨與友誼並顯示成果。之後你就不能再繼續遊玩。,収穫市は出荷と友好関係を精算して結果を表示します。これ以降はプレイを続けられません。
+Harvest Market · %s,豐收市集 · %s,収穫市 · %s
+End the day at the market?,要在市集結束今天嗎？,収穫市で一日を終えますか？
+"The market settles the bin and shows this month's report. The day ends here, and you wake up at home tomorrow.",市集會結算出貨箱並顯示本月報告。今天到此結束，明天你會在家裡醒來。,収穫市は出荷箱を精算して今月のレポートを表示します。一日はここで終わり、明日は家で目を覚まします。
 Crops in your bag are not sold. Ship them first.,背包裡的作物不會出售。請先出貨。,かばんの中の作物は売れません。先に出荷してください。
 Open the market,開啟市集,マーケットを開く
 Not yet,還不要,まだ
@@ -361,7 +344,7 @@ Station front · 19:05,站前・晚上 7:05,駅前・19:05
 Country road · 19:20,鄉間小路・晚上 7:20,田舎道・19:20
 Moriyama farm · 19:50,森山家的田・晚上 7:50,森山家の畑・19:50
 Indoors · 21:30,屋內・晚上 9:30,家の中・21:30
-Day 1 · 06:00,第 1 天・早上 6:00,1日目・06:00
+1 March · 06:00,3月1日・早上 6:00,3月1日・06:00
 Seven in the evening. The last train eases into a small station. Only one lamp is lit on the platform.,晚上七點，今天的末班車慢慢停進一座小小的車站。月台上只有一盞燈。,夜の七時。今日最後の電車が、小さな駅へゆっくりと滑り込む。ホームを照らすのは、灯り一つだけだ。
 "Left Tokyo. Three transfers, four hours on trains. Then the doors opened on a wall of insect song.",從東京出發，轉了三次車，坐了四個小時。車門一開，迎面是一整片蟲鳴。,東京を出て、乗り換え三回、電車に揺られて四時間。ドアが開くと、虫の声が一面に押し寄せてきた。
 "Three months ago, I was staring at a crashed server at two in the morning.",三個月前，我還在凌晨兩點盯著當機的伺服器。,三か月前の午前二時、俺はまだ、ダウンしたサーバーを睨んでいた。
@@ -396,7 +379,7 @@ Ever grown anything?,你種過東西嗎？,何か育てたことはあるのか�
 I kept a basil plant on my desk once. It died the week the product launched.,辦公桌上養過一盆羅勒。產品上線那週死了。,デスクでバジルを育てたことがあります。プロダクトをリリースした週に枯れましたけど。
 ...Hmph. At least you're honest.,……哼。至少你很老實。,……ふん。少なくとも正直ではあるな。
 "Town is 30 minutes from the field, if the deer behave. Buy seeds from Sato-san. Get your coffee from Hana. She talks a lot, but she doesn't pry.",鎮上離田三十分鐘，鹿乖的話。種子去佐藤先生那買。咖啡去小花那喝，她話多，但不會多問。,町までは畑から車で30分。シカがおとなしくしてればな。種は佐藤さんのところで買え。コーヒーはハナの店で飲め。よくしゃべるやつだが、余計なことは聞いてこん。
-"The harvest market is on Day 14, two weeks from now. The whole town goes. Bring what you grew, or don't show up and embarrass yourself.",兩個禮拜後是豐收市集，整個鎮的人都會去。帶你自己種的東西來，不然就別來丟臉。,14日目に収穫市がある。今から二週間後だ。町中の人間が来る。自分で育てたものを持ってこい。さもなきゃ、恥をかくだけだから来るな。
+"The harvest market is on the last day of every month. The whole town goes. Bring what you grew, or don't show up and embarrass yourself.",每個月最後一天是豐收市集，整個鎮的人都會去。帶你自己種的東西來，不然就別來丟臉。,毎月の最終日に収穫市がある。町中の人間が来る。自分で育てたものを持ってこい。さもなきゃ、恥をかくだけだから来るな。
 And no farming after 22:00. Working in the dark just gets you hurt.,還有，晚上十點以後就別下田了。摸黑做事，只會弄傷自己。,それと、22時を過ぎたら畑に出るな。暗がりで作業したら、怪我をするだけだ。
 "He talks like he's writing a spec. Short, no filler, and every point matters.",他講話像在寫規格書。簡短、沒有廢話，而且每一條都很重要。,あの人の話し方は、仕様書みたいだ。短くて、無駄がなくて、どの一言も大事だ。
 "Full dark now. The headlights find an old house and a field grown over with weeds. Somewhere out past it, a river runs.",天全黑了。車燈照出一棟老房子、一大片長滿雜草的田，遠處有河水的聲音。,すっかり暗くなった。ヘッドライトが、古い家と雑草に覆われた広い畑を照らし出す。その先のどこかで、川の流れる音がする。
@@ -419,7 +402,7 @@ The soil here is good. It has only been lonely. Please take good care of it for 
 ...Right. I'll try.,……好。我會試試看。,……ああ。やってみるよ。
 Six in the morning.,早上六點。,朝の六時。
 No alarm clock. Birds woke me up.,沒有鬧鐘。是鳥把我叫醒的。,目覚ましは鳴らなかった。俺を起こしたのは、鳥の声だ。
-"Gen-san said the harvest market is two weeks away. To be exact, 13 days. Turn the soil, plant, water, and see what this field can grow.",阿源伯說，離豐收市集還有兩個禮拜。精確地說，是十三天。翻土、播種、澆水，看看這塊田能長出什麼。,源さんは、収穫市まであと二週間だと言っていた。正確には、あと13日。土を耕して、種をまいて、水をやって、この畑に何が育つのか確かめてみよう。
+"Gen-san said the first harvest market is at the end of March. Thirty days, then. Turn the soil, plant, water, and see what this field can grow.",阿源伯說，第一次豐收市集在三月底。那就是三十天。翻土、播種、澆水，看看這塊田能長出什麼。,源さんは、最初の収穫市は3月末だと言っていた。つまり30日。土を耕して、種をまいて、水をやって、この畑に何が育つのか確かめてみよう。
 Inner voice,心聲,心の声
 Prologue,序章,プロローグ
 Skip intro,跳過開場,イントロをスキップ
@@ -428,7 +411,6 @@ Light Hoe,輕巧鋤頭,軽いクワ
 Harvest Basket,採收籃,収穫カゴ
 TOOLS,工具,道具
 TOMORROW,明天,明日
-LAST PARCEL,最後的包裹,最後の配達
 Empty,空的,空っぽ
 %dG delivery,運費 %dG,送料 %dG
 Paid %dG,已付 %dG,支払済 %dG
@@ -437,18 +419,14 @@ back,返回,戻る
 Delivery,運費,送料
 Order · %dG,下單 · %dG,注文 · %dG
 Tomorrow 06:00,明天 06:00,明日 06:00
-Orders closed,停止接單,受付終了
-Season ends today,本季今天結束,今季は今日で終わり
 Till %d → %d,翻土 %d → %d,耕す %d → %d
 Harvest %d → %d min,收成 %d → %d 分,収穫 %d → %d 分
 One only,限購 1 個,1つまで
 Owned,已擁有,所持済み
 Ordered,已下單,注文済み
 You already have that tool.,你已經有這個工具了。,その道具はもう持っている。
-Orders are closed today.,今天已停止接單。,今日はもう注文できない。
 That isn't sold here.,這裡沒有賣這個。,ここでは売っていない。
 KUMO MART · DELIVERED,雲朵商城 · 已送達,くもマート · 配達済み
-Too late to harvest,來不及收成,収穫に間に合わない
 Sells %dG,售價 %dG,売値 %dG
 %d held,持有 %d,所持 %d
 Bag full. Send items home with I.,背包滿了。按 I 把東西送回家。,かばんがいっぱい。I で家に送ろう。
@@ -484,3 +462,43 @@ amount,數量,数量
 Send %d to warehouse,送 %d 個到倉庫,%d 個を倉庫へ送る
 Bring %d to bag,拿 %d 個回背包,%d 個をかばんに戻す
 Bag full: %d went to the warehouse,背包已滿：%d 個送進倉庫,かばんがいっぱい：%d 個を倉庫へ
+{day} {month},{month}{day}日,{month}{day}日
+{weekday} {date},{date}（{weekday}）,{date}（{weekday}）
+"{month}, Year {year}",第 {year} 年 {month},{year}年目 {month}
+{season} · Year {year},第 {year} 年 · {season},{year}年目 · {season}
+January,1月,1月
+February,2月,2月
+March,3月,3月
+April,4月,4月
+May,5月,5月
+June,6月,6月
+July,7月,7月
+August,8月,8月
+September,9月,9月
+October,10月,10月
+November,11月,11月
+December,12月,12月
+Jan,1月,1月
+Feb,2月,2月
+Mar,3月,3月
+Apr,4月,4月
+Jun,6月,6月
+Jul,7月,7月
+Aug,8月,8月
+Sep,9月,9月
+Oct,10月,10月
+Nov,11月,11月
+Dec,12月,12月
+Mon,週一,月
+Tue,週二,火
+Wed,週三,水
+Thu,週四,木
+Fri,週五,金
+Sat,週六,土
+Sun,週日,日
+Spring,春季,春
+Summer,夏季,夏
+Autumn,秋季,秋
+Winter,冬季,冬
+Market · %s,市集 · %s,収穫市 · %s
+month,月份,月

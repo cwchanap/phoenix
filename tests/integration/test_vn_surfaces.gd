@@ -145,38 +145,44 @@ func _hud_intro() -> OnboardingOverlay:
 func _title() -> TitleScreen:
 	return _spawn_panel("res://scenes/ui/title_screen.tscn") as TitleScreen
 
-func _result_data() -> Dictionary:
-	var state := GameSession.new().state()
-	state["day"] = GameRules.MAX_DAY
-	state["shipped"] = {&"turnip": 4, &"potato": 3, &"pumpkin": 2, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
-	state["money"] = 505
-	state["relationships"][&"shopkeeper"]["points"] = VillagerRules.FRIEND_POINTS
-	state["relationships"][&"resident"]["points"] = VillagerRules.CLOSE_FRIEND_POINTS
-	state["finale_triggered"] = true
-	return ContentRules.build_harvest_result(state)
+func _report_snapshot(shipped: Dictionary, money: int, points: Array) -> Dictionary:
+	var snapshot := GameSession.new().snapshot()
+	snapshot["money"] = money
+	snapshot["pending_morning_summary"] = {
+		"completed_day": 31,
+		"next_day": 32,
+		"month_shipped": shipped,
+	}
+	for id in range(VillagerRules.VillagerId.size()):
+		snapshot["relationships"][VillagerRules.villager_key(id)]["points"] = points[id]
+	return snapshot
 
-func _tier_result_data(tier: StringName) -> Dictionary:
-	var state := GameSession.new().state()
-	state["day"] = GameRules.MAX_DAY
-	state["finale_triggered"] = true
+func _report_data() -> Dictionary:
+	return ContentRules.build_month_report(_report_snapshot(
+		{&"turnip": 4, &"potato": 3, &"pumpkin": 2, &"komatsuna": 0, &"eggplant": 0, &"melon": 0},
+		505,
+		[VillagerRules.FRIEND_POINTS, 0, VillagerRules.CLOSE_FRIEND_POINTS],
+	))
+
+func _tier_report_data(tier: StringName) -> Dictionary:
+	var none := {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
 	match tier:
 		&"promising_farmer":
-			state["shipped"] = {&"turnip": 4, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
-			state["relationships"][&"shopkeeper"]["points"] = VillagerRules.FRIEND_POINTS
+			return ContentRules.build_month_report(_report_snapshot(
+				{&"turnip": 4, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0},
+				150,
+				[VillagerRules.FRIEND_POINTS, 0, 0],
+			))
 		&"heart_of_harvest":
-			state["shipped"] = {&"turnip": 4, &"potato": 3, &"pumpkin": 2, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
-			state["money"] = 505
-			state["relationships"][&"shopkeeper"]["points"] = VillagerRules.FRIEND_POINTS
-			state["relationships"][&"resident"]["points"] = VillagerRules.CLOSE_FRIEND_POINTS
-		_:
-			state["shipped"] = {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
-	return ContentRules.build_harvest_result(state)
+			return _report_data()
+	return ContentRules.build_month_report(_report_snapshot(none, 150, [0, 0, 0]))
 
-func _result(save_error: int = OK) -> ResultScreen:
-	var screen := _spawn_panel("res://scenes/ui/result_screen.tscn") as ResultScreen
+func _report() -> MonthReportPanel:
+	var screen := _spawn_panel("res://scenes/ui/month_report_panel.tscn") as MonthReportPanel
 	if screen == null:
 		return null
-	screen.present(_result_data(), save_error)
+	screen.present(_report_data())
+	screen.visible = true
 	return screen
 
 func _vn_card(panel: Control) -> PanelContainer:
@@ -1370,7 +1376,7 @@ func test_title_disabled_continue_click_does_not_emit() -> void:
 	await _click(continue_button)
 	assert_signal_not_emitted(title, "continue_requested")
 
-func test_sentence_case_title_result_and_dialogue_copy_translates() -> void:
+func test_sentence_case_title_and_dialogue_copy_translates() -> void:
 	var expected := {
 		"New game": {"zh_TW": "新遊戲", "ja": "ニューゲーム"},
 		"Continue": {"zh_TW": "繼續", "ja": "つづける"},
@@ -1384,27 +1390,16 @@ func test_sentence_case_title_result_and_dialogue_copy_translates() -> void:
 				tr(key), expected[key][locale], "%s translates %s" % [locale, key]
 			)
 		var title := _title()
-		var result := _result()
 		var panel := _dialogue()
-		if title == null or result == null or panel == null:
+		if title == null or panel == null:
 			continue
 		await _settle()
 		var title_new := title.get_node("Menu/NewGame/Label") as Label
 		var title_continue := title.get_node("Menu/Continue/Label") as Label
-		var result_new := result.get_node(
-			"Actions/NewGame/Pill/Row/Text"
-		) as Label
-		var result_title := result.get_node(
-			"Actions/ReturnToTitle/Pill/Row/Text"
-		) as Label
 		assert_eq(title_new.text, "New game")
 		assert_eq(title_new.atr(title_new.text), expected["New game"][locale])
 		assert_eq(title_continue.text, "Continue")
 		assert_eq(title_continue.atr(title_continue.text), expected["Continue"][locale])
-		assert_eq(result_new.text, "New game")
-		assert_eq(result_new.atr(result_new.text), expected["New game"][locale])
-		assert_eq(result_title.text, "Title")
-		assert_eq(result_title.atr(result_title.text), expected["Title"][locale])
 		assert_eq(
 			panel.action_text(),
 			tr("Give %s") % tr("Potato"),
@@ -1417,22 +1412,21 @@ func test_sentence_case_title_result_and_dialogue_copy_translates() -> void:
 			"%s renders the explicit localized gift caption" % locale,
 		)
 		title.hide()
-		result.hide()
 		panel.hide()
 
-func test_result_header_stats_and_cards_match_the_mockup() -> void:
-	var result := _result()
+func test_report_header_stats_and_cards_match_the_mockup() -> void:
+	var result := _report()
 	if result == null:
 		return
 	await _settle()
 	var kicker := result.find_child("Kicker", true, false) as SlantTag
-	assert_not_null(kicker, "SEASON COMPLETE keeps the slanted tag")
+	assert_not_null(kicker, "the market kicker keeps the slanted tag")
 	var title_label := result.find_child("Title", true, false) as Label
 	assert_not_null(title_label)
 	if title_label != null:
 		assert_true(
 			title_label.get_theme_font_size("font_size") >= 72,
-			"the season title reads at ~84px",
+			"the report title reads at ~84px",
 		)
 	for index in 3:
 		var card := result.find_child("Card_%d" % index, true, false) as Control
@@ -1455,8 +1449,8 @@ func test_result_header_stats_and_cards_match_the_mockup() -> void:
 		assert_eq(box.border_color, UiStyle.ACCENT, "featured card outlines accent")
 		assert_true(box.get_border_width(SIDE_LEFT) >= 4, "best card takes a 4px ring")
 
-func test_result_stat_card_highlight_uses_the_gradient() -> void:
-	var result := _result()
+func test_report_stat_card_highlight_uses_the_gradient() -> void:
+	var result := _report()
 	if result == null:
 		return
 	await _settle()
@@ -1471,8 +1465,8 @@ func test_result_stat_card_highlight_uses_the_gradient() -> void:
 	if value != null:
 		assert_eq(value.get_theme_color("font_color"), UiStyle.CARD)
 
-func test_result_portrait_backplates_crop_faces_intentionally() -> void:
-	var result := _result()
+func test_report_portrait_backplates_crop_faces_intentionally() -> void:
+	var result := _report()
 	if result == null:
 		return
 	await _settle()
@@ -1507,104 +1501,85 @@ func test_result_portrait_backplates_crop_faces_intentionally() -> void:
 				name_label.get_theme_font_size("font_size") >= 24, "name reads 26px"
 			)
 
-func test_result_action_pills_are_native_buttons() -> void:
-	var result := _result()
-	if result == null:
+## HPA-1271: one action, Start 1 April, in place of New game and Title.
+func test_report_start_pill_is_a_native_button() -> void:
+	var report := _report()
+	if report == null:
 		return
 	await _settle()
-	var new_game := result.get_node("Actions/NewGame") as Button
-	var to_title := result.get_node("Actions/ReturnToTitle") as Button
-	assert_not_null(new_game)
-	assert_not_null(to_title)
-	if new_game == null or to_title == null:
+	assert_null(report.find_child("NewGame", true, false), "the run never ends")
+	assert_null(report.find_child("ReturnToTitle", true, false))
+	assert_null(report.find_child("SavePill", true, false))
+	var start := report.get_node("Actions/Start") as Button
+	assert_not_null(start)
+	if start == null:
 		return
-	assert_not_null(
-		new_game.find_child("Pill", true, false),
-		"New game is the gradient primary pill",
-	)
-	var new_game_text := new_game.find_child("Text", true, false) as Label
-	assert_not_null(new_game_text)
-	if new_game_text != null:
-		assert_eq(new_game_text.text, "New game")
-	var ghost := to_title.find_child("Pill", true, false) as PanelContainer
-	assert_not_null(ghost, "Title is the white ghost pill")
-	if ghost != null:
-		var box := _stylebox(ghost)
-		assert_eq(box.bg_color, UiStyle.CARD)
-		var title_text := ghost.find_child("Text", true, false) as Label
-		assert_not_null(title_text)
-		if title_text != null:
-			assert_eq(title_text.text, "Title")
-	watch_signals(result)
-	await _press_and_release_outside(new_game)
-	assert_signal_not_emitted(result, "new_game_requested")
-	await _click(new_game)
-	assert_signal_emitted(result, "new_game_requested")
-	watch_signals(result)
-	await _press_and_release_outside(to_title)
-	assert_signal_not_emitted(result, "return_to_title_requested")
-	await _click(to_title)
-	assert_signal_emitted(result, "return_to_title_requested")
+	assert_not_null(start.find_child("Pill", true, false), "Start is the gradient primary pill")
+	assert_eq(report.report_state()["start"], "Start 1 April")
+	watch_signals(report)
+	await _press_and_release_outside(start)
+	assert_signal_not_emitted(report, "acknowledged")
+	await _click(start)
+	assert_signal_emitted(report, "acknowledged")
 
-func test_result_save_error_shows_the_warnbar() -> void:
-	var result := _result(ERR_CANT_CREATE)
-	if result == null:
+func test_report_names_the_month_in_its_kicker_and_captions() -> void:
+	var report := _report()
+	if report == null:
 		return
-	await _settle()
-	var status := result.find_child("SaveStatus", true, false) as Label
-	assert_not_null(status)
-	if status == null:
-		return
-	assert_eq(status.text, "Final result was not saved.")
-	var pill := result.find_child("SavePill", true, false) as PanelContainer
-	assert_not_null(pill, "save error rides a warnbar like the other surfaces")
-	if pill != null:
-		assert_true(pill.visible)
-		assert_eq(_stylebox(pill).bg_color, UiStyle.WARN)
+	var expected := {
+		"en": ["Harvest Market · March, Year 1", ["Crops shipped in March", "March earnings", "Balance"], "Start 1 April"],
+		"zh_TW": ["豐收市集 · 第 1 年 3月", ["3月出貨作物", "3月收入", "餘額"], "開始 4月1日"],
+		"ja": ["収穫市 · 1年目 3月", ["3月に出荷した作物", "3月の売上", "残高"], "4月1日を始める"],
+	}
+	for locale in expected:
+		TranslationServer.set_locale(locale)
+		report.present(_report_data())
+		await _settle()
+		var state := report.report_state()
+		assert_eq(state["kicker"], expected[locale][0], "%s kicker" % locale)
+		assert_eq(state["captions"], expected[locale][1], "%s captions" % locale)
+		assert_eq(state["start"], expected[locale][2], "%s start" % locale)
 
-func test_result_keyboard_actions_still_emit() -> void:
-	var result := _result()
-	if result == null:
+func test_report_enter_acknowledges() -> void:
+	var report := _report()
+	if report == null:
 		return
 	await _settle()
-	watch_signals(result)
+	watch_signals(report)
 	await _press(&"ui_accept")
-	assert_signal_emitted(result, "new_game_requested")
-	await _press(&"ui_cancel")
-	assert_signal_emitted(result, "return_to_title_requested")
+	assert_signal_emitted(report, "acknowledged")
 
-func test_result_empty_stats_still_render_the_layout() -> void:
-	var screen := _spawn_panel("res://scenes/ui/result_screen.tscn") as ResultScreen
+func test_report_empty_stats_still_render_the_layout() -> void:
+	var screen := _spawn_panel("res://scenes/ui/month_report_panel.tscn") as MonthReportPanel
 	if screen == null:
 		return
-	var empty_state := GameSession.new().state()
-	empty_state["day"] = GameRules.MAX_DAY
-	empty_state["finale_triggered"] = true
-	screen.present(ContentRules.build_harvest_result(empty_state))
+	screen.present(_tier_report_data(&"new_beginning"))
+	screen.visible = true
 	await _settle()
-	var state := screen.result_state()
+	var state := screen.report_state()
 	assert_eq(state["stats"].size(), 3)
 	var title_label := screen.find_child("Title", true, false) as Label
 	assert_not_null(title_label)
 	if title_label != null:
 		assert_ne(title_label.text, "")
 
-func test_result_tier_line_shows_each_ending_epilogue() -> void:
+func test_report_tier_line_shows_each_title_epilogue() -> void:
 	for tier in [&"new_beginning", &"promising_farmer", &"heart_of_harvest"]:
-		var expected := _tier_result_data(tier)
+		var expected := _tier_report_data(tier)
 		assert_eq(expected["tier"], tier, "fixture reaches the %s tier" % tier)
 		var screen := _spawn_panel(
-			"res://scenes/ui/result_screen.tscn"
-		) as ResultScreen
+			"res://scenes/ui/month_report_panel.tscn"
+		) as MonthReportPanel
 		if screen == null:
 			return
 		screen.present(expected)
+		screen.visible = true
 		await _settle()
 		var tier_line := screen.find_child("TierLine", true, false) as Label
 		assert_not_null(tier_line, "%s: the result adds a tier epilogue" % tier)
 		if tier_line == null:
 			continue
-		var state := screen.result_state()
+		var state := screen.report_state()
 		assert_eq(
 			state["title"],
 			ContentRules.RESULT_TIERS[tier]["title"],
@@ -2567,12 +2542,12 @@ func test_title_warning_label_is_20px_and_stays_clear_of_menu() -> void:
 	window.size = UiSettings.WINDOW_SIZE
 	await _settle()
 
-func test_result_featured_card_paints_its_ring_over_the_portrait_band() -> void:
-	var screen := _result()
+func test_report_featured_card_paints_its_ring_over_the_portrait_band() -> void:
+	var screen := _report()
 	if screen == null:
 		return
 	await _settle()
-	var state := screen.result_state()
+	var state := screen.report_state()
 	var featured: Dictionary = state["featured"]
 	var featured_key := ""
 	for key in featured.keys():
@@ -2635,8 +2610,8 @@ func test_result_featured_card_paints_its_ring_over_the_portrait_band() -> void:
 				"%s: non-featured cards keep the plain border only" % where,
 			)
 
-func test_result_warning_label_is_20px_and_stays_clear_of_actions() -> void:
-	var screen := _result(ERR_CANT_CREATE)
+func test_report_start_pill_stays_clear_of_the_cards() -> void:
+	var screen := _report()
 	if screen == null:
 		return
 	var window := get_window()
@@ -2644,51 +2619,21 @@ func test_result_warning_label_is_20px_and_stays_clear_of_actions() -> void:
 		window.size = window_size
 		for locale in LOCALES:
 			TranslationServer.set_locale(locale)
+			screen.present(_report_data())
 			await _settle()
 			var where := "%s %s" % [window_size, locale]
-			var pill := screen.find_child("SavePill", true, false) as PanelContainer
-			assert_not_null(pill, "%s: save warnbar exists" % where)
-			var label := (
-				screen.find_child("SaveStatus", true, false) as Label
-			)
-			assert_not_null(label, "%s: save warning label exists" % where)
-			if pill == null or label == null:
-				continue
-			assert_gte(
-				label.get_theme_font_size("font_size"), 20,
-				"%s: save warning type is at least 20px native" % where,
-			)
 			var canvas := _canvas(screen)
-			var pill_rect := pill.get_global_rect()
-			var label_rect := label.get_global_rect()
-			assert_true(
-				canvas.encloses(pill_rect),
-				"%s: warnbar stays inside the screen" % where,
-			)
-			assert_true(
-				pill_rect.encloses(label_rect),
-				"%s: warning text stays inside the pill" % where,
-			)
 			var actions := screen.find_child("Actions", true, false) as Control
 			var cards := screen.find_child("Cards", true, false) as Control
+			assert_not_null(actions, "%s: actions exist" % where)
 			assert_not_null(cards, "%s: villager cards exist" % where)
-			if cards != null:
-				assert_false(
-					cards.get_global_rect().intersects(pill_rect),
-					"%s: villager cards stay clear of the save warnbar" % where,
-				)
-			if actions != null:
-				assert_false(
-					pill_rect.intersects(actions.get_global_rect()),
-					"%s: warnbar stays clear of the action pills" % where,
-				)
-				if cards != null:
-					assert_false(
-						cards.get_global_rect().intersects(
-							actions.get_global_rect()
-						),
-						"%s: villager cards stay clear of the action pills" % where,
-					)
+			if actions == null or cards == null:
+				continue
+			assert_true(canvas.encloses(actions.get_global_rect()), "%s: Start stays on screen" % where)
+			assert_false(
+				cards.get_global_rect().intersects(actions.get_global_rect()),
+				"%s: villager cards stay clear of the Start pill" % where,
+			)
 	window.size = UiSettings.WINDOW_SIZE
 	await _settle()
 

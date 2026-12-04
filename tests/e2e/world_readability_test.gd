@@ -144,7 +144,7 @@ func _start_new_game() -> Variant:
 	).is_true()
 	assert_bool(await game.input_action("ui_cancel", true)).is_true()
 	assert_bool(await game.input_action("ui_cancel", false)).is_true()
-	assert_bool(await game.wait_for_property(DAY, "text", "Day 1", 10.0)).is_true()
+	assert_bool(await game.wait_for_property(DAY, "text", "Mon 1 Mar", 10.0)).is_true()
 	assert_bool(await game.set_property(WORLD, "clock_running", false)).is_true()
 	return game
 

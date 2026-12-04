@@ -89,7 +89,15 @@ func _rules_strings() -> Array[String]:
         var entry := CatalogRules.item(item_id)
         if entry.has("fact"):
             result.append(String(entry["fact"]))
-    for list in [ItemRules.SORT_NAMES, ItemRules.TYPE_NAMES, BagPanel.TYPE_LEGEND]:
+    for list in [
+        ItemRules.SORT_NAMES,
+        ItemRules.TYPE_NAMES,
+        BagPanel.TYPE_LEGEND,
+        CalendarRules.MONTH_NAMES,
+        CalendarRules.MONTH_SHORT_NAMES,
+        CalendarRules.WEEKDAY_NAMES,
+        CalendarRules.SEASON_NAMES,
+    ]:
         for text in list:
             result.append(String(text))
     for opening_text in [
@@ -135,28 +143,28 @@ func test_market_confirmation_card_strings_translate_for_each_locale() -> void:
     var panel := MarketConfirmPanel.new()
     add_child_autoqfree(panel)
     var card_strings := {
-        "Center/Card/Column/HeaderBand/Row/Titles/Title": "End the season?",
-        "Center/Card/Column/Body/Content/Finality": "The market settles your shipments and friendships and shows your result. You can't keep playing after this.",
+        "Center/Card/Column/HeaderBand/Row/Titles/Title": "End the day at the market?",
+        "Center/Card/Column/Body/Content/Finality": "The market settles the bin and shows this month's report. The day ends here, and you wake up at home tomorrow.",
         "Center/Card/Column/Body/Content/Warning/Row/Text": "Crops in your bag are not sold. Ship them first.",
         "Center/Card/Column/Body/Content/Actions/Confirm/Pill/Row/Text": "Open the market",
         "Center/Card/Column/Body/Content/Actions/Cancel/Pill/Row/Text": "Not yet",
     }
     var expected_headers := {
-        "en": "HARVEST MARKET · DAY 14",
-        "zh_TW": "豐收市集 · 第 14 天",
-        "ja": "収穫市 · 14日目",
+        "en": "Harvest Market · March, Year 1",
+        "zh_TW": "豐收市集 · 第 1 年 3月",
+        "ja": "収穫市 · 1年目 3月",
     }
     var expected_translations := {
         "zh_TW": [
-            "要結束這一季嗎？",
-            "市集會結算你的出貨與友誼並顯示成果。之後你就不能再繼續遊玩。",
+            "要在市集結束今天嗎？",
+            "市集會結算出貨箱並顯示本月報告。今天到此結束，明天你會在家裡醒來。",
             "背包裡的作物不會出售。請先出貨。",
             "開啟市集",
             "還不要",
         ],
         "ja": [
-            "シーズンを終えますか？",
-            "収穫市は出荷と友好関係を精算して結果を表示します。これ以降はプレイを続けられません。",
+            "収穫市で一日を終えますか？",
+            "収穫市は出荷箱を精算して今月のレポートを表示します。一日はここで終わり、明日は家で目を覚まします。",
             "かばんの中の作物は売れません。先に出荷してください。",
             "マーケットを開く",
             "まだ",
@@ -167,7 +175,7 @@ func test_market_confirmation_card_strings_translate_for_each_locale() -> void:
     ) as Label
     for locale in ["en"] + TRANSLATED_LOCALES:
         TranslationServer.set_locale(locale)
-        panel.present({"day": GameRules.MAX_DAY})
+        panel.present({"day": 31})
         assert_eq(day_label.text, expected_headers[locale], "%s header" % locale)
     for label_path in card_strings:
         var source: String = card_strings[label_path]
@@ -257,3 +265,24 @@ func test_sato_san_reads_as_male_in_zh_tw() -> void:
         if String(row[0]).contains("asked me to drop this off"):
             assert_string_contains(row[1], "他說第一次免費")
     assert_gt(mentions, 3, "the name row and the three sentences that use it")
+
+## HPA-1271: each language orders day, month and year its own way.
+func test_dates_read_naturally_in_each_locale() -> void:
+    var expected := {
+        "en": ["Mon 1 Mar", "1 April", "March, Year 1", "Spring · Year 1", "Mon 28 Feb"],
+        "zh_TW": ["3月1日（週一）", "4月1日", "第 1 年 3月", "第 1 年 · 春季", "2月28日（週一）"],
+        "ja": ["3月1日（月）", "4月1日", "1年目 3月", "1年目 · 春", "2月28日（月）"],
+    }
+    for locale in expected:
+        TranslationServer.set_locale(locale)
+        assert_eq(
+            [
+                DateText.with_weekday(1),
+                DateText.long(32),
+                DateText.month_year(1),
+                DateText.season_year(1),
+                DateText.with_weekday(365),
+            ],
+            expected[locale],
+            locale,
+        )

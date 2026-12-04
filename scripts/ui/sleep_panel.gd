@@ -29,19 +29,17 @@ func _ready() -> void:
 
 func present(snapshot: Dictionary) -> void:
 	var day := int(snapshot.get("day", 1))
-	var terminal := day == GameRules.MAX_DAY
-	_warning.visible = terminal
+	var market_day := CalendarRules.is_market_day(day)
+	_warning.visible = market_day
 	_warning_text.text = (
-		"Day 14 — this ends the season and settles the bin."
-		if terminal
+		"Harvest Market day. Sleeping through it settles the bin and shows this month's report."
+		if market_day
 		else ""
 	)
-	_wake_day.text = tr("Day %d · wake up") % mini(day + 1, GameRules.MAX_DAY)
-	_wake_day.visible = not terminal
+	_wake_day.text = tr("%s · wake up") % DateText.with_weekday(day + 1)
 	_question.text = (
-		"Finish the season?" if terminal else "Sleep until morning?"
+		"Sleep through the market?" if market_day else "Sleep until morning?"
 	)
-	_hint.visible = not terminal
 
 func set_status_time(time_text: String) -> void:
 	_frame.set_status_time(time_text)
@@ -52,11 +50,14 @@ func status_time_text() -> String:
 func alarm_time_text() -> String:
 	return _alarm_time.text
 
-func day14_warning_visible() -> bool:
+func market_warning_visible() -> bool:
 	return _warning.visible
 
-func day14_warning_text() -> String:
+func market_warning_text() -> String:
 	return _warning_text.text
+
+func wake_day_text() -> String:
+	return _wake_day.text
 
 func _on_confirm_pressed() -> void:
 	sleep_requested.emit()

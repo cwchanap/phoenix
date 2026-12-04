@@ -105,8 +105,8 @@ func test_normal_dialogue_table_shape_and_content_are_exact() -> void:
         for level in range(VillagerRules.RelationshipLevel.size()):
             assert_eq(VillagerRules.NORMAL_DIALOGUE[id][level].size(), 3)
 
-func test_contextual_tables_and_market_start_are_exact() -> void:
-    assert_eq(VillagerRules.MARKET_DIALOGUE_START_DAY, 12)
+func test_contextual_tables_and_market_window_are_exact() -> void:
+    assert_eq(VillagerRules.MARKET_DIALOGUE_DAYS, 2)
     assert_eq(VillagerRules.RAINY_DIALOGUE, EXPECTED_RAINY_DIALOGUE)
     assert_eq(VillagerRules.SHIPPED_DIALOGUE, EXPECTED_SHIPPED_DIALOGUE)
     assert_eq(VillagerRules.MARKET_DIALOGUE, EXPECTED_MARKET_DIALOGUE)
@@ -198,7 +198,7 @@ func test_candidates_order_is_normals_then_rainy_shipped_market() -> void:
         normals + [EXPECTED_SHIPPED_DIALOGUE[id]],
     )
     assert_eq(
-        VillagerRules.ordinary_dialogue_candidates(id, stranger, 12, true, true),
+        VillagerRules.ordinary_dialogue_candidates(id, stranger, 29, true, true),
         normals + [
             EXPECTED_RAINY_DIALOGUE[id],
             EXPECTED_SHIPPED_DIALOGUE[id],
@@ -206,16 +206,19 @@ func test_candidates_order_is_normals_then_rainy_shipped_market() -> void:
         ],
     )
 
-func test_market_gate_is_day_twelve_through_fourteen() -> void:
+## HPA-1271: market talk runs over the last three days of every month.
+func test_market_gate_is_the_last_three_days_of_each_month() -> void:
     var stranger := VillagerRules.RelationshipLevel.STRANGER
     var id := VillagerRules.VillagerId.SHOPKEEPER
-    assert_eq(
-        VillagerRules.ordinary_dialogue_candidates(id, stranger, 11, true, true).size(),
-        5,
-    )
-    for day in [12, 14]:
+    for day in [28, 32, 58]:
+        assert_eq(
+            VillagerRules.ordinary_dialogue_candidates(id, stranger, day, true, true).size(),
+            5,
+            "day %d has no market talk" % day,
+        )
+    for day in [29, 31, 59, 61]:
         var candidates := VillagerRules.ordinary_dialogue_candidates(id, stranger, day, true, true)
-        assert_eq(candidates.size(), 6)
+        assert_eq(candidates.size(), 6, "day %d has market talk" % day)
         assert_eq(candidates[5], EXPECTED_MARKET_DIALOGUE[id])
 
 func test_identical_inputs_select_a_stable_line() -> void:

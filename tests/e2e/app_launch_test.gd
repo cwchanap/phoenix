@@ -71,7 +71,7 @@ func test_unfinished_save_enter_resumes_seeded_day() -> void:
 	assert_bool(await game.input_key(KEY_ENTER, true)).is_true()
 	assert_bool(await game.input_key(KEY_ENTER, false)).is_true()
 	assert_bool(await game.wait_for_node("/root/AppRoot/World", 10.0)).is_true()
-	assert_bool(await game.wait_for_property(DAY, "text", "Day 5", 10.0)).is_true()
+	assert_bool(await game.wait_for_property(DAY, "text", "Fri 5 Mar", 10.0)).is_true()
 
 	var reread := SaveRepository.new(save_path).load()
 	assert_str(String(reread["status"])).is_equal("loaded")
@@ -127,7 +127,7 @@ func test_new_game_enter_advances_a_typed_page_and_escape_skips_to_day_one() -> 
 		await game.get_property(
 			chrome + "/ClockCard/Surface/Body/Row/Meta/DayTag/DayRow/Day", "text"
 		)
-	).is_equal("Day 1")
+	).is_equal("Mon 1 Mar")
 	assert_str(
 		await game.get_property(chrome + "/TopRight/Money/Row/Value", "text")
 	).is_equal("150G")

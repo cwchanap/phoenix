@@ -47,7 +47,7 @@ func _shipping_snapshot(
 	var state := session.state()
 	state["day"] = day
 	state["weather_history"] = []
-	for _index in day:
+	for _index in CalendarRules.day_of_month(day):
 		state["weather_history"].append(&"sunny")
 	BagFixture.harvested(state, _counts(harvested))
 	state["pending_shipment"] = _counts(pending)
@@ -445,12 +445,14 @@ func test_shipping_title_translates_as_the_sentence_case_bin_label() -> void:
 		)
 		shipping.hide()
 
-func test_shipping_subtitle_is_truthful_on_day_fourteen() -> void:
+## HPA-1271: the market day bin still pays out the next morning, and the
+## warning says only shipped crops count in the month's report.
+func test_shipping_subtitle_and_warning_are_truthful_on_the_market_day() -> void:
 	var shipping := _spawn_panel(SHIPPING_SCENE) as ShippingPanel
 	if shipping == null:
 		return
 	shipping.open_panel(
-		_shipping_snapshot({&"turnip": 2}, GameRules.MAX_DAY)
+		_shipping_snapshot({&"turnip": 2}, 31)
 	)
 	await _settle()
 	var band := _card(shipping).find_child("HeaderBand", true, false) as Control
@@ -460,11 +462,12 @@ func test_shipping_subtitle_is_truthful_on_day_fourteen() -> void:
 	var sub := band.find_child("Sub", true, false) as Label
 	assert_not_null(sub)
 	if sub != null:
-		assert_eq(
-			sub.text, "Paid at season end",
-			"day 14 settles at the finale, not next morning",
-		)
-	assert_true(shipping.day14_warning_visible(), "day 14 warning stays")
+		assert_eq(sub.text, "Pays out tomorrow morning")
+	assert_true(shipping.market_warning_visible(), "the market day warning shows")
+	assert_true(shipping.market_warning_text().contains("this month's report"))
+	shipping.open_panel(_shipping_snapshot({&"turnip": 2}, 30))
+	await _settle()
+	assert_false(shipping.market_warning_visible(), "no warning the day before")
 
 func test_commerce_cards_match_reference_width_and_rows() -> void:
 	var shop := _spawn_panel(SHOP_SCENE) as ShopPanel
@@ -821,7 +824,7 @@ func test_commerce_cards_stay_contained_in_all_locales() -> void:
 		shop.open_panel(_shop_snapshot(150, {&"turnip": 3}))
 		shipping.open_panel(
 			_shipping_snapshot(
-				{&"turnip": 7, &"potato": 2, &"pumpkin": 1, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}, GameRules.MAX_DAY
+				{&"turnip": 7, &"potato": 2, &"pumpkin": 1, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}, 31
 			)
 		)
 		await _settle()
