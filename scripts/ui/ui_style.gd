@@ -37,6 +37,10 @@ const BAD_TRACK := Color("ffcfcf")
 const SKY := Color("1a9bff")
 const KUMO_INK := Color("1d5fe0")
 const KUMO_SOFT := Color("e8f1ff")
+# One hue per season (HPA-1271), in CalendarRules.Season order.
+const SEASON_COLORS: Array[Color] = [
+	Color("ff6fa0"), Color("12b673"), Color("ff8a2a"), Color("5aa9ff"),
+]
 const OFF := Color("efe6ea")
 const OFF_INK := Color("a48f9f")
 # "Selected" or "do it": one gradient pill per screen.

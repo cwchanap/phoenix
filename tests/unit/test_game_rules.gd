@@ -4,7 +4,6 @@ func test_starter_and_day_constants_are_exact() -> void:
     assert_eq(GameRules.DAY_START_MINUTES, 360)
     assert_eq(GameRules.ACTION_CUTOFF_MINUTES, 1320)
     assert_eq(GameRules.MAX_STAMINA, 20)
-    assert_eq(GameRules.MAX_DAY, 14)
     assert_eq(GameRules.RAIN_CHANCE, 0.25)
     assert_eq(GameRules.STARTING_MONEY, 150)
     assert_eq(GameRules.starting_seed_counts(), [3, 0, 0, 0, 0, 0])
@@ -75,12 +74,6 @@ func test_no_specialty_crop_beats_every_town_crop_on_profit_per_night() -> void:
             "%s must not out-earn every town crop per night" % GameRules.crop_display_name(kind),
         )
 
-func test_last_planting_day_is_the_season_minus_growth_nights() -> void:
-    assert_eq(GameRules.last_planting_day(GameRules.CropKind.TURNIP), 11)
-    assert_eq(GameRules.last_planting_day(GameRules.CropKind.KOMATSUNA), 12)
-    assert_eq(GameRules.last_planting_day(GameRules.CropKind.EGGPLANT), 10)
-    assert_eq(GameRules.last_planting_day(GameRules.CropKind.MELON), 5)
-
 func test_next_held_seed_skips_seeds_the_player_does_not_hold() -> void:
     var seeds := {
         &"turnip": 2, &"potato": 0, &"pumpkin": 0,
@@ -130,37 +123,12 @@ func test_crop_niches_have_distinct_leaders() -> void:
                 % GameRules.crop_display_name(kind),
         )
 
-    # Turnip is the speed niche: strictly shortest nights, so the latest
-    # still-harvestable planting day strictly leads the other crops.
+    # Turnip is the speed niche: strictly shortest nights, so it turns over
+    # fastest between two monthly markets.
     assert_lt(
         nights[GameRules.CropKind.TURNIP],
         mini(nights[GameRules.CropKind.POTATO], nights[GameRules.CropKind.PUMPKIN]),
         "Turnip must have the strictly shortest growth nights",
-    )
-    var latest_plant_days: Array[int] = []
-    for kind in range(GameRules.CropKind.size()):
-        var latest: int = GameRules.MAX_DAY - nights[kind]
-        assert_eq(
-            GameRules.earliest_ready_day(kind, 0, latest),
-            GameRules.MAX_DAY,
-            "%s planted on its latest safe day must mature for the market"
-                % GameRules.crop_display_name(kind),
-        )
-        assert_eq(
-            GameRules.earliest_ready_day(kind, 0, latest + 1),
-            -1,
-            "%s planted one day later must miss the market" % GameRules.crop_display_name(kind),
-        )
-        latest_plant_days.append(latest)
-    assert_gt(
-        latest_plant_days[GameRules.CropKind.TURNIP],
-        latest_plant_days[GameRules.CropKind.POTATO],
-        "Turnip must be plantable later than Potato",
-    )
-    assert_gt(
-        latest_plant_days[GameRules.CropKind.TURNIP],
-        latest_plant_days[GameRules.CropKind.PUMPKIN],
-        "Turnip must be plantable later than Pumpkin",
     )
 
     # Potato is the capital niche: strictly best profit per seed per night,
@@ -306,7 +274,9 @@ func test_format_time_is_zero_padded() -> void:
 
 func test_earliest_ready_day_uses_remaining_growth() -> void:
     assert_eq(GameRules.earliest_ready_day(GameRules.CropKind.TURNIP, 1, 4), 6)
-    assert_eq(GameRules.earliest_ready_day(GameRules.CropKind.PUMPKIN, 0, 13), -1)
+    # No season end caps it: the year runs on.
+    assert_eq(GameRules.earliest_ready_day(GameRules.CropKind.PUMPKIN, 0, 13), 20)
+    assert_eq(GameRules.earliest_ready_day(GameRules.CropKind.MELON, 0, 360), 369)
 
 func test_watering_pacing_examples_each_consume_twelve_stamina() -> void:
     var base_cost := CatalogRules.effective_action_cost(GameRules.FarmingAction.WATERING_CAN, [])

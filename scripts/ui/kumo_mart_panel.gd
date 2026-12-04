@@ -19,7 +19,6 @@ const SEEDS_ICON := preload("res://assets/ui/icons/seeds.png")
 const TOOLS_ICON := preload("res://assets/ui/icons/hoe.png")
 const COIN_ICON := preload("res://assets/ui/icons/coin.png")
 const BAG_ICON := preload("res://assets/ui/icons/bag.png")
-const WARNING_ICON := preload("res://assets/ui/icons/warning.png")
 const PARCEL_ICON := preload("res://assets/ui/icons/parcel.png")
 const MOON_ICON := preload("res://assets/ui/icons/moon.png")
 const SHELF_FILL := Color("fff6f5")
@@ -41,16 +40,12 @@ var _wallet: Label
 var _tiles: Dictionary = {}
 var _facts_icon: TextureRect
 var _facts_chips: HBoxContainer
-var _parcel_box: StyleBoxFlat
-var _parcel_tile_box: StyleBoxFlat
-var _parcel_tile_icon: TextureRect
 var _parcel_open: HBoxContainer
 var _parcel_kicker: Label
 var _parcel_empty: Label
 var _parcel_slots: Dictionary = {}
 var _parcel_chip: PanelContainer
 var _parcel_chip_label: Label
-var _parcel_closed: Label
 var _buy_button: Button
 var _scrim: Panel
 var _sheet: PanelContainer
@@ -136,7 +131,6 @@ func tile_state(item_id: StringName) -> Dictionary:
 		"price_red": (tile["price"] as Label).get_theme_color("font_color") == UiStyle.BAD,
 		"in_parcel": (tile["parcel_badge"] as Control).visible,
 		"parcel_count": (tile["parcel_count"] as Label).text,
-		"too_late": (tile["late_flag"] as Control).visible,
 		"owned": (tile["owned_badge"] as Control).visible,
 		"selected": item_id == selected_item(),
 	}
@@ -150,12 +144,10 @@ func parcel_state() -> Dictionary:
 		if (_parcel_slots[item_id]["slot"] as Control).visible:
 			items.append(item_id)
 	return {
-		"open": _parcel_open.visible,
 		"kicker": _parcel_kicker.text,
 		"empty": _parcel_empty.visible,
 		"items": items,
 		"chip": _parcel_chip_label.text,
-		"closed_text": _parcel_closed.text if _parcel_closed.visible else "",
 	}
 
 func selected_quantity() -> int:
@@ -282,16 +274,11 @@ func _owned(item_id: StringName) -> bool:
 func _money() -> int:
 	return int(_snapshot.get("money", 0))
 
-func _day() -> int:
-	return int(_snapshot.get("day", 1))
-
 func _total(item_id: StringName, quantity: int = 1) -> int:
 	return CatalogRules.order_total(item_id, quantity, _parcel().is_empty())
 
 ## Whether the item can be ordered now and what the store button says.
 func _purchase(item_id: StringName) -> Dictionary:
-	if not CatalogRules.orders_open(_day()):
-		return {"enabled": false, "text": tr("Orders closed")}
 	if _owned(item_id):
 		return {"enabled": false, "text": tr("Owned")}
 	# A seed can join a parcel again; a tool comes once.
@@ -408,8 +395,6 @@ func _tile(item_id: StringName) -> Panel:
 	column.add_child(price)
 	var parcel_badge := _parcel_badge()
 	tile.add_child(parcel_badge)
-	var late_flag := _late_flag()
-	tile.add_child(late_flag)
 	var owned_badge := _badge(UiStyle.LEAF)
 	owned_badge.name = "OwnedBadge"
 	var check := Control.new()
@@ -433,7 +418,6 @@ func _tile(item_id: StringName) -> Panel:
 		"price": price,
 		"parcel_badge": parcel_badge,
 		"parcel_count": parcel_badge.find_child("Count", true, false),
-		"late_flag": late_flag,
 		"owned_badge": owned_badge,
 	}
 	return tile
@@ -466,25 +450,6 @@ func _parcel_badge() -> PanelContainer:
 	row.add_child(count)
 	badge.visible = false
 	return badge
-
-## The amber flag at a tile's top left: this seed can no longer ripen.
-func _late_flag() -> Panel:
-	var flag := Panel.new()
-	flag.name = "LateFlag"
-	flag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	flag.size = Vector2(32, 32)
-	flag.position = Vector2(6, 6)
-	var box := UiStyle.card(UiStyle.SUN, 16, [0, 0, 0, 0], false)
-	box.shadow_color = Color(UiStyle.WARN_INK, 0.25)
-	box.shadow_size = 6
-	box.shadow_offset = Vector2(0, 2)
-	flag.add_theme_stylebox_override("panel", box)
-	var icon := UiStyle.icon(WARNING_ICON, 24)
-	icon.position = Vector2(4, 4)
-	icon.size = Vector2(24, 24)
-	flag.add_child(icon)
-	flag.visible = false
-	return flag
 
 func _badge(fill: Color) -> Panel:
 	var badge := Panel.new()
@@ -529,28 +494,27 @@ func _facts_row() -> PanelContainer:
 	row.add_child(_facts_chips)
 	return card
 
-func _fact_chip(icon: Texture2D, text_value: String, late: bool = false) -> PanelContainer:
+func _fact_chip(icon: Texture2D, text_value: String) -> PanelContainer:
 	var chip := PanelContainer.new()
-	chip.name = "LateChip" if late else "Chip"
+	chip.name = "Chip"
 	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	chip.custom_minimum_size = Vector2(0, 40)
 	chip.add_theme_stylebox_override(
-		"panel", UiStyle.card(UiStyle.WARN if late else UiStyle.SOFT, 14, [8, 0, 14, 0], false)
+		"panel", UiStyle.card(UiStyle.SOFT, 14, [8, 0, 14, 0], false)
 	)
 	var row := UiStyle.hbox(7)
 	chip.add_child(row)
 	var chip_icon := UiStyle.icon(icon, 26)
 	chip_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(chip_icon)
-	var text := UiStyle.label(text_value, 17, UiStyle.WARN_INK if late else UiStyle.INK, 800)
+	var text := UiStyle.label(text_value, 17, UiStyle.INK, 800)
 	text.name = "Text"
 	text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(text)
 	return chip
 
 ## The selected item's facts as icon-and-number chips. A seed shows its
-## nights, then either its sale price (and, browsing, how many are held) or
-## the amber warning once it can no longer ripen this season.
+## nights and its sale price (and, browsing, how many are held).
 func _fill_fact_chips(row: Container, item_id: StringName, with_held: bool) -> void:
 	for child in row.get_children():
 		row.remove_child(child)
@@ -558,9 +522,6 @@ func _fill_fact_chips(row: Container, item_id: StringName, with_held: bool) -> v
 	var crop := CatalogRules.crop_for(item_id)
 	if crop >= 0:
 		row.add_child(_fact_chip(MOON_ICON, tr("%d nights") % GameRules.growth_nights(crop)))
-		if CatalogRules.too_late_to_harvest(item_id, _day()):
-			row.add_child(_fact_chip(WARNING_ICON, tr("Too late to harvest"), true))
-			return
 		row.add_child(_fact_chip(COIN_ICON, tr("Sells %dG") % GameRules.sale_value(crop)))
 		if with_held:
 			var seeds: Dictionary = _snapshot.get("seeds", {})
@@ -588,8 +549,7 @@ func _parcel_bar() -> PanelContainer:
 	bar.name = "ParcelBar"
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar.custom_minimum_size = Vector2(0, PARCEL_BAR_HEIGHT)
-	_parcel_box = UiStyle.card(UiStyle.CARD, 22, [12, 10, 12, 10], false)
-	bar.add_theme_stylebox_override("panel", _parcel_box)
+	bar.add_theme_stylebox_override("panel", UiStyle.card(UiStyle.CARD, 22, [12, 10, 12, 10], false))
 	var row := UiStyle.hbox(10)
 	row.name = "Row"
 	bar.add_child(row)
@@ -598,12 +558,11 @@ func _parcel_bar() -> PanelContainer:
 	tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tile.custom_minimum_size = Vector2(40, 40)
 	tile.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_parcel_tile_box = UiStyle.card(UiStyle.SKY, 12, [0, 0, 0, 0], false)
-	tile.add_theme_stylebox_override("panel", _parcel_tile_box)
+	tile.add_theme_stylebox_override("panel", UiStyle.card(UiStyle.SKY, 12, [0, 0, 0, 0], false))
 	row.add_child(tile)
-	_parcel_tile_icon = UiStyle.icon(PARCEL_ICON, 30)
-	_parcel_tile_icon.name = "Icon"
-	tile.add_child(_parcel_tile_icon)
+	var parcel_icon := UiStyle.icon(PARCEL_ICON, 30)
+	parcel_icon.name = "Icon"
+	tile.add_child(parcel_icon)
 
 	# Five kinds fit one row: 38 px slots, tight gaps (HPA-1339).
 	_parcel_open = UiStyle.hbox(8)
@@ -614,7 +573,7 @@ func _parcel_bar() -> PanelContainer:
 	when.name = "When"
 	when.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_parcel_open.add_child(when)
-	_parcel_kicker = UiStyle.label("", 12, UiStyle.KUMO_INK, 900)
+	_parcel_kicker = UiStyle.label("TOMORROW", 12, UiStyle.KUMO_INK, 900)
 	_parcel_kicker.name = "Kicker"
 	when.add_child(_parcel_kicker)
 	var time := UiStyle.label(GameRules.format_time(GameRules.DAY_START_MINUTES), 17, UiStyle.INK, 900)
@@ -642,12 +601,6 @@ func _parcel_bar() -> PanelContainer:
 	_parcel_chip_label = UiStyle.label("", 14, UiStyle.INK_MUTED, 900)
 	_parcel_chip_label.name = "Text"
 	_parcel_chip.add_child(_parcel_chip_label)
-
-	_parcel_closed = UiStyle.label("Season ends today", 17, UiStyle.WARN_INK, 900)
-	_parcel_closed.name = "Closed"
-	_parcel_closed.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_parcel_closed.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(_parcel_closed)
 	return bar
 
 func _parcel_slot(item_id: StringName) -> PanelContainer:
@@ -759,7 +712,7 @@ func _build_sheet() -> void:
 	_sheet_name = UiStyle.label("", 30, UiStyle.INK, 900)
 	_sheet_name.name = "Name"
 	hero_text.add_child(_sheet_name)
-	# Wraps so the long "Too late to harvest" chip never widens the sheet.
+	# Wraps so long translated chips never widen the sheet.
 	_sheet_chips = HFlowContainer.new()
 	_sheet_chips.add_theme_constant_override("h_separation", 8)
 	_sheet_chips.add_theme_constant_override("v_separation", 8)
@@ -910,7 +863,6 @@ func _update_view() -> void:
 		return
 	_wallet.text = "%dG" % _money()
 	var parcel := _parcel()
-	var open := CatalogRules.orders_open(_day())
 	for item_id in _tiles:
 		var tile: Dictionary = _tiles[item_id]
 		var selected: bool = item_id == selected_item()
@@ -919,8 +871,7 @@ func _update_view() -> void:
 		var is_tool := CatalogRules.is_tool_item(item_id)
 		# A tool comes once; seeds stay orderable while they are in the parcel.
 		var done := owned or (is_tool and ordered)
-		# The closed day keeps tiles full strength: only the button is off.
-		var short := open and not done and _money() < _total(item_id)
+		var short := not done and _money() < _total(item_id)
 		var box := tile["box"] as StyleBoxFlat
 		box.bg_color = UiStyle.KUMO_SOFT if selected else SHELF_FILL
 		box.border_color = UiStyle.BLUE if selected else Color(1.0, 1.0, 1.0, 0.0)
@@ -937,7 +888,6 @@ func _update_view() -> void:
 		var count := tile["parcel_count"] as Label
 		count.visible = ordered and not is_tool
 		count.text = "+%d" % int(parcel.get(item_id, 0)) if count.visible else ""
-		(tile["late_flag"] as Control).visible = CatalogRules.too_late_to_harvest(item_id, _day())
 		(tile["owned_badge"] as Control).visible = owned
 	_update_facts()
 	_update_parcel(parcel)
@@ -951,15 +901,6 @@ func _update_facts() -> void:
 	_fill_fact_chips(_facts_chips, item_id, true)
 
 func _update_parcel(parcel: Dictionary) -> void:
-	var open := CatalogRules.orders_open(_day())
-	_parcel_open.visible = open
-	_parcel_closed.visible = not open
-	_parcel_box.bg_color = UiStyle.CARD if open else UiStyle.WARN
-	_parcel_tile_box.bg_color = UiStyle.SKY if open else UiStyle.SUN
-	_parcel_tile_icon.texture = PARCEL_ICON if open else WARNING_ICON
-	_parcel_kicker.text = (
-		"LAST PARCEL" if CatalogRules.is_last_parcel_day(_day()) else "TOMORROW"
-	)
 	_parcel_empty.visible = parcel.is_empty()
 	for item_id in _parcel_slots:
 		var slot: Dictionary = _parcel_slots[item_id]

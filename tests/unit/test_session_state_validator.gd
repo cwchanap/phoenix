@@ -28,10 +28,23 @@ func test_state_error_returns_messages_for_missing_and_wrong_typed_fields() -> v
     bad_farm["farm"] = "farm"
     assert_ne(SessionStateValidator.state_error(bad_farm), "")
 
-func test_weather_history_requires_one_entry_per_day() -> void:
+func test_weather_history_requires_one_entry_per_day_of_this_month() -> void:
     var state := GameSession.new().state()
     state["weather_history"] = []
-    assert_eq(SessionStateValidator.state_error(state), "weather_history must contain one entry per day")
+    assert_eq(
+        SessionStateValidator.state_error(state),
+        "weather_history must contain one entry per day of this month",
+    )
+
+    # On 2 April the history restarts: two entries, not thirty-three.
+    state["day"] = 33
+    state["weather_history"] = [&"sunny", &"sunny"]
+    assert_eq(SessionStateValidator.state_error(state), "")
+    var march_and_april: Array = []
+    for _day in 33:
+        march_and_april.append(&"sunny")
+    state["weather_history"] = march_and_april
+    assert_ne(SessionStateValidator.state_error(state), "")
 
 func test_weather_history_rejects_invalid_entry() -> void:
     var state := GameSession.new().state()
@@ -53,7 +66,7 @@ func test_state_error_rejects_invalid_current_rule_shapes() -> void:
     var candidates: Array[Dictionary] = []
     var invalid: Dictionary = valid.duplicate(true)
 
-    invalid["day"] = GameRules.MAX_DAY + 1
+    invalid["day"] = 0
     candidates.append(invalid)
     invalid = valid.duplicate(true)
     invalid["time_minutes"] = GameRules.ACTION_CUTOFF_MINUTES + 1
@@ -260,7 +273,7 @@ func test_state_error_validates_crops_withered_shape_and_range() -> void:
         "crops_withered is out of range",
     )
 
-func test_state_error_rejects_invalid_onboarding_and_finale_shapes() -> void:
+func test_state_error_rejects_invalid_onboarding_and_month_shapes() -> void:
     var valid := GameSession.new().state()
     assert_eq(SessionStateValidator.state_error(valid), "")
     var candidates: Array[Dictionary] = []
@@ -270,7 +283,7 @@ func test_state_error_rejects_invalid_onboarding_and_finale_shapes() -> void:
         "intro_acknowledged",
         "tutorial",
         "shipped",
-        "finale_triggered",
+        "month_shipped",
         "owned_tools",
         "parcel",
     ]:
@@ -282,7 +295,7 @@ func test_state_error_rejects_invalid_onboarding_and_finale_shapes() -> void:
     invalid.erase("intro_acknowledged")
     invalid.erase("tutorial")
     invalid.erase("shipped")
-    invalid.erase("finale_triggered")
+    invalid.erase("month_shipped")
     candidates.append(invalid)
 
     invalid = valid.duplicate(true)
@@ -304,10 +317,10 @@ func test_state_error_rejects_invalid_onboarding_and_finale_shapes() -> void:
     candidates.append(invalid)
 
     invalid = valid.duplicate(true)
-    invalid["finale_triggered"] = "yes"
+    invalid["month_shipped"] = "none"
     candidates.append(invalid)
     invalid = valid.duplicate(true)
-    invalid["finale_triggered"] = true
+    invalid["month_shipped"][&"turnip"] = -1
     candidates.append(invalid)
 
     invalid = valid.duplicate(true)
@@ -317,30 +330,31 @@ func test_state_error_rejects_invalid_onboarding_and_finale_shapes() -> void:
     invalid["parcel"] = []
     candidates.append(invalid)
 
-    var finale_session := GameSession.new(func() -> float: return 0.9)
-    while int(finale_session.snapshot()["day"]) < GameRules.MAX_DAY:
-        assert_eq(finale_session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
-        if int(finale_session.snapshot()["day"]) < GameRules.MAX_DAY:
-            assert_eq(
-                finale_session.acknowledge_morning_summary(),
-                GameRules.CommandCode.DAY_STARTED,
-            )
-    var final_day := finale_session.state()
+    # Sleeping through 31 March leaves the month report on the 1 April
+    # morning; only a month's last night may carry one.
+    var month_session := GameSession.new(func() -> float: return 0.9)
+    while int(month_session.snapshot()["day"]) < 31:
+        assert_eq(month_session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+        assert_eq(month_session.acknowledge_morning_summary(), GameRules.CommandCode.DAY_STARTED)
+    assert_eq(month_session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    var april_morning := month_session.state()
+    assert_eq(SessionStateValidator.state_error(april_morning), "")
+    assert_not_null(april_morning["pending_morning_summary"]["month_shipped"])
 
-    invalid = final_day.duplicate(true)
-    invalid["pending_morning_summary"] = null
-    invalid["finale_triggered"] = true
-    assert_eq(SessionStateValidator.state_error(invalid), "")
-
-    invalid = final_day.duplicate(true)
-    invalid["finale_triggered"] = true
+    invalid = april_morning.duplicate(true)
+    invalid["pending_morning_summary"]["month_shipped"] = "none"
+    candidates.append(invalid)
+    invalid = april_morning.duplicate(true)
+    invalid["pending_morning_summary"].erase("month_shipped")
     candidates.append(invalid)
 
-    invalid = final_day.duplicate(true)
-    invalid["pending_morning_summary"] = null
-    invalid["finale_triggered"] = true
-    invalid["pending_shipment"][&"turnip"] = 1
-    candidates.append(invalid)
+    var mid_month := _session_with_morning_summary().state()
+    assert_eq(mid_month["pending_morning_summary"]["month_shipped"], null)
+    mid_month["pending_morning_summary"]["month_shipped"] = GameSession.new().state()["shipped"]
+    assert_eq(
+        SessionStateValidator.state_error(mid_month),
+        "pending_morning_summary.month_shipped needs a month's last day",
+    )
 
     for candidate in candidates:
         assert_ne(SessionStateValidator.state_error(candidate), "")
@@ -389,9 +403,9 @@ func test_state_error_reports_missing_fields_despite_unknown_fields() -> void:
     assert_eq(SessionStateValidator.state_error(drifted), "day is missing")
 
     drifted = GameSession.new().state()
-    drifted.erase("finale_triggered")
+    drifted.erase("month_shipped")
     drifted["unexpected_field"] = 1
-    assert_eq(SessionStateValidator.state_error(drifted), "finale_triggered is missing")
+    assert_eq(SessionStateValidator.state_error(drifted), "month_shipped is missing")
 
 func test_state_error_requires_non_negative_shipping_income() -> void:
     var invalid := _session_with_morning_summary().state()
@@ -459,16 +473,14 @@ func test_state_error_checks_owned_tools_and_the_parcel() -> void:
         invalid[entry[0]] = entry[1]
         assert_eq(SessionStateValidator.state_error(invalid), entry[2])
 
-    var final_day: Dictionary = valid.duplicate(true)
-    final_day["day"] = GameRules.MAX_DAY
+    # Kumo Mart never closes, so a parcel is legal on any day.
+    var market_day: Dictionary = valid.duplicate(true)
+    market_day["day"] = 31
     var weather_history: Array = []
-    for _day in GameRules.MAX_DAY:
+    for _day in 31:
         weather_history.append(&"sunny")
-    final_day["weather_history"] = weather_history
-    assert_eq(
-        SessionStateValidator.state_error(final_day),
-        "parcel must be empty on the final day",
-    )
+    market_day["weather_history"] = weather_history
+    assert_eq(SessionStateValidator.state_error(market_day), "")
 
 func test_bag_and_warehouse_hold_known_items_as_positive_counts() -> void:
     var state := GameSession.new().state()

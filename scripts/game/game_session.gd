@@ -8,10 +8,12 @@ const FARMING_ACTION_CODES := {
     GameRules.FarmingAction.HANDS: GameRules.CommandCode.CROP_HARVESTED,
 }
 
+## The one running day counter: 1 is 1 March, Year 1 (CalendarRules).
 var _day: int = 1
 var _time_minutes: int = GameRules.DAY_START_MINUTES
 var _stamina: int = GameRules.MAX_STAMINA
 var _weather: GameRules.Weather = GameRules.Weather.SUNNY
+## This month's weather, one entry per day so far: it restarts each month.
 var _weather_history: Array[StringName] = [GameRules.weather_key(GameRules.Weather.SUNNY)]
 var _selected_seed: GameRules.CropKind = GameRules.CropKind.TURNIP
 var _money: int = GameRules.STARTING_MONEY
@@ -20,9 +22,10 @@ var _bag: Dictionary = ItemRules.starting_bag()
 var _warehouse: Dictionary = {}
 var _pending_shipment_counts: Array[int] = GameRules.empty_crop_counts()
 var _shipped_counts: Array[int] = GameRules.empty_crop_counts()
+## Crops shipped (settled) this month, for the month-end report.
+var _month_shipped_counts: Array[int] = GameRules.empty_crop_counts()
 var _intro_acknowledged := false
 var _tutorial_progress: Dictionary = ContentRules.initial_tutorial_progress()
-var _finale_triggered := false
 var _owned_tools: Array[StringName] = []
 ## Today's Kumo Mart parcel: item id -> quantity, paid and delivered overnight.
 var _parcel: Dictionary = {}
@@ -67,7 +70,7 @@ func state() -> Dictionary:
         "intro_acknowledged": _intro_acknowledged,
         "tutorial": _tutorial_progress.duplicate(true),
         "shipped": _counts_snapshot(_shipped_counts),
-        "finale_triggered": _finale_triggered,
+        "month_shipped": _counts_snapshot(_month_shipped_counts),
         "owned_tools": _owned_tools.duplicate(),
         "parcel": _parcel.duplicate(),
     }.duplicate(true)
@@ -96,7 +99,7 @@ func snapshot() -> Dictionary:
         "intro_acknowledged": state_result["intro_acknowledged"],
         "tutorial": state_result["tutorial"],
         "shipped": state_result["shipped"],
-        "finale_triggered": state_result["finale_triggered"],
+        "month_shipped": state_result["month_shipped"],
         "owned_tools": state_result["owned_tools"],
         "parcel": state_result["parcel"],
         "location": _location,
@@ -127,11 +130,12 @@ func restore_state(candidate: Dictionary) -> bool:
         tutorial_progress[id] = bool(field["value"])
     var pending_shipment_counts: Variant = _counts_array(candidate["pending_shipment"])
     var shipped_counts: Variant = _counts_array(candidate["shipped"])
+    var month_shipped_counts: Variant = _counts_array(candidate["month_shipped"])
     var farm: Variant = _farm_array(candidate["farm"])
     var relationships: Variant = _relationship_array(candidate["relationships"])
     if (
         pending_shipment_counts == null or shipped_counts == null
-        or farm == null or relationships == null
+        or month_shipped_counts == null or farm == null or relationships == null
     ):
         return false
     var pending_morning_summary: Variant = null
@@ -151,6 +155,8 @@ func restore_state(candidate: Dictionary) -> bool:
             line["item"] = StringName(line["item"])
             line["quantity"] = int(line["quantity"])
             line["warehoused"] = int(line["warehoused"])
+        if summary["month_shipped"] != null:
+            summary["month_shipped"] = _counts_snapshot(_counts_array(summary["month_shipped"]))
         pending_morning_summary = summary
 
     _day = int(candidate["day"])
@@ -166,7 +172,7 @@ func restore_state(candidate: Dictionary) -> bool:
     _intro_acknowledged = bool(candidate["intro_acknowledged"])
     _tutorial_progress = tutorial_progress
     _shipped_counts = shipped_counts
-    _finale_triggered = bool(candidate["finale_triggered"])
+    _month_shipped_counts = month_shipped_counts
     _owned_tools = CatalogRules.canonical_tools(candidate["owned_tools"])
     _parcel = CatalogRules.canonical_parcel(candidate["parcel"])
     _farm = farm
@@ -519,8 +525,6 @@ func order_online(item_id: StringName, quantity: int) -> GameRules.CommandCode:
         or CatalogRules.store_for(item_id) != CatalogRules.Store.KUMO_MART
     ):
         return GameRules.CommandCode.NOT_SOLD_HERE
-    if not CatalogRules.orders_open(_day):
-        return GameRules.CommandCode.ORDERS_CLOSED
     var is_tool := CatalogRules.is_tool_item(item_id)
     if quantity <= 0 or (is_tool and quantity != 1):
         return GameRules.CommandCode.INVALID_QUANTITY
@@ -701,9 +705,42 @@ func sleep(target_cell: Variant) -> GameRules.CommandCode:
         or target_cell != WorldContract.BED_CELL
     ):
         return GameRules.CommandCode.NOT_AT_BED
-    if _day == GameRules.MAX_DAY:
-        return _complete_finale()
+    _end_day()
+    return _commit(GameRules.CommandCode.DAY_ADVANCED)
 
+## The Harvest Market, in town on the last day of the month: it ends the day
+## there and the farmer wakes at home. Sleeping through the day reaches the
+## same month-end step and the same report.
+func visit_harvest_market(target_cell: Variant) -> GameRules.CommandCode:
+    var active_failure := _active_day_failure()
+    if active_failure != -1:
+        return active_failure
+    if not CalendarRules.is_market_day(_day):
+        return GameRules.CommandCode.MARKET_NOT_READY
+    if (
+        _location != GameRules.MapId.TOWN
+        or not (target_cell is Vector2i)
+        or target_cell != TownContract.MARKET_CELL
+    ):
+        return GameRules.CommandCode.NOT_AT_MARKET
+    _end_day()
+    _location = GameRules.MapId.FARM
+    return _commit(GameRules.CommandCode.MARKET_HELD)
+
+## Clears the month report from the pending morning summary; the summary
+## itself then shows as on any other morning.
+func acknowledge_month_report() -> GameRules.CommandCode:
+    if _pending_morning_summary == null or _pending_morning_summary["month_shipped"] == null:
+        return GameRules.CommandCode.NO_DAY_SUMMARY
+    _pending_morning_summary["month_shipped"] = null
+    return GameRules.CommandCode.MONTH_REPORT_CLOSED
+
+## The overnight step every route to tomorrow shares: crops grow or dry out,
+## the bin pays, the parcel arrives and the morning summary is written. On the
+## month's last day it also closes the month: the summary carries that
+## month's shipped counts for the report, and the month's counts and weather
+## start over.
+func _end_day() -> void:
     var completed_day := _day
     var completed_weather := _weather
     var stamina_restored := GameRules.MAX_STAMINA - _stamina
@@ -736,6 +773,11 @@ func sleep(target_cell: Variant) -> GameRules.CommandCode:
 
     var payout := _settle_pending_shipment()
     var delivered := _deliver_parcel()
+    var month_shipped: Variant = null
+    if CalendarRules.is_market_day(completed_day):
+        month_shipped = _counts_snapshot(_month_shipped_counts)
+        _month_shipped_counts = GameRules.empty_crop_counts()
+        _weather_history = []
     _day += 1
     _time_minutes = GameRules.DAY_START_MINUTES
     _stamina = GameRules.MAX_STAMINA
@@ -752,37 +794,17 @@ func sleep(target_cell: Variant) -> GameRules.CommandCode:
         "shipping_income": int(payout["total"]),
         "money_after_shipping": _money,
         "delivered": delivered,
+        "month_shipped": month_shipped,
     }
     for relationship in _relationships:
         relationship["talked_today"] = false
         relationship["gifted_today"] = false
-    return _commit(GameRules.CommandCode.DAY_ADVANCED)
-
-func trigger_harvest_finale(target_cell: Variant) -> GameRules.CommandCode:
-    var active_failure := _active_day_failure()
-    if active_failure != -1:
-        return active_failure
-    if _day != GameRules.MAX_DAY:
-        return GameRules.CommandCode.MARKET_NOT_READY
-    if (
-        _location != GameRules.MapId.TOWN
-        or not (target_cell is Vector2i)
-        or target_cell != TownContract.MARKET_CELL
-    ):
-        return GameRules.CommandCode.NOT_AT_MARKET
-    return _complete_finale()
-
-func _complete_finale() -> GameRules.CommandCode:
-    if _finale_triggered:
-        return GameRules.CommandCode.FINALE_ALREADY_TRIGGERED
-    _settle_pending_shipment()
-    _finale_triggered = true
-    return GameRules.CommandCode.FINALE_TRIGGERED
 
 func _settle_pending_shipment() -> Dictionary:
     var payout := GameRules.shipment_payout(_counts_snapshot(_pending_shipment_counts))
     for kind in range(GameRules.CropKind.size()):
         _shipped_counts[kind] += _pending_shipment_counts[kind]
+        _month_shipped_counts[kind] += _pending_shipment_counts[kind]
     _money += int(payout["total"])
     _pending_shipment_counts = GameRules.empty_crop_counts()
     return payout
@@ -877,8 +899,6 @@ func _travel_failure(target_cell: Variant) -> int:
     return -1
 
 func _active_day_failure() -> int:
-    if _finale_triggered:
-        return GameRules.CommandCode.FINALE_ALREADY_TRIGGERED
     if _pending_morning_summary != null:
         return GameRules.CommandCode.DAY_SUMMARY_PENDING
     return -1

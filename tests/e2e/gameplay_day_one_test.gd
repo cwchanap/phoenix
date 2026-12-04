@@ -51,7 +51,7 @@ func _start_new_game() -> Variant:
 	var settings_path := create_temp_dir("phoenix-settings-e2e") + "/settings.cfg"
 	var settings := ConfigFile.new()
 	settings.set_value("ui", "fullscreen", false)
-	# The HUD asserts English copy ("Day 1"); pin the language so a ja or
+	# The HUD asserts English copy ("Mon 1 Mar"); pin the language so a ja or
 	# zh_TW OS locale does not pick a translation.
 	settings.set_value("ui", "language", "en")
 	assert_int(settings.save(settings_path)).is_equal(OK)
@@ -67,7 +67,7 @@ func _start_new_game() -> Variant:
 	).is_true()
 	assert_bool(await game.input_action("ui_cancel", true)).is_true()
 	assert_bool(await game.input_action("ui_cancel", false)).is_true()
-	assert_bool(await game.wait_for_property(DAY, "text", "Day 1", 10.0)).is_true()
+	assert_bool(await game.wait_for_property(DAY, "text", "Mon 1 Mar", 10.0)).is_true()
 	return game
 
 
@@ -241,7 +241,7 @@ func test_day_one_town_trip_farming_loop_and_sleep() -> void:
 	assert_bool(await game.click_node(
 		HUD + "/SleepPanel/Center/PhoneFrame/Screen/Column/BottomBar/Rows/Footer/Row/Actions/Confirm"
 	)).is_true()
-	assert_bool(await game.wait_for_property(DAY, "text", "Day 2", 10.0)).is_true()
+	assert_bool(await game.wait_for_property(DAY, "text", "Tue 2 Mar", 10.0)).is_true()
 	assert_bool(
 		await game.wait_for_property(HUD + "/MorningSummaryPanel", "visible", true, 5.0)
 	).is_true()
@@ -433,7 +433,7 @@ func _continue_save(expected_day: int) -> Variant:
 	var settings_path := create_temp_dir("phoenix-settings-e2e") + "/settings.cfg"
 	var settings := ConfigFile.new()
 	settings.set_value("ui", "fullscreen", false)
-	# The HUD asserts English copy ("Day 1"); pin the language so a ja or
+	# The HUD asserts English copy ("Mon 1 Mar"); pin the language so a ja or
 	# zh_TW OS locale does not pick a translation.
 	settings.set_value("ui", "language", "en")
 	assert_int(settings.save(settings_path)).is_equal(OK)
@@ -447,7 +447,7 @@ func _continue_save(expected_day: int) -> Variant:
 	assert_bool(await game.click_node("/root/AppRoot/TitleScreen/Menu/Continue")).is_true()
 	assert_bool(await game.wait_for_node(WORLD, 10.0)).is_true()
 	assert_bool(
-		await game.wait_for_property(DAY, "text", "Day %d" % expected_day, 10.0)
+		await game.wait_for_property(DAY, "text", _date_text(expected_day), 10.0)
 	).is_true()
 	return game
 
@@ -542,7 +542,7 @@ func _sleep_to_morning(game, next_day: int) -> void:
 	).is_true()
 	assert_bool(await game.click_node(SLEEP_CONFIRM)).is_true()
 	assert_bool(
-		await game.wait_for_property(DAY, "text", "Day %d" % next_day, 10.0)
+		await game.wait_for_property(DAY, "text", _date_text(next_day), 10.0)
 	).is_true()
 	assert_bool(await game.wait_for_property(MORNING, "visible", true, 5.0)).is_true()
 
@@ -1272,3 +1272,12 @@ func test_observe_rejects_malformed_specs_and_keeps_the_armed_observer() -> void
 		}
 	)
 	assert_bool(rearm.ok).is_true()
+
+## The HUD's English date for day counter `day`, e.g. "Mon 1 Mar".
+func _date_text(day: int) -> String:
+	var date := CalendarRules.date(day)
+	return "%s %d %s" % [
+		CalendarRules.weekday_name(date["weekday"]),
+		date["day"],
+		CalendarRules.month_short_name(date["month"]),
+	]

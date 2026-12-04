@@ -51,13 +51,13 @@ func status_time_text() -> String:
 	return _frame.status_time_text()
 
 func set_day_weather(day: int, weather_key: StringName) -> void:
-	_day.text = tr("Day %d") % day
+	_day.text = DateText.with_weekday(day)
 	var rainy := weather_key == GameRules.weather_key(GameRules.Weather.RAINY)
 	_weather_icon.texture = RAIN_ICON if rainy else SUN_ICON
 	_weather.text = "Rainy" if rainy else "Sunny"
 	_paused_tail.text = "· %s" % tr("Paused")
 
-## The chip's "Day 1 · Sunny" line, for tests.
+## The chip's "Mon 1 Mar · Sunny" line, for tests.
 func day_weather_text() -> String:
 	return "%s · %s" % [_day.text, _weather.text]
 
@@ -98,7 +98,7 @@ func _build() -> void:
 	var day_row := UiStyle.hbox(8)
 	day_row.name = "DayLine"
 	lock.add_child(day_row)
-	_day = UiStyle.shadowed_label("Day 1", 22, 800)
+	_day = UiStyle.shadowed_label("", 22, 800)
 	_day.name = "Day"
 	day_row.add_child(_day)
 	_weather_icon = UiStyle.icon(SUN_ICON, 22)

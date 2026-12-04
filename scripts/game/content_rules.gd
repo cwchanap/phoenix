@@ -3,6 +3,7 @@ extends RefCounted
 
 enum LineKind { NARRATION, DIALOGUE, INNER_VOICE, NOTE }
 
+## What one month's shipments must be worth for the report's titles.
 const PROMISING_SHIPPED_VALUE := 150
 const HEART_SHIPPED_VALUE := 300
 
@@ -264,7 +265,7 @@ const PROLOGUE_SCENES: Array[Dictionary] = [
             {
                 "kind": LineKind.DIALOGUE,
                 "villager": VillagerRules.VillagerId.FARMER,
-                "text": "The harvest market is on Day 14, two weeks from now. The whole town goes. Bring what you grew, or don't show up and embarrass yourself.",
+                "text": "The harvest market is on the last day of every month. The whole town goes. Bring what you grew, or don't show up and embarrass yourself.",
             },
             {
                 "kind": LineKind.DIALOGUE,
@@ -390,7 +391,7 @@ const PROLOGUE_SCENES: Array[Dictionary] = [
         ],
     },
     {
-        "tag": "Day 1 · 06:00",
+        "tag": "1 March · 06:00",
         "background": "res://assets/ui/backgrounds/intro.png",
         "portrait": -1,
         "night": false,
@@ -416,7 +417,7 @@ const PROLOGUE_SCENES: Array[Dictionary] = [
             },
             {
                 "kind": LineKind.INNER_VOICE,
-                "text": "Gen-san said the harvest market is two weeks away. To be exact, 13 days. Turn the soil, plant, water, and see what this field can grow.",
+                "text": "Gen-san said the first harvest market is at the end of March. Thirty days, then. Turn the soil, plant, water, and see what this field can grow.",
             },
         ],
     },
@@ -449,17 +450,16 @@ const DIARY_LINES: Array[String] = [
     "There is no perfect farming algorithm. The soil keeps proving it.",
     "The truck can take me to town. It can also bring me home.",
     "The place is still rough around the edges. So am I.",
-    "The harvest market is close. The field gets the final review.",
-    "I used to count releases. Tomorrow I'll count what grew.",
+    "The harvest market is at the end of the month. The field will get its first review.",
+    "I used to count releases. Now I count what grew.",
     "Whatever happens at the market, this is the first thing I chose for myself.",
 ]
 
+## The diary's line for a day counter; "" once the 14 written entries run out.
 static func diary_line(day: int) -> String:
-    assert(DIARY_LINES.size() == GameRules.MAX_DAY)
-    if DIARY_LINES.is_empty():
+    if day < 1 or day > DIARY_LINES.size():
         return ""
-    var clamped_day := clampi(day, 1, DIARY_LINES.size())
-    return DIARY_LINES[clamped_day - 1]
+    return DIARY_LINES[day - 1]
 
 const TUTORIALS: Array[Dictionary] = [
     {
@@ -637,8 +637,12 @@ static func _tile_crop_is_mature(crop: Dictionary) -> bool:
     var kind := GameRules.CROP_KEYS.find(StringName(crop["kind"]))
     return GameRules.is_mature(kind, int(crop["growth"]))
 
-static func build_harvest_result(state: Dictionary) -> Dictionary:
-    var shipped: Dictionary = state["shipped"]
+## The month report (HPA-1271), from a snapshot whose pending morning summary
+## closed a month: that month's shipped crops and value, the balance, and the
+## three friendships pick one of the three titles.
+static func build_month_report(snapshot: Dictionary) -> Dictionary:
+    var summary: Dictionary = snapshot["pending_morning_summary"]
+    var shipped: Dictionary = summary["month_shipped"]
     var shipped_count := 0
     var shipped_value := 0
     for kind in range(GameRules.CropKind.size()):
@@ -651,7 +655,7 @@ static func build_harvest_result(state: Dictionary) -> Dictionary:
     var featured := VillagerRules.VillagerId.SHOPKEEPER
     var featured_level := VillagerRules.RelationshipLevel.STRANGER
     var villagers: Dictionary = {}
-    var relationships: Dictionary = state["relationships"]
+    var relationships: Dictionary = snapshot["relationships"]
     for id in range(VillagerRules.VillagerId.size()):
         var key := VillagerRules.villager_key(id)
         var level: VillagerRules.RelationshipLevel = VillagerRules.relationship_level(
@@ -681,9 +685,11 @@ static func build_harvest_result(state: Dictionary) -> Dictionary:
         "tier": tier,
         "title": tier_definition["title"],
         "epilogue": tier_definition["epilogue"],
+        "market_day": int(summary["completed_day"]),
+        "next_day": int(summary["next_day"]),
         "shipped_count": shipped_count,
         "shipped_value": shipped_value,
-        "final_money": int(state["money"]),
+        "final_money": int(snapshot["money"]),
         "villager": VillagerRules.display_name(featured),
         "villagers": villagers,
     }

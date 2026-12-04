@@ -75,7 +75,7 @@ var _dot_off := UiStyle.card(UiStyle.LINE, 5, [0, 0, 0, 0], false)
 
 var _clock: Label
 var _day: Label
-var _day_max: Label
+var _season: Label
 var _weather_box: StyleBoxFlat
 var _weather_icon: TextureRect
 var _weather: Label
@@ -123,8 +123,8 @@ func render(snapshot: Dictionary) -> void:
 	var time := int(snapshot["time_minutes"])
 	var day := int(snapshot["day"])
 	_clock.text = GameRules.format_time(time)
-	_day.text = tr("Day %d") % day
-	_day_max.text = "/ %d" % GameRules.MAX_DAY
+	_day.text = DateText.with_weekday(day)
+	_season.text = DateText.season(day)
 	var rainy: bool = snapshot["weather"] == GameRules.weather_key(GameRules.Weather.RAINY)
 	_weather_icon.texture = RAIN_ICON if rainy else SUN_ICON
 	_weather.text = "Rainy" if rainy else "Sunny"
@@ -151,7 +151,7 @@ func render(snapshot: Dictionary) -> void:
 	var bag_used := ItemRules.stacks_used(ItemRules.canonical(snapshot.get("bag", {})))
 	_bag_used.text = "%d" % bag_used
 	_bag_box.bg_color = UiStyle.BAD if bag_used >= ItemRules.BAG_STACKS else UiStyle.ORANGE
-	var days_left := GameRules.MAX_DAY - day
+	var days_left := CalendarRules.days_to_market(day)
 	if days_left <= 0:
 		_market.text = "today — ship crops, then visit the market"
 	elif days_left == 1:
@@ -161,7 +161,8 @@ func render(snapshot: Dictionary) -> void:
 	var payout := int(GameRules.shipment_payout(snapshot["pending_shipment"])["total"])
 	_bin.visible = payout > 0
 	_bin_amount.text = "+%dG" % payout
-	_bin_when.text = "today" if days_left <= 0 else "tomorrow"
+	# The bin pays out the next morning, market day included.
+	_bin_when.text = "tomorrow"
 
 	var kind := GameRules.CROP_KEYS.find(snapshot["selected_seed"])
 	_seed_packet.texture = UiStyle.seed_packet_texture(kind)
@@ -275,13 +276,13 @@ func _build_clock_card() -> void:
 	var day_row := UiStyle.hbox(4)
 	day_row.name = "DayRow"
 	day_tag.add_child(day_row)
-	_day = UiStyle.label("Day 1", 20, UiStyle.CARD, 900)
+	_day = UiStyle.label("", 20, UiStyle.CARD, 900)
 	_day.name = "Day"
 	day_row.add_child(_day)
-	_day_max = UiStyle.label("/ 14", 15, Color(1, 1, 1, 0.85), 900)
-	_day_max.name = "DayMax"
-	_day_max.size_flags_vertical = Control.SIZE_SHRINK_END
-	day_row.add_child(_day_max)
+	_season = UiStyle.label("", 15, Color(1, 1, 1, 0.85), 900)
+	_season.name = "Season"
+	_season.size_flags_vertical = Control.SIZE_SHRINK_END
+	day_row.add_child(_season)
 	var weather := PanelContainer.new()
 	weather.name = "Weather"
 	weather.mouse_filter = Control.MOUSE_FILTER_IGNORE

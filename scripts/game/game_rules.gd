@@ -42,15 +42,14 @@ enum CommandCode {
     GIFT_ALREADY_GIVEN,
     INTRO_ACKNOWLEDGED,
     INTRO_ALREADY_ACKNOWLEDGED,
-    FINALE_TRIGGERED,
+    MARKET_HELD,
     MARKET_NOT_READY,
     NOT_AT_MARKET,
-    FINALE_ALREADY_TRIGGERED,
+    MONTH_REPORT_CLOSED,
     TOOL_BOUGHT,
     TOOL_ALREADY_OWNED,
     TRAVELLED,
     ORDER_PLACED,
-    ORDERS_CLOSED,
     NOT_SOLD_HERE,
     BAG_FULL,
     WAREHOUSE_FULL,
@@ -64,7 +63,6 @@ const DAY_START_MINUTES := 360
 const ACTION_CUTOFF_MINUTES := 1320
 const REAL_SECONDS_PER_GAME_MINUTE := 0.15
 const MAX_STAMINA := 20
-const MAX_DAY := 14
 const RAIN_CHANCE := 0.25
 const DRY_NIGHTS_TO_WITHER := 2
 const STARTING_MONEY := 150
@@ -87,7 +85,7 @@ const CROP_NOTES: Array[String] = [
     "The town's biggest earner per night.",
     "Fastest crop: two nights from seed to harvest. A good late planting.",
     "Four nights to grow; fills the gap between Turnip and Potato.",
-    "Premium and slow: nine nights. Plant by Day 5 to sell it.",
+    "Premium and slow: nine nights from seed to harvest.",
 ]
 const GROWTH_NIGHTS: Array[int] = [3, 5, 7, 2, 4, 9]
 const SEED_PRICES: Array[int] = [20, 30, 70, 15, 45, 110]
@@ -152,18 +150,15 @@ static func next_held_seed(current: CropKind, seeds: Dictionary) -> CropKind:
             return kind
     return current
 
-## The last day a seed planted today can still ripen by the final day.
-static func last_planting_day(kind: CropKind) -> int:
-    return MAX_DAY - growth_nights(kind)
-
 static func is_mature(kind: CropKind, progress: int) -> bool:
     return progress >= growth_nights(kind)
 
+## The first day a crop at `growth` can be harvested if it is watered every
+## night from `current_day` on.
 static func earliest_ready_day(kind: CropKind, growth: int, current_day: int) -> int:
     assert(growth >= 0 and growth <= growth_nights(kind))
-    assert(current_day >= 1 and current_day <= MAX_DAY)
-    var ready_day := current_day + (growth_nights(kind) - growth)
-    return ready_day if ready_day <= MAX_DAY else -1
+    assert(current_day >= 1)
+    return current_day + (growth_nights(kind) - growth)
 
 static func evaluate_action_budget(
     time_minutes: int,

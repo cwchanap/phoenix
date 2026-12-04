@@ -29,7 +29,7 @@ func _snapshot(fields: Dictionary = {}) -> Dictionary:
 		state[key] = fields[key]
 	if fields.has("day"):
 		var history: Array = []
-		for _day in int(fields["day"]):
+		for _day in CalendarRules.day_of_month(int(fields["day"])):
 			history.append(&"sunny")
 		state["weather_history"] = history
 	assert_eq(SessionStateValidator.state_error(state), "")
@@ -136,7 +136,6 @@ func test_browse_is_a_picture_grid_with_one_facts_row_and_an_empty_parcel() -> v
 	assert_true(hoe["selected"])
 	assert_eq(store.facts_texts(), ["Till 3 → 2", "One only"])
 	var parcel := store.parcel_state()
-	assert_true(parcel["open"])
 	assert_eq(parcel["kicker"], "TOMORROW")
 	assert_true(parcel["empty"])
 	assert_eq(parcel["items"], [])
@@ -247,27 +246,18 @@ func test_owned_tools_show_a_check_and_cannot_be_ordered() -> void:
 	assert_eq(store.buy_text(), "Owned")
 	assert_false(store.buy_enabled())
 
-func test_day_13_is_the_last_parcel_and_day_14_closes_orders() -> void:
-	var last := await _store({"day": GameRules.MAX_DAY - 1})
-	if last == null:
+## HPA-1271: Kumo Mart never closes, so the market day orders like any
+## other day and the parcel still arrives tomorrow.
+func test_the_market_day_still_takes_orders() -> void:
+	var store := await _store({"day": 31})
+	if store == null:
 		return
-	assert_eq(last.parcel_state()["kicker"], "LAST PARCEL")
-	assert_true(last.buy_enabled())
-
-	var closed := await _store({"day": GameRules.MAX_DAY, "money": 0})
-	if closed == null:
-		return
-	var parcel := closed.parcel_state()
-	assert_false(parcel["open"])
-	assert_eq(parcel["closed_text"], "Season ends today")
-	assert_eq(closed.buy_text(), "Orders closed")
-	assert_false(closed.buy_enabled())
-	assert_false(
-		closed.tile_state(&"light_hoe")["price_red"],
-		"tiles stay full strength on the closed day",
-	)
+	assert_eq(store.parcel_state()["kicker"], "TOMORROW")
+	await _to_tools()
+	assert_eq(store.buy_text(), "Buy")
+	assert_true(store.buy_enabled())
 	await _press_key(KEY_ENTER)
-	assert_false(closed.is_sheet_open())
+	assert_true(store.is_sheet_open())
 
 ## HPA-1339 seed tiles: a seed in the parcel shows a blue "+N" badge and
 ## stays orderable; a second order of the same seed adds to it.
@@ -333,33 +323,19 @@ func test_the_tool_sheet_has_no_stepper() -> void:
 	await _press(&"move_right")
 	assert_eq(store.selected_quantity(), 1)
 
-## After a seed's last useful order day the tile carries an amber flag and
-## the facts row warns; the order itself still goes through.
-func test_late_seeds_flag_the_tile_and_warn_without_blocking() -> void:
-	var day_four := await _store({"day": 4})
-	if day_four == null:
-		return
-	assert_false(day_four.tile_state(&"melon_seeds")["too_late"])
-
-	var store := await _store({"day": 5})
+## HPA-1271 removed the "too late to harvest" flag: a Melon ordered late in
+## the month grows on into the next one.
+func test_seed_facts_carry_no_late_warning() -> void:
+	var store := await _store({"day": 28})
 	if store == null:
 		return
-	assert_true(store.tile_state(&"melon_seeds")["too_late"])
-	assert_false(store.tile_state(&"eggplant_seeds")["too_late"])
-	assert_false(store.tile_state(&"light_hoe")["too_late"])
 	await _press(&"move_left")
 	assert_eq(store.selected_item(), &"melon_seeds")
-	assert_eq(store.facts_texts(), ["9 nights", "Too late to harvest"])
+	assert_eq(store.facts_texts(), ["9 nights", "Sells 200G", "0 held"])
 	assert_eq(store.buy_text(), "Buy")
-	assert_true(store.buy_enabled(), "the flag warns but never blocks")
+	assert_true(store.buy_enabled())
 
-	var late := await _store({"day": 12})
-	if late == null:
-		return
-	for id in [&"komatsuna_seeds", &"eggplant_seeds", &"melon_seeds"]:
-		assert_true(late.tile_state(id)["too_late"], "%s on Day 12" % id)
-
-## Every kind in the parcel, a late flag and the stepper all fit the phone.
+## Every kind in the parcel and the stepper all fit the phone.
 func test_a_full_parcel_and_the_seed_sheet_stay_inside_the_phone_in_every_language() -> void:
 	var full := {
 		&"komatsuna_seeds": 12, &"eggplant_seeds": 2, &"melon_seeds": 1,
@@ -372,7 +348,7 @@ func test_a_full_parcel_and_the_seed_sheet_stay_inside_the_phone_in_every_langua
 			return
 		assert_eq(store.parcel_state()["items"].size(), 5)
 		await _press(&"move_left")
-		_assert_inside_phone(store, "%s full parcel, late Melon" % locale)
+		_assert_inside_phone(store, "%s full parcel" % locale)
 		_labels_at_least_12px(store, "%s full parcel" % locale)
 		await _press_key(KEY_ENTER)
 		await _press(&"panel_max")
@@ -384,7 +360,7 @@ func test_the_store_keeps_one_height_whatever_the_parcel_holds() -> void:
 	for fields in [
 		{},
 		{"money": 90, "parcel": {&"light_hoe": 1, &"harvest_basket": 1}},
-		{"day": GameRules.MAX_DAY},
+		{"day": 31},
 	]:
 		var store := await _store(fields)
 		if store == null:
@@ -394,7 +370,7 @@ func test_the_store_keeps_one_height_whatever_the_parcel_holds() -> void:
 		rects.append(Rect2(bar.get_global_rect().position, Vector2(bar.size.y, buy.get_global_rect().position.y)))
 		_assert_inside_phone(store, "parcel %s" % fields)
 	assert_eq(rects[1], rects[0], "both tools ordered keeps the empty-parcel layout")
-	assert_eq(rects[2], rects[0], "the closed bar keeps the parcel bar height")
+	assert_eq(rects[2], rects[0], "the market day keeps the parcel bar height")
 
 func test_store_and_sheet_stay_inside_the_phone_in_every_language() -> void:
 	var expected_title := {"en": "Kumo Mart", "zh_TW": "雲朵商城", "ja": "くもマート"}

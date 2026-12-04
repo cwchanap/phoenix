@@ -49,10 +49,10 @@ func selected_action_text() -> String:
 func stepper_button(row_index: int, part: StringName) -> Button:
 	return _rows[row_index][part] as Button
 
-func day14_warning_visible() -> bool:
+func market_warning_visible() -> bool:
 	return _warning.visible
 
-func day14_warning_text() -> String:
+func market_warning_text() -> String:
 	return _warning_text.text
 
 func _input(event: InputEvent) -> void:
@@ -359,17 +359,13 @@ func _footer() -> PanelContainer:
 
 func _update_rows() -> void:
 	var day := int(_snapshot.get("day", 1))
-	_warning.visible = day == GameRules.MAX_DAY
+	_warning.visible = CalendarRules.is_market_day(day)
 	_warning_text.text = (
-		"Day 14 — only crops deposited here count toward the finale. Anything still in the bag scores nothing."
+		"Harvest Market day. Only crops shipped here count in this month's report; crops left in the bag do not."
 		if _warning.visible
 		else ""
 	)
-	_sub.text = (
-		tr("Paid at season end")
-		if _warning.visible
-		else tr("Pays out tomorrow morning")
-	)
+	_sub.text = tr("Pays out tomorrow morning")
 	_pending.text = "%dG" % _pending_value()
 	_action.text = tr("Ship %d · %dG") % [
 		_quantity, GameRules.sale_value(_selected_kind) * _quantity,

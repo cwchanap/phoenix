@@ -152,20 +152,6 @@ static func tool_for_action(action: GameRules.FarmingAction, owned_tools: Array)
             return entry["id"]
     return &""
 
-## Orders are open until the last day, because nothing ordered then could arrive.
-static func orders_open(day: int) -> bool:
-    return day < GameRules.MAX_DAY
-
-static func is_last_parcel_day(day: int) -> bool:
-    return day == GameRules.MAX_DAY - 1
-
-## Whether a seed ordered on `day` arrives too late to ripen this season: it
-## lands in the Bag the next morning, so it is planted on day + 1 at the
-## earliest. A warning only; the order still goes through. Tools never are.
-static func too_late_to_harvest(id: StringName, day: int) -> bool:
-    var crop := crop_for(id)
-    return crop >= 0 and day + 1 > GameRules.last_planting_day(crop)
-
 ## What one order takes from the wallet; the first order into an empty parcel
 ## also pays the delivery fee.
 static func order_total(id: StringName, quantity: int, parcel_empty: bool) -> int:

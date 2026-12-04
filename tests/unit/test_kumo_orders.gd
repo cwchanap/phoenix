@@ -15,11 +15,9 @@ func _sleep_and_wake(session: GameSession) -> void:
     assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
     assert_eq(session.acknowledge_morning_summary(), GameRules.CommandCode.DAY_STARTED)
 
-func _day14_session() -> GameSession:
-    var session := _session_with({"money": 1000})
-    while int(session.snapshot()["day"]) < GameRules.MAX_DAY:
+func _sleep_to(session: GameSession, day: int) -> void:
+    while int(session.snapshot()["day"]) < day:
         _sleep_and_wake(session)
-    return session
 
 func test_order_pays_price_and_one_fee_per_parcel_without_using_the_clock() -> void:
     var session := _session_with({"money": 400})
@@ -97,12 +95,25 @@ func test_kumo_mart_refuses_what_it_does_not_sell() -> void:
     )
     assert_eq(session.snapshot(), in_town)
 
-func test_orders_are_closed_on_day_14() -> void:
-    var session := _day14_session()
-    var before := session.snapshot()
-    assert_eq(before["day"], GameRules.MAX_DAY)
-    assert_eq(session.order_online(&"light_hoe", 1), GameRules.CommandCode.ORDERS_CLOSED)
-    assert_eq(session.snapshot(), before)
+## HPA-1271: Kumo Mart never closes. A parcel ordered on the market day
+## arrives on the first morning of the next month, beside the report.
+func test_a_market_day_parcel_arrives_on_the_first_of_the_next_month() -> void:
+    var session := _session_with({"money": 1000})
+    _sleep_to(session, 31)
+    assert_true(CalendarRules.is_market_day(31))
+    assert_eq(session.order_online(&"harvest_basket", 1), GameRules.CommandCode.ORDER_PLACED)
+    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    var april := session.snapshot()
+    assert_eq(april["day"], 32)
+    assert_eq(CalendarRules.date(32)["month"], 4)
+    assert_eq(april["owned_tools"], [&"harvest_basket"])
+    assert_eq(april["parcel"], {})
+    var summary: Dictionary = april["pending_morning_summary"]
+    assert_not_null(summary["month_shipped"], "the report rides the same morning")
+    assert_eq(summary["delivered"], [
+        {"item": &"harvest_basket", "quantity": 1, "warehoused": 0},
+    ])
+    assert_eq(SessionStateValidator.state_error(session.state()), "")
 
 func test_a_pending_morning_blocks_orders() -> void:
     var session := _session_with({"money": 1000})
@@ -141,18 +152,6 @@ func test_mornings_without_a_parcel_deliver_nothing() -> void:
     var session := _session_with({"money": 1000})
     assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
     assert_eq(session.snapshot()["pending_morning_summary"]["delivered"], [])
-
-func test_the_last_parcel_arrives_on_day_14() -> void:
-    var session := _session_with({"money": 1000})
-    while int(session.snapshot()["day"]) < GameRules.MAX_DAY - 1:
-        _sleep_and_wake(session)
-    assert_eq(session.order_online(&"harvest_basket", 1), GameRules.CommandCode.ORDER_PLACED)
-    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
-    var final_morning := session.snapshot()
-    assert_eq(final_morning["day"], GameRules.MAX_DAY)
-    assert_eq(final_morning["owned_tools"], [&"harvest_basket"])
-    assert_eq(final_morning["parcel"], {})
-    assert_eq(SessionStateValidator.state_error(session.state()), "")
 
 func test_a_parcel_and_its_delivery_round_trip_through_the_save_codec() -> void:
     var session := _session_with({"money": 1000})
@@ -234,48 +233,26 @@ func test_komatsuna_ordered_today_is_planted_tomorrow_and_ships_for_its_sale_val
     assert_eq(int(paid["money"]), money_before + 26)
     assert_eq(paid["shipped"][&"komatsuna"], 1)
 
-func _melon_planted_after_ordering_on(order_day: int) -> GameSession:
+## HPA-1271 removed the "too late to harvest" flag: with no season end,
+## a Melon ordered late in March grows on through the market into April.
+func test_a_late_month_melon_grows_through_the_market_into_the_next_month() -> void:
     var session := _session_with({"money": 400})
-    while int(session.snapshot()["day"]) < order_day:
-        _sleep_and_wake(session)
-    assert_eq(
-        CatalogRules.too_late_to_harvest(&"melon_seeds", order_day),
-        order_day > 4,
-    )
-    assert_eq(
-        session.order_online(&"melon_seeds", 1),
-        GameRules.CommandCode.ORDER_PLACED,
-        "the too-late flag warns but never blocks the order",
-    )
-    _sleep_and_wake(session)
+    _sleep_to(session, 25)
+    assert_eq(session.order_online(&"melon_seeds", 1), GameRules.CommandCode.ORDER_PLACED)
+    _sleep_and_wake(session)  # 26 March, the seed is in the Bag
     var cell := WorldContract.farm_cells()[0]
     assert_eq(session.select_seed(GameRules.CropKind.MELON), GameRules.CommandCode.SEED_SELECTED)
     assert_eq(session.hoe(cell), GameRules.CommandCode.SOIL_TILLED)
     assert_eq(session.plant(cell), GameRules.CommandCode.CROP_PLANTED)
-    while int(session.snapshot()["day"]) < GameRules.MAX_DAY:
+    while int(session.snapshot()["day"]) < 26 + GameRules.growth_nights(GameRules.CropKind.MELON):
         assert_eq(session.water(cell), GameRules.CommandCode.CROP_WATERED)
         _sleep_and_wake(session)
-    return session
-
-func test_melon_ordered_by_day_four_is_ready_for_the_day_14_market() -> void:
-    var session := _melon_planted_after_ordering_on(4)
-    assert_eq(session.snapshot()["day"], GameRules.MAX_DAY)
-    assert_eq(
-        session.harvest(WorldContract.farm_cells()[0]),
-        GameRules.CommandCode.CROP_HARVESTED,
-    )
+    assert_eq(session.snapshot()["day"], 35)
+    assert_eq(CalendarRules.date(35)["month"], 4)
+    assert_eq(session.harvest(cell), GameRules.CommandCode.CROP_HARVESTED)
     assert_eq(session.snapshot()["harvested"][&"melon"], 1)
 
-func test_melon_ordered_on_day_five_still_orders_but_misses_the_market() -> void:
-    var session := _melon_planted_after_ordering_on(5)
-    assert_eq(session.snapshot()["day"], GameRules.MAX_DAY)
-    assert_ne(
-        session.harvest(WorldContract.farm_cells()[0]),
-        GameRules.CommandCode.CROP_HARVESTED,
-    )
-    assert_eq(session.snapshot()["harvested"][&"melon"], 0)
-
-## HPA-1339 adds crop keys without a schema bump: a schema-6 save whose
+## HPA-1339 added crop keys without a schema bump: a save whose
 ## shipment maps hold only the three town crops decodes, then fails
 ## validation, so Continue stays disabled.
 func test_a_three_crop_save_is_rejected() -> void:
@@ -286,6 +263,6 @@ func test_a_three_crop_save_is_rejected() -> void:
             counts.erase(key)
     assert_ne(SessionStateValidator.state_error(state), "")
     var decoded := SaveFileCodec.decode(SaveFileCodec.encode(state))
-    assert_true(decoded["ok"], "the codec carries the schema-6 fixture")
+    assert_true(decoded["ok"], "the codec carries the fixture")
     assert_ne(SessionStateValidator.state_error(decoded["state"]), "")
     assert_false(GameSession.new(func() -> float: return 0.9).restore_state(state))

@@ -30,14 +30,12 @@ func _ready() -> void:
     set_continue_state(false)
     _refresh_selection()
 
-func set_continue_state(
-    available: bool, status: String = "", prefer_continue: bool = true
-) -> void:
+func set_continue_state(available: bool, status: String = "") -> void:
     _continue_available = available
     _continue_button.disabled = not available
     _status_label.text = status
     _status_pill.visible = not status.is_empty()
-    _selected_index = 1 if (available and prefer_continue) else 0
+    _selected_index = 1 if available else 0
     _refresh_selection()
 
 func selected_action() -> StringName:

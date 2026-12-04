@@ -15,8 +15,8 @@ func _ready() -> void:
 	visible = false
 
 func present(snapshot: Dictionary) -> void:
-	var day := int(snapshot.get("day", GameRules.MAX_DAY))
-	_day.text = tr("HARVEST MARKET · DAY %d") % day
+	var day := int(snapshot.get("day", 1))
+	_day.text = tr("Harvest Market · %s") % DateText.month_year(day)
 
 func _input(event: InputEvent) -> void:
 	if not visible or not event.is_pressed() or event.is_echo():
@@ -70,7 +70,7 @@ func _build() -> void:
 	content.name = "Content"
 	body.add_child(content)
 	var finality := UiStyle.label(
-		"The market settles your shipments and friendships and shows your result. You can't keep playing after this.",
+		"The market settles the bin and shows this month's report. The day ends here, and you wake up at home tomorrow.",
 		20, UiStyle.INK, 600
 	)
 	finality.name = "Finality"
@@ -112,13 +112,11 @@ func _header() -> PanelContainer:
 	titles.name = "Titles"
 	titles.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(titles)
-	_day = UiStyle.label(
-		"HARVEST MARKET · DAY %d" % GameRules.MAX_DAY,
-		16, Color(1.0, 1.0, 1.0, 0.9), 800
-	)
+	_day = UiStyle.label("", 16, Color(1.0, 1.0, 1.0, 0.9), 800)
 	_day.name = "Day"
+	_day.uppercase = true
 	titles.add_child(_day)
-	var title := UiStyle.label("End the season?", 34, UiStyle.CARD, 900)
+	var title := UiStyle.label("End the day at the market?", 34, UiStyle.CARD, 900)
 	title.name = "Title"
 	titles.add_child(title)
 	return band

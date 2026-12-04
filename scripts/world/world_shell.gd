@@ -1,8 +1,6 @@
 class_name WorldShell
 extends Node2D
 
-signal finale_completed(final_state: Dictionary, save_error: int)
-
 const FARM_MAP_SCENE := preload("res://scenes/world/farm_map.tscn")
 const TOWN_MAP_SCENE := preload("res://scenes/world/town_map.tscn")
 const FARM_ACTION_SUCCESS_CODES := [
@@ -33,7 +31,6 @@ var _initial_state: Variant = null
 var _save_repository: SaveRepository = null
 var _settings: UiSettings
 var _world_input_enabled := true
-var _finale_in_progress := false
 var _action_hold_active := false
 var _action_hold_target: Variant = null
 var _action_hold_dwell := 0.0
@@ -95,6 +92,7 @@ func _ready() -> void:
     hud.market_confirmed.connect(_on_market_confirmed)
     hud.gift_requested.connect(_on_gift_requested)
     hud.morning_summary_acknowledged.connect(_on_morning_summary_acknowledged)
+    hud.month_report_acknowledged.connect(_on_month_report_acknowledged)
     hud.intro_acknowledged.connect(_on_intro_acknowledged)
     hud.modal_state_changed.connect(_refresh_world_input_gate)
 
@@ -391,11 +389,7 @@ func _refresh_from_session(snapshot: Dictionary = {}) -> void:
     _refresh_world_input_gate()
 
 func _refresh_world_input_gate() -> void:
-    # The finale transition is terminal: once it begins, no command may reach
-    # the session/HUD, so the finale cue stream cannot be replaced mid-play
-    # while _finish_finale awaits the cue (the terminal state opens no modal,
-    # so the modal gate alone would leave input enabled).
-    _world_input_enabled = not _finale_in_progress and not hud.has_blocking_modal()
+    _world_input_enabled = not hud.has_blocking_modal()
     if not _world_input_enabled:
         _cancel_action_hold()
     if not hud.has_blocking_modal():
@@ -499,10 +493,10 @@ func _attempt_travel(target: Variant) -> void:
     )
 
 func _attempt_market(target: Variant) -> void:
-    if _session.day() == GameRules.MAX_DAY:
+    if CalendarRules.is_market_day(_session.day()):
         hud.open_market_confirmation()
         return
-    _finish_finale(_session.trigger_harvest_finale(target))
+    _finish_command(_session.visit_harvest_market(target))
 
 func _unhandled_input(event: InputEvent) -> void:
     if event.is_action_pressed("select_seeds"):
@@ -551,64 +545,43 @@ func _on_deposit_requested(kind: int, quantity: int) -> void:
     _finish_command(_session.deposit_crop(kind, quantity, _submit_target_cell()))
 
 func _on_sleep_requested() -> void:
-    # The finale transition is terminal. _finish_finale closes the sleep
-    # modal before starting the cue, but sleep_requested is a HUD signal
-    # that bypasses _world_input_enabled, so a duplicate emit here would
-    # still resolve to FINALE_ALREADY_TRIGGERED and show_feedback() would
-    # restart FINALE_SFX, cutting the original cue. Guard it explicitly.
-    if _finale_in_progress:
-        return
     var code := _session.sleep(_submit_target_cell())
-    if code == GameRules.CommandCode.FINALE_TRIGGERED:
-        _finish_finale(code)
-        return
-    if code != GameRules.CommandCode.DAY_ADVANCED or _save_repository == null:
+    if code != GameRules.CommandCode.DAY_ADVANCED:
         _finish_command(code)
         return
-
     hud.show_feedback(code)
     _refresh_from_session()
+    _save_overnight()
 
+## The market ends the day in town; the farmer wakes at home, so the farm
+## loads behind the month report.
+func _on_market_confirmed() -> void:
+    var code := _session.visit_harvest_market(_submit_target_cell())
+    if code != GameRules.CommandCode.MARKET_HELD:
+        _finish_command(code)
+        return
+    hud.show_feedback(code)
+    load_map()
+    _save_overnight()
+
+## The one save: written once after each night, by either route to tomorrow.
+func _save_overnight() -> void:
+    if _save_repository == null:
+        return
     var save_error := _save_repository.save(_session.state())
     if save_error == OK:
         hud.set_save_status(&"saved")
     else:
         hud.set_save_status(&"error", "Save failed — this morning is not persisted.")
 
-func _on_market_confirmed() -> void:
-    if _finale_in_progress:
-        return
-    _finish_finale(_session.trigger_harvest_finale(_submit_target_cell()))
-
-func _finish_finale(code: GameRules.CommandCode) -> void:
-    if code != GameRules.CommandCode.FINALE_TRIGGERED:
-        _finish_command(code)
-        return
-    _finale_in_progress = true
-    hud.set_finale_in_progress(true)
-    # Close the sleep confirmation modal before starting the finale cue so
-    # its Cancel button and Esc (which route to close_sleep_confirmation →
-    # _play_sfx(CONFIRM_SFX)) cannot replace FINALE_SFX during the
-    # await_feedback_cue() window. The HUD finale lock suppresses
-    # CONFIRM_SFX, so the modal closes silently and only FINALE_SFX plays.
-    # No-op on the market path, where the sleep modal was never opened.
-    hud.close_modals()
-    hud.show_feedback(code)
-    _refresh_from_session()
-    var state := _session.state()
-    var save_error := ERR_UNAVAILABLE
-    if _save_repository != null:
-        save_error = _save_repository.save(state)
-    # Hold the live world until the finale cue has played so AppRoot's
-    # synchronous result teardown cannot cut the stream off before a frame.
-    await hud.await_feedback_cue()
-    finale_completed.emit(state, save_error)
-
 func _on_gift_requested(villager_id: int, crop_kind: int) -> void:
     _finish_social_command(villager_id, _session.gift_crop(villager_id, crop_kind))
 
 func _on_morning_summary_acknowledged() -> void:
     _finish_command(_session.acknowledge_morning_summary())
+
+func _on_month_report_acknowledged() -> void:
+    _finish_command(_session.acknowledge_month_report())
 
 func _on_intro_acknowledged() -> void:
     _finish_command(_session.acknowledge_intro())
