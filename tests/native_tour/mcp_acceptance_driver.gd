@@ -1,5 +1,6 @@
 # HPA-863 acceptance harness, not a CI test. The Godot MCP runtime bridge can
-# only press BaseButtons, so this scene exposes one button per real-input step:
+# only press BaseButtons, so this scene exposes one button per real-input step
+# (HPA-1271 added WalkMarket, Enter and Calendar):
 # every movement and interaction below still travels through Input actions and
 # the live WorldShell/collision path — nothing teleports or edits the session.
 # Remaining fixture controls are presentation-only: `ClockOff` pauses the
@@ -84,9 +85,9 @@ func _build_ui() -> void:
 	status.text = "MCP acceptance driver"
 	box.add_child(status)
 	for action_name in [
-		"EnglishUI", "SkipIntro", "DismissTutorial", "ClockOff", "ToggleUI", "Cancel", "Interact", "Action",
+		"EnglishUI", "SkipIntro", "DismissTutorial", "ClockOff", "ToggleUI", "Cancel", "Enter", "Calendar", "Interact", "Action",
 		"WalkFrontDoor", "WalkStorehouse", "WalkField", "WalkBin", "WalkBed", "WalkFarmTruck",
-		"WalkShop", "WalkInert", "WalkTownTruck", "WalkSouthWest",
+		"WalkShop", "WalkMarket", "WalkInert", "WalkTownTruck", "WalkSouthWest",
 		"WalkNorthEast", "WalkTownWest", "WalkTownEast", "WalkTownCentre",
 		"WalkBambooA", "WalkBambooB",
 		"WalkUnreachable", "CrossYardWestGate", "CrossYardEastGate",
@@ -128,6 +129,10 @@ func _on_button(action_name: String) -> void:
 			_log("clock_off", {"clock_running": world.clock_running if world != null else null})
 		"Cancel":
 			_tap(&"ui_cancel")
+		"Enter":
+			_tap_key(KEY_ENTER)
+		"Calendar":
+			_tap(&"toggle_calendar")
 		"Interact":
 			_tap(&"interact")
 		"Action":
@@ -146,6 +151,8 @@ func _on_button(action_name: String) -> void:
 			_goto_interact(_farm_pose(WorldContract.TRUCK_CELL, WorldContract.TRUCK_FOOTPRINT, 3, "farm_truck"))
 		"WalkShop":
 			_goto_interact(_town_pose(TownContract.SHOP_CELL, TownContract.SHOP_FOOTPRINT, 2, "shop"))
+		"WalkMarket":
+			_goto_interact(_town_pose(TownContract.MARKET_CELL, TownContract.MARKET_FOOTPRINT, 2, "market"))
 		"WalkInert":
 			_goto_interact(_town_pose(Vector2i(2, 4), TownContract.STATION_FOOTPRINT, 2, "inert"))
 		"WalkTownTruck":
@@ -400,6 +407,24 @@ func _blocked(cell: Vector2i, footprints: Array[Rect2]) -> bool:
 		if box.intersects(footprint):
 			return true
 	return false
+
+
+# A real Enter key event: the market confirm and Kumo Mart read the key
+# itself, so Space (also ui_accept) never confirms.
+func _tap_key(keycode: Key) -> void:
+	var event := InputEventKey.new()
+	event.keycode = keycode
+	event.physical_keycode = keycode
+	event.pressed = true
+	Input.parse_input_event(event)
+	await get_tree().process_frame
+	event = InputEventKey.new()
+	event.keycode = keycode
+	event.physical_keycode = keycode
+	event.pressed = false
+	Input.parse_input_event(event)
+	await get_tree().process_frame
+	_log("tap_key", {"key": OS.get_keycode_string(keycode)})
 
 
 func _tap(action: StringName) -> void:
