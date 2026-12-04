@@ -451,3 +451,35 @@ KUMO MART · DELIVERED,雲朵商城 · 已送達,くもマート · 配達済み
 Too late to harvest,來不及收成,収穫に間に合わない
 Sells %dG,售價 %dG,売値 %dG
 %d held,持有 %d,所持 %d
+Bag full. Send items home with I.,背包滿了。按 I 把東西送回家。,かばんがいっぱい。I で家に送ろう。
+The warehouse is full.,倉庫滿了。,倉庫がいっぱい。
+Items come out only at home on the farm.,東西只能在家裡的農場取出。,取り出せるのは家の農場だけ。
+Not enough of that item.,這樣東西不夠。,その品物が足りない。
+Warehouse,倉庫,倉庫
+SORT,排序,並べ替え
+Type,種類,種類
+Count,數量,個数
+Value,價值,価値
+Name,名稱,名前
+sort,排序,並べ替え
+Seeds,種子,種
+Crops,作物,作物
+Crop,作物,作物
+Your bag is empty.,背包是空的。,かばんは空っぽ。
+Nothing stored yet. Send items here from the Bag tab.,倉庫還沒有東西。從背包分頁把東西送過來。,まだ何もない。かばんタブから送ろう。
+Stored at home,存放在家裡,家に保管中
+Items come back out only on the farm.,東西只能在農場取回。,取り出せるのは農場だけ。
+Harvests and seeds land here.,收成和種子都會放進這裡。,収穫物と種はここに入る。
+Send items here from the Bag tab.,從背包分頁把東西送過來。,かばんタブから送ろう。
+Send to warehouse,送到倉庫,倉庫へ送る
+Bring to bag,拿回背包,かばんに戻す
+At home only,只能在家,家でのみ
+Warehouse full,倉庫已滿,倉庫がいっぱい
+Bag full,背包已滿,かばんがいっぱい
+In bag %d,背包 %d,かばん %d
+Stored %d,倉庫 %d,倉庫 %d
+all %d,全部 %d,全部 %d
+amount,數量,数量
+Send %d to warehouse,送 %d 個到倉庫,%d 個を倉庫へ送る
+Bring %d to bag,拿 %d 個回背包,%d 個をかばんに戻す
+Bag full: %d went to the warehouse,背包已滿：%d 個送進倉庫,かばんがいっぱい：%d 個を倉庫へ

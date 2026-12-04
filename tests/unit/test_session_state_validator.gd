@@ -21,7 +21,7 @@ func test_state_error_returns_messages_for_missing_and_wrong_typed_fields() -> v
     assert_ne(SessionStateValidator.state_error(bad_day), "")
 
     var bad_counts := GameSession.new().state()
-    bad_counts["seeds"] = []
+    bad_counts["bag"] = []
     assert_ne(SessionStateValidator.state_error(bad_counts), "")
 
     var bad_farm := GameSession.new().state()
@@ -65,10 +65,15 @@ func test_state_error_rejects_invalid_current_rule_shapes() -> void:
     invalid["money"] = -1
     candidates.append(invalid)
 
-    for field in ["seeds", "harvested", "pending_shipment"]:
-        invalid = valid.duplicate(true)
-        invalid[field][&"turnip"] = -1
-        candidates.append(invalid)
+    invalid = valid.duplicate(true)
+    invalid["pending_shipment"][&"turnip"] = -1
+    candidates.append(invalid)
+    invalid = valid.duplicate(true)
+    invalid["bag"][&"turnip_seeds"] = -1
+    candidates.append(invalid)
+    invalid = valid.duplicate(true)
+    invalid["warehouse"][&"turnip"] = 0
+    candidates.append(invalid)
 
     for field in ["selected_seed", "weather"]:
         invalid = valid.duplicate(true)
@@ -76,10 +81,13 @@ func test_state_error_rejects_invalid_current_rule_shapes() -> void:
         candidates.append(invalid)
 
     invalid = valid.duplicate(true)
-    invalid["seeds"].erase(&"turnip")
+    invalid["pending_shipment"].erase(&"turnip")
     candidates.append(invalid)
     invalid = valid.duplicate(true)
-    invalid["seeds"][&"extra"] = 0
+    invalid["pending_shipment"][&"extra"] = 0
+    candidates.append(invalid)
+    invalid = valid.duplicate(true)
+    invalid["bag"][&"extra"] = 1
     candidates.append(invalid)
 
     invalid = valid.duplicate(true)
@@ -347,10 +355,17 @@ func test_state_error_rejects_out_of_int64_range_floats_on_every_platform() -> v
     assert_eq(SessionStateValidator.state_error(overflowing), "day is out of range")
 
     overflowing = GameSession.new().state()
-    overflowing["seeds"]["turnip"] = 1e19
+    overflowing["pending_shipment"]["turnip"] = 1e19
     assert_eq(
         SessionStateValidator.state_error(overflowing),
         "crop count turnip is out of range",
+    )
+
+    overflowing = GameSession.new().state()
+    overflowing["bag"]["turnip_seeds"] = 1e19
+    assert_eq(
+        SessionStateValidator.state_error(overflowing),
+        "bag turnip_seeds is out of range",
     )
 
 func test_state_error_accepts_large_persisted_values() -> void:
@@ -454,3 +469,28 @@ func test_state_error_checks_owned_tools_and_the_parcel() -> void:
         SessionStateValidator.state_error(final_day),
         "parcel must be empty on the final day",
     )
+
+func test_bag_and_warehouse_hold_known_items_as_positive_counts() -> void:
+    var state := GameSession.new().state()
+    state["bag"] = {"turnip_seeds": 3, "melon": 2}
+    state["warehouse"] = {"pumpkin_seeds": 250}
+    assert_eq(SessionStateValidator.state_error(state), "")
+
+    state["bag"] = {"pebble": 1}
+    assert_eq(SessionStateValidator.state_error(state), "bag item pebble is unknown")
+
+    state["bag"] = {"turnip": 0}
+    assert_eq(SessionStateValidator.state_error(state), "bag turnip must be positive")
+
+func test_bag_may_not_exceed_its_stack_limit_but_the_warehouse_may() -> void:
+    var state := GameSession.new().state()
+    var full := ItemRules.STACK_SIZE * ItemRules.BAG_STACKS
+    state["bag"] = {"turnip_seeds": full}
+    assert_eq(SessionStateValidator.state_error(state), "")
+
+    state["bag"] = {"turnip_seeds": full + 1}
+    assert_eq(SessionStateValidator.state_error(state), "bag holds more stacks than its limit")
+
+    state["bag"] = {}
+    state["warehouse"] = {"turnip_seeds": ItemRules.STACK_SIZE * ItemRules.WAREHOUSE_STACKS + 5}
+    assert_eq(SessionStateValidator.state_error(state), "")

@@ -33,8 +33,8 @@ func _window_point(logical: Vector2) -> Vector2:
 func _snapshot() -> Dictionary:
 	var session := GameSession.new()
 	var state := session.state()
-	state["seeds"] = {&"turnip": 3, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
-	state["harvested"] = {&"turnip": 7, &"potato": 2, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
+	BagFixture.seeds(state, {&"turnip": 3, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
+	BagFixture.harvested(state, {&"turnip": 7, &"potato": 2, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
 	state["pending_shipment"] = {&"turnip": 1, &"potato": 2, &"pumpkin": 1, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
 	assert_true(session.restore_state(state))
 	return session.snapshot()
@@ -394,150 +394,112 @@ func test_app_header_band_shows_gradient_jp_subtitle_and_light_status() -> void:
 			"status ink turns light on the gradient band",
 		)
 
-func test_bag_groups_grid_slots_and_counts_chip() -> void:
+func _bag_slots(bag: BagPanel) -> Array[Control]:
+	var grid := bag.find_child("Grid", true, false) as GridContainer
+	var slots: Array[Control] = []
+	if grid == null:
+		return slots
+	for child in grid.get_children():
+		if child is Panel and (child as Control).visible:
+			slots.append(child as Control)
+	return slots
+
+func test_bag_grid_shows_one_tile_per_stack_and_the_stack_meter() -> void:
 	var bag := _spawn_panel("res://scenes/ui/bag_panel.tscn") as BagPanel
 	if bag == null:
 		return
 	bag.open_panel(_snapshot())
 	await _settle()
-	var frame := _frame(bag)
-	var chip := frame.find_child("TotalsChip", true, false) as Label
-	assert_not_null(chip, "header counts chip")
-	if chip != null:
-		assert_eq(chip.text, "3 seeds · 9 crops")
-	var screen := frame.get_node("Screen") as Control
-	for shelf in 2:
-		var grid := bag.get_node(
-			"Center/PhoneFrame/Screen/Column/Content/Layout/Column/Shelf_%d/Rows/Grid" % shelf
-		) as GridContainer
-		assert_not_null(grid, "shelf %d grid" % shelf)
-		if grid == null:
-			continue
-		assert_eq(grid.columns, GameRules.CropKind.size(), "one row of six slots")
-		assert_eq(grid.get_child_count(), GameRules.CropKind.size())
-		var slot := grid.get_child(0) as Control
+	assert_eq(bag.meter_text(), "3 / 40")
+	assert_eq(bag.tab_text(BagPanel.Tab.BAG), "Bag 3 / 40")
+	assert_eq(bag.tab_text(BagPanel.Tab.WAREHOUSE), "Warehouse 0 / 100")
+	assert_eq(
+		bag.stacks(),
+		[
+			{"item": &"turnip_seeds", "count": 3},
+			{"item": &"turnip", "count": 7},
+			{"item": &"potato", "count": 2},
+		],
+		"Type order: seeds first, then crops, each in table order",
+	)
+	assert_eq(bag.selected_stack(), {"item": &"turnip_seeds", "count": 3})
+	var screen := _frame(bag).get_node("Screen") as Control
+	var slots := _bag_slots(bag)
+	assert_eq(slots.size(), 3, "one tile per stack, no blank slots")
+	var counts := ["3", "7", "2"]
+	for index in slots.size():
+		var slot := slots[index]
+		var slot_rect := slot.get_global_rect()
 		assert_true(slot.size.x >= 68.0, "slots are thumb-sized")
 		assert_almost_eq(slot.size.x, slot.size.y, 3.0, "slots stay square")
-		assert_true(screen.get_global_rect().encloses(slot.get_global_rect()))
-		var icon := slot.find_child("Icon", true, false) as TextureRect
-		assert_not_null(icon)
-		if icon != null:
-			assert_true(icon.size.x >= 48.0, "slot icon is readable")
-		var count := slot.find_child("Count", true, false) as Label
-		assert_not_null(count)
-	assert_eq(bag.selected_shelf(), 0)
-	assert_eq(bag.selected_kind(), GameRules.CropKind.TURNIP)
+		assert_true(screen.get_global_rect().encloses(slot_rect))
+		var icon := slot.find_child("Icon", false, false) as TextureRect
+		assert_not_null(icon.texture)
+		assert_true(icon.size.x >= 48.0, "slot icon is readable")
+		assert_true(slot_rect.encloses(icon.get_global_rect()), "icon stays inside its slot")
+		assert_almost_eq(icon.get_global_rect().get_center(), slot_rect.get_center(), Vector2.ONE)
+		var count := slot.find_child("Count", false, false) as Label
+		assert_eq(count.text, counts[index])
+		assert_true(slot_rect.encloses(count.get_global_rect()), "count stays inside its slot")
 
-func test_bag_slot_icons_and_counts_stay_inside_their_slot() -> void:
+func test_bag_detail_preserves_rules_content() -> void:
+	var bag := _spawn_panel("res://scenes/ui/bag_panel.tscn") as BagPanel
+	if bag == null:
+		return
+	var session := GameSession.new()
+	var state := session.state()
+	state["bag"] = {&"turnip_seeds": 3, &"komatsuna_seeds": 4, &"turnip": 7, &"melon": 1}
+	state["warehouse"] = {&"turnip": 12}
+	assert_true(session.restore_state(state))
+	bag.open_panel(session.snapshot())
+	await _settle()
+	assert_eq(bag.detail_title_text(), "Turnip seeds")
+	assert_eq(bag.detail_type_text(), "Seeds")
+	assert_eq(bag.detail_favourite_text(), "Hana's favourite")
+	assert_eq(bag.detail_description_text(), "Cheapest and fastest of the town seeds.")
+	assert_eq(bag.detail_chip_texts(), ["In bag 3", "Stored 0", "3 nights"])
+	assert_false(bag.detail_store_tag_visible(), "town seeds carry no store tag")
+	assert_eq(bag.action_text(), "Send to warehouse")
+	assert_true(bag.action_enabled())
+
+	# HPA-1339: a Kumo Mart seed names its store and, with no fan, no favourite.
+	await _press("move_right")
+	assert_eq(bag.detail_title_text(), "Komatsuna seeds")
+	assert_eq(
+		bag.detail_description_text(),
+		"Fastest crop: two nights from seed to harvest. A good late planting.",
+	)
+	assert_true(bag.detail_store_tag_visible())
+	assert_eq(bag.detail_favourite_text(), "")
+
+	await _press("move_right")
+	assert_eq(bag.detail_title_text(), "Turnip")
+	assert_eq(bag.detail_type_text(), "Crop")
+	assert_eq(bag.detail_chip_texts(), ["In bag 7", "Stored 12", "Sells 35G"])
+	await _press("move_right")
+	assert_eq(bag.detail_title_text(), "Melon")
+	assert_eq(bag.detail_chip_texts(), ["In bag 1", "Stored 0", "Sells 200G"])
+
+func test_bag_info_row_shows_the_shipping_bin() -> void:
 	var bag := _spawn_panel("res://scenes/ui/bag_panel.tscn") as BagPanel
 	if bag == null:
 		return
 	bag.open_panel(_snapshot())
 	await _settle()
-	var expected := [
-		[3, 0, 0],
-		[7, 2, 0],
-		[1, 2, 1],
-	]
-	for shelf in 3:
-		var grid := bag.get_node(
-			"Center/PhoneFrame/Screen/Column/Content/Layout/Column/Shelf_%d/Rows/Grid" % shelf
-		) as GridContainer
-		assert_not_null(grid, "shelf %d grid" % shelf)
-		if grid == null:
-			continue
-		for kind in 3:
-			var slot := grid.get_child(kind) as Control
-			var amount: int = expected[shelf][kind]
-			if shelf == 2:
-				assert_eq(
-					slot.visible, amount > 0,
-					"bin slot %d visibility tracks stock" % kind,
-				)
-			if not slot.visible:
-				continue
-			var slot_rect := slot.get_global_rect()
-			var icon := slot.find_child("Icon", false, false) as TextureRect
-			assert_not_null(icon, "slot icon")
-			if icon != null:
-				assert_true(
-					slot_rect.encloses(icon.get_global_rect()),
-					"icon spills out of its slot",
-				)
-				assert_almost_eq(
-					icon.get_global_rect().get_center().x,
-					slot_rect.get_center().x,
-					1.0,
-					"icon centres horizontally in its slot",
-				)
-				assert_almost_eq(
-					icon.get_global_rect().get_center().y,
-					slot_rect.get_center().y,
-					1.0,
-					"icon centres vertically in its slot",
-				)
-				assert_not_null(icon.texture)
-			var count := slot.find_child("Count", false, false) as Label
-			assert_not_null(count, "slot count")
-			if count != null:
-				assert_eq(
-					count.visible, amount > 0,
-					"count shows only for stocked slots",
-				)
-				if amount > 0:
-					assert_eq(count.text, "%d" % amount)
-					assert_true(
-						slot_rect.encloses(count.get_global_rect()),
-						"count label stays inside its slot",
-					)
+	assert_eq(bag.info_title_text(), "4 crops in the bin")
+	assert_eq(bag.info_note_text(), "Pays out tomorrow morning")
+	assert_eq(bag.info_value_text(), "+325G")
 
-func test_bag_bin_payout_row_uses_reference_copy() -> void:
-	var bag := _spawn_panel("res://scenes/ui/bag_panel.tscn") as BagPanel
-	if bag == null:
-		return
-	bag.open_panel(_snapshot())
-	await _press("move_down")
-	await _press("move_down")
+	bag.present(_empty_bin_snapshot())
 	await _settle()
-	var bin_row := bag.find_child("BinPayout", true, false) as Control
-	assert_not_null(bin_row, "bin payout row")
-	assert_true(bag.bin_payout_visible())
-	assert_eq(bag.bin_payout_value_text(), "+325G")
-	assert_eq(bag.bin_payout_note_text(), "Pays out tomorrow morning")
-	var count := bag.find_child("BinCount", true, false) as Label
-	assert_not_null(count, "pending count line")
-	if count != null:
-		assert_eq(count.text, "4 crops in the bin")
-	assert_true(bag.bin_slot_visible(GameRules.CropKind.TURNIP))
-	assert_true(bag.bin_slot_visible(GameRules.CropKind.POTATO))
-	assert_true(bag.bin_slot_visible(GameRules.CropKind.PUMPKIN))
-
-func test_bag_empty_shipping_shelf_shows_one_localized_line_without_a_grid() -> void:
-	var bag := _spawn_panel("res://scenes/ui/bag_panel.tscn") as BagPanel
-	if bag == null:
-		return
-	bag.open_panel(_empty_bin_snapshot())
-	await _press("move_down")
-	await _press("move_down")
-	await _settle()
-	var empty_line := bag.find_child("BinEmpty", true, false) as Label
-	assert_not_null(empty_line, "the bin shelf carries its own empty line")
-	if empty_line == null:
-		return
-	var grid := _bag_grid(bag, 2)
-	assert_not_null(grid)
-	if grid == null:
-		return
-	assert_true(empty_line.is_visible_in_tree())
-	assert_eq(empty_line.text, "The bin is empty")
+	assert_true(bag.visible, "present never closes the panel")
+	assert_eq(bag.info_value_text(), "", "an empty bin shows no payout")
+	var title := bag.find_child("Info", true, false).find_child("Title", true, false) as Label
 	assert_ne(
-		empty_line.auto_translate_mode,
+		title.auto_translate_mode,
 		Node.AUTO_TRANSLATE_MODE_DISABLED,
 		"the empty line is auto-translated, not baked English",
 	)
-	assert_false(grid.visible, "an empty bin reserves no grid strip")
-	assert_false(bag.bin_payout_visible())
-	assert_false(bag.bin_slot_visible(GameRules.CropKind.TURNIP))
 	var expected_copy := {
 		"en": "The bin is empty",
 		"zh_TW": "出貨箱是空的",
@@ -546,124 +508,26 @@ func test_bag_empty_shipping_shelf_shows_one_localized_line_without_a_grid() -> 
 	for locale in LOCALES:
 		TranslationServer.set_locale(locale)
 		await _settle()
-		assert_eq(
-			empty_line.atr(empty_line.text),
-			expected_copy[locale],
-			"%s: the empty line is exactly localized" % locale,
-		)
-		assert_true(empty_line.is_visible_in_tree(), "%s: the line stays visible" % locale)
+		assert_eq(title.atr(title.text), expected_copy[locale], "%s: the empty bin line" % locale)
 	TranslationServer.set_locale("en")
 
-	bag.present(_snapshot())
-	await _settle()
-	assert_false(empty_line.visible, "stocked crops hide the empty line")
-	assert_true(grid.visible, "stocked crops restore the bin grid")
-	assert_true(bag.bin_payout_visible())
-	assert_eq(bag.bin_payout_value_text(), "+325G")
-	assert_true(bag.bin_slot_visible(GameRules.CropKind.TURNIP))
-	assert_true(bag.bin_slot_visible(GameRules.CropKind.POTATO))
-	assert_true(bag.bin_slot_visible(GameRules.CropKind.PUMPKIN))
-
-	bag.present(_empty_bin_snapshot())
-	await _settle()
-	assert_true(empty_line.visible, "an emptied bin shows the line again")
-	assert_false(grid.visible)
-	assert_false(bag.bin_payout_visible())
-	assert_true(bag.visible, "present once more never closes the panel")
-	assert_eq(bag.selected_shelf(), 2)
-
-func test_bag_detail_preserves_rules_content() -> void:
+func test_bag_slot_click_selects_and_a_second_click_opens_the_sheet() -> void:
 	var bag := _spawn_panel("res://scenes/ui/bag_panel.tscn") as BagPanel
 	if bag == null:
 		return
 	bag.open_panel(_snapshot())
 	await _settle()
-	assert_eq(bag.detail_title_text(), "Turnip seeds")
-	assert_eq(bag.detail_economy_text(), "20G buy · 35G sell")
-	assert_eq(bag.detail_favourite_text(), "Hana's favourite")
-	assert_eq(
-		bag.detail_description_text(),
-		"Cheapest and fastest of the town seeds.",
-	)
-	assert_lte(bag.detail_description_line_count(), 2)
-	await _press("move_right")
-	assert_eq(bag.selected_kind(), GameRules.CropKind.POTATO)
-	assert_eq(bag.detail_title_text(), "Potato seeds")
-	assert_false(bag.detail_store_tag_visible(), "town seeds carry no store tag")
-
-	# HPA-1339: a Kumo Mart seed names its store and, with no fan, no favourite.
-	await _press("move_right")
-	await _press("move_right")
-	assert_eq(bag.selected_kind(), GameRules.CropKind.KOMATSUNA)
-	assert_eq(bag.detail_title_text(), "Komatsuna seeds")
-	assert_eq(bag.detail_economy_text(), "15G buy · 26G sell")
-	assert_eq(
-		bag.detail_description_text(),
-		"Fastest crop: two nights from seed to harvest. A good late planting.",
-	)
-	assert_true(bag.detail_store_tag_visible())
-	assert_eq(bag.detail_favourite_text(), "")
-	await _press("move_right")
-	await _press("move_right")
-	assert_eq(bag.selected_kind(), GameRules.CropKind.MELON)
-	assert_eq(bag.detail_economy_text(), "110G buy · 200G sell")
-	assert_lte(bag.detail_description_line_count(), 2)
-
-func _bag_grid(bag: Control, shelf: int) -> GridContainer:
-	return bag.get_node(
-		"Center/PhoneFrame/Screen/Column/Content/Layout/Column/Shelf_%d/Rows/Grid"
-		% shelf
-	) as GridContainer
-
-func test_bag_slot_click_selects_the_clicked_crop_and_shelf() -> void:
-	var bag := _spawn_panel("res://scenes/ui/bag_panel.tscn") as BagPanel
-	if bag == null:
+	var slots := _bag_slots(bag)
+	assert_eq(slots.size(), 3)
+	if slots.size() < 3:
 		return
-	bag.open_panel(_snapshot())
-	await _settle()
-	var harvested := _bag_grid(bag, 1)
-	assert_not_null(harvested, "the harvested shelf grid exists")
-	if harvested == null:
-		return
-	await _click(harvested.get_child(GameRules.CropKind.POTATO) as Control)
-	assert_eq(bag.selected_shelf(), 1, "the slot click selects its shelf")
-	assert_eq(bag.selected_kind(), GameRules.CropKind.POTATO)
+	await _click(slots[2])
+	assert_eq(bag.selected_stack(), {"item": &"potato", "count": 2})
 	assert_eq(bag.detail_title_text(), "Potato")
-	assert_eq(
-		bag.detail_description_text(),
-		"2 harvested and ready for the shipping bin.",
-	)
-	var bin := _bag_grid(bag, 2)
-	assert_not_null(bin, "the shipping-bin shelf grid exists")
-	if bin == null:
-		return
-	await _click(bin.get_child(GameRules.CropKind.PUMPKIN) as Control)
-	assert_eq(bag.selected_shelf(), 2, "a stocked bin slot selects the bin shelf")
-	assert_eq(bag.selected_kind(), GameRules.CropKind.PUMPKIN)
-	assert_eq(bag.detail_title_text(), "Pumpkin")
-
-func test_bag_shelf_card_click_selects_the_shelf() -> void:
-	var bag := _spawn_panel("res://scenes/ui/bag_panel.tscn") as BagPanel
-	if bag == null:
-		return
-	bag.open_panel(_snapshot())
-	await _settle()
-	var title := bag.get_node(
-		"Center/PhoneFrame/Screen/Column/Content/Layout/Column/Shelf_2/Rows/Title"
-	) as Label
-	assert_not_null(title, "the bin shelf title exists")
-	if title == null:
-		return
-	await _click(title)
-	assert_eq(bag.selected_shelf(), 2, "the card click selects the bin shelf")
-	assert_eq(
-		bag.selected_kind(), GameRules.CropKind.TURNIP,
-		"the bin shelf lands on its first stocked kind",
-	)
-	assert_eq(
-		bag.detail_description_text(),
-		"Payout is collected tomorrow morning.",
-	)
+	assert_false(bag.is_sheet_open())
+	await _click(slots[2])
+	assert_true(bag.is_sheet_open(), "clicking the selected tile opens its sheet")
+	assert_eq(bag.selected_quantity(), 2, "the sheet starts on the whole stack")
 
 func test_bag_clicks_do_nothing_while_hidden() -> void:
 	var bag := _spawn_panel("res://scenes/ui/bag_panel.tscn") as BagPanel
@@ -671,16 +535,14 @@ func test_bag_clicks_do_nothing_while_hidden() -> void:
 		return
 	bag.open_panel(_snapshot())
 	await _settle()
-	var grid := _bag_grid(bag, 1)
-	if grid == null:
+	var slots := _bag_slots(bag)
+	if slots.size() < 3:
 		return
-	var slot := grid.get_child(GameRules.CropKind.POTATO) as Control
-	var center := slot.get_global_rect().get_center()
+	var center := slots[2].get_global_rect().get_center()
 	bag.visible = false
 	await _settle()
 	await _click_at(center)
-	assert_eq(bag.selected_shelf(), 0, "a hidden shelf slot cannot be clicked")
-	assert_eq(bag.selected_kind(), GameRules.CropKind.TURNIP)
+	assert_eq(bag.selected_stack()["item"], &"turnip_seeds", "a hidden tile cannot be clicked")
 
 func test_bag_hints_live_in_the_phone_footer() -> void:
 	var bag := _spawn_panel("res://scenes/ui/bag_panel.tscn") as BagPanel

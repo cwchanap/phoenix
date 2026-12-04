@@ -6,6 +6,8 @@ signal buy_requested(kind: int, quantity: int)
 signal tool_requested(item_id: StringName)
 signal order_requested(item_id: StringName, quantity: int)
 signal deposit_requested(kind: int, quantity: int)
+signal store_requested(item_id: StringName, quantity: int)
+signal take_requested(item_id: StringName, quantity: int)
 signal sleep_requested
 signal market_confirmed
 signal gift_requested(villager_id: int, crop_kind: int)
@@ -195,6 +197,7 @@ func apply_settings() -> void:
     ):
         _rain_ambience_player.play()
     _onboarding_overlay.set_tutorial_cards_enabled(_settings.tutorial_cards)
+    _bag_panel.set_sort_order(_settings.bag_sort)
     _settings.apply_window(get_window())
     _settings.apply_language()
 
@@ -444,8 +447,18 @@ func feedback_text(code: GameRules.CommandCode) -> String:
         GameRules.CommandCode.INTRO_ALREADY_ACKNOWLEDGED, \
         GameRules.CommandCode.FINALE_TRIGGERED, \
         GameRules.CommandCode.FINALE_ALREADY_TRIGGERED, \
-        GameRules.CommandCode.TRAVELLED:
+        GameRules.CommandCode.TRAVELLED, \
+        GameRules.CommandCode.ITEMS_STORED, \
+        GameRules.CommandCode.ITEMS_TAKEN:
             return ""
+        GameRules.CommandCode.BAG_FULL:
+            return "Bag full. Send items home with I."
+        GameRules.CommandCode.WAREHOUSE_FULL:
+            return "The warehouse is full."
+        GameRules.CommandCode.NOT_AT_HOME:
+            return "Items come out only at home on the farm."
+        GameRules.CommandCode.INSUFFICIENT_ITEMS:
+            return "Not enough of that item."
         GameRules.CommandCode.TOOL_ALREADY_OWNED:
             return "You already have that tool."
         GameRules.CommandCode.ORDERS_CLOSED:
@@ -517,6 +530,8 @@ func show_feedback(code: GameRules.CommandCode) -> void:
         _toast.visible = false
     if code == GameRules.CommandCode.ORDER_PLACED:
         _kumo_panel.order_placed()
+    if code == GameRules.CommandCode.ITEMS_STORED or code == GameRules.CommandCode.ITEMS_TAKEN:
+        _bag_panel.transfer_done()
     var sfx := _sfx_for_code(code)
     if sfx != null:
         _play_sfx(sfx)
@@ -524,7 +539,9 @@ func show_feedback(code: GameRules.CommandCode) -> void:
 func _sfx_for_code(code: GameRules.CommandCode) -> AudioStream:
     match code:
         GameRules.CommandCode.SEED_SELECTED, \
-        GameRules.CommandCode.TRAVELLED:
+        GameRules.CommandCode.TRAVELLED, \
+        GameRules.CommandCode.ITEMS_STORED, \
+        GameRules.CommandCode.ITEMS_TAKEN:
             return ACTION_SFX
         GameRules.CommandCode.SOIL_TILLED:
             return FARM_HOE_SFX
@@ -735,6 +752,13 @@ func _build_modals() -> void:
     _bag_panel = BAG_SCENE.instantiate() as BagPanel
     _root.add_child(_bag_panel)
     _bag_panel.close_requested.connect(close_bag)
+    _bag_panel.store_requested.connect(func(item_id: StringName, quantity: int) -> void:
+        store_requested.emit(item_id, quantity)
+    )
+    _bag_panel.take_requested.connect(func(item_id: StringName, quantity: int) -> void:
+        take_requested.emit(item_id, quantity)
+    )
+    _bag_panel.sort_changed.connect(_on_bag_sort_changed)
     _almanac_panel = ALMANAC_SCENE.instantiate() as AlmanacPanel
     _root.add_child(_almanac_panel)
     _almanac_panel.close_requested.connect(close_almanac)
@@ -799,6 +823,12 @@ func _build_modals() -> void:
     _travel_overlay = TRAVEL_OVERLAY_SCENE.instantiate() as TravelOverlay
     _root.add_child(_travel_overlay)
     _travel_overlay.finished.connect(_finish_modal_transition)
+
+## The Bag app's sort order is a display preference: it lives in UiSettings,
+## never in the save, so it survives sessions without touching farm state.
+func _on_bag_sort_changed(order: int) -> void:
+    if _settings != null:
+        _settings.set_bag_sort(order)
 
 func _on_settings_changed(_error: int) -> void:
     apply_settings()

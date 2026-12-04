@@ -386,7 +386,7 @@ func test_shop_purchase_updates_money() -> void:
 	).is_true()
 
 
-# One valid schema-4 save seeded before launch: 255G, unowned efficient can,
+# One valid save seeded before launch: 255G, unowned efficient can,
 # intro acknowledged, and one tilled/planted/unwatered Turnip on the first
 # contract farm cell.
 func _seed_upgrade_save(path: String, extra_seeds: Dictionary = {}) -> void:
@@ -394,7 +394,7 @@ func _seed_upgrade_save(path: String, extra_seeds: Dictionary = {}) -> void:
 	var seeded := session.state()
 	seeded["money"] = 255
 	for key in extra_seeds:
-		seeded["seeds"][key] = extra_seeds[key]
+		seeded["bag"][StringName("%s_seeds" % key)] = extra_seeds[key]
 	seeded["intro_acknowledged"] = true
 	seeded["farm"][0]["tilled"] = true
 	seeded["farm"][0]["crop"] = {
@@ -619,10 +619,10 @@ func test_kumo_komatsuna_order_survives_continue_and_ships_for_26g() -> void:
 	var loaded := SaveRepository.new(_save_path).load()
 	assert_str(str(loaded.get("status", ""))).is_equal("loaded")
 	var saved: Dictionary = loaded.get("state", {})
-	var saved_seeds := {}
-	for key in saved.get("seeds", {}):
-		saved_seeds[String(key)] = int(saved["seeds"][key])
-	assert_int(saved_seeds.get("komatsuna", -1)).is_equal(16)
+	var saved_bag := {}
+	for key in saved.get("bag", {}):
+		saved_bag[String(key)] = int(saved["bag"][key])
+	assert_int(saved_bag.get("komatsuna_seeds", -1)).is_equal(16)
 	assert_dict(saved.get("parcel", {"missing": true})).is_empty()
 	game = await _continue_save(2)
 	if game == null or is_failure():

@@ -22,10 +22,16 @@ There is no JavaScript or Tauri runtime in the current checkout.
   farming key). Orders work on either map at any hour with no clock cost.
   On a seed's sheet (HPA-1339) A/D step the quantity and M picks the most
   the wallet affords.
+- The Bag app (HPA-1270) has two tabs, Bag and Warehouse: Q and E switch
+  them, WASD moves over the stack grid, R cycles the sort (Type, Count,
+  Value, Name), and Enter (never Space) opens the send sheet for the
+  selected stack, where A/D step the amount, M takes all that fits, Enter
+  moves it and Esc backs out. Sending to the warehouse works on either map
+  with no clock cost; bringing items back works only at home on the farm.
 - Every `2` press (and a seed-card click) moves to the next seed the Bag
   holds, via `GameRules.next_held_seed()`, and stays put when no other seed
-  is held; M chooses the maximum quantity in the Seed Shop, Shipping, or a
-  Kumo Mart seed sheet; O opens Settings
+  is held; M chooses the maximum quantity in the Seed Shop, Shipping, a
+  Kumo Mart seed sheet, or the Bag send sheet; O opens Settings
   from Pause only; Tab dismisses the visible contextual tip (it stays visible
   over Pause/Settings/Bag/Almanac/Calendar/Kumo Mart and is masked by the
   other modals).
@@ -135,6 +141,27 @@ There is no JavaScript or Tauri runtime in the current checkout.
   list: the 200G Efficient Can (town, `buy_tool()` at the Seed Shop cell)
   waters for 1 stamina, the Kumo Mart Light Hoe tills for 2, and the Harvest
   Basket harvests in 10 minutes.
+- `scripts/game/item_rules.gd` (`ItemRules`, HPA-1270) is the one stateless
+  table of everything holdable (seeds keep their `CatalogRules` ids, crops
+  their crop keys; later tickets add rows here). A store is a map of item id
+  to count; stacks are derived at `STACK_SIZE` (99) apiece, never stored.
+  `room_for()` is the one limit check: the bag holds `BAG_STACKS` (40), the
+  warehouse `WAREHOUSE_STACKS` (100), and a store already over its limit may
+  top up a stack it holds but never open one. It also owns `sorted_stacks()`
+  for the four `SortOrder`s (unsellable items last by Value; Name sorts by
+  the shown, translated name the view passes in).
+- `GameSession` keeps one `bag` and one `warehouse` map in `state()` (they
+  replaced the per-crop `seeds`/`harvested` counts); `snapshot()` still
+  derives `seeds` and `harvested` crop-key views from the bag for the older
+  panels. Everything that adds to the bag checks room first and refuses with
+  `BAG_FULL` and nothing changed: harvest (also in the preview, so the
+  blocked prompt says so), the Seed Shop, and taking from the warehouse.
+  `send_to_warehouse()` works on any map, `take_from_warehouse()` only on
+  the farm (`NOT_AT_HOME`); neither costs clock or stamina. The parcel
+  fills the bag first and overflows into the warehouse, which may then go
+  past its limit; each `delivered` line records its `warehoused` count and
+  the morning card says how many went home. The HUD's orange Bag pill shows
+  stacks used and turns red at 40.
 - `scripts/game/catalog_rules.gd` (`CatalogRules`, HPA-1337) is the one
   stateless buyable-item table. Every item is sold by exactly one store
   (`Store.SEED_SHOP` or `Store.KUMO_MART`); the town Seed Shop rows come
@@ -154,8 +181,8 @@ There is no JavaScript or Tauri runtime in the current checkout.
   off `CropKind.size()`; no specialty crop beats every town crop on profit
   per night (`test_no_specialty_crop_beats_every_town_crop_on_profit_per_night`).
   A crop with no villager fan shows a Kumo Mart tag in the Bag and Almanac
-  instead of the favourite chip. Six crops fit by layout: Bag shelves are one
-  row of six 68 px slots, gift chips and morning shipment rows wrap in a
+  instead of the favourite chip. Six crops fit by layout: the Bag grid is six
+  68 px stack tiles a row, gift chips and morning shipment rows wrap in a
   grid, the morning lock clock is 64 px, Calendar names up to three crops a
   row and counts more, and the Kumo parcel bar fits all five kinds.
   Three-crop saves fail validation (no schema bump, no migration).
@@ -164,7 +191,8 @@ There is no JavaScript or Tauri runtime in the current checkout.
   funds), no clock cost, tools one each and never when owned or already in
   the parcel, `ORDERS_CLOSED` on Day 14, no cancel or refund. The day's
   `parcel` (item id -> quantity) is in `state()`, and `sleep()` delivers it
-  next to the shipping payout: seeds into the Bag, tools into `owned_tools`,
+  next to the shipping payout: seeds into the Bag (the rest into the
+  warehouse when the bag is full), tools into `owned_tools`,
   and the saved `delivered` list drives the morning summary's Kumo Mart
   card. Seeds may be ordered again into the same parcel (the tile shows a
   blue "+N"). Orders ride the one overnight save like every other daytime command
@@ -187,7 +215,7 @@ There is no JavaScript or Tauri runtime in the current checkout.
   `shipped`, `finale_triggered`) are copied through `state()` and
   `snapshot()`; old saves missing them are intentionally incompatible.
 - `_settle_pending_shipment()` pays the pending bin once and records the
-  lifetime `shipped` counts; carried `harvested` inventory is never
+  lifetime `shipped` counts; crops carried in the bag are never
   auto-shipped at completion.
 - The Day 14 market and Day 14 sleep routes share one `_complete_finale()`
   transaction; no route reaches Day 15.
@@ -347,10 +375,12 @@ There is no JavaScript or Tauri runtime in the current checkout.
 - Completed-run Continue routes straight to `ResultScreen`; the AppRoot
   result teardown removes the live World with `remove_child()` then
   `queue_free()` before presenting it.
-- scripts/persistence/save_file.gd owns schema-v5 JSON transport only; older
+- scripts/persistence/save_file.gd owns schema-v6 JSON transport only; older
   schema versions are intentionally incompatible and there is no migration.
-  HPA-1337 moved to schema 5 for `owned_tools` and `parcel` (replacing the
-  `watering_can_upgraded` bit), so a schema 4 save leaves Continue disabled.
+  HPA-1270 moved to schema 6 for `bag` and `warehouse` (replacing `seeds`
+  and `harvested`), so a schema 5 save leaves Continue disabled. HPA-1337
+  earlier moved to schema 5 for `owned_tools` and `parcel` (replacing the
+  `watering_can_upgraded` bit).
   HPA-863 earlier moved the authored farm cells: a pre-v2 save with
   the retired `24x20` cell order decodes and then fails
   `SessionStateValidator` against `WorldContract.farm_cells()`, so Continue
@@ -358,8 +388,9 @@ There is no JavaScript or Tauri runtime in the current checkout.
 - scripts/persistence/save_repository.gd writes user://phoenix-save.json with FileAccess.
 - `scripts/ui/ui_settings.gd` owns the separate preference file and its
   Music/Sound `0..10`, Window `1080p/FULL`, Tutorial Cards `ON/OFF`,
-  and Language `en/zh_TW/ja` settings (first run follows the OS locale);
-  UI preferences never enter farm state.
+  and Language `en/zh_TW/ja` settings (first run follows the OS locale),
+  plus the Bag app's sort order (HPA-1270, saved by name, shared by both
+  tabs); UI preferences never enter farm state.
 - Localisation (HPA-713): English source text is the key in
   `assets/i18n/strings.csv` (`keys,zh_TW,ja`, Taiwan wording for zh_TW).
   Rules tables keep English; views translate. Plain text assigned to a

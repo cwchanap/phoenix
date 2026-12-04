@@ -10,7 +10,7 @@ func _state_with_pending_summary() -> Dictionary:
     return session.state()
 
 func test_codec_round_trip_restores_canonical_state() -> void:
-    assert_eq(SaveFileCodec.SCHEMA_VERSION, 5)
+    assert_eq(SaveFileCodec.SCHEMA_VERSION, 6)
     var original := _state_with_pending_summary()
     var decoded := SaveFileCodec.decode(SaveFileCodec.encode(original))
     assert_true(decoded["ok"])
@@ -19,7 +19,7 @@ func test_codec_round_trip_restores_canonical_state() -> void:
 
     # Raw decoded JSON keeps ordinary identifiers as String/untyped containers.
     assert_true(decoded["state"]["weather"] is String)
-    assert_true(decoded["state"]["seeds"].keys()[0] is String)
+    assert_true(decoded["state"]["bag"].keys()[0] is String)
     assert_true(decoded["state"]["farm"] is Array)
 
     # GameSession is the canonicalizer back to runtime state.
@@ -29,7 +29,7 @@ func test_codec_round_trip_restores_canonical_state() -> void:
     assert_true(restored.state()["weather"] is StringName)
     assert_eq(restored.state()["weather_history"], [&"sunny", &"sunny"])
     assert_true(restored.state()["weather_history"][0] is StringName)
-    assert_true(restored.state()["seeds"].keys()[0] is StringName)
+    assert_true(restored.state()["bag"].keys()[0] is StringName)
 
 func test_codec_round_trip_preserves_dry_streak_and_wither_summary() -> void:
     var session := GameSession.new(func() -> float: return 0.9)
@@ -152,13 +152,13 @@ func test_decoded_state_is_deeply_isolated_from_original() -> void:
     var decoded := SaveFileCodec.decode(SaveFileCodec.encode(original))
     assert_true(decoded["ok"])
 
-    decoded["state"]["seeds"]["turnip"] = 99
+    decoded["state"]["bag"]["turnip_seeds"] = 99
     decoded["state"]["farm"][0]["tilled"] = false
     decoded["state"]["farm"][0]["crop"]["growth"] = 99
     decoded["state"]["relationships"]["resident"]["points"] = 99
     decoded["state"]["weather_history"][0] = "rainy"
 
-    assert_eq(original["seeds"][&"turnip"], 2)
+    assert_eq(original["bag"][&"turnip_seeds"], 2)
     assert_true(original["farm"][0]["tilled"])
     assert_eq(original["farm"][0]["crop"]["growth"], 1)
     assert_eq(original["relationships"][&"resident"]["points"], 0)

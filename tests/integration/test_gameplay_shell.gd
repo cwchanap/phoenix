@@ -210,7 +210,7 @@ func test_every_seed_cycle_press_advances_selected_seed() -> void:
 func _give_seeds(world: WorldShell, extra: Dictionary) -> void:
     var state := world._session.state()
     for key in extra:
-        state["seeds"][key] = extra[key]
+        state["bag"][StringName("%s_seeds" % key)] = extra[key]
     assert_true(world._session.restore_state(state))
     world._refresh_from_session()
 
@@ -1965,7 +1965,7 @@ func test_inventory_shortcuts_respect_opening_and_close_friend_blockers() -> voi
         assert_false(_panel(hud, "CalendarPanel").visible)
     hud.close_dialogue()
 
-func test_bag_all_pending_crops_show_bin_slots_and_one_payout_summary() -> void:
+func test_bag_bin_line_tracks_live_snapshots_without_closing() -> void:
     var world := _world()
     if world == null:
         return
@@ -1973,89 +1973,23 @@ func test_bag_all_pending_crops_show_bin_slots_and_one_payout_summary() -> void:
     if hud == null:
         return
     var state := world._session.state()
-    state["pending_shipment"] = {&"turnip": 1, &"potato": 2, &"pumpkin": 1, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
-    var restored := GameSession.new()
-    assert_true(restored.restore_state(state))
-    hud.render(restored.snapshot())
-    hud.open_bag()
-    await _press_panel_action("move_down")
-    await _press_panel_action("move_down")
-    var bag := _panel(hud, "BagPanel") as BagPanel
-    assert_true(bag.bin_slot_visible(GameRules.CropKind.TURNIP))
-    assert_true(bag.bin_slot_visible(GameRules.CropKind.POTATO))
-    assert_true(bag.bin_slot_visible(GameRules.CropKind.PUMPKIN))
-    assert_true(bag.bin_payout_visible())
-    assert_eq(bag.bin_payout_value_text(), "+325G")
-    assert_eq(bag.bin_payout_note_text(), "Pays out tomorrow morning")
-
-func test_bag_empty_bin_line_tracks_live_snapshots_without_closing() -> void:
-    var world := _world()
-    if world == null:
-        return
-    var hud := _hud(world)
-    if hud == null:
-        return
-    var empty_state := world._session.state()
-    empty_state["pending_shipment"] = {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
+    state["pending_shipment"] = {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
     var empty := GameSession.new()
-    assert_true(empty.restore_state(empty_state))
+    assert_true(empty.restore_state(state))
     hud.render(empty.snapshot())
     hud.open_bag()
     var bag := _panel(hud, "BagPanel") as BagPanel
-    await _press_panel_action("move_down")
-    await _press_panel_action("move_down")
-    var shelf := bag.find_child("Shelf_2", true, false) as Control
-    assert_not_null(shelf, "the shipping-bin shelf exists")
-    if shelf == null:
-        return
-    var empty_line := shelf.find_child("BinEmpty", true, false) as Label
-    var grid := shelf.find_child("Grid", true, false) as GridContainer
-    assert_not_null(empty_line, "the empty bin line exists")
-    assert_not_null(grid, "the bin grid exists")
-    if empty_line == null or grid == null:
-        return
-    assert_true(empty_line.visible, "an empty bin states it is empty")
-    assert_false(grid.visible, "an empty bin leaves no blank slot strip")
-    assert_false(bag.bin_payout_visible())
+    assert_eq(bag.info_title_text(), "The bin is empty")
+    assert_eq(bag.info_value_text(), "")
 
-    var loaded_state := empty_state.duplicate(true)
-    loaded_state["pending_shipment"] = {&"turnip": 2, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
+    state["pending_shipment"] = {&"turnip": 1, &"potato": 2, &"pumpkin": 1, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
     var loaded := GameSession.new()
-    assert_true(loaded.restore_state(loaded_state))
+    assert_true(loaded.restore_state(state))
     hud.render(loaded.snapshot())
     assert_true(bag.visible, "a snapshot refresh keeps the bag open")
-    assert_false(empty_line.visible, "stocked crops replace the empty line")
-    assert_true(grid.visible, "stocked crops restore the bin grid")
-    assert_true(bag.bin_payout_visible())
-    assert_eq(bag.bin_payout_value_text(), "+70G")
-    assert_true(bag.bin_slot_visible(GameRules.CropKind.TURNIP))
-    assert_false(bag.bin_slot_visible(GameRules.CropKind.POTATO))
-
-    # A real overnight settles the loaded bin. The morning summary owns modal
-    # priority, so acknowledge it before routing the result through the HUD.
-    assert_eq(
-        loaded.sleep(WorldContract.BED_CELL),
-        GameRules.CommandCode.DAY_ADVANCED,
-        "the loaded bin can advance a real day",
-    )
-    assert_eq(
-        loaded.acknowledge_morning_summary(),
-        GameRules.CommandCode.DAY_STARTED,
-        "the settled day needs no summary before the Bag refreshes",
-    )
-    var settled := loaded.snapshot()
-    assert_eq(int(settled["day"]), 2, "the overnight advanced the calendar")
-    assert_eq(
-        int(settled["pending_shipment"][GameRules.crop_key(GameRules.CropKind.TURNIP)]),
-        0,
-        "the overnight settlement ships the pending bin",
-    )
-    hud.render(settled)
-    assert_true(bag.visible, "the settled bin keeps the bag open")
-    assert_true(empty_line.visible, "the line returns once the crops ship overnight")
-    assert_false(grid.visible)
-    assert_false(bag.bin_payout_visible())
-    hud.close_bag()
+    assert_eq(bag.info_title_text(), "4 crops in the bin")
+    assert_eq(bag.info_value_text(), "+325G")
+    assert_eq(bag.info_note_text(), "Pays out tomorrow morning")
 
 func test_calendar_readiness_preserves_mixed_crop_kinds_per_day() -> void:
     var world := _world()
@@ -2332,28 +2266,11 @@ func test_read_only_panels_render_rules_and_only_known_calendar_weather() -> voi
     hud.open_bag()
     var bag := _panel(hud, "BagPanel") as BagPanel
     assert_eq(bag.detail_title_text(), "Turnip seeds")
-    assert_eq(bag.detail_economy_text(), "20G buy · 35G sell")
     assert_eq(bag.detail_favourite_text(), "Hana's favourite")
-    await get_tree().process_frame
     assert_eq(bag.detail_description_text(), "Cheapest and fastest of the town seeds.")
-    assert_lte(bag.detail_description_line_count(), 2)
-    await _press_panel_action("move_right")
-    assert_eq(bag.selected_kind(), GameRules.CropKind.POTATO)
-    assert_eq(bag.detail_description_text(), "Best return per seed coin.")
-    assert_lte(bag.detail_description_line_count(), 2)
-    await _press_panel_action("move_right")
-    assert_eq(bag.selected_kind(), GameRules.CropKind.PUMPKIN)
-    assert_eq(
-        bag.detail_description_text(),
-        "The town's biggest earner per night.",
-    )
-    assert_lte(bag.detail_description_line_count(), 2)
-    await _press_panel_action("move_down")
-    await _press_panel_action("move_down")
-    assert_eq(bag.bin_payout_value_text(), "+140G")
-    assert_eq(bag.bin_payout_note_text(), "Pays out tomorrow morning")
-    assert_true(bag.bin_slot_visible(GameRules.CropKind.TURNIP))
-    assert_false(bag.bin_slot_visible(GameRules.CropKind.POTATO))
+    assert_eq(bag.info_title_text(), "4 crops in the bin")
+    assert_eq(bag.info_value_text(), "+140G")
+    assert_eq(bag.info_note_text(), "Pays out tomorrow morning")
     hud.close_bag()
 
     var season_end_state := state.duplicate(true)
@@ -2368,29 +2285,7 @@ func test_read_only_panels_render_rules_and_only_known_calendar_weather() -> voi
     assert_true(season_end_pending.restore_state(season_end_state))
     hud.render(season_end_pending.snapshot())
     hud.open_bag()
-    bag = _panel(hud, "BagPanel") as BagPanel
-    await _press_panel_action("move_down")
-    await _press_panel_action("move_down")
-    assert_eq(bag.detail_description_text(), "Payout is collected at season end.")
-    assert_eq(bag.bin_payout_note_text(), "Paid at season end")
-    hud.close_bag()
-
-    state["day"] = 3
-    state["weather"] = &"sunny"
-    state["weather_history"] = [&"sunny", &"rainy", &"sunny"]
-    state["pending_shipment"] = {&"turnip": 0, &"potato": 1, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
-    var sparse_pending := GameSession.new()
-    assert_true(sparse_pending.restore_state(state))
-    hud.render(sparse_pending.snapshot())
-    hud.open_bag()
-    bag = _panel(hud, "BagPanel") as BagPanel
-    await _press_panel_action("move_down")
-    await _press_panel_action("move_down")
-    assert_eq(bag.selected_kind(), GameRules.CropKind.POTATO)
-    assert_false(bag.bin_slot_visible(GameRules.CropKind.TURNIP))
-    assert_true(bag.bin_slot_visible(GameRules.CropKind.POTATO))
-    await _press_panel_action("move_right")
-    assert_eq(bag.selected_kind(), GameRules.CropKind.POTATO)
+    assert_eq(bag.info_note_text(), "Paid at season end")
     hud.close_bag()
 
     state["pending_shipment"] = {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
@@ -2398,13 +2293,8 @@ func test_read_only_panels_render_rules_and_only_known_calendar_weather() -> voi
     assert_true(empty_pending.restore_state(state))
     hud.render(empty_pending.snapshot())
     hud.open_bag()
-    bag = _panel(hud, "BagPanel") as BagPanel
-    await _press_panel_action("move_down")
-    await _press_panel_action("move_down")
-    assert_false(bag.bin_slot_visible(GameRules.CropKind.TURNIP))
-    assert_false(bag.bin_slot_visible(GameRules.CropKind.POTATO))
-    assert_false(bag.bin_slot_visible(GameRules.CropKind.PUMPKIN))
-    assert_false(bag.bin_payout_visible())
+    assert_eq(bag.info_title_text(), "The bin is empty")
+    assert_eq(bag.info_value_text(), "")
     hud.close_bag()
 
     hud.open_almanac()
@@ -3525,7 +3415,7 @@ func test_town_villager_e_opens_dialogue_and_gift_chip_updates_session() -> void
         return
     var june := VillagerRules.VillagerId.RESIDENT
     var seeded: Array[int] = [1, 0, 0, 0, 0, 0]
-    world._session.set("_harvested_counts", seeded)
+    BagFixture.set_harvested(world._session, seeded)
 
     await _drive_to_town(world)
     await _place_target(
@@ -3648,7 +3538,7 @@ func test_close_friend_line_one_cannot_be_closed_or_gifted_early() -> void:
         return
     var june := VillagerRules.VillagerId.RESIDENT
     var seeded: Array[int] = [1, 0, 0, 0, 0, 0]
-    world._session.set("_harvested_counts", seeded)
+    BagFixture.set_harvested(world._session, seeded)
     var snapshot := world._session.snapshot()
     var lines: Array[String] = VillagerRules.close_friend_dialogue_lines(june)
     var result := {
@@ -3696,7 +3586,7 @@ func test_gift_button_round_trips_through_session_and_updates_open_panel() -> vo
         return
     var june := VillagerRules.VillagerId.RESIDENT
     var seeded: Array[int] = [1, 0, 0, 0, 0, 0]
-    world._session.set("_harvested_counts", seeded)
+    BagFixture.set_harvested(world._session, seeded)
     assert_eq(world._session.snapshot()["harvested"][&"turnip"], 1)
 
     await _open_dialogue(world, june)
@@ -3725,7 +3615,7 @@ func test_gift_number_key_gives_the_numbered_chip() -> void:
         return
     var june := VillagerRules.VillagerId.RESIDENT
     var seeded: Array[int] = [1, 1, 0, 0, 0, 0]
-    world._session.set("_harvested_counts", seeded)
+    BagFixture.set_harvested(world._session, seeded)
 
     await _open_dialogue(world, june)
     var panel := _panel(hud, "DialoguePanel") as DialoguePanel
@@ -3762,7 +3652,7 @@ func test_gift_number_key_ignores_modified_digit_chords() -> void:
         return
     var june := VillagerRules.VillagerId.RESIDENT
     var seeded: Array[int] = [1, 1, 1, 0, 0, 0]
-    world._session.set("_harvested_counts", seeded)
+    BagFixture.set_harvested(world._session, seeded)
 
     await _open_dialogue(world, june)
     var panel := _panel(hud, "DialoguePanel") as DialoguePanel
@@ -8626,3 +8516,132 @@ func test_occluder_fade_returns_early_without_error_when_no_map_is_loaded() -> v
     world._update_occluder_fade(0.5)
     world._map = saved_map
     assert_not_null(world._map)
+
+# HPA-1270: the Bag app sends to the warehouse from the phone and brings
+# items back at home, through the real keys and GameHud signals.
+func test_bag_send_and_take_chain_through_the_hud() -> void:
+    var world := _settings_world()
+    if world == null:
+        return
+    var hud := _hud(world)
+    if hud == null:
+        return
+    var state := world._session.state()
+    state["bag"] = {&"turnip_seeds": 3, &"turnip": 5}
+    assert_true(world._session.restore_state(state))
+    world._refresh_from_session()
+    assert_eq(_chrome(hud).bag_meter_text(), "Bag 2 / 40", "the HUD shows stacks used")
+    var before := world._session.snapshot()
+
+    await _press_panel_action(&"toggle_bag")
+    var bag := _panel(hud, "BagPanel") as BagPanel
+    assert_true(bag.visible)
+    assert_false(world._world_input_enabled)
+    await _press_panel_action("move_right")
+    assert_eq(bag.selected_stack(), {"item": &"turnip", "count": 5})
+    await _press_physical_key(KEY_SPACE)
+    assert_false(bag.is_sheet_open(), "Space stays the farming key under the bag")
+    await _press_physical_key(KEY_ENTER)
+    assert_true(bag.is_sheet_open())
+    assert_eq(bag.selected_quantity(), 5, "the sheet starts on the whole stack")
+    await _press_panel_action("move_left")
+    assert_eq(bag.selected_quantity(), 4)
+    assert_eq(bag.sheet_state()["action"], "Send 4 to warehouse")
+    await _press_physical_key(KEY_ENTER)
+    assert_false(bag.is_sheet_open(), "a finished send returns to the grid")
+    assert_true(bag.visible)
+    var after := world._session.snapshot()
+    assert_eq(after["bag"], {&"turnip_seeds": 3, &"turnip": 1})
+    assert_eq(after["warehouse"], {&"turnip": 4})
+    assert_eq(after["time_minutes"], before["time_minutes"], "sending costs no clock")
+    assert_eq(hud.toast_text(), "")
+    var sfx := hud.get_node("SfxPlayer") as AudioStreamPlayer
+    assert_eq(sfx.stream.resource_path, "res://assets/audio/action.wav")
+
+    await _press_panel_action(&"panel_tab_right")
+    assert_eq(bag.selected_tab(), BagPanel.Tab.WAREHOUSE)
+    assert_eq(bag.meter_text(), "1 / 100")
+    assert_eq(bag.action_text(), "Bring to bag")
+    assert_true(bag.action_enabled(), "the farm is home")
+    await _press_physical_key(KEY_ENTER)
+    await _press_panel_action("move_left")
+    await _press_panel_action(&"panel_max")
+    assert_eq(bag.selected_quantity(), 4)
+    await _press_physical_key(KEY_ENTER)
+    assert_eq(world._session.snapshot()["bag"], {&"turnip_seeds": 3, &"turnip": 5})
+    assert_eq(world._session.snapshot()["warehouse"], {})
+
+    # R is a display preference: UiSettings keeps it, the save never sees it.
+    await _press_panel_action(&"panel_tab_left")
+    await _press_panel_action(&"panel_sort")
+    assert_eq(bag.sort_order(), ItemRules.SortOrder.COUNT)
+    assert_eq(bag.selected_stack(), {"item": &"turnip", "count": 5})
+    assert_eq(UiSettings.load(SETTINGS_PATH).bag_sort, ItemRules.SortOrder.COUNT)
+    assert_false(world._session.state().has("bag_sort"))
+
+    hud.take_requested.emit(&"melon", 1)
+    assert_eq(hud.toast_text(), "Not enough of that item.")
+    assert_eq(sfx.stream.resource_path, "res://assets/audio/cancel.wav")
+
+    await _press_panel_action(&"toggle_bag")
+    assert_false(bag.visible)
+    assert_true(world._world_input_enabled)
+
+func test_bag_warehouse_brings_items_back_only_at_home() -> void:
+    var world := _world()
+    if world == null:
+        return
+    var hud := _hud(world)
+    if hud == null:
+        return
+    var state := world._session.state()
+    state["warehouse"] = {&"melon": 2}
+    assert_true(world._session.restore_state(state))
+    assert_eq(world._session.travel(WorldContract.TRUCK_CELL), GameRules.CommandCode.TRAVELLED)
+    world.load_map(true)
+    world._refresh_from_session()
+
+    await _press_panel_action(&"toggle_bag")
+    var bag := _panel(hud, "BagPanel") as BagPanel
+    await _press_panel_action(&"panel_tab_right")
+    assert_eq(bag.action_text(), "Bring to bag")
+    assert_false(bag.action_enabled())
+    assert_eq(bag.action_note_text(), "At home only")
+    await _press_physical_key(KEY_ENTER)
+    assert_false(bag.is_sheet_open(), "nothing opens away from home")
+    hud.take_requested.emit(&"melon", 1)
+    assert_eq(hud.toast_text(), "Items come out only at home on the farm.")
+    assert_eq(world._session.snapshot()["warehouse"], {&"melon": 2})
+
+    # Sending still works from town.
+    await _press_panel_action(&"panel_tab_left")
+    await _press_physical_key(KEY_ENTER)
+    await _press_physical_key(KEY_ENTER)
+    assert_eq(world._session.snapshot()["bag"], {})
+    assert_eq(world._session.snapshot()["warehouse"], {&"turnip_seeds": 3, &"melon": 2})
+    hud.close_bag()
+
+func test_harvest_into_a_full_bag_toasts_and_keeps_the_crop() -> void:
+    var world := _world()
+    if world == null:
+        return
+    var hud := _hud(world)
+    if hud == null:
+        return
+    var cell: Vector2i = WorldContract.farm_cells()[0]
+    _grow_mature_turnip(world, cell)
+    var state := world._session.state()
+    state["bag"] = {
+        &"turnip_seeds": 2,
+        &"potato": ItemRules.STACK_SIZE * (ItemRules.BAG_STACKS - 1),
+    }
+    assert_true(world._session.restore_state(state))
+    world._refresh_from_session()
+    assert_eq(_chrome(hud).bag_meter_text(), "Bag 40 / 40")
+    await _place_target(world, cell)
+    world._process(0.0)
+    assert_eq(hud.prompt_text(), "Bag full. Send items home with I.")
+    world.use_target_action()
+    assert_eq(hud.toast_text(), "Bag full. Send items home with I.")
+    var index := WorldContract.farm_cells().find(cell)
+    assert_not_null(world._session.snapshot()["farm"][index]["crop"], "the crop stays planted")
