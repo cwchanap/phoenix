@@ -1106,6 +1106,11 @@ func test_calendar_coming_up_max_rows_stay_inside_the_frame() -> void:
 		var screen_rect := (
 			(_frame(calendar).get_node("Screen") as Control).get_global_rect()
 		)
+		var scroll := coming.find_child("ComingScroll", true, false) as Control
+		assert_not_null(scroll)
+		if scroll == null:
+			continue
+		var viewport_rect := scroll.get_global_rect()
 		for node in coming.find_children("*", "Control", true, false):
 			var child := node as Control
 			if not child.is_visible_in_tree():
@@ -1113,8 +1118,12 @@ func test_calendar_coming_up_max_rows_stay_inside_the_frame() -> void:
 			if child.get_global_rect().has_area() == false:
 				continue
 			checked += 1
+			# The scroll viewport clips its rows: only the part inside it is drawn.
+			var drawn := child.get_global_rect()
+			if scroll.is_ancestor_of(child):
+				drawn = drawn.intersection(viewport_rect)
 			assert_true(
-				screen_rect.encloses(child.get_global_rect()),
+				not drawn.has_area() or screen_rect.encloses(drawn),
 				(
 					"%s escapes the phone screen in %s"
 					% [child.get_path(), locale]
@@ -1175,6 +1184,27 @@ func test_calendar_coming_up_scrolls_with_keys_and_pointer() -> void:
 	await _settle()
 	var bottom := scroll.scroll_vertical
 	assert_gt(bottom, 0)
+	var rows := scroll.find_child("Rows", false, false) as Control
+	assert_not_null(rows)
+	if rows == null:
+		return
+	var row_height := (rows.get_child(0) as Control).size.y
+	for row in rows.get_children():
+		assert_eq(
+			(row as Control).size.y,
+			row_height,
+			"wrapped and one-line rows share one height, so W/S stays on row edges",
+		)
+	assert_eq(
+		bottom % int(row_height),
+		0,
+		"the bottom clamp lands on a row edge",
+	)
+	assert_eq(
+		float(bottom) + scroll.size.y,
+		rows.size.y,
+		"the bottom clamp shows the last row whole",
+	)
 	_press("move_down")
 	await _settle()
 	assert_eq(

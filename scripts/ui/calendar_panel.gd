@@ -575,16 +575,21 @@ func _fit_coming_scroll() -> void:
 	await get_tree().process_frame
 	if not is_inside_tree() or _coming_rows == null:
 		return
-	var rows_height := _coming_rows.get_combined_minimum_size().y
-	# Whole rows only: a row cut through its text reads as a glitch.
-	var shown_height := 0.0
-	for row in _coming_rows.get_children():
-		var row_height := (row as Control).get_combined_minimum_size().y
-		if shown_height + row_height > COMING_UP_VIEW_HEIGHT + 1.0:
-			break
-		shown_height += row_height
-	_coming_scroll.custom_minimum_size.y = shown_height
-	_coming_hint.visible = rows_height > shown_height + 1.0
+	# Whole rows only: a row cut through its text reads as a glitch. Every
+	# row takes the tallest row's height, so each W/S step and the bottom
+	# clamp land on a row edge even when a crop row wraps.
+	var rows := _coming_rows.get_children()
+	var row_height := 0.0
+	for row in rows:
+		row_height = maxf(row_height, (row as Control).get_combined_minimum_size().y)
+	row_height = ceilf(row_height)
+	for row in rows:
+		(row as Control).custom_minimum_size.y = row_height
+	var shown := 0
+	if row_height > 0.0:
+		shown = clampi(floori((COMING_UP_VIEW_HEIGHT + 1.0) / row_height), 1, rows.size())
+	_coming_scroll.custom_minimum_size.y = shown * row_height
+	_coming_hint.visible = rows.size() > shown
 
 ## Crop kinds by the day counter each planted crop can first be harvested,
 ## if watered every night from today.
