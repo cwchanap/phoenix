@@ -452,6 +452,7 @@ Too late to harvest,來不及收成,収穫に間に合わない
 Sells %dG,售價 %dG,売値 %dG
 %d held,持有 %d,所持 %d
 Bag full. Send items home with I.,背包滿了。按 I 把東西送回家。,かばんがいっぱい。I で家に送ろう。
+"Bag full. Close the shop, then send items home with I.",背包滿了。先關掉商店，再按 I 把東西送回家。,かばんがいっぱい。店を閉じてから I で家に送ろう。
 The warehouse is full.,倉庫滿了。,倉庫がいっぱい。
 Items come out only at home on the farm.,東西只能在家裡的農場取出。,取り出せるのは家の農場だけ。
 Not enough of that item.,這樣東西不夠。,その品物が足りない。

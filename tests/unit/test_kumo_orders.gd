@@ -275,8 +275,9 @@ func test_melon_ordered_on_day_five_still_orders_but_misses_the_market() -> void
     )
     assert_eq(session.snapshot()["harvested"][&"melon"], 0)
 
-## HPA-1339 adds crop keys without a schema bump: a pre-1339 save with the
-## three town crops fails validation, so Continue stays disabled.
+## HPA-1339 adds crop keys without a schema bump: a schema-6 save whose
+## shipment maps hold only the three town crops decodes, then fails
+## validation, so Continue stays disabled.
 func test_a_three_crop_save_is_rejected() -> void:
     var state := GameSession.new(func() -> float: return 0.9).state()
     for field in ["pending_shipment", "shipped"]:
@@ -285,6 +286,6 @@ func test_a_three_crop_save_is_rejected() -> void:
             counts.erase(key)
     assert_ne(SessionStateValidator.state_error(state), "")
     var decoded := SaveFileCodec.decode(SaveFileCodec.encode(state))
-    if decoded["ok"]:
-        assert_ne(SessionStateValidator.state_error(decoded["state"]), "")
+    assert_true(decoded["ok"], "the codec carries the schema-6 fixture")
+    assert_ne(SessionStateValidator.state_error(decoded["state"]), "")
     assert_false(GameSession.new(func() -> float: return 0.9).restore_state(state))

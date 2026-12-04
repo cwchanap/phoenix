@@ -18,6 +18,8 @@ const MONEY := CHROME + "/TopRight/Money/Row/Value"
 const SEED_NAME := CHROME + "/SeedCard/Row/Info/Name"
 const SEED_COUNT := CHROME + "/SeedCard/Row/Tile/Badge/Count"
 const KUMO := HUD + "/KumoMartPanel"
+const BAG := HUD + "/BagPanel"
+const BAG_SCROLL := BAG + "/Center/PhoneFrame/Screen/Column/Content/Layout/Column/Stacks/Rows/Scroll"
 const SHIPPING := HUD + "/ShippingPanel"
 const MORNING := HUD + "/MorningSummaryPanel"
 const SLEEP_CONFIRM := (
@@ -388,13 +390,17 @@ func test_shop_purchase_updates_money() -> void:
 
 # One valid save seeded before launch: 255G, unowned efficient can,
 # intro acknowledged, and one tilled/planted/unwatered Turnip on the first
-# contract farm cell.
-func _seed_upgrade_save(path: String, extra_seeds: Dictionary = {}) -> void:
+# contract farm cell. `bag_items` (item id -> count) is merged into the Bag.
+func _seed_upgrade_save(
+	path: String, extra_seeds: Dictionary = {}, bag_items: Dictionary = {}
+) -> void:
 	var session := GameSession.new(func() -> float: return 0.9)
 	var seeded := session.state()
 	seeded["money"] = 255
 	for key in extra_seeds:
 		seeded["bag"][StringName("%s_seeds" % key)] = extra_seeds[key]
+	for item in bag_items:
+		seeded["bag"][StringName(item)] = bag_items[item]
 	seeded["intro_acknowledged"] = true
 	seeded["farm"][0]["tilled"] = true
 	seeded["farm"][0]["crop"] = {
@@ -411,9 +417,9 @@ func _seed_upgrade_save(path: String, extra_seeds: Dictionary = {}) -> void:
 # Single-launch fixture: seed the upgrade save at the isolated PHOENIX_SAVE_PATH
 # before spawn, then Continue instead of New Game. No intro overlay plays
 # (intro is acknowledged in the seed), so no ui_accept tap is needed.
-func _continue_seeded_game(extra_seeds: Dictionary = {}) -> Variant:
+func _continue_seeded_game(extra_seeds: Dictionary = {}, bag_items: Dictionary = {}) -> Variant:
 	_save_path = create_temp_dir("phoenix-save-e2e") + "/save.json"
-	_seed_upgrade_save(_save_path, extra_seeds)
+	_seed_upgrade_save(_save_path, extra_seeds, bag_items)
 	return await _continue_save(1)
 
 
@@ -708,6 +714,185 @@ func test_kumo_komatsuna_order_survives_continue_and_ships_for_26g() -> void:
 	await _capture(game, "07-morning-day5-paid-52g")
 	await _start_the_day(game)
 	assert_bool(await game.wait_for_property(MONEY, "text", "57G", 5.0)).is_true()
+
+
+# The saved store (item id -> count) with plain String keys, for comparison.
+func _saved_store(saved: Dictionary, field: String) -> Dictionary:
+	var store := {}
+	for key in saved.get(field, {}):
+		store[String(key)] = int(saved[field][key])
+	return store
+
+
+# The Bag app's open-tab stacks as "item ×count" strings, in display order.
+func _bag_stacks(game) -> Array[String]:
+	var lines: Array[String] = []
+	for stack in await game.call_method(BAG, "stacks"):
+		lines.append("%s ×%d" % [str(stack.get("item", "")), int(stack.get("count", 0))])
+	return lines
+
+
+# Walk the Bag cursor with real WASD keys from one grid index to another.
+func _bag_cursor_to(game, from: int, to: int) -> void:
+	var rows := to / BagPanel.COLUMNS - from / BagPanel.COLUMNS
+	var columns := to % BagPanel.COLUMNS - from % BagPanel.COLUMNS
+	for _step in absi(rows):
+		await _tap_key(game, KEY_S if rows > 0 else KEY_W)
+	for _step in absi(columns):
+		await _tap_key(game, KEY_D if columns > 0 else KEY_A)
+
+
+# HPA-1270 cross-layer proof with real keys: a full Bag scrolls to its last
+# stack, sends part of a stack home (I, Enter, A/D, M, Enter), takes a Kumo
+# Mart order bigger than the Bag's room, sleeps through the one overnight
+# save, quits, Continues to the overflow card, and brings items back at home.
+func test_full_bag_send_and_parcel_overflow_survive_continue() -> void:
+	# 40 stacks: 3 Turnip seeds, 95 Komatsuna seeds (room for 4 more), 60
+	# Pumpkins and 37 full stacks of Potatoes.
+	var game = await _continue_seeded_game({}, {
+		"komatsuna_seeds": 95,
+		"pumpkin": 60,
+		"potato": ItemRules.STACK_SIZE * 37,
+	})
+	if game == null or is_failure():
+		return
+	assert_bool(await game.set_property(WORLD, "clock_running", false)).is_true()
+
+	# I opens the Bag on the Bag tab: full, with the meter at its limit.
+	await _tap_key(game, KEY_I)
+	assert_bool(await game.wait_for_property(BAG, "visible", true, 5.0)).is_true()
+	assert_str(await game.call_method(BAG, "meter_text")).is_equal("40 / 40")
+	assert_str(await game.call_method(CHROME, "bag_meter_text")).is_equal("Bag 40 / 40")
+	var stacks := await _bag_stacks(game)
+	assert_int(stacks.size()).is_equal(ItemRules.BAG_STACKS)
+	await _capture(game, "01-bag-full-40-of-40")
+
+	# WASD walks to the last stack; the grid scrolls so it is in view.
+	var last := stacks.size() - 1
+	await _bag_cursor_to(game, 0, last)
+	var selected: Dictionary = await game.call_method(BAG, "selected_stack")
+	assert_str("%s ×%d" % [str(selected.get("item", "")), int(selected.get("count", 0))]).is_equal(
+		stacks[last]
+	)
+	var scroll_top := int(await game.get_property(BAG_SCROLL, "scroll_vertical"))
+	var view: Vector2 = await game.get_property(BAG_SCROLL, "size")
+	var slot: Vector2 = await game.get_property(BAG_SCROLL + "/Grid/Slot_%d" % last, "position")
+	var slot_size: Vector2 = await game.get_property(BAG_SCROLL + "/Grid/Slot_%d" % last, "size")
+	assert_int(scroll_top).is_greater(0)
+	assert_bool(slot.y >= scroll_top and slot.y + slot_size.y <= scroll_top + view.y).is_true()
+	await _capture(game, "02-bag-last-stack-in-view")
+
+	# Send 59 of the 60 Pumpkins: Enter opens the sheet on the whole stack,
+	# A/D step, M takes all that fits, A steps back one, Enter sends.
+	var pumpkin := stacks.find("pumpkin ×60")
+	assert_int(pumpkin).is_greater_equal(0)
+	await _bag_cursor_to(game, last, pumpkin)
+	await _tap_key(game, KEY_ENTER)
+	assert_bool(await game.call_method(BAG, "is_sheet_open")).is_true()
+	assert_int(int(await game.call_method(BAG, "selected_quantity"))).is_equal(60)
+	await _tap_key(game, KEY_A)
+	await _tap_key(game, KEY_A)
+	assert_int(int(await game.call_method(BAG, "selected_quantity"))).is_equal(58)
+	await _tap_key(game, KEY_D)
+	assert_int(int(await game.call_method(BAG, "selected_quantity"))).is_equal(59)
+	await _tap_key(game, KEY_M)
+	assert_int(int(await game.call_method(BAG, "selected_quantity"))).is_equal(60)
+	await _tap_key(game, KEY_A)
+	assert_int(int(await game.call_method(BAG, "selected_quantity"))).is_equal(59)
+	await _capture(game, "03-bag-send-sheet-pumpkin-x59")
+	await _tap_key(game, KEY_ENTER)
+	assert_bool(
+		await _wait_for_call_value(game, BAG, "is_sheet_open", false)
+	).is_false()
+	# One Pumpkin stays, so the Bag is still full; the warehouse opened one stack.
+	assert_str(await game.call_method(BAG, "meter_text")).is_equal("40 / 40")
+	assert_str(await game.call_method(BAG, "tab_text", [1])).is_equal("Warehouse 1 / 100")
+	await _tap_key(game, KEY_I)
+	assert_bool(await game.wait_for_property(BAG, "visible", false, 5.0)).is_true()
+
+	# K, Enter, M orders 16 Komatsuna seeds (250G): the Bag has room for 4.
+	await _tap_key(game, KEY_K)
+	assert_bool(await game.wait_for_property(KUMO, "visible", true, 5.0)).is_true()
+	assert_str(str(await game.call_method(KUMO, "selected_item"))).is_equal("komatsuna_seeds")
+	await _tap_key(game, KEY_ENTER)
+	await _tap_key(game, KEY_M)
+	assert_int(int(await game.call_method(KUMO, "selected_quantity"))).is_equal(16)
+	await _tap_key(game, KEY_ENTER)
+	assert_bool(await game.wait_for_property(MONEY, "text", "5G", 5.0)).is_true()
+	await _tap_key(game, KEY_K)
+	assert_bool(await game.wait_for_property(KUMO, "visible", false, 5.0)).is_true()
+
+	# Overnight the parcel tops the Bag up and sends the other 12 home.
+	await _sleep_to_morning(game, 2)
+	var morning: Dictionary = await game.call_method(MORNING, "summary_state")
+	assert_array(morning.get("delivered", [])).is_equal(["komatsuna_seeds ×16"])
+	assert_str(str(morning.get("delivery_overflow", ""))).is_equal(
+		"Bag full: 12 went to the warehouse"
+	)
+	assert_str(await game.call_method(MORNING, "save_status_text")).is_equal("Progress saved")
+	await _capture(game, "04-morning-day2-overflow-12")
+
+	# The one overnight save holds both stores and the overflow line.
+	await close_game(game)
+	var loaded := SaveRepository.new(_save_path).load()
+	assert_str(str(loaded.get("status", ""))).is_equal("loaded")
+	var saved: Dictionary = loaded.get("state", {})
+	var saved_bag := _saved_store(saved, "bag")
+	assert_int(saved_bag.get("komatsuna_seeds", -1)).is_equal(ItemRules.STACK_SIZE)
+	assert_int(saved_bag.get("pumpkin", -1)).is_equal(1)
+	assert_int(saved_bag.get("potato", -1)).is_equal(ItemRules.STACK_SIZE * 37)
+	assert_dict(_saved_store(saved, "warehouse")).is_equal(
+		{"pumpkin": 59, "komatsuna_seeds": 12}
+	)
+	assert_dict(saved.get("parcel", {"missing": true})).is_empty()
+	var line: Dictionary = (saved["pending_morning_summary"]["delivered"] as Array)[0]
+	assert_int(int(line.get("warehoused", -1))).is_equal(12)
+
+	# Continue brings the unacknowledged morning back with its overflow line.
+	game = await _continue_save(2)
+	if game == null or is_failure():
+		return
+	assert_bool(await game.set_property(WORLD, "clock_running", false)).is_true()
+	assert_bool(await game.wait_for_property(MORNING, "visible", true, 5.0)).is_true()
+	morning = await game.call_method(MORNING, "summary_state")
+	assert_str(str(morning.get("delivery_overflow", ""))).is_equal(
+		"Bag full: 12 went to the warehouse"
+	)
+	await _start_the_day(game)
+
+	# At home, E switches to the Warehouse tab. The full Bag refuses more
+	# Komatsuna, but the 59 Pumpkins fit back on the Bag's last Pumpkin.
+	await _tap_key(game, KEY_I)
+	assert_bool(await game.wait_for_property(BAG, "visible", true, 5.0)).is_true()
+	await _tap_key(game, KEY_E)
+	assert_int(int(await game.call_method(BAG, "selected_tab"))).is_equal(1)
+	var warehouse := await _bag_stacks(game)
+	assert_array(warehouse).contains_exactly_in_any_order(
+		["pumpkin ×59", "komatsuna_seeds ×12"]
+	)
+	var seeds := warehouse.find("komatsuna_seeds ×12")
+	await _bag_cursor_to(game, 0, seeds)
+	assert_bool(await game.call_method(BAG, "action_enabled")).is_false()
+	assert_str(await game.call_method(BAG, "action_text")).is_equal("Bag full")
+	await _bag_cursor_to(game, seeds, warehouse.find("pumpkin ×59"))
+	assert_str(await game.call_method(BAG, "action_text")).is_equal("Bring to bag")
+	await _tap_key(game, KEY_ENTER)
+	assert_bool(await game.call_method(BAG, "is_sheet_open")).is_true()
+	await _tap_key(game, KEY_M)
+	assert_int(int(await game.call_method(BAG, "selected_quantity"))).is_equal(59)
+	await _capture(game, "05-warehouse-bring-pumpkin-x59")
+	await _tap_key(game, KEY_ENTER)
+	assert_bool(
+		await _wait_for_call_value(game, BAG, "is_sheet_open", false)
+	).is_false()
+	assert_array(await _bag_stacks(game)).is_equal(["komatsuna_seeds ×12"])
+	assert_str(await game.call_method(BAG, "tab_text", [1])).is_equal("Warehouse 1 / 100")
+	await _tap_key(game, KEY_Q)
+	assert_bool((await _bag_stacks(game)).has("pumpkin ×60")).is_true()
+	assert_str(await game.call_method(BAG, "meter_text")).is_equal("40 / 40")
+	await _capture(game, "06-bag-after-bring-back")
+	await _tap_key(game, KEY_I)
+	assert_bool(await game.wait_for_property(BAG, "visible", false, 5.0)).is_true()
 
 
 func _find_node_path(game, base: String, node_name: String) -> String:
