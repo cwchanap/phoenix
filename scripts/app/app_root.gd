@@ -6,10 +6,9 @@ const MUSIC_TITLE := preload("res://assets/audio/music-title.wav")
 var _save_repository: SaveRepository
 var _settings: UiSettings
 var _continue_state: Variant = null
-## Plays under the title and result screens; the World's HUD owns in-game music.
+## Plays under the title screen; the World's HUD owns in-game music.
 var _title_music: AudioStreamPlayer
 @onready var _title_screen: TitleScreen = $TitleScreen as TitleScreen
-@onready var _result_screen: ResultScreen = $ResultScreen as ResultScreen
 
 func configure(repository: SaveRepository, settings: UiSettings = null) -> void:
     assert(not is_inside_tree())
@@ -31,8 +30,6 @@ func _ready() -> void:
     _settings.apply_language()
     _title_screen.new_game_requested.connect(_on_new_game_requested)
     _title_screen.continue_requested.connect(_on_continue_requested)
-    _result_screen.new_game_requested.connect(_on_result_new_game_requested)
-    _result_screen.return_to_title_requested.connect(_on_result_return_to_title)
     _title_music = AudioStreamPlayer.new()
     _title_music.name = "TitleMusic"
     _title_music.stream = MUSIC_TITLE
@@ -55,9 +52,7 @@ func _load_title_state() -> void:
             var error := SessionStateValidator.state_error(result["state"])
             if error == "":
                 _continue_state = result["state"].duplicate(true)
-                _title_screen.set_continue_state(
-                    true, "", not bool(_continue_state["finale_triggered"])
-                )
+                _title_screen.set_continue_state(true)
             else:
                 _continue_state = null
                 _title_screen.set_continue_state(false, "Save is incompatible; start a New Game.")
@@ -75,35 +70,9 @@ func _on_continue_requested() -> void:
 func _launch(initial_state: Variant) -> void:
     if get_node_or_null("World") != null:
         return
-    if initial_state != null and bool(initial_state["finale_triggered"]):
-        _show_result(initial_state, OK)
-        return
     var world := WORLD_SCENE.instantiate() as WorldShell
     world.name = "World"
     world.configure(initial_state, _save_repository, _settings)
-    world.finale_completed.connect(_on_finale_completed)
     add_child(world)
     _title_screen.visible = false
     _title_music.stop()
-
-func _on_finale_completed(final_state: Dictionary, save_error: int) -> void:
-    _show_result(final_state, save_error)
-
-func _show_result(state: Dictionary, save_error: int) -> void:
-    var world := get_node_or_null("World")
-    if world != null:
-        remove_child(world)
-        world.queue_free()
-    _title_screen.visible = false
-    _result_screen.present(ContentRules.build_harvest_result(state), save_error)
-    _play_title_music()
-
-func _on_result_new_game_requested() -> void:
-    _result_screen.visible = false
-    _launch(null)
-
-func _on_result_return_to_title() -> void:
-    _result_screen.visible = false
-    _title_screen.visible = true
-    _load_title_state()
-    _play_title_music()

@@ -1,5 +1,6 @@
 extends GutTest
 
+const MARKET_DAY := 31
 const TITLE_ART := preload("res://assets/ui/backgrounds/title.png")
 const LOCALES := ["en", "zh_TW", "ja"]
 
@@ -412,7 +413,7 @@ func test_pause_lock_block_shows_big_clock_day_weather_and_paused() -> void:
 	assert_eq(clock.text, "09:20")
 	assert_true(clock.get_theme_font_size("font_size") >= 70, "lock clock reads at glance")
 	assert_eq(clock.get_theme_color("font_color"), UiStyle.CARD)
-	assert_eq(pause.day_weather_text(), "Day 3 · Sunny")
+	assert_eq(pause.day_weather_text(), "Wed 3 Mar · Sunny")
 	var paused_tail := pause.find_child("PausedTail", true, false) as Label
 	assert_not_null(paused_tail, "paused marker trails the day line")
 	if paused_tail != null:
@@ -685,15 +686,15 @@ func test_sleep_confirm_and_ghost_row_sit_inside_the_phone() -> void:
 	await _click(confirm)
 	assert_signal_emitted(sleep, "sleep_requested")
 
-func test_sleep_day14_warning_stays_inside_the_phone() -> void:
-	var sleep := _sleep_panel(GameRules.MAX_DAY)
+func test_sleep_market_day_warning_stays_inside_the_phone() -> void:
+	var sleep := _sleep_panel(MARKET_DAY)
 	if sleep == null:
 		return
 	await _settle()
-	assert_true(sleep.day14_warning_visible())
+	assert_true(sleep.market_warning_visible())
 	assert_true(
-		sleep.day14_warning_text().contains("this ends the season"),
-		"day 14 copy is preserved",
+		sleep.market_warning_text().contains("this month's report"),
+		"the market day warning names the report",
 	)
 	var warning := sleep.find_child("Warning", true, false) as Control
 	assert_not_null(warning)
@@ -702,7 +703,7 @@ func test_sleep_day14_warning_stays_inside_the_phone() -> void:
 			_screen_rect(sleep).encloses(warning.get_global_rect()),
 			"warning banner stays inside the phone",
 		)
-	_assert_controls_inside(sleep, "sleep day 14")
+	_assert_controls_inside(sleep, "sleep market day")
 
 func test_sleep_screen_keeps_everything_inside_on_a_normal_day() -> void:
 	var sleep := _sleep_panel(4)
@@ -751,7 +752,7 @@ func test_morning_lock_header_hides_the_status_clock() -> void:
 	var day_line := summary.find_child("DayLine", true, false) as Label
 	assert_not_null(day_line)
 	if day_line != null:
-		assert_eq(day_line.text, "Day 3 → Day 4")
+		assert_eq(day_line.text, "3 Mar → 4 Mar")
 	var weather := summary.find_child("WeatherTail", true, false) as Label
 	assert_not_null(weather, "weather trails the lock day line")
 	if weather != null:
@@ -875,7 +876,7 @@ func test_morning_acknowledge_pill_sits_inside_the_phone_and_emits() -> void:
 		"acknowledge anchors the bottom of the lock screen",
 	)
 	var state := summary.summary_state()
-	assert_eq(state["action_text"], "Start day 4")
+	assert_eq(state["action_text"], "Start 4 March")
 	watch_signals(summary)
 	await _click(acknowledge)
 	assert_signal_emitted(summary, "acknowledged")
@@ -935,14 +936,14 @@ func test_morning_diary_rides_a_warm_localized_card() -> void:
 			"the diary heading uses the 900-weight notification typography",
 		)
 	var expected := {
-		"en": "Diary · Day 2",
-		"zh_TW": "日記 · 第 2 天",
-		"ja": "日記 · 2日目",
+		"en": "Diary · 2 Mar",
+		"zh_TW": "日記 · 3月2日",
+		"ja": "日記 · 3月2日",
 	}
 	var expected_action := {
-		"en": "Start day 2",
-		"zh_TW": "開始第 2 天",
-		"ja": "2 日目を始める",
+		"en": "Start 2 March",
+		"zh_TW": "開始 3月2日",
+		"ja": "3月2日を始める",
 	}
 	var acknowledge := summary.find_child("Acknowledge", true, false) as Button
 	assert_not_null(acknowledge)
@@ -1355,7 +1356,8 @@ func test_morning_full_content_long_error_keeps_acknowledge_reachable() -> void:
 	)
 	for locale in LOCALES:
 		TranslationServer.set_locale(locale)
-		for day in range(2, GameRules.MAX_DAY + 1):
+		# The diary keeps fourteen entries; check its first, middle and last.
+		for day in [2, 7, 14]:
 			full["completed_day"] = day - 1
 			full["next_day"] = day
 			summary.present(full)
@@ -1464,12 +1466,12 @@ func test_morning_full_content_long_error_keeps_acknowledge_reachable() -> void:
 			)
 			assert_eq(
 				diary_heading.text,
-				tr("Diary · Day %d") % day,
+				tr("Diary · %s") % DateText.short(day),
 				"%s: the diary heading binds the new day" % where,
 			)
 			assert_eq(
 				summary.summary_state()["action_text"],
-				tr("Start day %d") % day,
+				tr("Start %s") % DateText.long(day),
 				"%s: the action caption reads sentence case" % where,
 			)
 			assert_true(
@@ -1536,29 +1538,29 @@ func test_morning_full_content_long_error_keeps_acknowledge_reachable() -> void:
 	# A lightweight smaller-window legibility spot check, not a second matrix.
 	get_window().size = UiSettings.MIN_WINDOW_SIZE
 	TranslationServer.set_locale("zh_TW")
-	full["completed_day"] = GameRules.MAX_DAY - 1
-	full["next_day"] = GameRules.MAX_DAY
+	full["completed_day"] = 13
+	full["next_day"] = 14
 	summary.present(full)
 	await _settle()
 	assert_eq(
 		summary.summary_state()["diary_line"],
-		ContentRules.diary_line(GameRules.MAX_DAY),
-		"960x540 keeps the Day 14 diary source key",
+		ContentRules.diary_line(14),
+		"960x540 keeps the last diary source key",
 	)
 	assert_eq(
 		diary_heading.text,
-		tr("Diary · Day %d") % GameRules.MAX_DAY,
-		"960x540 keeps the Day 14 diary heading",
+		tr("Diary · %s") % DateText.short(14),
+		"960x540 keeps the last diary heading",
 	)
 	assert_eq(
 		summary.summary_state()["action_text"],
-		tr("Start day %d") % GameRules.MAX_DAY,
-		"960x540 keeps the sentence-case Start day caption",
+		tr("Start %s") % DateText.long(14),
+		"960x540 keeps the sentence-case Start caption",
 	)
 	assert_eq(diary.get_theme_font_size("font_size"), 16)
 	assert_eq(
 		diary.get_visible_line_count(), diary.get_line_count(),
-		"960x540 displays the whole Day 14 diary line",
+		"960x540 displays the whole last diary line",
 	)
 	assert_eq(
 		get_window().size,
@@ -1668,23 +1670,24 @@ func test_morning_short_status_hides_scroll_hint_and_ignores_move_keys() -> void
 	await _settle()
 	assert_false(hint.visible, "idle hides every save surface")
 
-func test_morning_day14_summary_stays_inside_the_phone() -> void:
-	var finale := _morning_summary()
-	finale["completed_day"] = GameRules.MAX_DAY - 1
-	finale["next_day"] = GameRules.MAX_DAY
-	finale["shipments"] = [
+func test_market_day_morning_summary_stays_inside_the_phone() -> void:
+	var market_eve := _morning_summary()
+	market_eve["completed_day"] = MARKET_DAY - 1
+	market_eve["next_day"] = MARKET_DAY
+	market_eve["shipments"] = [
 		{"crop": &"turnip", "quantity": 2, "amount": 70},
 		{"crop": &"potato", "quantity": 1, "amount": 80},
 		{"crop": &"pumpkin", "quantity": 3, "amount": 300},
 	]
-	var summary := _morning_panel(finale)
+	var summary := _morning_panel(market_eve)
 	if summary == null:
 		return
 	summary.set_save_status(&"saved")
 	await _settle()
-	_assert_controls_inside(summary, "morning day 14")
+	_assert_controls_inside(summary, "morning market day")
 	var state := summary.summary_state()
-	assert_eq(state["action_text"], "Start day 14")
+	assert_eq(state["action_text"], "Start 31 March")
+	assert_eq(state["diary_line"], "", "the diary stops after fourteen entries")
 
 func _primary_pill(button: Button) -> Control:
 	assert_not_null(button)
@@ -1853,8 +1856,10 @@ func test_morning_acknowledge_hitbox_tracks_caption_changes() -> void:
 		"paint and hitbox stay centered after the caption changes",
 	)
 
-func test_sleep_wake_day_only_promises_a_morning_that_exists() -> void:
-	for day in [1, 13]:
+## HPA-1271: there is always a next morning, so the alarm always names it,
+## the market day included.
+func test_sleep_wake_day_names_tomorrows_date() -> void:
+	for day in [1, 13, MARKET_DAY]:
 		var sleep := _sleep_panel(day)
 		if sleep == null:
 			continue
@@ -1865,41 +1870,27 @@ func test_sleep_wake_day_only_promises_a_morning_that_exists() -> void:
 			continue
 		assert_true(
 			wake.is_visible_in_tree(),
-			"day %d alarm still names tomorrow" % day,
+			"day %d alarm names tomorrow" % day,
 		)
 		assert_eq(
 			wake.text,
-			tr("Day %d · wake up") % (day + 1),
+			tr("%s · wake up") % DateText.with_weekday(day + 1),
 			"day %d names day %d as the wake day" % [day, day + 1],
 		)
-		assert_false(
-			sleep.day14_warning_visible(),
-			"day %d keeps the terminal warning hidden" % day,
-		)
-	var finale := _sleep_panel(GameRules.MAX_DAY)
-	if finale == null:
-		return
-	await _settle()
-	var alarm := finale.find_child("AlarmTime", true, false) as Label
-	assert_not_null(alarm)
-	if alarm != null:
+		assert_eq(sleep.wake_day_text(), wake.text)
 		assert_eq(
-			alarm.text,
-			GameRules.format_time(GameRules.DAY_START_MINUTES),
-			"day 14 keeps the 06:00 alarm target",
+			sleep.market_warning_visible(),
+			day == MARKET_DAY,
+			"day %d shows the market warning only on the market day" % day,
 		)
-	assert_true(
-		finale.day14_warning_visible(),
-		"day 14 keeps the terminal warning",
-	)
-	var wake := finale.find_child("WakeDay", true, false) as Label
-	assert_not_null(wake)
-	if wake == null:
-		return
-	assert_false(
-		wake.is_visible_in_tree(),
-		"day 14 promises no next morning: sleep goes straight to the finale",
-	)
+		var alarm := sleep.find_child("AlarmTime", true, false) as Label
+		assert_not_null(alarm)
+		if alarm != null:
+			assert_eq(alarm.text, GameRules.format_time(GameRules.DAY_START_MINUTES))
+	var market_eve := _sleep_panel(MARKET_DAY)
+	if market_eve != null:
+		await _settle()
+		assert_eq(market_eve.wake_day_text(), "Thu 1 Apr · wake up")
 
 func test_containment_assertion_checks_real_rects_not_ancestry() -> void:
 	var summary := _morning_panel()
@@ -1973,7 +1964,7 @@ func test_containment_assertion_exempts_only_clipped_scroll_content() -> void:
 	)
 	assert_gt(int(report["checked"]), 0, "the check really ran")
 
-func test_sleep_terminal_day_shows_truthful_prompt_copy() -> void:
+func test_sleep_market_day_shows_truthful_prompt_copy() -> void:
 	for locale in LOCALES:
 		TranslationServer.set_locale(locale)
 		for day in [1, 13]:
@@ -2006,53 +1997,42 @@ func test_sleep_terminal_day_shows_truthful_prompt_copy() -> void:
 				"%s keeps the overnight-growth copy" % context,
 			)
 			assert_false(
-				sleep.day14_warning_visible(),
-				"%s keeps the terminal warning hidden" % context,
+				sleep.market_warning_visible(),
+				"%s keeps the market warning hidden" % context,
 			)
 			sleep.visible = false
-		var finale := _sleep_panel(GameRules.MAX_DAY)
-		assert_not_null(finale, "%s day 14 sleep panel" % locale)
-		if finale == null:
+		var market_sleep := _sleep_panel(MARKET_DAY)
+		assert_not_null(market_sleep, "%s market day sleep panel" % locale)
+		if market_sleep == null:
 			continue
 		await _settle()
-		var question := finale.find_child("Question", true, false) as Label
-		var hint := finale.find_child("Hint", true, false) as Label
+		var question := market_sleep.find_child("Question", true, false) as Label
+		var hint := market_sleep.find_child("Hint", true, false) as Label
 		assert_not_null(question)
 		assert_not_null(hint)
 		if question == null or hint == null:
 			continue
-		var context := "%s day 14" % locale
-		assert_ne(
-			question.tr(question.text),
-			tr("Sleep until morning?"),
-			(
-				"%s must not promise a morning the terminal sleep "
-				+ "never reaches"
-			) % context,
-		)
+		var context := "%s market day" % locale
 		assert_eq(
 			question.tr(question.text),
-			tr("Finish the season?"),
-			"%s asks the truthful terminal question" % context,
+			tr("Sleep through the market?"),
+			"%s asks whether to sleep through the market" % context,
 		)
 		if locale != "en":
 			assert_ne(
 				question.tr(question.text),
-				"Finish the season?",
-				"%s terminal question is localized, not raw English" % context,
+				"Sleep through the market?",
+				"%s market question is localized, not raw English" % context,
 			)
-		assert_false(
+		assert_true(
 			hint.is_visible_in_tree(),
-			(
-				"%s must not claim watered crops grow overnight — "
-				+ "the season ends in the finale"
-			) % context,
+			"%s crops still grow over the market night" % context,
 		)
 		assert_true(
-			finale.day14_warning_visible(),
-			"%s keeps the terminal warning" % context,
+			market_sleep.market_warning_visible(),
+			"%s shows the market day warning" % context,
 		)
-		var alarm := finale.find_child("AlarmTime", true, false) as Label
+		var alarm := market_sleep.find_child("AlarmTime", true, false) as Label
 		assert_not_null(alarm)
 		if alarm != null:
 			assert_eq(
@@ -2060,7 +2040,7 @@ func test_sleep_terminal_day_shows_truthful_prompt_copy() -> void:
 				GameRules.format_time(GameRules.DAY_START_MINUTES),
 				"%s keeps the 06:00 alarm target" % context,
 			)
-		var confirm := finale.find_child("Confirm", true, false) as Button
+		var confirm := market_sleep.find_child("Confirm", true, false) as Button
 		var pill := _primary_pill(confirm)
 		assert_not_null(pill)
 		if pill != null:
@@ -2070,14 +2050,14 @@ func test_sleep_terminal_day_shows_truthful_prompt_copy() -> void:
 				0.5,
 				"%s native hitbox still matches the wide painted pill" % context,
 			)
-			watch_signals(finale)
+			watch_signals(market_sleep)
 			await _click(confirm)
 			assert_signal_emitted(
-				finale,
+				market_sleep,
 				&"sleep_requested",
 				"%s confirm still emits the sleep request" % context,
 			)
-		finale.visible = false
+		market_sleep.visible = false
 
 func test_sleep_prompt_copy_restores_when_present_moves_between_days() -> void:
 	for locale in LOCALES:
@@ -2099,17 +2079,14 @@ func test_sleep_prompt_copy_restores_when_present_moves_between_days() -> void:
 			tr("Sleep until morning?"),
 			"%s starts on the normal question" % context,
 		)
-		sleep.present({"day": GameRules.MAX_DAY})
+		sleep.present({"day": MARKET_DAY})
 		await _settle()
 		assert_eq(
 			question.tr(question.text),
-			tr("Finish the season?"),
-			"%s re-present on day 14 swaps to terminal copy" % context,
+			tr("Sleep through the market?"),
+			"%s re-present on the market day swaps the question" % context,
 		)
-		assert_false(
-			hint.is_visible_in_tree(),
-			"%s day 14 hides the overnight-growth hint" % context,
-		)
+		assert_true(sleep.market_warning_visible())
 		sleep.present({"day": 4})
 		await _settle()
 		assert_eq(
@@ -2126,12 +2103,12 @@ func test_sleep_prompt_copy_restores_when_present_moves_between_days() -> void:
 			tr("Crops you watered today grow overnight."),
 			"%s day 4 restores the overnight-growth copy" % context,
 		)
-		sleep.present({"day": GameRules.MAX_DAY})
+		sleep.present({"day": MARKET_DAY})
 		await _settle()
 		assert_eq(
 			question.tr(question.text),
-			tr("Finish the season?"),
-			"%s second terminal present still tells the truth" % context,
+			tr("Sleep through the market?"),
+			"%s second market present still tells the truth" % context,
 		)
 		sleep.visible = false
 
@@ -2149,7 +2126,7 @@ func test_sleep_confirm_pill_spans_the_phone_interior() -> void:
 	for locale in LOCALES:
 		TranslationServer.set_locale(locale)
 		for window_size in [UiSettings.WINDOW_SIZE, UiSettings.MIN_WINDOW_SIZE]:
-			for day in [4, GameRules.MAX_DAY]:
+			for day in [4, MARKET_DAY]:
 				var sleep := _sleep_panel_at(window_size, day)
 				assert_not_null(
 					sleep,
@@ -2217,7 +2194,7 @@ func test_sleep_confirm_edges_take_native_presses_at_both_sizes() -> void:
 	for locale in LOCALES:
 		TranslationServer.set_locale(locale)
 		for window_size in [UiSettings.WINDOW_SIZE, UiSettings.MIN_WINDOW_SIZE]:
-			for day in [4, GameRules.MAX_DAY]:
+			for day in [4, MARKET_DAY]:
 				var sleep := _sleep_panel_at(window_size, day)
 				assert_not_null(
 					sleep,
@@ -2257,7 +2234,7 @@ func test_sleep_confirm_release_outside_cancels_at_both_sizes() -> void:
 	for locale in LOCALES:
 		TranslationServer.set_locale(locale)
 		for window_size in [UiSettings.WINDOW_SIZE, UiSettings.MIN_WINDOW_SIZE]:
-			for day in [4, GameRules.MAX_DAY]:
+			for day in [4, MARKET_DAY]:
 				var sleep := _sleep_panel_at(window_size, day)
 				assert_not_null(
 					sleep,

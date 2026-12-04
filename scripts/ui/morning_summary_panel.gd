@@ -69,10 +69,7 @@ func _ready() -> void:
 func present(summary: Dictionary) -> void:
 	var completed_day := int(summary.get("completed_day", 0))
 	var next_day := int(summary.get("next_day", 0))
-	_day_line.text = "%s → %s" % [
-		tr("Day %d") % completed_day,
-		tr("Day %d") % next_day,
-	]
+	_day_line.text = "%s → %s" % [DateText.short(completed_day), DateText.short(next_day)]
 
 	var weather := StringName(summary.get("next_weather", &"sunny"))
 	var rainy := weather == GameRules.weather_key(GameRules.Weather.RAINY)
@@ -120,9 +117,10 @@ func present(summary: Dictionary) -> void:
 
 	_money.text = "%dG" % int(summary.get("money_after_shipping", 0))
 	_render_delivery(summary.get("delivered", []))
-	_diary_heading.text = tr("Diary · Day %d") % next_day
+	_diary_heading.text = tr("Diary · %s") % DateText.short(next_day)
 	_diary_line.text = ContentRules.diary_line(next_day)
-	_action_text.text = tr("Start day %d") % next_day
+	_diary_card.visible = _diary_line.text != ""
+	_action_text.text = tr("Start %s") % DateText.long(next_day)
 	visible = true
 
 func _render_shipment_row(row: Dictionary, shipment: Dictionary) -> void:

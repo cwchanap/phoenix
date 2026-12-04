@@ -4,6 +4,7 @@ const FARM_CELL := WorldContract.FARM_PATCH.position
 const SECOND_FARM_CELL := WorldContract.FARM_PATCH.position + Vector2i.RIGHT
 # Deep inside the expanded patch: well outside the old 3x3 footprint.
 const DEEP_FARM_CELL := WorldContract.FARM_PATCH.position + Vector2i(4, 3)
+const MARKET_DAY := 31
 
 func _assert_unchanged(session: GameSession, before: Dictionary) -> void:
     assert_eq(session.snapshot(), before)
@@ -56,6 +57,13 @@ func _mature_turnip(session: GameSession, cell: Vector2i = FARM_CELL) -> void:
             session.acknowledge_morning_summary(),
             GameRules.CommandCode.DAY_STARTED,
         )
+
+func _sleep_and_ack_from_summary(session: GameSession) -> void:
+    assert_eq(
+        session.acknowledge_morning_summary(),
+        GameRules.CommandCode.DAY_STARTED,
+    )
+    _sleep_and_ack(session)
 
 func _sleep_and_ack(session: GameSession) -> void:
     assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
@@ -139,7 +147,7 @@ func test_new_session_has_exact_starter_state() -> void:
         "intro_acknowledged",
         "tutorial",
         "shipped",
-        "finale_triggered",
+        "month_shipped",
         "owned_tools",
         "parcel",
         "location",
@@ -186,7 +194,7 @@ func test_new_session_has_exact_starter_state() -> void:
     assert_false(snapshot["intro_acknowledged"])
     assert_eq(snapshot["tutorial"], ContentRules.initial_tutorial_progress())
     assert_eq(snapshot["shipped"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
-    assert_false(snapshot["finale_triggered"])
+    assert_eq(snapshot["month_shipped"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
     assert_eq(snapshot["owned_tools"], [])
     assert_eq(snapshot["parcel"], {})
     assert_eq(snapshot["location"], GameRules.MapId.FARM)
@@ -196,7 +204,7 @@ func test_new_session_has_exact_starter_state() -> void:
         "intro_acknowledged",
         "tutorial",
         "shipped",
-        "finale_triggered",
+        "month_shipped",
         "owned_tools",
         "parcel",
     ]:
@@ -609,9 +617,10 @@ func _talk_session(day: int, rainy: bool, shipped: Array[int]) -> GameSession:
     var weather := GameRules.Weather.RAINY if rainy else GameRules.Weather.SUNNY
     state["weather"] = GameRules.weather_key(weather)
     state["weather_history"] = []
-    for index in day:
+    var days_this_month := CalendarRules.day_of_month(day)
+    for index in days_this_month:
         state["weather_history"].append(
-            GameRules.weather_key(weather) if index == day - 1 else GameRules.weather_key(GameRules.Weather.SUNNY)
+            GameRules.weather_key(weather) if index == days_this_month - 1 else GameRules.weather_key(GameRules.Weather.SUNNY)
         )
     state["shipped"] = {}
     for kind in GameRules.CropKind.size():
@@ -634,23 +643,23 @@ func test_day_one_sunny_stranger_talk_is_literal_for_every_villager() -> void:
         assert_eq(result["points_gained"], 1)
         assert_eq(result["lines"], [expected[id]])
 
-func test_day_twelve_rainy_settled_stranger_talk_is_literal_for_every_villager() -> void:
+func test_market_eve_rainy_settled_stranger_talk_is_literal_for_every_villager() -> void:
     var expected := [
-        "The market is close. Keep some coin ready for what comes next.",
-        "City hands. You will learn, or the field will teach you.",
-        "Out at the old field? It is so quiet there you can hear the river.",
+        "Your produce has gone out. Growing and selling are different skills.",
+        "Market soon. Finish what will be ready before you plant more.",
+        "Coffee is strong here and the trains are slow. You get used to both.",
     ]
     for id in range(VillagerRules.VillagerId.size()):
-        var session := _talk_session(12, true, [1, 0, 0, 0, 0, 0])
+        var session := _talk_session(29, true, [1, 0, 0, 0, 0, 0])
         var result: Dictionary = session.talk_to(id)
         assert_eq(result["code"], GameRules.CommandCode.VILLAGER_TALKED)
         assert_eq(result["lines"], [expected[id]])
 
 func test_only_settled_shipments_enable_shipping_flavor() -> void:
     var mira := VillagerRules.VillagerId.SHOPKEEPER
-    var no_shipment_literal := "Turnips are quick. Potatoes want patience. Pumpkins want faith."
+    var no_shipment_literal := "Rain day. Let the sky water and come plan your next planting."
 
-    var harvested_state := _talk_session(12, true, [0, 0, 0, 0, 0, 0]).state()
+    var harvested_state := _talk_session(29, true, [0, 0, 0, 0, 0, 0]).state()
     BagFixture.harvested(harvested_state, {&"turnip": 2, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
     var harvested_only := GameSession.new(func() -> float: return 0.9)
     assert_true(harvested_only.restore_state(harvested_state))
@@ -660,7 +669,7 @@ func test_only_settled_shipments_enable_shipping_flavor() -> void:
         [no_shipment_literal],
     )
 
-    var pending_state := _talk_session(12, true, [0, 0, 0, 0, 0, 0]).state()
+    var pending_state := _talk_session(29, true, [0, 0, 0, 0, 0, 0]).state()
     pending_state["pending_shipment"] = {&"turnip": 1, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
     var pending_only := GameSession.new(func() -> float: return 0.9)
     assert_true(pending_only.restore_state(pending_state))
@@ -670,10 +679,10 @@ func test_only_settled_shipments_enable_shipping_flavor() -> void:
         [no_shipment_literal],
     )
 
-    var settled := _talk_session(12, true, [1, 0, 0, 0, 0, 0])
+    var settled := _talk_session(29, true, [1, 0, 0, 0, 0, 0])
     assert_eq(
         settled.talk_to(mira)["lines"],
-        ["The market is close. Keep some coin ready for what comes next."],
+        ["Your produce has gone out. Growing and selling are different skills."],
     )
 
 func test_post_talk_points_select_the_friend_tier_literal() -> void:
@@ -706,7 +715,7 @@ func test_talking_does_not_consume_weather_rng() -> void:
 
 func test_equivalent_restored_state_repeats_the_same_literal() -> void:
     var mira := VillagerRules.VillagerId.SHOPKEEPER
-    var session := _talk_session(12, true, [1, 0, 0, 0, 0, 0])
+    var session := _talk_session(29, true, [1, 0, 0, 0, 0, 0])
     var saved := session.state()
     var first: Dictionary = session.talk_to(mira)
     var restored := GameSession.new(func() -> float: return 0.9)
@@ -714,7 +723,7 @@ func test_equivalent_restored_state_repeats_the_same_literal() -> void:
     _drive_to_town(restored)
     var second: Dictionary = restored.talk_to(mira)
     assert_eq(second["lines"], first["lines"])
-    assert_eq(second["lines"], ["The market is close. Keep some coin ready for what comes next."])
+    assert_eq(second["lines"], ["Your produce has gone out. Growing and selling are different skills."])
 
 func test_social_guards_preserve_complete_snapshot_in_order() -> void:
     var pending := GameSession.new(func() -> float: return 0.9)
@@ -1241,19 +1250,18 @@ func test_map_only_guards_reject_their_own_cells_on_the_wrong_map() -> void:
     var roll := func() -> float:
         rolls[0] += 1
         return 0.9
-    var day14 := _day14_session_from(
-        _day14_pre_final_state(),
+    var market_day := _market_day_session_from(
+        _market_day_state(),
         GameSession.new(roll),
     )
-    _drive_to_town(day14)
-    var day14_before := day14.snapshot()
+    _drive_to_town(market_day)
+    var market_day_before := market_day.snapshot()
     assert_eq(
-        day14.sleep(WorldContract.BED_CELL),
+        market_day.sleep(WorldContract.BED_CELL),
         GameRules.CommandCode.NOT_AT_BED,
     )
-    assert_false(day14.snapshot()["finale_triggered"])
     assert_eq(rolls[0], 0)
-    _assert_unchanged(day14, day14_before)
+    _assert_unchanged(market_day, market_day_before)
 
 func test_buy_tool_scales_with_funds_and_restores_ownership() -> void:
     # The reference route's 255G moment: purchase lands at exactly 55G.
@@ -1668,50 +1676,61 @@ func test_advance_clock_stays_at_cutoff_without_rollover() -> void:
     _assert_unchanged(session, before)
     assert_eq(int(session.snapshot()["day"]), 1)
 
-func _day14_session_from(state: Dictionary, session: GameSession = null) -> GameSession:
+func _market_day_session_from(state: Dictionary, session: GameSession = null) -> GameSession:
     if session == null:
         session = GameSession.new(func() -> float: return 0.9)
     var seeded := session.state()
-    seeded["day"] = GameRules.MAX_DAY
+    seeded["day"] = MARKET_DAY
     seeded["weather_history"] = []
-    for _day in GameRules.MAX_DAY:
+    for _day in MARKET_DAY:
         seeded["weather_history"].append(&"sunny")
     for field in state:
         seeded[field] = state[field]
-    seeded["weather_history"][GameRules.MAX_DAY - 1] = seeded["weather"]
+    seeded["weather_history"][MARKET_DAY - 1] = seeded["weather"]
     assert_eq(SessionStateValidator.state_error(seeded), "")
     assert_true(session.restore_state(seeded))
     var snapshot := session.snapshot()
-    assert_eq(snapshot["day"], GameRules.MAX_DAY)
+    assert_eq(snapshot["day"], MARKET_DAY)
     assert_null(snapshot["pending_morning_summary"])
-    assert_false(snapshot["finale_triggered"])
-    for field in ["bag", "pending_shipment", "shipped", "money"]:
+    for field in ["bag", "pending_shipment", "shipped", "month_shipped", "money"]:
         if state.has(field):
             assert_eq(snapshot[field], state[field])
     return session
 
-func _day14_pre_final_state() -> Dictionary:
+func _market_day_state() -> Dictionary:
     return {
         "bag": {&"turnip_seeds": 3, &"turnip": 2},
         "pending_shipment": {&"turnip": 1, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0},
-        "shipped": {&"turnip": 1, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0},
+        "shipped": {&"turnip": 3, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0},
+        "month_shipped": {&"turnip": 1, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0},
     }
 
-func test_market_finale_before_day_fourteen_is_not_ready() -> void:
+func _empty_counts() -> Dictionary:
+    return {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
+
+func test_harvest_market_before_the_months_last_day_is_not_ready() -> void:
     var session := GameSession.new(func() -> float: return 0.9)
     var before := session.snapshot()
     assert_eq(
-        session.trigger_harvest_finale(TownContract.MARKET_CELL),
+        session.visit_harvest_market(TownContract.MARKET_CELL),
         GameRules.CommandCode.MARKET_NOT_READY,
     )
     _assert_unchanged(session, before)
 
-func test_day_fourteen_market_requires_the_exact_market_cell() -> void:
-    var session := _day14_session_from({})
+    _drive_to_town(session)
+    var in_town := session.snapshot()
+    assert_eq(
+        session.visit_harvest_market(TownContract.MARKET_CELL),
+        GameRules.CommandCode.MARKET_NOT_READY,
+    )
+    _assert_unchanged(session, in_town)
+
+func test_market_day_requires_the_exact_market_cell() -> void:
+    var session := _market_day_session_from({})
     var before := session.snapshot()
     for target: Variant in [TownContract.MARKET_CELL, TownContract.SHOP_CELL, null]:
         assert_eq(
-            session.trigger_harvest_finale(target),
+            session.visit_harvest_market(target),
             GameRules.CommandCode.NOT_AT_MARKET,
         )
         _assert_unchanged(session, before)
@@ -1720,157 +1739,179 @@ func test_day_fourteen_market_requires_the_exact_market_cell() -> void:
     var in_town := session.snapshot()
     for target: Variant in [TownContract.SHOP_CELL, Vector2i(0, 0), null]:
         assert_eq(
-            session.trigger_harvest_finale(target),
+            session.visit_harvest_market(target),
             GameRules.CommandCode.NOT_AT_MARKET,
         )
         _assert_unchanged(session, in_town)
 
-func test_day_fourteen_market_completes_the_canonical_terminal_state() -> void:
-    var session := _day14_session_from(_day14_pre_final_state())
+## HPA-1271: the market ends the day in town; the farmer wakes at home on
+## 1 April with the month report riding the morning summary.
+func test_market_visit_ends_the_day_and_carries_the_month_report() -> void:
+    var session := _market_day_session_from(_market_day_state())
     _drive_to_town(session)
     assert_eq(
-        session.trigger_harvest_finale(TownContract.MARKET_CELL),
-        GameRules.CommandCode.FINALE_TRIGGERED,
+        session.visit_harvest_market(TownContract.MARKET_CELL),
+        GameRules.CommandCode.MARKET_HELD,
     )
+    var snapshot := session.snapshot()
+    assert_eq(snapshot["day"], MARKET_DAY + 1)
+    assert_eq(CalendarRules.date(snapshot["day"])["month"], 4)
+    assert_eq(snapshot["location"], GameRules.MapId.FARM)
+    assert_eq(snapshot["time_minutes"], GameRules.DAY_START_MINUTES)
+    assert_eq(snapshot["weather_history"], [snapshot["weather"]], "April's weather starts over")
+    assert_eq(snapshot["bag"], {&"turnip_seeds": 3, &"turnip": 2})
+    assert_eq(snapshot["shipped"][&"turnip"], 4)
+    assert_eq(snapshot["month_shipped"], _empty_counts(), "April's count starts over")
+    assert_eq(snapshot["pending_shipment"], _empty_counts())
+    assert_eq(snapshot["money"], GameRules.STARTING_MONEY + 35)
+    var summary: Dictionary = snapshot["pending_morning_summary"]
+    assert_eq(summary["completed_day"], MARKET_DAY)
+    assert_eq(summary["next_day"], MARKET_DAY + 1)
+    assert_eq(summary["month_shipped"][&"turnip"], 2)
+
+    var report := ContentRules.build_month_report(snapshot)
+    assert_eq(report["shipped_count"], 2)
+    assert_eq(report["shipped_value"], 70)
+    assert_eq(report["market_day"], MARKET_DAY)
+    assert_eq(report["next_day"], MARKET_DAY + 1)
+
     var state := session.state()
-    assert_true(state["finale_triggered"])
-    assert_eq(state["day"], GameRules.MAX_DAY)
-    assert_null(state["pending_morning_summary"])
-    assert_eq(state["bag"], {&"turnip_seeds": 3, &"turnip": 2})
-    assert_eq(state["shipped"], {&"turnip": 2, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
-    assert_eq(state["pending_shipment"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
-    assert_eq(state["money"], GameRules.STARTING_MONEY + 35)
     assert_eq(SessionStateValidator.state_error(state), "")
     var restored := GameSession.new(func() -> float: return 0.9)
     assert_true(restored.restore_state(state))
     assert_eq(restored.state(), state)
 
-func test_market_and_bed_routes_produce_identical_canonical_terminal_states() -> void:
-    var market := _day14_session_from(_day14_pre_final_state())
+func test_market_and_bed_routes_reach_the_same_next_morning() -> void:
+    var market := _market_day_session_from(_market_day_state())
     _drive_to_town(market)
     assert_eq(
-        market.trigger_harvest_finale(TownContract.MARKET_CELL),
-        GameRules.CommandCode.FINALE_TRIGGERED,
+        market.visit_harvest_market(TownContract.MARKET_CELL),
+        GameRules.CommandCode.MARKET_HELD,
     )
-    var bed := _day14_session_from(_day14_pre_final_state())
-    assert_eq(bed.sleep(WorldContract.BED_CELL), GameRules.CommandCode.FINALE_TRIGGERED)
+    var bed := _market_day_session_from(_market_day_state())
+    assert_eq(bed.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    # Only the bed teaches the sleep tip; everything else matches.
     var market_state := market.state()
     var bed_state := bed.state()
-    assert_eq(
-        int(market_state["time_minutes"]) - int(bed_state["time_minutes"]),
-        GameRules.TRAVEL_MINUTES,
-        "the market route only adds the truck trip",
-    )
-    market_state["time_minutes"] = bed_state["time_minutes"]
+    assert_false(market_state["tutorial"][&"sleep"])
+    assert_true(bed_state["tutorial"][&"sleep"])
+    market_state.erase("tutorial")
+    bed_state.erase("tutorial")
     assert_eq(market_state, bed_state)
+    assert_eq(market.snapshot()["location"], bed.snapshot()["location"])
     assert_eq(
-        ContentRules.build_harvest_result(market.state()),
-        ContentRules.build_harvest_result(bed.state()),
+        ContentRules.build_month_report(market.snapshot()),
+        ContentRules.build_month_report(bed.snapshot()),
     )
 
-func test_day_fourteen_bed_completes_without_overnight_progression() -> void:
+func test_sleeping_through_the_market_day_runs_the_normal_overnight_step() -> void:
     var weather_calls := [0]
     var session := GameSession.new(func() -> float:
         weather_calls[0] += 1
-        return 0.9
+        return 0.1
     )
-    var state := _day14_pre_final_state()
-    state["weather"] = &"rainy"
+    var state := _market_day_state()
     state["time_minutes"] = 1200
     state["stamina"] = 5
-    _day14_session_from(state, session)
+    _market_day_session_from(state, session)
     var seeded := session.state()
     seeded["farm"][0]["tilled"] = true
     seeded["farm"][0]["crop"] = {
         "kind": &"turnip",
         "growth": 0,
-        "dry_nights": 1,
-        "watered_today": false,
+        "dry_nights": 0,
+        "watered_today": true,
     }
     seeded["relationships"][&"resident"]["talked_today"] = true
     seeded["relationships"][&"resident"]["gifted_today"] = true
     assert_true(session.restore_state(seeded))
-    var before := session.snapshot()
 
-    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.FINALE_TRIGGERED)
+    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
 
     var after := session.snapshot()
-    assert_eq(after["day"], GameRules.MAX_DAY)
-    assert_null(after["pending_morning_summary"])
+    assert_eq(after["day"], MARKET_DAY + 1)
+    assert_eq(weather_calls[0], 1)
     assert_eq(after["weather"], &"rainy")
-    assert_eq(after["time_minutes"], 1200)
-    assert_eq(after["stamina"], 5)
-    assert_eq(after["farm"], before["farm"])
-    assert_eq(after["relationships"], before["relationships"])
-    assert_eq(weather_calls[0], 0)
+    assert_eq(after["weather_history"], [&"rainy"])
+    assert_eq(after["time_minutes"], GameRules.DAY_START_MINUTES)
+    assert_eq(after["stamina"], GameRules.MAX_STAMINA)
+    assert_eq(after["farm"][0]["crop"]["growth"], 1, "the crop grew over the market night")
+    assert_false(after["relationships"][&"resident"]["talked_today"])
+    assert_false(after["relationships"][&"resident"]["gifted_today"])
+    assert_not_null(after["pending_morning_summary"]["month_shipped"])
 
-func test_duplicate_terminal_commands_return_finale_already_triggered_without_mutation() -> void:
-    var session := _day14_session_from(_day14_pre_final_state())
+## The report closes first, then the ordinary morning summary; nothing else
+## runs until both are acknowledged.
+func test_the_month_report_then_the_morning_summary_gate_the_next_day() -> void:
+    var session := _market_day_session_from(_market_day_state())
     _drive_to_town(session)
     assert_eq(
-        session.trigger_harvest_finale(TownContract.MARKET_CELL),
-        GameRules.CommandCode.FINALE_TRIGGERED,
+        session.visit_harvest_market(TownContract.MARKET_CELL),
+        GameRules.CommandCode.MARKET_HELD,
     )
-    var completed := session.snapshot()
+    var pending := session.snapshot()
     assert_eq(
-        session.trigger_harvest_finale(TownContract.MARKET_CELL),
-        GameRules.CommandCode.FINALE_ALREADY_TRIGGERED,
-    )
-    _assert_unchanged(session, completed)
-    assert_eq(
-        session.sleep(WorldContract.BED_CELL),
-        GameRules.CommandCode.FINALE_ALREADY_TRIGGERED,
-    )
-    _assert_unchanged(session, completed)
-
-func test_finale_blocks_every_ordinary_gameplay_command() -> void:
-    var session := _day14_session_from(_day14_pre_final_state())
-    _drive_to_town(session)
-    assert_eq(
-        session.trigger_harvest_finale(TownContract.MARKET_CELL),
-        GameRules.CommandCode.FINALE_TRIGGERED,
-    )
-    var completed := session.snapshot()
-    assert_eq(
-        session.select_seed(GameRules.CropKind.POTATO),
-        GameRules.CommandCode.FINALE_ALREADY_TRIGGERED,
+        session.select_seed(GameRules.CropKind.TURNIP),
+        GameRules.CommandCode.DAY_SUMMARY_PENDING,
     )
     for command in [session.hoe, session.plant, session.water, session.harvest]:
-        assert_eq(command.call(FARM_CELL), GameRules.CommandCode.FINALE_ALREADY_TRIGGERED)
-    assert_eq(
-        session.apply_target_action(FARM_CELL),
-        GameRules.CommandCode.FINALE_ALREADY_TRIGGERED,
-    )
-    assert_eq(
-        session.buy_seeds(GameRules.CropKind.POTATO, 1, TownContract.SHOP_CELL),
-        GameRules.CommandCode.FINALE_ALREADY_TRIGGERED,
-    )
-    assert_eq(
-        session.buy_tool(&"efficient_can", TownContract.SHOP_CELL),
-        GameRules.CommandCode.FINALE_ALREADY_TRIGGERED,
-    )
+        assert_eq(command.call(FARM_CELL), GameRules.CommandCode.DAY_SUMMARY_PENDING)
     assert_eq(
         session.deposit_crop(GameRules.CropKind.TURNIP, 1, WorldContract.SHIPPING_CELL),
-        GameRules.CommandCode.FINALE_ALREADY_TRIGGERED,
-    )
-    var june := VillagerRules.VillagerId.RESIDENT
-    assert_eq(
-        session.talk_to(june)["code"],
-        GameRules.CommandCode.FINALE_ALREADY_TRIGGERED,
-    )
-    assert_eq(
-        session.gift_crop(
-            june,
-            GameRules.CropKind.TURNIP,
-        )["code"],
-        GameRules.CommandCode.FINALE_ALREADY_TRIGGERED,
+        GameRules.CommandCode.DAY_SUMMARY_PENDING,
     )
     assert_eq(
         session.sleep(WorldContract.BED_CELL),
-        GameRules.CommandCode.FINALE_ALREADY_TRIGGERED,
+        GameRules.CommandCode.DAY_SUMMARY_PENDING,
+    )
+    assert_eq(
+        session.travel(WorldContract.TRUCK_CELL),
+        GameRules.CommandCode.DAY_SUMMARY_PENDING,
     )
     assert_false(session.advance_clock(1))
-    _assert_unchanged(session, completed)
+    _assert_unchanged(session, pending)
+
+    assert_eq(session.acknowledge_month_report(), GameRules.CommandCode.MONTH_REPORT_CLOSED)
+    var summary: Dictionary = session.snapshot()["pending_morning_summary"]
+    assert_eq(summary["month_shipped"], null)
+    assert_eq(summary["next_day"], MARKET_DAY + 1)
+    var report_closed := session.snapshot()
+    assert_eq(session.acknowledge_month_report(), GameRules.CommandCode.NO_DAY_SUMMARY)
+    _assert_unchanged(session, report_closed)
+    assert_eq(SessionStateValidator.state_error(session.state()), "")
+
+    assert_eq(session.acknowledge_morning_summary(), GameRules.CommandCode.DAY_STARTED)
+    assert_eq(session.acknowledge_month_report(), GameRules.CommandCode.NO_DAY_SUMMARY)
+    assert_eq(session.hoe(FARM_CELL), GameRules.CommandCode.SOIL_TILLED)
+
+func test_an_ordinary_morning_has_no_month_report() -> void:
+    var session := GameSession.new(func() -> float: return 0.9)
+    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(session.snapshot()["pending_morning_summary"]["month_shipped"], null)
+    var before := session.snapshot()
+    assert_eq(session.acknowledge_month_report(), GameRules.CommandCode.NO_DAY_SUMMARY)
+    _assert_unchanged(session, before)
+
+## The year never ends: 28 February rolls into 1 March of Year 2, with the
+## February market report on the way.
+func test_the_year_wraps_from_28_february_to_1_march() -> void:
+    var session := GameSession.new(func() -> float: return 0.9)
+    var seeded := session.state()
+    seeded["day"] = CalendarRules.DAYS_PER_YEAR
+    seeded["weather_history"] = []
+    for _day in CalendarRules.month_length(2):
+        seeded["weather_history"].append(&"sunny")
+    assert_eq(SessionStateValidator.state_error(seeded), "")
+    assert_true(session.restore_state(seeded))
+    assert_true(CalendarRules.is_market_day(CalendarRules.DAYS_PER_YEAR))
+    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    var snapshot := session.snapshot()
+    assert_eq(snapshot["day"], CalendarRules.DAYS_PER_YEAR + 1)
+    var date := CalendarRules.date(snapshot["day"])
+    assert_eq([date["year"], date["month"], date["day"]], [2, 3, 1])
+    assert_not_null(snapshot["pending_morning_summary"]["month_shipped"])
+    assert_eq(snapshot["weather_history"].size(), 1)
+    assert_eq(SessionStateValidator.state_error(session.state()), "")
 
 func test_public_all_crop_lifecycles_are_successful() -> void:
     var cases: Array = [
@@ -2011,23 +2052,33 @@ func test_representative_reinvestment_route_reaches_promising() -> void:
     )
     _sleep_and_ack(session)  # Day 9, second 70G shipment settled
 
-    while int(session.snapshot()["day"]) < GameRules.MAX_DAY:
+    while int(session.snapshot()["day"]) < MARKET_DAY:
         _sleep_and_ack(session)
 
+    # 31 March: the town market ends the month.
     _drive_to_town(session)
     assert_eq(
-        session.trigger_harvest_finale(TownContract.MARKET_CELL),
-        GameRules.CommandCode.FINALE_TRIGGERED,
+        session.visit_harvest_market(TownContract.MARKET_CELL),
+        GameRules.CommandCode.MARKET_HELD,
     )
-    var result := ContentRules.build_harvest_result(session.state())
+    var result := ContentRules.build_month_report(session.snapshot())
     assert_eq(result["shipped_count"], 5)
     assert_eq(result["shipped_value"], 175)
     assert_true(int(result["shipped_value"]) >= ContentRules.PROMISING_SHIPPED_VALUE)
     assert_eq(result["tier"], &"promising_farmer")
+    assert_eq(result["next_day"], MARKET_DAY + 1)
+
+    # Then the farm carries on into 1 April.
+    assert_eq(session.acknowledge_month_report(), GameRules.CommandCode.MONTH_REPORT_CLOSED)
+    assert_eq(session.acknowledge_morning_summary(), GameRules.CommandCode.DAY_STARTED)
+    var april := session.snapshot()
+    assert_eq([CalendarRules.date(april["day"])["month"], CalendarRules.date(april["day"])["day"]], [4, 1])
+    assert_eq(april["location"], GameRules.MapId.FARM)
+    assert_eq(session.hoe(WorldContract.farm_cells()[3]), GameRules.CommandCode.SOIL_TILLED)
 
 func test_upgrade_purchase_keeps_reinvestment_route_intact() -> void:
     # Economy-safety clone of the representative route: the same five Turnips
-    # reach the same 175G / promising_farmer finale when the 200G upgrade is
+    # reach the same 175G / promising_farmer report when the 200G upgrade is
     # bought at the first-settlement seam. This proves purchase accounting
     # does not corrupt the route; the 200G value proof itself stays with the
     # larger-farm throughput benchmark in test_balance_gate_*.
@@ -2095,28 +2146,23 @@ func test_upgrade_purchase_keeps_reinvestment_route_intact() -> void:
     )
     _sleep_and_ack(session)  # Day 9, second 70G shipment settles into 85G
 
-    while int(session.snapshot()["day"]) < GameRules.MAX_DAY:
+    while int(session.snapshot()["day"]) < MARKET_DAY:
         _sleep_and_ack(session)
 
-    _drive_to_town(session)
-    assert_eq(
-        session.trigger_harvest_finale(TownContract.MARKET_CELL),
-        GameRules.CommandCode.FINALE_TRIGGERED,
-    )
+    # The bed route: sleeping through 31 March reaches the same report.
+    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
     var final := session.snapshot()
-    var result := ContentRules.build_harvest_result(session.state())
+    var result := ContentRules.build_month_report(final)
     assert_eq(result["shipped_count"], 5)
     assert_eq(result["shipped_value"], 175)
     assert_eq(result["tier"], &"promising_farmer")
     assert_true(final["owned_tools"].has(&"efficient_can"))
     assert_eq(int(final["money"]), 85)
-    assert_eq(int(final["day"]), GameRules.MAX_DAY)
-    # The terminal state leaves no Day 15: sleep is refused without mutation.
-    assert_eq(
-        session.sleep(WorldContract.BED_CELL),
-        GameRules.CommandCode.FINALE_ALREADY_TRIGGERED,
-    )
-    assert_eq(int(session.snapshot()["day"]), GameRules.MAX_DAY)
+    assert_eq(int(final["day"]), MARKET_DAY + 1)
+    # No ending: 1 April starts once the report and summary close.
+    assert_eq(session.acknowledge_month_report(), GameRules.CommandCode.MONTH_REPORT_CLOSED)
+    _sleep_and_ack_from_summary(session)
+    assert_eq(int(session.snapshot()["day"]), MARKET_DAY + 2)
 
 func test_real_command_route_reaches_heart_of_the_harvest() -> void:
     var session := GameSession.new(func() -> float: return 0.9)
@@ -2278,12 +2324,16 @@ func test_real_command_route_reaches_heart_of_the_harvest() -> void:
     assert_eq(talk["code"], GameRules.CommandCode.VILLAGER_TALKED)
     assert_eq(talk["points_gained"], VillagerRules.TALK_POINTS)
     assert_true(talk["close_friend_sequence"])
+    _drive_home(session)
+    while int(session.snapshot()["day"]) < MARKET_DAY:
+        _sleep_and_ack(session)
+    _drive_to_town(session)
     assert_eq(
-        session.trigger_harvest_finale(TownContract.MARKET_CELL),
-        GameRules.CommandCode.FINALE_TRIGGERED,
+        session.visit_harvest_market(TownContract.MARKET_CELL),
+        GameRules.CommandCode.MARKET_HELD,
     )
 
-    var result := ContentRules.build_harvest_result(session.state())
+    var result := ContentRules.build_month_report(session.snapshot())
     assert_eq(result["tier"], &"heart_of_harvest")
     assert_eq(result["title"], "Heart of the Harvest")
     assert_eq(result["shipped_count"], 7)
@@ -2295,6 +2345,7 @@ func test_real_command_route_reaches_heart_of_the_harvest() -> void:
         {&"turnip": 5, &"potato": 2, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0},
     )
     assert_eq(int(session.state()["money"]), 315)
+    assert_eq(result["next_day"], MARKET_DAY + 1)
 
 func _benchmark_session(upgraded: bool) -> GameSession:
     # Prepared balance fixture: Day 1, ten authored farm cells already tilled
@@ -2550,7 +2601,7 @@ func test_travel_still_succeeds_at_the_cutoff() -> void:
     assert_eq(snapshot["location"], GameRules.MapId.TOWN)
     assert_eq(int(snapshot["time_minutes"]), GameRules.ACTION_CUTOFF_MINUTES)
 
-func test_travel_is_gated_by_pending_summary_and_finale() -> void:
+func test_travel_is_gated_by_a_pending_summary_or_month_report() -> void:
     var pending := GameSession.new(func() -> float: return 0.9)
     assert_eq(pending.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
     var pending_before := pending.snapshot()
@@ -2560,16 +2611,16 @@ func test_travel_is_gated_by_pending_summary_and_finale() -> void:
     )
     _assert_unchanged(pending, pending_before)
 
-    var completed := _day14_session_from(_day14_pre_final_state())
+    var completed := _market_day_session_from(_market_day_state())
     _drive_to_town(completed)
     assert_eq(
-        completed.trigger_harvest_finale(TownContract.MARKET_CELL),
-        GameRules.CommandCode.FINALE_TRIGGERED,
+        completed.visit_harvest_market(TownContract.MARKET_CELL),
+        GameRules.CommandCode.MARKET_HELD,
     )
     var completed_before := completed.snapshot()
     assert_eq(
         completed.travel(WorldContract.TRUCK_CELL),
-        GameRules.CommandCode.FINALE_ALREADY_TRIGGERED,
+        GameRules.CommandCode.DAY_SUMMARY_PENDING,
     )
     _assert_unchanged(completed, completed_before)
 

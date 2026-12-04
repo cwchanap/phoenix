@@ -1,8 +1,12 @@
-class_name ResultScreen
+class_name MonthReportPanel
 extends Control
+## The monthly Harvest Market report (HPA-1271): shown inside the running game
+## after the month's last day, by either route (the market in town or a night's
+## sleep). It judges that month only: crops shipped, their value, the balance
+## and the three friendships pick a title. Enter starts the new month. GameHud
+## owns it as a session-driven modal, like the morning summary that follows.
 
-signal new_game_requested
-signal return_to_title_requested
+signal acknowledged
 
 const BACKGROUND := preload("res://assets/ui/backgrounds/result.png")
 const STAT_ICONS: Array[Texture2D] = [
@@ -10,16 +14,18 @@ const STAT_ICONS: Array[Texture2D] = [
     preload("res://assets/ui/icons/coin-stack.png"),
     preload("res://assets/ui/icons/money-bag.png"),
 ]
-const STAT_CAPTIONS: Array[String] = ["CROPS SHIPPED", "SHIPPED VALUE", "FINAL MONEY"]
+## Caption templates; the first two name the month.
+const STAT_CAPTIONS: Array[String] = ["Crops shipped in %s", "%s earnings", "Balance"]
 const HEART_FILLED_ICON := preload("res://assets/ui/icons/heart-filled.png")
 const HEART_OUTLINE_ICON := preload("res://assets/ui/icons/heart-outline.png")
 
 var _featured_villager := ""
+var _kicker: SlantTag
 var _title: Label
 var _tier_line: Label
 var _stats: Array[Label] = []
-var _save_status: Label
-var _save_pill: PanelContainer
+var _captions: Array[Label] = []
+var _start: Button
 var _card_names: Array[Label] = []
 var _card_levels: Array[Label] = []
 var _card_quotes: Array[Label] = []
@@ -32,19 +38,29 @@ func _ready() -> void:
     visible = false
 
 func _unhandled_input(event: InputEvent) -> void:
-    if not visible or not event.is_pressed() or event.is_echo():
+    if not visible or not event.is_action_pressed(&"ui_accept"):
         return
-    if event.is_action_pressed(&"ui_accept"):
-        new_game_requested.emit()
-        get_viewport().set_input_as_handled()
-    elif event.is_action_pressed(&"ui_cancel"):
-        return_to_title_requested.emit()
-        get_viewport().set_input_as_handled()
+    # Handled first: the morning summary opens during the emit and must not
+    # take the same Enter.
+    get_viewport().set_input_as_handled()
+    acknowledged.emit()
 
-func present(result: Dictionary, save_error: int = OK) -> void:
+## `result` is ContentRules.build_month_report()'s.
+func present(result: Dictionary) -> void:
+    var month: int = CalendarRules.date(int(result["market_day"]))["month"]
+    var month_name := tr(CalendarRules.month_name(month))
+    _kicker.set_tag(
+        tr("Harvest Market · %s") % DateText.month_year(int(result["market_day"])), [UiStyle.SUN]
+    )
     _featured_villager = String(result["villager"])
     _title.text = String(result["title"])
     _tier_line.text = String(result["epilogue"])
+    _captions[0].text = tr(STAT_CAPTIONS[0]) % month_name
+    _captions[1].text = tr(STAT_CAPTIONS[1]) % month_name
+    _captions[2].text = tr(STAT_CAPTIONS[2])
+    (_start.get_node("Pill/Row/Text") as Label).text = (
+        tr("Start %s") % DateText.long(int(result["next_day"]))
+    )
     _stats[0].text = "%d" % int(result["shipped_count"])
     _stats[1].text = "%dG" % int(result["shipped_value"])
     _stats[2].text = "%dG" % int(result["final_money"])
@@ -75,14 +91,12 @@ func present(result: Dictionary, save_error: int = OK) -> void:
         _card_names[id].add_theme_color_override(
             "font_color", UiStyle.ACCENT_DEEP if featured else UiStyle.INK
         )
-    _save_status.text = "" if save_error == OK else "Final result was not saved."
-    _save_pill.visible = save_error != OK
     visible = true
 
 func featured_villager_name() -> String:
     return _featured_villager
 
-func result_state() -> Dictionary:
+func report_state() -> Dictionary:
     var names := {}
     var levels := {}
     var quotes := {}
@@ -102,11 +116,16 @@ func result_state() -> Dictionary:
     var stat_values: Array[String] = []
     for label in _stats:
         stat_values.append(label.text)
+    var captions: Array[String] = []
+    for label in _captions:
+        captions.append(label.text)
     return {
+        "kicker": (_kicker.get_node("Text") as Label).text,
         "title": _title.text,
         "tier_line": _tier_line.text,
-        "save_status": _save_status.text,
         "stats": stat_values,
+        "captions": captions,
+        "start": (_start.get_node("Pill/Row/Text") as Label).text,
         "names": names,
         "levels": levels,
         "quotes": quotes,
@@ -173,35 +192,10 @@ func _build() -> void:
     actions.grow_horizontal = Control.GROW_DIRECTION_BOTH
     actions.grow_vertical = Control.GROW_DIRECTION_BEGIN
     add_child(actions)
-    var new_game := UiStyle.primary_action("Enter", "New game")
-    new_game.name = "NewGame"
-    new_game.pressed.connect(func() -> void: new_game_requested.emit())
-    actions.add_child(new_game)
-    var to_title := UiStyle.ghost_action("Esc", "Title")
-    to_title.name = "ReturnToTitle"
-    to_title.pressed.connect(func() -> void: return_to_title_requested.emit())
-    actions.add_child(to_title)
-
-    _save_pill = PanelContainer.new()
-    _save_pill.name = "SavePill"
-    _save_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    _save_pill.add_theme_stylebox_override(
-        "panel", UiStyle.card(UiStyle.WARN, UiStyle.PILL_RADIUS, [18, 9, 18, 9])
-    )
-    _save_pill.anchor_left = 0.5
-    _save_pill.anchor_right = 0.5
-    _save_pill.anchor_top = 1.0
-    _save_pill.anchor_bottom = 1.0
-    _save_pill.offset_top = -112.0
-    _save_pill.offset_bottom = -112.0
-    _save_pill.grow_horizontal = Control.GROW_DIRECTION_BOTH
-    _save_pill.grow_vertical = Control.GROW_DIRECTION_BEGIN
-    _save_pill.visible = false
-    add_child(_save_pill)
-    _save_status = UiStyle.label("", 20, UiStyle.WARN_INK, 800)
-    _save_status.name = "SaveStatus"
-    _save_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    _save_pill.add_child(_save_status)
+    _start = UiStyle.primary_action("Enter", "")
+    _start.name = "Start"
+    _start.pressed.connect(func() -> void: acknowledged.emit())
+    actions.add_child(_start)
 
 func _scrim_gradient() -> GradientTexture2D:
     var gradient := Gradient.new()
@@ -221,10 +215,11 @@ func _scrim_gradient() -> GradientTexture2D:
 func _header() -> VBoxContainer:
     var header := UiStyle.vbox(10)
     header.name = "Header"
-    var kicker := SlantTag.new("SEASON COMPLETE", [UiStyle.SUN], UiStyle.SUN_INK, 15)
-    kicker.name = "Kicker"
-    kicker.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-    header.add_child(kicker)
+    _kicker = SlantTag.new("", [UiStyle.SUN], UiStyle.SUN_INK, 15)
+    _kicker.name = "Kicker"
+    _kicker.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+    (_kicker.get_node("Text") as Label).uppercase = true
+    header.add_child(_kicker)
     _title = UiStyle.label("", 84, UiStyle.CARD, 900)
     _title.name = "Title"
     _title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -273,13 +268,15 @@ func _stats_row() -> HBoxContainer:
         _stats.append(value)
         inner.add_child(value)
         var caption := UiStyle.label(
-            STAT_CAPTIONS[index],
+            "",
             15,
             Color(1.0, 1.0, 1.0, 0.85) if accent else UiStyle.INK_MUTED,
             900,
         )
         caption.name = "Caption"
+        caption.uppercase = true
         caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        _captions.append(caption)
         inner.add_child(caption)
         row.add_child(card_node)
     return row

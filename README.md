@@ -31,22 +31,23 @@ state and pending morning summary. Continue restores gameplay at the authored
 farm spawn `(23.5,11.5)`. Invalid/incompatible loads and save failures never
 block New Game or roll back an already completed day.
 
-Farm saves use schema 5 (owned tools and the day's Kumo Mart parcel) and have
-no migration path; older schema versions, including schema 4, are rejected.
+Farm saves use schema 7 (HPA-1271: the running day counter of the endless
+year, month-local weather history, and the month's shipped counts) and have
+no migration path; older schema versions are rejected.
 Saves that still carry the retired `24x20` farm-cell order fail the current
 `WorldContract.farm_cells()` validation, and Continue stays disabled. UI
 preferences are stored separately in user://phoenix-settings.cfg.
 
 A fresh run opens on a skippable six-scene prologue in Kenji's voice: he won
-the lottery, left his software job in Tokyo, and bought a neglected field two
-weeks before the Day 14 harvest market. Enter or Space advances one line (a
-click does too), Esc or Skip acknowledges from any page, and the last page's Begin Day 1
-starts the day at 06:00 with 150 gold and three Turnip seeds, followed by
-dismissible, contextual help for the current step. Every overnight advance (Days 2–14) puts that
-day's authored diary line in the blocking morning summary, and a completed
-run's result screen adds the ending tier's short epilogue under its title.
-Continuing a completed run opens the final result screen directly — there is
-no post-game or free play.
+the lottery, left his software job in Tokyo, and bought a neglected field on
+1 March, thirty days before the first monthly Harvest Market. Enter or Space
+advances one line (a click does too), Esc or Skip acknowledges from any page,
+and the last page's Begin Day 1 starts Monday 1 March, Year 1 at 06:00 with
+150 gold and three Turnip seeds, followed by dismissible, contextual help for
+the current step. The first fortnight's overnight advances (2–14 March) put
+that day's authored diary line in the blocking morning summary; later
+mornings have no diary. The game never ends: the year runs on, and 28
+February rolls into 1 March of the next year.
 
 ## Controls
 
@@ -112,8 +113,9 @@ nearby.
   "Nothing to interact with."
 - The first daily talk is worth 1 point, one gift per day adds 3 (5 for a
   favourite), and levels run Stranger, Friend at 12 points, Close Friend at
-  18. From Day 12 the dialogue picks up market lines; the levels drive the
-  result screen's villager cards and the Heart of the Harvest ending.
+  18. In the last three days of each month the dialogue picks up market
+  lines; the levels drive the month report's resident cards and its Heart of
+  the Harvest title.
 
 ## Gameplay loop
 
@@ -142,22 +144,20 @@ renders when a town resident is the E target.
    which makes every watering cost 1 stamina for the rest of the run.
    Each item is sold by exactly one store (`CatalogRules`).
    Sato-san, Gen-san, and Hana stand at their own cells for the daily talk
-   and one crop gift each, and the Harvest Market `(13,7)` ends the run on
-   Day 14.
+   and one crop gift each, and the Harvest Market `(13,7)` opens on the last
+   day of every month.
 4. **Order online.** Press `K` (or the fifth phone tile) anywhere, any hour,
    to open Kumo Mart. It sells what town never stocks: three specialty seeds
    (Komatsuna, 2 nights, 15G, sells 26G; Eggplant, 4 nights, 45G, sells 80G;
    Melon, 9 nights, 110G, sells 200G), the 180G Light Hoe (till for 2 stamina
    instead of 3) and the 120G Harvest Basket (harvest in 10 minutes instead
    of 20). WASD picks a tile, Enter opens the order sheet, A/D or M set a
-   seed quantity, Enter orders, Esc backs out. A seed tile shows an amber
-   flag once an order would arrive too late to grow by Day 14; the order
-   still goes through. Orders cost no clock time and are paid at
+   seed quantity, Enter orders, Esc backs out. Orders cost no clock time and are paid at
    once; the first item in a day's parcel adds a 10G delivery fee, which
    counts toward what you can afford. Tools are one each. The parcel arrives
    at 06:00 in the same sleep that pays shipping, and the morning summary
-   shows a Kumo Mart card only on mornings a parcel came. Day 13 is the last
-   parcel; Day 14 still opens the store but orders are closed. Like town
+   shows a Kumo Mart card only on mornings a parcel came. The store never
+   closes, market day included. Like town
    shopping, an order is kept by that night's save: quit before bed and the
    day's orders are undone along with their payment.
 5. **Ship.** Face the farm shipping cell and press E to open the bin: deposit
@@ -193,17 +193,22 @@ the `Window.has_focus()` seeding, so its locked session exercised the
 pre-seeding flag only — human subjective pacing and an unlocked-desktop
 window-focus check remain open.
 
-The season runs 14 days and the HUD's MARKET pill counts down to the Day 14
-harvest market; a Bin pill shows tomorrow's payout while the shipping bin is
-loaded. Only crops deposited in the shipping bin count toward the
-farming result — harvested crops still carried in hand do not. On Day 14,
-pressing E at the town Harvest Market finishes the run; sleeping that night
-is the fallback route that finishes it instead. The result is one of three
-encouraging endings — New Beginning, Promising Farmer, or Heart of the
-Harvest — based on shipped value and village friendships: 150G of shipped
-produce reaches Promising Farmer, and 300G plus at least one Close Friend
-reaches Heart of the Harvest. Each ending keeps its title and adds one short
-epilogue sentence. The exhaustive crop
+The year is 365 real days in 12 months, with no leap day (`CalendarRules`):
+Spring is March–May, Summer June–August, Autumn September–November and
+Winter December–February. The HUD clock shows the date ("Mon 1 Mar") and
+season, and the MARKET pill counts the days to the month's last day, when
+the Harvest Market opens; a Bin pill shows tomorrow's payout while the
+shipping bin is loaded. On that day, pressing E at the town Harvest Market
+ends the day there, and sleeping through it at home does the same. Either way
+the bin pays out, the next morning (the 1st of the next month) is saved, and
+an in-game month report opens before the morning summary: crops shipped that
+month, the month's earnings, the balance, the three residents, and one of
+three titles — New Beginning, Promising Farmer, or Heart of the Harvest —
+from that month's shipped value and friendships (150G reaches Promising
+Farmer; 300G plus at least one Close Friend reaches Heart of the Harvest).
+Only crops deposited in the shipping bin count — crops carried in the bag do
+not. The Calendar app (C) shows one month page at a time, and Q/E turn the
+page through the year. The exhaustive crop
 economy, action-budget, and command-code tables are frozen in
 `tests/unit/test_game_rules.gd`, `tests/unit/test_game_session.gd`, and
 `tests/integration/test_gameplay_shell.gd`; those tests are the reference,
@@ -221,7 +226,7 @@ drawn at `WorldContract.PROP_ART_SCALE` (`0.5`) with linear filtering, so it
 shows twice the detail in the same footprint.
 The windowed size is `1920x1080`, shrunk only when the screen cannot hold it.
 Every UI surface draws natively on the 1920x1080 canvas — the gameplay HUD,
-the title and result screens, the introduction, and every modal panel; no
+the title screen, the introduction, and every modal panel; no
 surface is scaled up from a legacy canvas. The eight phone-app modals
 (Pause, Settings, Bag, Almanac, Calendar, Kumo Mart, Sleep, and the morning
 summary)
@@ -296,7 +301,7 @@ drive, and a `2x3` pier — rendered from the promoted
 `assets/sprites/world-v2/` atlases and cutouts. The shipping bin is one full
 collide-able cell at `(22,19)`.
 
-Day 14 is the terminal day of the season. HPA-594 added the social systems —
+HPA-594 added the social systems —
 the Sato-san, Gen-san, and Hana identities, the talk/gift relationship
 rules above, dialogue and finale lines — with `VillagerRules`/`GameSession`
 holding the frozen content and mutable relationship state. HPA-683 then
@@ -310,13 +315,13 @@ draws the rain streaks across both maps above ground/soil/effects and below
 farm river ripples (`z_index = 7`); the river ripples stay farm-authored, and town
 keeps the rainy HUD tint, rain audio, and river audio — river sound without
 river visuals there is an accepted interim difference. HPA-597 finished the
-content slice: the blocking introduction with contextual help, the Day 14
-harvest market that ends the run (with sleeping as the fallback route),
-shipping-bin deposits as the only farming-result scoring, three encouraging
-endings, and Continue on a completed run reopening the result screen — there
-is no post-game or free play. HPA-684 gives the opening Kenji's
-lottery/Tokyo premise, a 14-line authored morning diary from Day 1 to Day 14,
-and one epilogue per existing result tier; `ContentRules` owns that copy.
+content slice: the blocking introduction with contextual help, the harvest
+market, shipping-bin deposits as the only farming-result scoring, and three
+encouraging titles. HPA-684 gives the opening Kenji's lottery/Tokyo premise, a
+14-line authored morning diary, and one epilogue per result tier;
+`ContentRules` owns that copy. HPA-1271 replaced the 14-day season and its
+ending with the endless 365-day year: the market now opens on the last day of
+every month, and its report is an in-game panel instead of a result screen.
 
 ## Verification
 

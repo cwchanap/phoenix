@@ -1,5 +1,6 @@
 extends GutTest
 
+const MARKET_DAY := 31
 const SETTINGS_PATH := "user://phoenix-task9-gameplay-settings.cfg"
 # Inert, non-farm fixture target with an unobstructed stand cell: plain
 # grass west of the approved village-sign (40,17) and vending (41,18) props.
@@ -700,7 +701,7 @@ func test_morning_summary_close_recomputes_the_tip_without_another_render() -> v
     assert_true(summary.visible)
     # The acknowledged path can reconcile after the close without a new render;
     # clearing suppression alone must recompute the last snapshot's prompt.
-    hud._set_morning_summary_visible(false)
+    hud._set_session_modal_visible(summary, false)
     assert_false(summary.visible)
     assert_true(card.visible, "closing the summary restores the undismissed tip")
     assert_eq(_card_title(card).text, "Prepare the field")
@@ -718,19 +719,22 @@ func test_market_pill_counts_down_and_bin_pill_shows_tomorrows_payout() -> void:
     var snapshot := world._session.snapshot()
     snapshot["day"] = 1
     hud.render(snapshot)
-    assert_eq(market.text, "in 13 days")
+    assert_eq(market.text, "in 30 days", "1 March counts to the 31st")
     assert_false(bin.visible, "an empty bin shows no payout")
-    snapshot["day"] = GameRules.MAX_DAY - 1
+    snapshot["day"] = 32
+    hud.render(snapshot)
+    assert_eq(market.text, "in 29 days", "1 April counts to the 30th")
+    snapshot["day"] = 30
     snapshot["pending_shipment"] = {&"turnip": 2, &"potato": 1, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
     hud.render(snapshot)
     assert_eq(market.text, "tomorrow")
     assert_true(bin.visible)
     assert_eq((bin.get_node("Row/Amount") as Label).text, "+145G")
     assert_eq((bin.get_node("Row/When") as Label).text, "tomorrow")
-    snapshot["day"] = GameRules.MAX_DAY
+    snapshot["day"] = 31
     hud.render(snapshot)
     assert_eq(market.text, "today — ship crops, then visit the market")
-    assert_eq((bin.get_node("Row/When") as Label).text, "today")
+    assert_eq((bin.get_node("Row/When") as Label).text, "tomorrow", "the market day bin pays tomorrow too")
 
 func test_clock_card_and_stamina_pill_render_the_snapshot() -> void:
     var world := _world()
@@ -747,7 +751,8 @@ func test_clock_card_and_stamina_pill_render_the_snapshot() -> void:
     snapshot["money"] = 150
     hud.render(snapshot)
     assert_eq((body.get_node("Row/Clock") as Label).text, "14:00")
-    assert_eq((body.get_node("Row/Meta/DayTag/DayRow/Day") as Label).text, "Day 3")
+    assert_eq((body.get_node("Row/Meta/DayTag/DayRow/Day") as Label).text, "Wed 3 Mar")
+    assert_eq((body.get_node("Row/Meta/DayTag/DayRow/Season") as Label).text, "Spring")
     assert_eq((body.get_node("Row/Meta/Weather/Row/Label") as Label).text, "Sunny")
     assert_eq((body.get_node("Fieldwork/Label") as Label).text, "Fieldwork until 22:00")
     assert_almost_eq(fieldwork.ratio, 0.5, 0.001)
@@ -1028,21 +1033,22 @@ func test_dry_crop_tint_tracks_weather_and_crop_state() -> void:
     farm_view.refresh(session.snapshot())
     assert_eq(crop.self_modulate, Color.WHITE)
 
-    # No night follows Day 14, so a dry streak cannot wither and must not warn.
+    # HPA-1271: the market day is followed by a night like any other, so a
+    # dry streak still warns there.
     state = session.state()
     farm = state["farm"]
     crop_data = farm[0]["crop"]
     crop_data["dry_nights"] = 1
     farm[0]["crop"] = crop_data
     state["farm"] = farm
-    state["day"] = GameRules.MAX_DAY
+    state["day"] = MARKET_DAY
     weather_history = []
-    for _i in GameRules.MAX_DAY:
+    for _i in MARKET_DAY:
         weather_history.append(&"sunny")
     state["weather_history"] = weather_history
     assert_true(session.restore_state(state))
     farm_view.refresh(session.snapshot())
-    assert_eq(crop.self_modulate, Color.WHITE)
+    assert_eq(crop.self_modulate, FarmView.DRY_CROP_TINT)
 
 func test_set_input_enabled_false_zeros_and_stops_player_movement() -> void:
     _release_movement_actions()
@@ -1738,7 +1744,7 @@ func test_shipping_keyboard_rows_update_quantity_max_and_enter_request() -> void
     )
 
     var snapshot := world._session.snapshot()
-    snapshot["day"] = GameRules.MAX_DAY
+    snapshot["day"] = MARKET_DAY
     snapshot["harvested"] = {&"turnip": 7, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
     snapshot["pending_shipment"] = {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
     hud.render(snapshot)
@@ -1834,7 +1840,7 @@ func test_inventory_modal_keys_are_exclusive_same_key_closes_and_gate_input() ->
     var hud := _hud(world)
     if hud == null:
         return
-    assert_eq(hud._primary_modals.size(), 13)
+    assert_eq(hud._primary_modals.size(), 14)
     for entry in [
         {"action": &"toggle_bag", "panel": "BagPanel"},
         {"action": &"toggle_almanac", "panel": "AlmanacPanel"},
@@ -1854,7 +1860,7 @@ func test_inventory_modal_keys_are_exclusive_same_key_closes_and_gate_input() ->
         assert_false(_panel(hud, entry["panel"]).visible)
         assert_true(world._world_input_enabled)
 
-func test_day14_market_confirmation_cancel_restores_identical_state() -> void:
+func test_market_day_confirmation_cancel_restores_identical_state() -> void:
     var world := _world()
     if world == null:
         return
@@ -1862,9 +1868,9 @@ func test_day14_market_confirmation_cancel_restores_identical_state() -> void:
     if hud == null:
         return
     var state := world._session.state()
-    state["day"] = GameRules.MAX_DAY
+    state["day"] = MARKET_DAY
     var weather_history: Array = []
-    for _day in GameRules.MAX_DAY:
+    for _day in MARKET_DAY:
         weather_history.append(&"sunny")
     state["weather_history"] = weather_history
     assert_true(world._session.restore_state(state))
@@ -1876,33 +1882,23 @@ func test_day14_market_confirmation_cancel_restores_identical_state() -> void:
     world.interact()
 
     var market_panel := _panel(hud, "MarketConfirmPanel")
-    assert_true(market_panel.visible, "Day 14 market E opens the confirmation")
+    assert_true(market_panel.visible, "market day E opens the confirmation")
     assert_false(world._world_input_enabled)
     assert_eq(world._session.snapshot(), before)
-    assert_false(bool(world._session.state()["finale_triggered"]))
-    assert_false(world._finale_in_progress)
 
     await _press_escape()
     assert_false(market_panel.visible, "Esc closes the confirmation")
     assert_true(world._world_input_enabled, "world control returns")
     assert_eq(world._session.snapshot(), before)
-    assert_false(bool(world._session.state()["finale_triggered"]))
 
     world.interact()
     assert_true(market_panel.visible, "market E reopens the confirmation")
-    var finale_emits: Array = []
-    world.finale_completed.connect(
-        func(_final_state: Dictionary, save_error: int) -> void:
-            finale_emits.append(save_error)
-    )
     hud.market_confirmed.emit()
-    assert_true(bool(world._session.state()["finale_triggered"]))
-    assert_false(market_panel.visible, "close_modals hides the card before the cue")
-    for _frame in 120:
-        if finale_emits.size() == 1:
-            break
-        await get_tree().process_frame
-    assert_eq(finale_emits.size(), 1)
+    assert_eq(int(world._session.snapshot()["day"]), MARKET_DAY + 1)
+    assert_false(market_panel.visible, "the swap home closes the card")
+    assert_not_null(world.get_node_or_null("FarmMap"), "the farmer wakes at home")
+    assert_true(_panel(hud, "MonthReportPanel").visible, "the month report opens")
+    assert_false(world._world_input_enabled)
 
 func test_inventory_escape_closes_one_surface_and_morning_summary_guard_wins() -> void:
     var world := _world()
@@ -2038,9 +2034,13 @@ func test_calendar_readiness_preserves_mixed_crop_kinds_per_day() -> void:
         calendar.coming_up_row_texts().has("Turnip · Potato earliest harvest"),
         "the Coming Up row paints the readiness words",
     )
-    assert_eq(day_six["readiness_icon_path"], "")
+    # The cell leads with the first crop and counts the rest.
+    assert_eq(day_six["readiness_icon_path"], "res://assets/ui/crops/turnip.png")
+    var more := (calendar._cells[5] as Dictionary)["more"] as Label
+    assert_true(more.visible)
+    assert_eq(more.text, "+1")
 
-func test_calendar_day14_current_market_readiness_has_separate_authored_markers() -> void:
+func test_calendar_market_day_readiness_shows_beside_the_market() -> void:
     var world := _world()
     if world == null:
         return
@@ -2048,10 +2048,10 @@ func test_calendar_day14_current_market_readiness_has_separate_authored_markers(
     if hud == null:
         return
     var state := world._session.state()
-    state["day"] = GameRules.MAX_DAY
+    state["day"] = MARKET_DAY
     state["weather"] = &"sunny"
     state["weather_history"] = []
-    for _day in GameRules.MAX_DAY:
+    for _day in MARKET_DAY:
         state["weather_history"].append(&"sunny")
     var farm: Array = state["farm"]
     farm[0]["tilled"] = true
@@ -2074,17 +2074,16 @@ func test_calendar_day14_current_market_readiness_has_separate_authored_markers(
     hud.render(restored.snapshot())
     hud.open_calendar()
     var calendar := _panel(hud, "CalendarPanel") as CalendarPanel
-    var day_fourteen: Dictionary = calendar.day_state(GameRules.MAX_DAY)
-    assert_true(day_fourteen["combined"])
-    assert_true(day_fourteen["today"])
-    assert_true(day_fourteen["market"])
-    assert_eq(day_fourteen["readiness_kinds"], [GameRules.CropKind.TURNIP, GameRules.CropKind.PUMPKIN])
+    var market_day: Dictionary = calendar.day_state(MARKET_DAY)
+    assert_true(market_day["today"])
+    assert_true(market_day["market"])
+    assert_eq(market_day["readiness_kinds"], [GameRules.CropKind.TURNIP, GameRules.CropKind.PUMPKIN])
     assert_true(
         calendar.coming_up_row_texts().has("Turnip · Pumpkin ready today"),
         "readiness on the current day paints as ready today",
     )
 
-func test_calendar_day14_current_market_layout_without_readiness() -> void:
+func test_calendar_market_day_layout_without_readiness() -> void:
     var world := _world()
     if world == null:
         return
@@ -2092,21 +2091,20 @@ func test_calendar_day14_current_market_layout_without_readiness() -> void:
     if hud == null:
         return
     var state := world._session.state()
-    state["day"] = GameRules.MAX_DAY
+    state["day"] = MARKET_DAY
     state["weather"] = &"sunny"
     state["weather_history"] = []
-    for _day in GameRules.MAX_DAY:
+    for _day in MARKET_DAY:
         state["weather_history"].append(&"sunny")
     var restored := GameSession.new()
     assert_true(restored.restore_state(state))
     hud.render(restored.snapshot())
     hud.open_calendar()
     var calendar := _panel(hud, "CalendarPanel") as CalendarPanel
-    var day_fourteen: Dictionary = calendar.day_state(GameRules.MAX_DAY)
-    assert_true(day_fourteen["combined"])
-    assert_true(day_fourteen["today"])
-    assert_true(day_fourteen["market"])
-    assert_eq(day_fourteen["readiness_kinds"], [])
+    var market_day: Dictionary = calendar.day_state(MARKET_DAY)
+    assert_true(market_day["today"])
+    assert_true(market_day["market"])
+    assert_eq(market_day["readiness_kinds"], [])
     assert_eq(
         calendar.coming_up_row_texts(),
         ["Town harvest market"],
@@ -2153,34 +2151,22 @@ func test_calendar_day_state_observes_the_rendered_cell_controls() -> void:
     hud.open_calendar()
     var calendar := _panel(hud, "CalendarPanel") as CalendarPanel
 
+    # 1 March is a Monday, so March's day N sits in slot N - 1.
     var day_nine_cell: Dictionary = calendar._cells[8]
     var day_nine: Dictionary = calendar.day_state(9)
     assert_eq(day_nine["readiness_kinds"], [GameRules.CropKind.PUMPKIN])
     assert_eq(day_nine["readiness_icon_path"], "res://assets/ui/crops/pumpkin.png")
     var single_icon := day_nine_cell["readiness_icon"] as TextureRect
     single_icon.texture = load("res://assets/ui/crops/turnip.png") as Texture2D
-    day_nine = calendar.day_state(9)
-    assert_eq(day_nine["readiness_kinds"], [GameRules.CropKind.TURNIP])
-    assert_eq(day_nine["readiness_icon_path"], "res://assets/ui/crops/turnip.png")
+    assert_eq(calendar.day_state(9)["readiness_icon_path"], "res://assets/ui/crops/turnip.png")
     single_icon.visible = false
-    (day_nine_cell["readiness_row"] as Control).visible = false
-    day_nine = calendar.day_state(9)
-    assert_eq(day_nine["readiness_kinds"], [])
-    assert_eq(day_nine["readiness_icon_path"], "")
-
-    var day_six_cell: Dictionary = calendar._cells[5]
-    assert_eq(
-        calendar.day_state(6)["readiness_kinds"],
-        [GameRules.CropKind.TURNIP, GameRules.CropKind.POTATO],
-    )
-    var multi_icons := day_six_cell["multi_icons"] as Array
-    (multi_icons[1] as TextureRect).visible = false
-    assert_eq(calendar.day_state(6)["readiness_kinds"], [GameRules.CropKind.TURNIP])
+    assert_eq(calendar.day_state(9)["readiness_icon_path"], "")
 
     var day_four_cell: Dictionary = calendar._cells[3]
     var future_weather := day_four_cell["weather"] as TextureRect
     assert_false(calendar.day_state(4)["weather_known"])
     future_weather.visible = true
+    future_weather.texture = null
     assert_false(
         calendar.day_state(4)["weather_known"],
         "a visible but never-textured weather icon is not rendered weather",
@@ -2188,48 +2174,32 @@ func test_calendar_day_state_observes_the_rendered_cell_controls() -> void:
     future_weather.visible = false
     var day_three_cell: Dictionary = calendar._cells[2]
     var known_weather := day_three_cell["weather"] as TextureRect
-    var known_flags := day_three_cell["flags"] as Control
     assert_not_null(known_weather.texture, "Day 3 weather icon has its texture")
     assert_true(calendar.day_state(3)["weather_known"])
     known_weather.visible = false
     assert_false(calendar.day_state(3)["weather_known"])
     known_weather.visible = true
     assert_true(calendar.day_state(3)["weather_known"])
-    known_flags.visible = false
-    assert_false(
-        calendar.day_state(3)["weather_known"],
-        "weather under a hidden flags row is not rendered",
-    )
-    known_flags.visible = true
-    assert_true(calendar.day_state(3)["weather_known"])
 
-    var season_end_state := world._session.state()
-    season_end_state["day"] = GameRules.MAX_DAY
-    season_end_state["weather"] = &"sunny"
-    var season_weather: Array = []
-    for _day in GameRules.MAX_DAY:
-        season_weather.append(&"sunny")
-    season_end_state["weather_history"] = season_weather
-    var season_end := GameSession.new()
-    assert_true(season_end.restore_state(season_end_state))
-    hud.render(season_end.snapshot())
+    var market_state := world._session.state()
+    market_state["day"] = MARKET_DAY
+    market_state["weather"] = &"sunny"
+    var month_weather: Array = []
+    for _day in MARKET_DAY:
+        month_weather.append(&"sunny")
+    market_state["weather_history"] = month_weather
+    var market_session := GameSession.new()
+    assert_true(market_session.restore_state(market_state))
+    hud.render(market_session.snapshot())
     hud.open_calendar()
-    var market_cell: Dictionary = calendar._cells[GameRules.MAX_DAY - 1]
-    var day_fourteen: Dictionary = calendar.day_state(GameRules.MAX_DAY)
-    assert_true(day_fourteen["today"])
-    assert_true(day_fourteen["market"])
-    assert_true(day_fourteen["combined"])
-    (market_cell["box"] as StyleBoxFlat).bg_color = UiStyle.SOFT
-    day_fourteen = calendar.day_state(GameRules.MAX_DAY)
-    assert_true(day_fourteen["today"])
-    assert_false(day_fourteen["market"])
-    assert_false(day_fourteen["combined"])
-    (market_cell["box"] as StyleBoxFlat).bg_color = UiStyle.SUN
+    var market_cell: Dictionary = calendar._cells[MARKET_DAY - 1]
+    var market_day: Dictionary = calendar.day_state(MARKET_DAY)
+    assert_true(market_day["today"])
+    assert_true(market_day["market"])
     (market_cell["market"] as TextureRect).visible = false
-    day_fourteen = calendar.day_state(GameRules.MAX_DAY)
-    assert_true(day_fourteen["today"])
-    assert_false(day_fourteen["market"])
-    assert_false(day_fourteen["combined"])
+    market_day = calendar.day_state(MARKET_DAY)
+    assert_true(market_day["today"])
+    assert_false(market_day["market"])
 
 func test_read_only_panels_render_rules_and_only_known_calendar_weather() -> void:
     var world := _world()
@@ -2273,19 +2243,19 @@ func test_read_only_panels_render_rules_and_only_known_calendar_weather() -> voi
     assert_eq(bag.info_note_text(), "Pays out tomorrow morning")
     hud.close_bag()
 
-    var season_end_state := state.duplicate(true)
-    season_end_state["day"] = GameRules.MAX_DAY
-    season_end_state["weather"] = &"sunny"
-    var season_weather: Array[StringName] = []
-    for _day in GameRules.MAX_DAY:
-        season_weather.append(&"sunny")
-    season_end_state["weather_history"] = season_weather
-    season_end_state["pending_shipment"] = {&"turnip": 1, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
-    var season_end_pending := GameSession.new()
-    assert_true(season_end_pending.restore_state(season_end_state))
-    hud.render(season_end_pending.snapshot())
+    var market_state := state.duplicate(true)
+    market_state["day"] = MARKET_DAY
+    market_state["weather"] = &"sunny"
+    var month_weather: Array[StringName] = []
+    for _day in MARKET_DAY:
+        month_weather.append(&"sunny")
+    market_state["weather_history"] = month_weather
+    market_state["pending_shipment"] = {&"turnip": 1, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
+    var market_pending := GameSession.new()
+    assert_true(market_pending.restore_state(market_state))
+    hud.render(market_pending.snapshot())
     hud.open_bag()
-    assert_eq(bag.info_note_text(), "Paid at season end")
+    assert_eq(bag.info_note_text(), "Pays out tomorrow morning", "the market day bin pays tomorrow too")
     hud.close_bag()
 
     state["pending_shipment"] = {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
@@ -2396,7 +2366,7 @@ func test_primary_modal_registry_keeps_surfaces_exclusive() -> void:
     var hud := _hud(world)
     if hud == null:
         return
-    assert_eq(hud._primary_modals.size(), 13)
+    assert_eq(hud._primary_modals.size(), 14)
     for entry in [
         {"name": "ShopPanel", "open": Callable(hud, "open_shop"), "close": Callable(hud, "close_shop")},
         {"name": "ShippingPanel", "open": Callable(hud, "open_shipping"), "close": Callable(hud, "close_shipping")},
@@ -2752,7 +2722,7 @@ func test_task8_fixture_values_render_in_social_and_morning_panels() -> void:
     var summary := _panel(hud, "MorningSummaryPanel") as MorningSummaryPanel
     var state := summary.summary_state()
     assert_false(state["withered_visible"])
-    assert_eq(state["day_text"], "Day 3 → Day 4")
+    assert_eq(state["day_text"], "3 Mar → 4 Mar")
     assert_eq(
         state["card_values"],
         ["Rain all day", "2 crops grew overnight", "Shipping payout +70G"],
@@ -2946,7 +2916,7 @@ func test_seed_card_click_advances_seed_and_is_gated_under_modals() -> void:
     _chrome(hud).seed_card_pressed.emit()
     assert_eq(world._session.snapshot()["selected_seed"], &"pumpkin")
 
-func test_day_fourteen_boundary_copy_is_explicit_about_shipped_only() -> void:
+func test_market_day_copy_is_explicit_about_shipped_only() -> void:
     var world := _world()
     if world == null:
         return
@@ -2954,29 +2924,26 @@ func test_day_fourteen_boundary_copy_is_explicit_about_shipped_only() -> void:
     if hud == null:
         return
     var snapshot := world._session.snapshot()
-    snapshot["day"] = GameRules.MAX_DAY
+    snapshot["day"] = MARKET_DAY
     snapshot["harvested"] = {&"turnip": 2, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
     hud.render(snapshot)
 
     hud.open_shipping()
     var shipping := _panel(hud, "ShippingPanel") as ShippingPanel
-    assert_true(shipping.has_method("day14_warning_text"))
-    assert_true(bool(shipping.call("day14_warning_visible")))
-    assert_true(
-        String(shipping.call("day14_warning_text")).contains(
-            "only crops deposited here count"
-        )
-    )
+    assert_true(shipping.market_warning_visible())
+    assert_true(shipping.market_warning_text().contains("Only crops shipped here count"))
+    hud.close_shipping()
 
     hud.open_sleep_confirmation()
     var sleep_panel := _panel(hud, "SleepPanel") as SleepPanel
+    assert_true(sleep_panel.market_warning_visible())
     assert_true(
-        sleep_panel.day14_warning_text().contains(
-            "this ends the season and settles the bin"
+        sleep_panel.market_warning_text().contains(
+            "Sleeping through it settles the bin"
         )
     )
 
-func test_market_target_hint_and_pre_finale_routing() -> void:
+func test_market_target_hint_and_before_market_day_routing() -> void:
     var world := _world()
     if world == null:
         return
@@ -2994,7 +2961,7 @@ func test_market_target_hint_and_pre_finale_routing() -> void:
     var before := world._session.snapshot()
     world.interact()
     assert_eq(world._session.snapshot(), before)
-    assert_true(hud.toast_text().contains("opens on Day 14"))
+    assert_true(hud.toast_text().contains("last day of the month"))
 
 func test_farm_preview_uses_green_red_reason_and_non_farm_gold() -> void:
     var world := _world()
@@ -3755,7 +3722,7 @@ func test_dialogue_portrait_matches_each_villager() -> void:
         )
         hud.close_dialogue()
 
-func test_sleep_day14_warning_only_shows_on_day14() -> void:
+func test_sleep_market_warning_only_shows_on_a_market_day() -> void:
     var world := _world()
     if world == null:
         return
@@ -3764,15 +3731,17 @@ func test_sleep_day14_warning_only_shows_on_day14() -> void:
         return
     var sleep := _panel(hud, "SleepPanel") as SleepPanel
     var snapshot := world._session.snapshot()
-    snapshot["day"] = 1
-    hud.render(snapshot)
-    assert_false(sleep.day14_warning_visible())
-    snapshot["day"] = GameRules.MAX_DAY
-    hud.render(snapshot)
-    assert_true(sleep.day14_warning_visible())
+    for day in [1, 30, 32]:
+        snapshot["day"] = day
+        hud.render(snapshot)
+        assert_false(sleep.market_warning_visible(), "day %d is no market day" % day)
+    for day in [MARKET_DAY, 61, 365]:
+        snapshot["day"] = day
+        hud.render(snapshot)
+        assert_true(sleep.market_warning_visible(), "day %d closes its month" % day)
     assert_eq(
-        sleep.day14_warning_text(),
-        "Day 14 — this ends the season and settles the bin.",
+        sleep.market_warning_text(),
+        "Harvest Market day. Sleeping through it settles the bin and shows this month's report.",
     )
 
 func _press_escape() -> void:
@@ -4085,13 +4054,13 @@ func test_pause_status_bar_tracks_the_rendered_clock_and_day() -> void:
     snapshot["day"] = 4
     hud.render(snapshot)
     assert_eq(pause.status_time_text(), GameRules.format_time(9 * 60 + 30))
-    assert_eq(pause.day_weather_text(), "Day 4 · Sunny")
+    assert_eq(pause.day_weather_text(), "Thu 4 Mar · Sunny")
 
     snapshot["time_minutes"] = GameRules.DAY_START_MINUTES
     snapshot["weather"] = GameRules.weather_key(GameRules.Weather.RAINY)
     hud.render(snapshot)
     assert_eq(pause.status_time_text(), GameRules.format_time(GameRules.DAY_START_MINUTES))
-    assert_eq(pause.day_weather_text(), "Day 4 · Rainy")
+    assert_eq(pause.day_weather_text(), "Thu 4 Mar · Rainy")
 
 func test_phone_apps_status_bar_tracks_the_rendered_clock() -> void:
     var world := _world()
@@ -4645,8 +4614,6 @@ func test_hud_audio_players_and_representative_feedback_streams() -> void:
     assert_eq(sfx.stream.resource_path, "res://assets/audio/social.wav")
     world.hud.show_feedback(GameRules.CommandCode.DAY_ADVANCED)
     assert_eq(sfx.stream.resource_path, "res://assets/audio/day-transition.wav")
-    world.hud.show_feedback(GameRules.CommandCode.FINALE_TRIGGERED)
-    assert_eq(sfx.stream.resource_path, "res://assets/audio/finale.wav")
     world.hud.show_feedback(GameRules.CommandCode.INSUFFICIENT_STAMINA)
     assert_eq(sfx.stream.resource_path, "res://assets/audio/cancel.wav")
 
@@ -4986,7 +4953,7 @@ func test_hold_blocking_modal_cancels_and_closing_does_not_resume() -> void:
     assert_false(world._advance_action_hold(1.0, cells[1], _hold_preview(world, cells[1])))
     assert_null(world._session.snapshot()["farm"][1]["crop"])
 
-func test_hold_focus_loss_and_day_or_finale_gates_clear_the_gesture() -> void:
+func test_hold_focus_loss_and_day_gates_clear_the_gesture() -> void:
     var world := _world()
     var cells := WorldContract.farm_cells()
     await _place_target(world, cells[0])
@@ -5013,16 +4980,6 @@ func test_hold_focus_loss_and_day_or_finale_gates_clear_the_gesture() -> void:
     assert_false(world._action_hold_active)
     world.hud.morning_summary_acknowledged.emit()
     assert_true(world._world_input_enabled)
-    assert_false(world._advance_action_hold(
-        1.0, WorldContract.BED_CELL, _hold_preview(world, WorldContract.BED_CELL)
-    ))
-
-    # The terminal finale lock cancels through the same gate transition.
-    _push_use_action(world, true)
-    assert_true(world._action_hold_active)
-    world._finale_in_progress = true
-    world._refresh_from_session()
-    assert_false(world._action_hold_active)
     assert_false(world._advance_action_hold(
         1.0, WorldContract.BED_CELL, _hold_preview(world, WorldContract.BED_CELL)
     ))
@@ -5232,12 +5189,12 @@ func test_passive_clock_ticks_pauses_and_keeps_late_day_interactive() -> void:
     await _place_target(world, TownContract.MARKET_CELL)
     var market_before := session.snapshot()
     world.interact()
-    assert_eq(hud.toast_text(), "The Harvest Market opens on Day 14.")
+    assert_eq(hud.toast_text(), "The Harvest Market opens on the last day of the month.")
     assert_false(_panel(hud, "MarketConfirmPanel").visible)
     assert_eq(session.snapshot(), market_before)
     assert_true(world._world_input_enabled)
 
-    session._day = GameRules.MAX_DAY
+    session._day = MARKET_DAY
     session._time_minutes = 21 * 60
     world._refresh_from_session()
     world._advance_passive_clock(0.05)
@@ -5857,14 +5814,14 @@ func test_farm_shop_and_bed_dispatch_survive_truck_round_trip() -> void:
     assert_eq(int(session.snapshot()["day"]), 2)
     assert_true(_panel(hud, "MorningSummaryPanel").visible)
 
-func test_farm_market_dispatch_survives_truck_round_trip_on_day14() -> void:
+func test_farm_market_dispatch_survives_truck_round_trip_on_market_day() -> void:
     var world := _world()
     var session := world._session
     var hud := world.hud
     var state := session.state()
-    state["day"] = GameRules.MAX_DAY
+    state["day"] = MARKET_DAY
     var weather_history: Array = []
-    for _day in GameRules.MAX_DAY:
+    for _day in MARKET_DAY:
         weather_history.append(&"sunny")
     state["weather_history"] = weather_history
     assert_true(session.restore_state(state))
@@ -5878,31 +5835,26 @@ func test_farm_market_dispatch_survives_truck_round_trip_on_day14() -> void:
     world.interact()
     _finish_travel(world.hud)
     assert_not_null(world.get_node_or_null("FarmMap"))
-    assert_eq(int(session.snapshot()["day"]), GameRules.MAX_DAY)
+    assert_eq(int(session.snapshot()["day"]), MARKET_DAY)
 
     await _drive_to_town(world)
 
-    var finale_emits: Array = []
-    world.finale_completed.connect(
-        func(_final_state: Dictionary, save_error: int) -> void:
-            finale_emits.append(save_error)
-    )
     await _place_target(world, TownContract.MARKET_CELL)
     world._process(0.0)
     assert_eq(hud.prompt_text(), "[E] Harvest Market")
     world.interact()
     var market_panel := _panel(hud, "MarketConfirmPanel")
     assert_true(market_panel.visible)
-    assert_false(bool(session.snapshot()["finale_triggered"]))
     hud.market_confirmed.emit()
-    assert_true(bool(session.snapshot()["finale_triggered"]))
-    assert_true(world._finale_in_progress)
+    # The market ends the day: the farmer wakes at home on 1 April behind
+    # the month report.
+    assert_eq(int(session.snapshot()["day"]), MARKET_DAY + 1)
+    assert_eq(session.snapshot()["location"], GameRules.MapId.FARM)
+    assert_not_null(world.get_node_or_null("FarmMap"))
+    assert_null(world.get_node_or_null("TownMap"))
+    assert_false(market_panel.visible)
+    assert_true(_panel(hud, "MonthReportPanel").visible)
     assert_false(world._world_input_enabled)
-    for _frame in 120:
-        if finale_emits.size() == 1:
-            break
-        await get_tree().process_frame
-    assert_eq(finale_emits.size(), 1)
 
 func test_truck_travel_refusal_keeps_session_and_active_map() -> void:
     var world := _world()
@@ -6194,7 +6146,7 @@ func test_travel_overlay_gates_input_clock_esc_and_mouse_until_the_beat_finishes
     if overlay == null:
         return
     assert_false(overlay.visible, "overlay starts hidden")
-    assert_eq(hud._primary_modals.size(), 13, "overlay is registered in primary modals")
+    assert_eq(hud._primary_modals.size(), 14, "overlay is registered in primary modals")
     assert_true(hud._primary_modals.has(overlay))
     var hud_root := hud.get_node("HudRoot")
     assert_eq(
@@ -6961,7 +6913,7 @@ func _run_contact_table(world: WorldShell, map_id: GameRules.MapId, minimum_face
                 TownContract.SHOP_CELL:
                     assert_true(_panel(hud, "ShopPanel").visible, "shop contact E must open the shop")
                 TownContract.MARKET_CELL:
-                    assert_true(hud.toast_text().contains("opens on Day 14"), "market contact E routes by day")
+                    assert_true(hud.toast_text().contains("last day of the month"), "market contact E routes by day")
                     assert_false(_panel(hud, "MarketConfirmPanel").visible)
         hud.close_modals()
         assert_false(hud.has_blocking_modal())
@@ -7582,9 +7534,9 @@ func test_bed_door_contact_panel_submit_sleeps_through_canonical_bed_cell() -> v
         assert_eq(int(saved_state["day"]), 2)
         assert_eq(int(saved_state["time_minutes"]), GameRules.DAY_START_MINUTES)
 
-func test_day14_market_contact_confirm_still_completes_the_finale() -> void:
-    # The isolated repository fixture pins the save half of the finale: the
-    # terminal state must be persisted and the save error surfaced as OK.
+func test_market_day_contact_confirm_holds_the_market_and_saves_the_morning() -> void:
+    # The isolated repository fixture pins the save half of the market: the
+    # next morning must be persisted once, through the repository.
     var repository := SaveRepository.new(OVERNIGHT_SAVE_PATH)
     var world := _configured_world(null, repository)
     if world == null:
@@ -7592,9 +7544,9 @@ func test_day14_market_contact_confirm_still_completes_the_finale() -> void:
     var session := world._session
     var hud := world.hud
     var state := session.state()
-    state["day"] = GameRules.MAX_DAY
+    state["day"] = MARKET_DAY
     var weather_history: Array = []
-    for _day in GameRules.MAX_DAY:
+    for _day in MARKET_DAY:
         weather_history.append(&"sunny")
     state["weather_history"] = weather_history
     assert_true(session.restore_state(state))
@@ -7609,36 +7561,23 @@ func test_day14_market_contact_confirm_still_completes_the_finale() -> void:
     world.player.velocity = Vector2.ZERO
     world.player.refresh_target()
     world._process(0.0)
-    var finale_emits: Array = []
-    world.finale_completed.connect(
-        func(_final_state: Dictionary, save_error: int) -> void:
-            finale_emits.append(save_error)
-    )
     world.interact()
-    assert_true(_panel(hud, "MarketConfirmPanel").visible, "E at the Day-14 market contact opens the confirmation")
-    assert_false(bool(session.snapshot()["finale_triggered"]))
+    assert_true(_panel(hud, "MarketConfirmPanel").visible, "E at the market-day contact opens the confirmation")
     hud.market_confirmed.emit()
-    assert_true(
-        bool(session.snapshot()["finale_triggered"]),
+    assert_eq(
+        int(session.snapshot()["day"]),
+        MARKET_DAY + 1,
         "the contact-pose confirm must dispatch through the canonical market cell",
     )
-    assert_true(world._finale_in_progress)
+    assert_true(_panel(hud, "MonthReportPanel").visible)
     assert_false(world._world_input_enabled)
-    for _frame in 120:
-        if finale_emits.size() == 1:
-            break
-        await get_tree().process_frame
-    assert_eq(finale_emits.size(), 1)
-    # The finale save must succeed and persist the terminal day-14 state.
-    if finale_emits.size() == 1:
-        assert_eq(finale_emits[0], OK, "the finale save must succeed through the repository")
-        var loaded := repository.load()
-        assert_eq(loaded["status"], &"loaded", "the finale must persist its terminal state")
-        if loaded["status"] == &"loaded":
-            var saved_state: Dictionary = loaded["state"]
-            assert_eq(SessionStateValidator.state_error(saved_state), "")
-            assert_true(bool(saved_state["finale_triggered"]))
-            assert_eq(int(saved_state["day"]), GameRules.MAX_DAY)
+    var loaded := repository.load()
+    assert_eq(loaded["status"], &"loaded", "the market must persist the next morning")
+    if loaded["status"] == &"loaded":
+        var saved_state: Dictionary = loaded["state"]
+        assert_eq(SessionStateValidator.state_error(saved_state), "")
+        assert_eq(int(saved_state["day"]), MARKET_DAY + 1)
+        assert_not_null(saved_state["pending_morning_summary"]["month_shipped"])
 
 func test_farm_truck_contact_e_drives_to_town() -> void:
     var world := _world()
@@ -8481,15 +8420,15 @@ func test_modal_submit_reuses_saved_interact_target_even_if_player_moves_or_turn
     assert_eq(int(session.snapshot()["day"]), 2)
     hud.morning_summary_acknowledged.emit()
 
-    # Day 14 market confirmation after moving/turning away while modal is open.
-    var day14_state := session.state()
-    day14_state["day"] = GameRules.MAX_DAY
-    day14_state["weather"] = &"sunny"
+    # Market-day confirmation after moving/turning away while modal is open.
+    var market_state := session.state()
+    market_state["day"] = MARKET_DAY
+    market_state["weather"] = &"sunny"
     var weather_history: Array = []
-    for _day in GameRules.MAX_DAY:
+    for _day in MARKET_DAY:
         weather_history.append(&"sunny")
-    day14_state["weather_history"] = weather_history
-    assert_true(session.restore_state(day14_state))
+    market_state["weather_history"] = weather_history
+    assert_true(session.restore_state(market_state))
     world._refresh_from_session()
     await _drive_to_town(world)
     var market_rows := _face_rows(TownContract.MARKET_FOOTPRINT)
@@ -8505,7 +8444,7 @@ func test_modal_submit_reuses_saved_interact_target_even_if_player_moves_or_turn
     world.player.global_position = WorldMath.grid_to_world(Vector2(TownContract.TRUCK_ARRIVAL) + Vector2(0.5, 0.5))
     world.player.facing = WorldMath.Facing.DOWN
     hud.market_confirmed.emit()
-    assert_true(bool(session.snapshot()["finale_triggered"]))
+    assert_eq(int(session.snapshot()["day"]), MARKET_DAY + 1, "the market resolves its saved target")
 
 func test_occluder_fade_returns_early_without_error_when_no_map_is_loaded() -> void:
     var world := _world()

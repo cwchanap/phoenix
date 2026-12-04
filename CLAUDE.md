@@ -28,6 +28,10 @@ There is no JavaScript or Tauri runtime in the current checkout.
   selected stack, where A/D step the amount, M takes all that fits, Enter
   moves it and Esc backs out. Sending to the warehouse works on either map
   with no clock cost; bringing items back works only at home on the farm.
+- The Calendar app (HPA-1271) is one month page: a Mon-first 6x7 grid with
+  today, the month-end Harvest Market, known weather and one readiness
+  icon per day (plus "+N"), a twelve-month strip, and a Coming Up list.
+  Q and E turn the page through the year and W/S scroll Coming Up.
 - Every `2` press (and a seed-card click) moves to the next seed the Bag
   holds, via `GameRules.next_held_seed()`, and stays put when no other seed
   is held; M chooses the maximum quantity in the Seed Shop, Shipping, a
@@ -168,11 +172,8 @@ There is no JavaScript or Tauri runtime in the current checkout.
   from it (Turnip/Potato/Pumpkin seeds and the Efficient Can) and Kumo Mart
   sells only what town never stocks: the HPA-1339 specialty seeds
   (Komatsuna, Eggplant, Melon) and the two tools. It owns prices, icons, tool
-  effects and fact-chip copy, the 10G `DELIVERY_FEE`, the Day 14 order
-  cutoff, and `too_late_to_harvest()` — true once an order placed today
-  would be planted after the crop's `GameRules.last_planting_day()` (last
-  useful order day: Melon 4, Eggplant 9, Komatsuna 11). It only warns: the
-  tile's amber flag and the "Too late to harvest" chip never block an order.
+  effects and fact-chip copy, and the 10G `DELIVERY_FEE`. Kumo Mart never
+  closes and has no "too late" warning: the year never ends (HPA-1271).
 - HPA-1339 grew `GameRules.CropKind` to six crops: Turnip, Potato, Pumpkin
   (town) and Komatsuna 2 nights 15G→26G, Eggplant 4 nights 45G→80G, Melon
   9 nights 110G→200G (Kumo Mart). Every crop table, `CROP_NOTES` (the Bag
@@ -183,13 +184,13 @@ There is no JavaScript or Tauri runtime in the current checkout.
   A crop with no villager fan shows a Kumo Mart tag in the Bag and Almanac
   instead of the favourite chip. Six crops fit by layout: the Bag grid is six
   68 px stack tiles a row, gift chips and morning shipment rows wrap in a
-  grid, the morning lock clock is 64 px, Calendar names up to three crops a
-  row and counts more, and the Kumo parcel bar fits all five kinds.
+  grid, the morning lock clock is 64 px, a Calendar day shows its first crop
+  and counts the rest, and the Kumo parcel bar fits all five kinds.
   Three-crop saves fail validation (no schema bump, no migration).
 - `GameSession.order_online()` places a Kumo Mart order: pay at once (the
   first item into an empty parcel also pays the delivery fee, counted toward
   funds), no clock cost, tools one each and never when owned or already in
-  the parcel, `ORDERS_CLOSED` on Day 14, no cancel or refund. The day's
+  the parcel, no cancel or refund. The day's
   `parcel` (item id -> quantity) is in `state()`, and `sleep()` delivers it
   next to the shipping payout: seeds into the Bag (the rest into the
   warehouse when the bag is full), tools into `owned_tools`,
@@ -202,7 +203,7 @@ There is no JavaScript or Tauri runtime in the current checkout.
 - Map-owned commands enforce the active `location`: farming/bed/shipping
   commands refuse off the farm (`_farm_index` returns -1 while
   `location != FARM`), `buy_seeds`/`buy_tool` and
-  `trigger_harvest_finale` require the town shop/market cells, and
+  `visit_harvest_market` require the town shop/market cells, and
   `talk_to`/`gift_crop` require `location == TOWN` while `WorldShell`
   resolves which villager is faced from town interactables. `travel()`
   requires the exact active truck cell, adds `TRAVEL_MINUTES` (30, clamped
@@ -211,14 +212,34 @@ There is no JavaScript or Tauri runtime in the current checkout.
 - GameSession owns relationship points, daily talk/gift flags, and close_friend_dialogue_seen.
 - GameSession derives tutorial completion only inside `_commit()` via
   `ContentRules.tutorial_for_code()`; guard failures never complete a tutorial.
-- The four HPA-597 persisted fields (`intro_acknowledged`, `tutorial`,
-  `shipped`, `finale_triggered`) are copied through `state()` and
+- The persisted HPA-597 fields (`intro_acknowledged`, `tutorial`, `shipped`)
+  and HPA-1271's `month_shipped` are copied through `state()` and
   `snapshot()`; old saves missing them are intentionally incompatible.
-- `_settle_pending_shipment()` pays the pending bin once and records the
-  lifetime `shipped` counts; crops carried in the bag are never
-  auto-shipped at completion.
-- The Day 14 market and Day 14 sleep routes share one `_complete_finale()`
-  transaction; no route reaches Day 15.
+- `_settle_pending_shipment()` pays the pending bin once and records both
+  the lifetime `shipped` and this month's `month_shipped` counts; crops
+  carried in the bag are never auto-shipped.
+- HPA-1271 endless year: `scripts/game/calendar_rules.gd` (`CalendarRules`)
+  turns the session's one running `day` counter into the date — 365 days of
+  the 12 real months, no leap day, Day 1 = Monday 1 March, Year 1, the year
+  number going up from 28 February to 1 March; Spring Mar–May, Summer
+  Jun–Aug, Autumn Sep–Nov, Winter Dec–Feb; weekdays are display only. The
+  last day of every month is the Harvest Market (`is_market_day()`,
+  `days_to_market()`). `scripts/ui/date_text.gd` (`DateText`) builds every
+  shown date from translated templates with named placeholders ("Mon 1 Mar",
+  "3月1日（月）"); views never format dates by hand. Nothing ends: sleep
+  always advances, Kumo Mart never closes, and `ContentRules.diary_line()`
+  returns "" after the 14 authored entries.
+- Both routes to tomorrow share `GameSession._end_day()`: sleeping, or on a
+  market day `visit_harvest_market()` at the town market (`MARKET_HELD`,
+  wakes at home on the farm). On a month's last day `_end_day()` also puts
+  that month's counts in `pending_morning_summary["month_shipped"]` and
+  starts `month_shipped` and the month-local `weather_history` over (the
+  validator holds `weather_history` to `day_of_month(day)` entries and
+  `month_shipped` in a summary to a market day). `GameHud` shows
+  `MonthReportPanel` (`ContentRules.build_month_report()`, the result tiers
+  per month) before the morning summary; `acknowledge_month_report()`
+  (`MONTH_REPORT_CLOSED`) clears only `month_shipped`, and the summary then
+  shows as on any morning. WorldShell saves once after either route.
 - `FarmSoil` in `scenes/world/farm_map.tscn` holds the non-Y-sorted farm
   ground decals. `Entities` (scripted as `scripts/world/farm_view.gd`,
   `FarmView`, a `FarmMap` child) remains the one Y-sort owner and renders
@@ -265,8 +286,8 @@ There is no JavaScript or Tauri runtime in the current checkout.
   `overlay_mount()` above the content for bottom sheets (Kumo Mart's order
   sheet); panels configure header content and accessories, add footer
   controls, and build body rows in the mount.
-  Shop, shipping, dialogue, `MarketConfirmPanel`, `TravelOverlay`, title,
-  result, and the intro overlay are native without the frame. `GameHud`
+  Shop, shipping, dialogue, `MarketConfirmPanel`, `MonthReportPanel`,
+  `TravelOverlay`, title, and the intro overlay are native without the frame. `GameHud`
   remains the modal owner — no navigation framework or second session holder.
 - DialoguePanel owns transient line/focus/gift-choice presentation only.
 - OnboardingOverlay is code-built under `GameHud` (like DialoguePanel) and
@@ -372,12 +393,13 @@ There is no JavaScript or Tauri runtime in the current checkout.
   proxies sort `WorldShell.FRONT_SORT_MARGIN` (3 px) above the physics
   pose, clearing a full physics tick of movement plus snap.
 - scripts/app/app_root.gd owns title/load/launch lifecycle and one concrete SaveRepository.
-- Completed-run Continue routes straight to `ResultScreen`; the AppRoot
-  result teardown removes the live World with `remove_child()` then
-  `queue_free()` before presenting it.
-- scripts/persistence/save_file.gd owns schema-v6 JSON transport only; older
+- There is no result screen or completed run (HPA-1271): Continue always
+  enters the world, and a report morning reopens the month report in game.
+- scripts/persistence/save_file.gd owns schema-v7 JSON transport only; older
   schema versions are intentionally incompatible and there is no migration.
-  HPA-1270 moved to schema 6 for `bag` and `warehouse` (replacing `seeds`
+  HPA-1271 moved to schema 7 for `month_shipped` and the month-local
+  `weather_history` (dropping `finale_triggered`).
+  HPA-1270 earlier moved to schema 6 for `bag` and `warehouse` (replacing `seeds`
   and `harvested`), so a schema 5 save leaves Continue disabled. HPA-1337
   earlier moved to schema 5 for `owned_tools` and `parcel` (replacing the
   `watering_can_upgraded` bit).
@@ -474,7 +496,7 @@ Camera2D zooms by `WorldContract.CAMERA_ZOOM` (`3`), so the camera still frames
 a `640x360` world view and one ground/character art pixel is `3x3` screen
 pixels. Props and crops are drawn at twice that density (see the art contract
 below). Every UI surface is native on the
-1920x1080 canvas — the HPA-681 gameplay HUD plus the HPA-682 title, result,
+1920x1080 canvas — the HPA-681 gameplay HUD plus the HPA-682 title,
 introduction, and modal panels all draw at scale 1; the HPA-680 3x stopgap
 and its `fit_legacy_*` helpers are gone.
 
@@ -486,8 +508,8 @@ and front/behind depth ordering. HPA-589 is done: farming, the crop economy,
 the daily clock/stamina rhythm, weather, shipping, and the morning-summary
 gate all exist as Godot gameplay, with `GameRules`/`GameSession` as the
 authority and bed `(23,10)` / shipping `(22,19)` / truck `(33,12)` cells wired
-into the shell. Day 14 is the terminal day of the season — no settlement or
-advance happens past it. HPA-594 provides the social rules domain —
+into the shell. HPA-1271 made the year endless: the Harvest Market opens on
+the last day of every month and nothing ends. HPA-594 provides the social rules domain —
 identities, relationship policy, dialogue and finale lines in
 `VillagerRules` plus mutable relationship state in `GameSession` — and
 HPA-686 made it reachable: the three residents stand at their authored town
@@ -506,8 +528,9 @@ HPA-743 made E contact-first (footprint-derived interact regions with a
 unfaced), fades occluding props per sprite while the player walks behind
 them, and authors both maps' camera backdrops at build time so the farm and
 town camera edges show continuous ground instead of grey void.
-HPA-597 is done: the blocking introduction with contextual dismissible help,
-the Day 14 harvest market, and the terminal result flow all shipped.
+HPA-597 is done: the blocking introduction with contextual dismissible help
+and the harvest market shipped; HPA-1271 turned its one-off result into the
+monthly report.
 HPA-263 makes the day clock a real constraint: it ticks passively during
 unblocked focused play, pauses on modals and focus-out, and clamps at the
 22:00 farming cutoff. HPA-775 set the rate to 0.15 s/min as a modeled
@@ -619,11 +642,12 @@ HOME="$PWD/home" godot --headless --main-pack Phoenix.pck \
 The deterministic Promising route is pinned by
 `test_representative_reinvestment_route_reaches_promising()`:
 five Turnips (3 starter + 2 reinvested through real town shop trips from
-the first 105G shipment) settle 175G and reach the `promising_farmer` tier,
-with drive-time minutes pinned. `test_real_command_route_reaches_heart_of_the_harvest()`
+the first 105G shipment) settle 175G and reach the `promising_farmer` tier
+at the 31 March town market, with drive-time minutes pinned.
+`test_real_command_route_reaches_heart_of_the_harvest()`
 pins the Heart route: three town days of Hana talk plus a favourite Turnip
 gift (18 Close Friend points) and 325G shipped through real commands, ending
-at the Day 14 town market. Do not retune balance or social values without
+at the 31 March town market; both then start 1 April. Do not retune balance or social values without
 updating both routes and their exact-value assertions in the same commit.
 
 Sprite-isometric art contract
@@ -677,7 +701,7 @@ Audio generation convention
   option, so each take is cut on a whole bar at 30 s with the next bar
   crossfaded into the opening (recipe in `assets/audio/README.md`).
   `GameHud.music_for()` picks farm day/night (18:00) or town from the
-  snapshot; `AppRoot` plays the title loop on the title and result screens;
+  snapshot; `AppRoot` plays the title loop on the title screen;
   `GameHud` plays `music-prologue.wav` under the opening prologue.
   The committed WAV is the artifact of record; record the prompt,
   model id, plan tier/license terms, and any loop post-processing in

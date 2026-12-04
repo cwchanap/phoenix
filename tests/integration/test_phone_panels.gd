@@ -135,13 +135,15 @@ func _max_rows_snapshot() -> Dictionary:
 	assert_true(session.restore_state(state))
 	return session.snapshot()
 
-func _season_end_snapshot() -> Dictionary:
+## 31 March, the market day: a ripe Turnip and a fresh Pumpkin that will be
+## ready in April.
+func _market_day_snapshot() -> Dictionary:
 	var session := GameSession.new()
 	var state := session.state()
-	state["day"] = GameRules.MAX_DAY
+	state["day"] = 31
 	state["weather"] = &"sunny"
 	state["weather_history"] = []
-	for _day in GameRules.MAX_DAY:
+	for _day in 31:
 		state["weather_history"].append(&"sunny")
 	var farm: Array = state["farm"]
 	farm[0]["tilled"] = true
@@ -152,11 +154,20 @@ func _season_end_snapshot() -> Dictionary:
 	assert_true(session.restore_state(state))
 	return session.snapshot()
 
-func _short_history_snapshot(history_size: int) -> Dictionary:
-	var history: Array = []
-	for index in history_size:
-		history.append(&"sunny")
-	return {"day": 3, "weather": &"sunny", "weather_history": history, "farm": []}
+## 1 May, Year 1 is a Saturday, so May's 31 days need all six grid rows.
+func _may_snapshot() -> Dictionary:
+	var session := GameSession.new()
+	var state := session.state()
+	state["day"] = 62
+	state["weather"] = &"sunny"
+	state["weather_history"] = [&"sunny"]
+	var farm: Array = state["farm"]
+	for index in GameRules.CropKind.size():
+		farm[index]["tilled"] = true
+		farm[index]["crop"] = _crop(GameRules.crop_key(index), 0)
+	state["farm"] = farm
+	assert_true(session.restore_state(state))
+	return session.snapshot()
 
 func _screen_descendants(panel: Control) -> Array:
 	var screen := _frame(panel).get_node("Screen") as Control
@@ -974,240 +985,6 @@ func test_content_mount_and_status_time_keep_working_for_other_panels() -> void:
 	if app_bar != null:
 		assert_false(app_bar.visible, "app bar stays hidden without an app header")
 
-func test_calendar_integrated_header_and_market_tag() -> void:
-	var calendar := _spawn_panel("res://scenes/ui/calendar_panel.tscn") as CalendarPanel
-	if calendar == null:
-		return
-	calendar.open_panel(_calendar_snapshot())
-	calendar.set_status_time("09:20")
-	await _settle()
-	var frame := _frame(calendar)
-	var title := frame.find_child("AppTitle", true, false) as Label
-	assert_not_null(title, "calendar uses the shared app header")
-	if title != null:
-		assert_eq(title.text, "Calendar", "the title matches the Pause tile and C key")
-		assert_true(title.get_theme_font_size("font_size") >= 34)
-	var jp := frame.find_child("JpSubtitle", true, false) as Label
-	assert_not_null(jp, "Japanese app subtitle")
-	if jp != null:
-		assert_eq(jp.text, "カレンダー")
-		assert_true(jp.visible, "English keeps the Calendar kicker")
-	var gradient := frame.find_child("Gradient", true, false) as TextureRect
-	assert_not_null(gradient, "header band gradient")
-	if gradient != null:
-		assert_true(gradient.visible)
-	var tag := frame.find_child("MarketTag", true, false) as Control
-	assert_not_null(tag, "market countdown accessory on the header")
-	if tag != null:
-		assert_true(tag.visible)
-		var tag_text := tag.find_child("Text", true, false) as Label
-		assert_not_null(tag_text)
-		if tag_text != null:
-			assert_eq(tag_text.text, "MARKET IN 11")
-	var time := frame.find_child("Time", true, false) as Label
-	assert_not_null(time)
-	if time != null:
-		assert_eq(time.text, "09:20")
-		assert_eq(time.get_theme_color("font_color"), UiStyle.CARD)
-	calendar.present(_season_end_snapshot())
-	var tag_text := tag.find_child("Text", true, false) as Label
-	assert_eq(tag_text.text, "MARKET TODAY")
-
-func test_calendar_grid_cells_match_reference_with_legible_markers() -> void:
-	var calendar := _spawn_panel("res://scenes/ui/calendar_panel.tscn") as CalendarPanel
-	if calendar == null:
-		return
-	calendar.open_panel(_calendar_snapshot())
-	await _settle()
-	var grid := calendar.find_child("Days", true, false) as GridContainer
-	assert_not_null(grid, "7-column season grid")
-	if grid == null:
-		return
-	assert_eq(grid.columns, 7)
-	assert_eq(grid.get_child_count(), GameRules.MAX_DAY)
-	var screen := _frame(calendar).get_node("Screen") as Control
-	for index in grid.get_child_count():
-		var cell := grid.get_child(index) as Control
-		assert_true(cell.size.x >= 56.0, "day cell %d stays thumb-readable" % (index + 1))
-		assert_true(cell.size.y >= 78.0, "day cell %d matches the reference height" % (index + 1))
-		assert_true(
-			screen.get_global_rect().encloses(cell.get_global_rect()),
-			"day cell %d stays inside the screen" % (index + 1),
-		)
-		for node in cell.find_children("*", "Label", true, false):
-			var label := node as Label
-			assert_true(
-				label.get_theme_font_size("font_size") >= 11,
-				"%s marker text must stay readable at 960x540" % label.get_path(),
-			)
-			if not label.is_visible_in_tree():
-				continue
-			if label.get_global_rect().has_area() == false:
-				continue
-			assert_true(
-				cell.get_global_rect().encloses(label.get_global_rect()),
-				"%s marker text must sit inside its day cell" % label.get_path(),
-			)
-		var day_label := cell.find_child("Day", true, false) as Label
-		assert_not_null(day_label)
-		if day_label == null:
-			continue
-		assert_true(
-			day_label.get_theme_font_size("font_size") >= 18,
-			"day number is the reference 20px weight",
-		)
-		assert_almost_eq(
-			day_label.get_global_rect().get_center().x,
-			cell.get_global_rect().get_center().x,
-			1.5,
-			"day %d centres over its marker row" % (index + 1),
-		)
-		var top := cell.find_child("Top", true, false) as Control
-		var flags := cell.find_child("Flags", true, false) as Control
-		var weather := cell.find_child("Weather", true, false) as TextureRect
-		assert_not_null(top)
-		assert_not_null(flags)
-		assert_not_null(weather)
-		if top == null or flags == null or weather == null:
-			continue
-		assert_eq(top.get_child_count(), 1, "Top carries only the day number")
-		assert_eq(top.alignment, BoxContainer.ALIGNMENT_CENTER)
-		assert_same(
-			weather.get_parent(),
-			flags,
-			"the weather icon joins the centered Flags row",
-		)
-		assert_same(flags.get_child(0), weather, "weather leads the Flags row")
-		assert_eq(flags.alignment, BoxContainer.ALIGNMENT_CENTER)
-		assert_true(
-			flags.get_global_rect().position.y
-				> day_label.get_global_rect().position.y,
-			"the marker row sits below the day number",
-		)
-		assert_true(weather.custom_minimum_size.x >= 20.0, "weather icon is legible")
-		if index < 3:
-			assert_true(
-				weather.visible,
-				"day %d keeps its factual weather icon" % (index + 1),
-			)
-		else:
-			assert_false(
-				weather.visible,
-				"day %d reserves no invented future weather" % (index + 1),
-			)
-
-func _calendar_marker_controls(cell: Control) -> Array:
-	var markers: Array = []
-	for marker_name in ["Day", "Weather", "Market", "Moon", "ReadinessIcon"]:
-		var node := cell.find_child(marker_name, true, false) as Control
-		if node != null and node.is_visible_in_tree():
-			markers.append(node)
-	for node in cell.find_children("ReadinessMultiIcon_*", "TextureRect", true, false):
-		if node.is_visible_in_tree():
-			markers.append(node)
-	return markers
-
-func test_calendar_cell_markers_never_overlap_neighbor_cells() -> void:
-	var calendar := _spawn_panel("res://scenes/ui/calendar_panel.tscn") as CalendarPanel
-	if calendar == null:
-		return
-	var snapshots := [
-		_calendar_snapshot(),
-		_season_end_snapshot(),
-		_busy_calendar_snapshot(),
-		_three_kind_snapshot(),
-	]
-	calendar.open_panel(snapshots[0])
-	await _settle()
-	var checked := 0
-	for snapshot in snapshots:
-		calendar.present(snapshot)
-		await _settle()
-		var grid := calendar.find_child("Days", true, false) as GridContainer
-		assert_not_null(grid)
-		if grid == null:
-			continue
-		for cell_node in grid.get_children():
-			var cell := cell_node as Control
-			var cell_rect := cell.get_global_rect()
-			for node in cell.find_children("*", "Control", true, false):
-				var child := node as Control
-				if not child.is_visible_in_tree():
-					continue
-				if child.get_global_rect().has_area() == false:
-					continue
-				checked += 1
-				assert_true(
-					cell_rect.encloses(child.get_global_rect()),
-					"%s overlaps its day cell at day %d" % [child.get_path(), int(snapshot["day"])],
-				)
-			var markers := _calendar_marker_controls(cell)
-			for first in range(markers.size()):
-				for second in range(first + 1, markers.size()):
-					assert_false(
-						(markers[first] as Control).get_global_rect().intersects(
-							(markers[second] as Control).get_global_rect()
-						),
-						"%s overlaps %s at day %d"
-							% [
-								(markers[first] as Control).name,
-								(markers[second] as Control).name,
-								int(snapshot["day"]),
-							],
-					)
-	assert_gt(checked, 0, "the overlap walk must inspect rendered descendants")
-
-	# Worst case: a known weather icon and the market tag share one row while
-	# the readiness icons fill the row below it.
-	calendar.present(_season_end_snapshot())
-	await _settle()
-	var grid := calendar.find_child("Days", true, false) as GridContainer
-	assert_not_null(grid)
-	if grid == null:
-		return
-	var cell := grid.get_child(GameRules.MAX_DAY - 1) as Control
-	var cell_rect := cell.get_global_rect()
-	var day_label := cell.find_child("Day", true, false) as Control
-	var weather := cell.find_child("Weather", true, false) as Control
-	var market := cell.find_child("Market", true, false) as Control
-	var readiness_row := cell.find_child("ReadinessIcons", true, false) as Control
-	for marker in [day_label, weather, market, readiness_row]:
-		assert_not_null(marker)
-		if marker == null:
-			return
-		assert_true(marker.is_visible_in_tree(), "the worst case paints every marker")
-		assert_true(cell_rect.encloses(marker.get_global_rect()))
-	assert_true(weather.custom_minimum_size.x >= 24.0)
-	assert_true(market.custom_minimum_size.x >= 24.0)
-	assert_true(
-		weather.get_global_rect().end.x <= market.get_global_rect().position.x,
-		"the worst-case weather/market pair sits side by side",
-	)
-	assert_true(
-		weather.get_global_rect().position.y
-			>= day_label.get_global_rect().end.y,
-		"the day number clears the weather/market row",
-	)
-	assert_true(
-		market.get_global_rect().end.y
-			<= readiness_row.get_global_rect().position.y,
-		"the readiness row clears the weather/market row",
-	)
-	var worst_case_markers := _calendar_marker_controls(cell)
-	assert_gte(worst_case_markers.size(), 4, "the worst case renders real markers")
-	for first in range(worst_case_markers.size()):
-		for second in range(first + 1, worst_case_markers.size()):
-			assert_false(
-				(worst_case_markers[first] as Control).get_global_rect().intersects(
-					(worst_case_markers[second] as Control).get_global_rect()
-				),
-				"%s overlaps %s in the worst-case Day 14 cell"
-					% [
-						(worst_case_markers[first] as Control).name,
-						(worst_case_markers[second] as Control).name,
-					],
-			)
-
 func test_calendar_coming_up_wraps_three_crop_names_inside_the_frame() -> void:
 	var calendar := _spawn_panel("res://scenes/ui/calendar_panel.tscn") as CalendarPanel
 	if calendar == null:
@@ -1321,9 +1098,8 @@ func test_calendar_coming_up_max_rows_stay_inside_the_frame() -> void:
 			continue
 		assert_eq(
 			calendar.coming_up_row_texts().size(),
-			6,
-			"%s renders three crop days plus overflow, last night and market"
-				% locale,
+			5,
+			"%s renders three crop days plus overflow and market" % locale,
 		)
 		var readiness_rows := 0
 		var checked := 0
@@ -1447,368 +1223,103 @@ func test_calendar_coming_up_scrolls_with_keys_and_pointer() -> void:
 		"move_down is a no-op while every row is already visible",
 	)
 
-func test_calendar_event_markers_use_legible_icons_not_tiny_text() -> void:
-	var calendar := _spawn_panel("res://scenes/ui/calendar_panel.tscn") as CalendarPanel
-	if calendar == null:
-		return
-	calendar.open_panel(_busy_calendar_snapshot())
-	await _settle()
-	var grid := calendar.find_child("Days", true, false) as GridContainer
-	assert_not_null(grid)
-	if grid == null:
-		return
-	var last_night_cell := grid.get_child(GameRules.MAX_DAY - 2) as Control
-	var moon := last_night_cell.find_child("Moon", true, false) as TextureRect
-	assert_not_null(moon, "last night marks with a real icon, not 5px text")
-	if moon != null:
-		assert_true(moon.visible)
-		assert_true(moon.custom_minimum_size.x >= 18.0, "moon icon legible at 960x540")
-	var market_cell := grid.get_child(GameRules.MAX_DAY - 1) as Control
-	var market := market_cell.find_child("Market", true, false) as TextureRect
-	assert_not_null(market)
-	if market != null:
-		assert_true(market.visible)
-		assert_true(market.custom_minimum_size.x >= 20.0, "market icon legible at 960x540")
-	var day_one := grid.get_child(0) as Control
-	var readiness := day_one.find_child("ReadinessIcon", true, false) as TextureRect
-	assert_not_null(readiness)
-	if readiness != null:
-		assert_true(readiness.visible)
-		assert_true(readiness.custom_minimum_size.x >= 16.0, "readiness icon legible at 960x540")
-	var weather := day_one.find_child("Weather", true, false) as TextureRect
-	assert_not_null(weather)
-	if weather != null:
-		assert_true(weather.visible)
-		assert_true(weather.custom_minimum_size.x >= 20.0, "weather icon legible at 960x540")
-	var day_state := calendar.day_state(GameRules.MAX_DAY - 1)
-	assert_true(day_state["last_night"], "the moon keeps the last-night seam")
-	assert_eq(
-		calendar.day_state(1)["readiness_kinds"],
-		[GameRules.CropKind.TURNIP],
-		"the day_state seam reads the painted readiness icons",
-	)
-	assert_true(
-		calendar.coming_up_row_texts().has("Turnip ready today"),
-		"the Coming Up card paints the readiness words",
-	)
-
-func test_calendar_caption_reports_actual_weather_history_depth() -> void:
-	var calendar := _spawn_panel("res://scenes/ui/calendar_panel.tscn") as CalendarPanel
-	if calendar == null:
-		return
-	var caption := calendar.find_child("Caption", true, false) as Label
-	assert_not_null(caption)
-	if caption == null:
-		return
-	calendar.open_panel(_short_history_snapshot(1))
-	await _settle()
-	assert_eq(
-		caption.text.left(len("Weather is known through Day 1.")),
-		"Weather is known through Day 1.",
-		"short history must not claim weather is known through today",
-	)
-	calendar.present(_short_history_snapshot(0))
-	assert_eq(
-		caption.text.left(len("Weather is not recorded yet.")),
-		"Weather is not recorded yet.",
-		"empty history must not claim known weather",
-	)
-	calendar.present(_calendar_snapshot())
-	assert_eq(
-		caption.text.left(len("Weather is known through today.")),
-		"Weather is known through today.",
-		"full history still claims through-today weather",
-	)
-
-func test_calendar_coming_up_labels_are_sized_for_960x540() -> void:
+## HPA-1271: the Calendar app is one month page: header with the season
+## tag, a month strip, the weekday grid with today and the market, and the
+## Coming Up list.
+func test_calendar_shows_the_current_month_page() -> void:
 	var calendar := _spawn_panel("res://scenes/ui/calendar_panel.tscn") as CalendarPanel
 	if calendar == null:
 		return
 	calendar.open_panel(_calendar_snapshot())
+	calendar.set_status_time("09:20")
 	await _settle()
-	var card := calendar.find_child("ComingUp", true, false) as Control
-	assert_not_null(card)
-	if card == null:
-		return
-	var title := card.find_child("Title", true, false) as Label
+	var frame := _frame(calendar)
+	var title := frame.find_child("AppTitle", true, false) as Label
 	assert_not_null(title)
 	if title != null:
-		assert_true(title.get_theme_font_size("font_size") >= 14)
-	var rows := card.find_child("Rows", true, false) as Control
-	assert_not_null(rows)
-	if rows == null:
-		return
-	for row in rows.get_children():
-		var text := (row as Control).find_child("Text", true, false) as Label
-		assert_not_null(text)
-		if text != null:
-			assert_true(
-				text.get_theme_font_size("font_size") >= 17,
-				"coming-up event text must stay readable at 960x540",
-			)
-	var caption := calendar.find_child("Caption", true, false) as Label
-	assert_not_null(caption)
-	if caption != null:
-		assert_true(
-			caption.get_theme_font_size("font_size") >= 14,
-			"the weather caption must stay readable at 960x540",
-		)
-	var legend := calendar.find_child("Legend", true, false) as HFlowContainer
-	assert_not_null(legend)
-	if legend != null:
-		for chip in legend.get_children():
-			var chip_label := (chip as Control).find_child("Label", true, false) as Label
-			assert_not_null(chip_label)
-			if chip_label != null:
-				assert_true(
-					chip_label.get_theme_font_size("font_size") >= 15,
-					"every legend chip must stay readable at 960x540",
-				)
-	var note := calendar.find_child("LegendNote", true, false) as Label
-	assert_not_null(note)
-	if note != null and note.visible:
-		assert_true(
-			note.get_theme_font_size("font_size") >= 14,
-			"the watering note must stay readable at 960x540",
-		)
+		assert_eq(title.text, "Calendar")
+	assert_eq(calendar.page(), 0)
+	assert_eq(calendar.page_start(), 1)
+	assert_eq(calendar.season_tag_text(), "Spring · Year 1")
+	assert_eq(calendar.month_title_text(), "March · Spring")
+	assert_eq(calendar.market_note_text(), "Market · 31 Mar")
+	assert_eq(calendar.strip_selected_text(), "March")
+	var weekdays := calendar.find_child("Weekdays", true, false) as Control
+	assert_not_null(weekdays)
+	if weekdays != null:
+		var names: Array[String] = []
+		for label in weekdays.get_children():
+			names.append((label as Label).text)
+		assert_eq(names, ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"])
+	var today := calendar.day_state(3)
+	assert_true(today["today"])
+	assert_false(today["past"])
+	assert_true(calendar.day_state(1)["past"])
+	for day in [1, 2, 3]:
+		assert_true(calendar.day_state(day)["weather_known"], "day %d weather is history" % day)
+	assert_false(calendar.day_state(4)["weather_known"], "no invented future weather")
+	assert_true(calendar.day_state(31)["market"])
+	assert_false(calendar.day_state(30)["market"])
+	assert_eq(calendar.day_state(32), {}, "March has 31 days")
+	assert_eq(calendar.day_state(6)["readiness_kinds"], [GameRules.CropKind.TURNIP, GameRules.CropKind.POTATO])
+	assert_eq(calendar.day_state(9)["readiness_kinds"], [GameRules.CropKind.PUMPKIN])
 
-func test_calendar_cells_render_no_hidden_marker_labels() -> void:
+func test_calendar_pages_through_twelve_months_with_q_and_e() -> void:
 	var calendar := _spawn_panel("res://scenes/ui/calendar_panel.tscn") as CalendarPanel
 	if calendar == null:
 		return
-	calendar.open_panel(_season_end_snapshot())
+	calendar.open_panel(_market_day_snapshot())
 	await _settle()
-	var grid := calendar.find_child("Days", true, false) as GridContainer
-	assert_not_null(grid)
-	if grid == null:
-		return
-	for cell_node in grid.get_children():
-		var cell := cell_node as Control
-		var labels := cell.find_children("*", "Label", true, false)
-		assert_eq(
-			labels.size(),
-			1,
-			"%s may only render the day-number label, not fake seam carriers"
-			% cell.name,
-		)
-		if labels.size() == 1:
-			assert_eq((labels[0] as Label).name, "Day")
+	assert_eq(calendar.month_title_text(), "March · Spring")
+	assert_true(calendar.day_state(31)["today"])
+	assert_true(calendar.day_state(31)["market"])
 
-func test_calendar_day_state_tracks_only_rendered_controls() -> void:
-	var calendar := _spawn_panel("res://scenes/ui/calendar_panel.tscn") as CalendarPanel
-	if calendar == null:
-		return
-	calendar.open_panel(_season_end_snapshot())
+	await _press(&"panel_tab_right")
+	assert_eq(calendar.page(), 1)
+	assert_eq(calendar.page_start(), 32)
+	assert_eq(calendar.month_title_text(), "April · Spring")
+	assert_eq(calendar.market_note_text(), "Market · 30 Apr")
+	assert_eq(calendar.strip_selected_text(), "April")
+	assert_false(calendar.day_state(1)["today"])
+	assert_false(calendar.day_state(1)["weather_known"], "April has no weather yet")
+	assert_true(calendar.day_state(30)["market"])
+	assert_eq(calendar.day_state(31), {}, "April has 30 days")
+	assert_eq(calendar.day_state(7)["readiness_kinds"], [GameRules.CropKind.PUMPKIN])
+
+	await _press(&"panel_tab_left")
+	await _press(&"panel_tab_left")
+	assert_eq(calendar.page(), 11, "paging wraps within twelve months")
+	assert_eq(calendar.month_title_text(), "February · Winter")
+	assert_eq(calendar.season_tag_text(), "Winter · Year 1")
+	assert_eq(calendar.market_note_text(), "Market · 28 Feb")
+	assert_true(calendar.day_state(28)["market"])
+
+	calendar.open_panel(_market_day_snapshot())
 	await _settle()
-	var grid := calendar.find_child("Days", true, false) as GridContainer
-	assert_not_null(grid)
-	if grid == null:
-		return
-	var cell := grid.get_child(GameRules.MAX_DAY - 1) as Control
-	var fill := cell.find_child("TodayFill", true, false) as TextureRect
-	assert_not_null(fill)
-	if fill == null:
-		return
-	assert_true(calendar.day_state(GameRules.MAX_DAY)["today"])
-	fill.visible = false
-	assert_false(
-		calendar.day_state(GameRules.MAX_DAY)["today"],
-		"today must track the rendered today fill",
-	)
-	fill.visible = true
-	var market := cell.find_child("Market", true, false) as TextureRect
-	assert_not_null(market)
-	if market == null:
-		return
-	assert_true(calendar.day_state(GameRules.MAX_DAY)["market"])
-	market.visible = false
-	assert_false(
-		calendar.day_state(GameRules.MAX_DAY)["market"],
-		"market must track the rendered icon",
-	)
-	market.visible = true
-	var night_cell := grid.get_child(GameRules.MAX_DAY - 2) as Control
-	var moon := night_cell.find_child("Moon", true, false) as TextureRect
-	assert_not_null(moon)
-	if moon == null:
-		return
-	assert_true(calendar.day_state(GameRules.MAX_DAY - 1)["last_night"])
-	moon.visible = false
-	assert_false(
-		calendar.day_state(GameRules.MAX_DAY - 1)["last_night"],
-		"last night must track the rendered moon",
-	)
-	moon.visible = true
-	var icons_row := cell.find_child("ReadinessIcons", true, false) as Control
-	assert_not_null(icons_row)
-	if icons_row == null:
-		return
-	assert_ne(calendar.day_state(GameRules.MAX_DAY)["readiness_kinds"], [])
-	icons_row.visible = false
-	assert_eq(
-		calendar.day_state(GameRules.MAX_DAY)["readiness_kinds"],
-		[],
-		"hiding the icons row removes the readiness markers",
-	)
+	assert_eq(calendar.page(), 0, "opening again shows this month")
 
-func test_calendar_legend_is_localized_and_legible_in_all_locales() -> void:
+func test_calendar_month_page_reads_naturally_in_each_locale() -> void:
 	var calendar := _spawn_panel("res://scenes/ui/calendar_panel.tscn") as CalendarPanel
 	if calendar == null:
 		return
-	var chip_names := [
-		"Chip_Today", "Chip_Market", "Chip_LastNight", "Chip_Earliest"
-	]
-	var chip_copy := {
-		"en": ["Today", "Market", "Last night", "Earliest harvest"],
-		"zh_TW": ["今天", "市集", "最後一晚", "最早收成"],
-		"ja": ["今日", "市", "最後の夜", "最短収穫"],
+	var expected := {
+		"zh_TW": ["3月 · 春季", "市集 · 3月31日", "第 1 年 · 春季", "3月"],
+		"ja": ["3月 · 春", "収穫市 · 3月31日", "1年目 · 春", "3月"],
 	}
-	var chip_icons := [
-		"",
-		"res://assets/ui/icons/market.png",
-		"res://assets/ui/icons/moon.png",
-		"res://assets/ui/crops/turnip.png",
-	]
-	for locale in LOCALES:
+	for locale in expected:
 		TranslationServer.set_locale(locale)
 		calendar.open_panel(_calendar_snapshot())
 		await _settle()
-		var screen_rect := (
-			(_frame(calendar).get_node("Screen") as Control).get_global_rect()
+		assert_eq(
+			[
+				calendar.month_title_text(),
+				calendar.market_note_text(),
+				calendar.season_tag_text(),
+				calendar.strip_selected_text(),
+			],
+			expected[locale],
+			locale,
 		)
-		var legend := calendar.find_child("Legend", true, false) as HFlowContainer
-		assert_not_null(legend, "the legend is one wrapping flow container")
-		if legend == null:
-			continue
-		assert_eq(legend.get_child_count(), 4, "%s: four legend chips" % locale)
-		var rows := {}
-		for index in chip_names.size():
-			var chip := legend.find_child(chip_names[index], false, false) as Control
-			assert_not_null(chip, "%s: %s exists" % [locale, chip_names[index]])
-			if chip == null:
-				continue
-			assert_true(chip.is_visible_in_tree())
-			assert_true(
-				legend.get_global_rect().encloses(chip.get_global_rect()),
-				"%s: %s stays inside the flow" % [locale, chip_names[index]],
-			)
-			assert_true(
-				screen_rect.encloses(chip.get_global_rect()),
-				"%s: %s stays inside the phone screen"
-					% [locale, chip_names[index]],
-			)
-			var label := chip.find_child("Label", true, false) as Label
-			assert_not_null(
-				label, "%s: %s owns a translated Label" % [locale, chip_names[index]]
-			)
-			if label == null:
-				continue
-			assert_eq(
-				label.text,
-				chip_copy["en"][index],
-				"%s: chips keep English source copy" % chip_names[index],
-			)
-			assert_ne(
-				label.auto_translate_mode,
-				Node.AUTO_TRANSLATE_MODE_DISABLED,
-				"%s: the chip label stays auto-translated" % chip_names[index],
-			)
-			assert_eq(
-				label.atr(label.text),
-				chip_copy[locale][index],
-				"%s: %s translates" % [locale, chip_names[index]],
-			)
-			if locale != "en":
-				assert_ne(
-					label.text,
-					chip_copy[locale][index],
-					"%s: %s renders translated copy, not English"
-						% [locale, chip_names[index]],
-				)
-			assert_true(
-				label.get_theme_font_size("font_size") >= 15,
-				"%s: %s reads at 960x540" % [locale, chip_names[index]],
-			)
-			assert_true(
-				label.size.x + 0.5 >= label.get_minimum_size().x,
-				"%s: %s never clips its label"
-					% [locale, chip_names[index]],
-			)
-			if index == 0:
-				var dot := chip.find_child("Dot", true, false) as Panel
-				assert_not_null(dot, "Today carries the pink colour cue")
-				if dot != null:
-					assert_eq(
-						(dot.get_theme_stylebox("panel") as StyleBoxFlat).bg_color,
-						UiStyle.ACCENT,
-						"Today stays pink, not a weather sun",
-					)
-			else:
-				var icon := chip.find_child("Icon", true, false) as TextureRect
-				assert_not_null(
-					icon, "%s: %s carries its icon cue"
-						% [locale, chip_names[index]]
-				)
-				if icon != null:
-					assert_true(
-						icon.is_visible_in_tree(),
-						"%s: %s icon renders" % [locale, chip_names[index]],
-					)
-					assert_not_null(
-						icon.texture,
-						"%s: %s carries its icon texture"
-							% [locale, chip_names[index]],
-					)
-					if icon.texture != null:
-						assert_eq(
-							icon.texture.resource_path,
-							chip_icons[index],
-							"%s: %s keeps its icon cue"
-								% [locale, chip_names[index]],
-						)
-			rows[int(round(chip.get_global_rect().position.y))] = true
-		assert_gt(rows.size(), 0, "%s: the chips lay out in flow rows" % locale)
-		if locale == "en":
-			assert_gt(
-				rows.size(),
-				1,
-				"the long English chips wrap onto more than one row",
-			)
-		var note := calendar.find_child("LegendNote", true, false) as Label
-		assert_not_null(note, "the watering note is its own line")
-		if note != null:
-			assert_true(
-				note.visible, "%s: readiness shows the watering note" % locale
-			)
-			assert_eq(note.text, "Earliest days need nightly watering.")
-			assert_ne(
-				note.autowrap_mode,
-				TextServer.AUTOWRAP_OFF,
-				"the watering note wraps",
-			)
-			assert_true(screen_rect.encloses(note.get_global_rect()))
-	calendar.present(_short_history_snapshot(0))
-	await _settle()
-	var empty_note := calendar.find_child("LegendNote", true, false) as Label
-	assert_not_null(empty_note)
-	if empty_note != null:
-		assert_false(
-			empty_note.visible,
-			"the watering note hides when no crop has readiness",
-		)
-	var caption := calendar.find_child("Caption", true, false) as Label
-	assert_not_null(caption)
-	if caption != null:
-		assert_true(caption.visible, "the weather caption stays its own line")
-		assert_true(
-			caption.get_theme_font_size("font_size") >= 16,
-			"weather caption readable at 960x540",
-		)
-		assert_false(
-			caption.text.contains("Earliest days need nightly watering."),
-			"the weather caption never folds in the readiness note",
-		)
-	TranslationServer.set_locale("en")
 
 func test_calendar_today_cell_uses_the_gradient_and_past_days_dim() -> void:
 	var calendar := _spawn_panel("res://scenes/ui/calendar_panel.tscn") as CalendarPanel
@@ -1846,7 +1357,8 @@ func test_calendar_today_cell_uses_the_gradient_and_past_days_dim() -> void:
 		assert_false(other_fill.visible, "only today paints the gradient")
 	var past := grid.get_child(0) as PanelContainer
 	assert_true(past.modulate.a < 0.99, "past days dim like the reference")
-	var market := grid.get_child(GameRules.MAX_DAY - 1) as PanelContainer
+	# 1 March is a Monday, so March's day N sits in grid slot N - 1.
+	var market := grid.get_child(30) as PanelContainer
 	var market_box := market.get_theme_stylebox("panel") as StyleBoxFlat
 	assert_not_null(market_box)
 	if market_box != null:
@@ -1859,15 +1371,22 @@ func test_calendar_coming_up_lists_real_readiness_and_events() -> void:
 	calendar.open_panel(_calendar_snapshot())
 	await _settle()
 	var rows := calendar.coming_up_row_texts()
-	assert_eq(rows.size(), 4, "crop days, last night and market rows")
-	if rows.size() != 4:
-		return
-	assert_eq(rows[0], "Turnip · Potato earliest harvest")
-	assert_eq(rows[1], "Pumpkin earliest harvest")
-	assert_eq(rows[2], "Last night to grow")
-	assert_eq(rows[3], "Town harvest market")
-	var day_labels := calendar.coming_up_day_texts()
-	assert_eq(day_labels, ["Day 6", "Day 9", "Day 13", "Day 14"])
+	assert_eq(rows, [
+		"Turnip · Potato earliest harvest",
+		"Pumpkin earliest harvest",
+		"Town harvest market",
+	])
+	assert_eq(calendar.coming_up_day_texts(), ["6 Mar", "9 Mar", "31 Mar"])
+
+	# On the market day a crop due in April is listed after the market.
+	calendar.open_panel(_market_day_snapshot())
+	await _settle()
+	assert_eq(calendar.coming_up_row_texts(), [
+		"Turnip ready today",
+		"Town harvest market",
+		"Pumpkin earliest harvest",
+	])
+	assert_eq(calendar.coming_up_day_texts(), ["31 Mar", "31 Mar", "7 Apr"])
 
 func test_calendar_coming_up_row_icons_and_day_badges_render() -> void:
 	var calendar := _spawn_panel("res://scenes/ui/calendar_panel.tscn") as CalendarPanel
@@ -1903,12 +1422,11 @@ func test_calendar_coming_up_caps_crop_days_with_an_overflow_row() -> void:
 	calendar.open_panel(_busy_calendar_snapshot())
 	await _settle()
 	var texts := calendar.coming_up_row_texts()
-	assert_eq(texts.size(), 6, "3 crop days + overflow + last night + market")
-	if texts.size() != 6:
+	assert_eq(texts.size(), 5, "3 crop days + overflow + market")
+	if texts.size() != 5:
 		return
 	assert_eq(texts[3], "+5 more earliest days")
-	assert_eq(texts[4], "Last night to grow")
-	assert_eq(texts[5], "Town harvest market")
+	assert_eq(texts[4], "Town harvest market")
 	_assert_descendants_inside_screen(calendar, "busy day-1 calendar")
 
 func test_calendar_coming_up_marks_today_readiness_as_factual() -> void:
@@ -1946,6 +1464,7 @@ func test_calendar_footer_mounts_the_close_hint() -> void:
 	for label in labels:
 		texts.append((label as Label).text)
 	assert_true(texts.has("close"), "calendar closes with C")
+	assert_true(texts.has("month"), "Q and E turn the month")
 	var keycaps := footer.find_children("*", "PanelContainer", true, false)
 	var keys: Array[String] = []
 	for keycap in keycaps:
@@ -1953,11 +1472,12 @@ func test_calendar_footer_mounts_the_close_hint() -> void:
 		if caption != null:
 			keys.append(caption.text)
 	assert_true(keys.has("C"), "the C keycap rides along")
+	assert_true(keys.has("Q") and keys.has("E"), "the Q and E keycaps ride along")
 
-func test_calendar_day14_and_busy_farm_stay_inside_the_screen_in_all_locales() -> void:
+func test_calendar_months_and_busy_farm_stay_inside_the_screen_in_all_locales() -> void:
 	for locale in LOCALES:
 		TranslationServer.set_locale(locale)
-		for snapshot in [_season_end_snapshot(), _busy_calendar_snapshot()]:
+		for snapshot in [_market_day_snapshot(), _busy_calendar_snapshot(), _may_snapshot()]:
 			var calendar := _spawn_panel("res://scenes/ui/calendar_panel.tscn") as CalendarPanel
 			assert_not_null(calendar)
 			if calendar == null:

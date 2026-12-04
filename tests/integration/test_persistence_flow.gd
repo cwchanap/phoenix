@@ -13,6 +13,7 @@ const APP_SCENE := preload("res://scenes/app/app.tscn")
 const TEST_PATH := "user://phoenix-hpa-598-flow-test.json"
 const FAILURE_PATH := "user://missing-hpa-598-flow-dir/save.json"
 const FAILURE_DIR := "user://missing-hpa-598-flow-dir"
+const MARKET_DAY := 31
 
 func _clean() -> void:
     for path in [TEST_PATH, FAILURE_PATH]:
@@ -121,37 +122,38 @@ func _drive_to_town(world: WorldShell) -> void:
     _finish_travel(world.hud)
     assert_not_null(world.get_node_or_null("TownMap"))
 
-func _day14_pre_final_state() -> Dictionary:
+func _market_day_state() -> Dictionary:
     var session := GameSession.new(func() -> float: return 0.9)
     var seeded := session.state()
-    seeded["day"] = GameRules.MAX_DAY
+    seeded["day"] = MARKET_DAY
     seeded["weather_history"] = []
-    for _day in GameRules.MAX_DAY:
+    for _day in MARKET_DAY:
         seeded["weather_history"].append(&"sunny")
     seeded["intro_acknowledged"] = true
     BagFixture.harvested(seeded, {&"turnip": 3, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
     seeded["pending_shipment"] = {&"turnip": 2, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
     seeded["shipped"] = {&"turnip": 1, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
+    seeded["month_shipped"] = {&"turnip": 1, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
     assert_eq(SessionStateValidator.state_error(seeded), "")
     assert_true(session.restore_state(seeded))
     return session.state()
 
-func _await_world_teardown(app: AppRoot) -> void:
-    # The finale cue holds the live world for a beat before finale_completed
-    # fires and AppRoot tears it down; wait (bounded) for that handoff.
-    for _frame in 120:
-        if app.get_node_or_null("World") == null:
-            return
-        await get_tree().process_frame
-    fail_test("World was never torn down after the finale cue")
+func _report_panel(world: WorldShell) -> MonthReportPanel:
+    return world.hud.get_node("HudRoot/MonthReportPanel") as MonthReportPanel
+
+func _summary_panel(world: WorldShell) -> MorningSummaryPanel:
+    return world.hud.get_node("HudRoot/MorningSummaryPanel") as MorningSummaryPanel
 
 func _launch_continued(repository: SaveRepository) -> AppRoot:
     var app := APP_SCENE.instantiate() as AppRoot
     app.configure(repository)
     add_child_autoqfree(app)
     (app.get_node("TitleScreen") as TitleScreen).continue_requested.emit()
+    var world := app.get_node("World") as WorldShell
     # Fixture opt-out: a live World must never tick between assertions.
-    (app.get_node("World") as WorldShell).clock_running = false
+    world.clock_running = false
+    # A fixed sunny roll keeps overnight weather comparable across runs.
+    world._session._weather_roll = func() -> float: return 0.9
     await get_tree().process_frame
     return app
 
@@ -173,17 +175,15 @@ func test_save_load_preserves_ordered_weather_history() -> void:
     assert_true(restored.restore_state(loaded["state"]))
     assert_eq(restored.state()["weather_history"], [&"sunny", &"rainy"])
 
-func test_market_and_bed_finalizations_save_once_and_reach_identical_result() -> void:
-    var pre_final := _day14_pre_final_state()
+## HPA-1271: both routes out of the month's last day save once and reach
+## the same 1 April morning with the same report in front of it.
+func test_market_and_bed_routes_save_once_and_reach_the_same_report() -> void:
+    var market_day := _market_day_state()
 
-    _seed_slot(pre_final)
+    _seed_slot(market_day)
     var market_repository := CountingSaveRepository.new(TEST_PATH)
     var market_app := await _launch_continued(market_repository)
     var market_world := market_app.get_node("World") as WorldShell
-    var finale_emits: Array = []
-    market_world.finale_completed.connect(func(_state: Dictionary, save_error: int) -> void:
-        finale_emits.append(save_error)
-    )
     _drive_to_town(market_world)
     _target_market(market_world)
     var state_before_open := market_world._session.state()
@@ -193,18 +193,21 @@ func test_market_and_bed_finalizations_save_once_and_reach_identical_result() ->
     assert_eq(market_world._session.state(), state_before_open)
     assert_eq(market_repository.save_calls, 0)
     market_world.hud.market_confirmed.emit()
-    # The save stays synchronous; only the emit/teardown wait out the cue.
     assert_eq(market_repository.save_calls, 1)
     var market_state := market_world._session.state()
 
-    # A duplicate terminal attempt during the cue cannot add a save.
+    # The day ended in town; the farmer wakes at home behind the report.
+    assert_true(market_app.get_node("World") == market_world, "the run goes on")
+    assert_not_null(market_world.get_node_or_null("FarmMap"))
+    assert_null(market_world.get_node_or_null("TownMap"))
+    assert_false(market_panel.visible)
+    assert_true(_report_panel(market_world).visible)
+    assert_false(_summary_panel(market_world).visible, "the report comes first")
+    assert_true(market_world.hud.has_blocking_modal())
+
+    # A duplicate market request cannot add a save.
     market_world.hud.market_confirmed.emit()
     assert_eq(market_repository.save_calls, 1)
-
-    await _await_world_teardown(market_app)
-    assert_eq(finale_emits, [OK])
-    var market_result := market_app.get_node("ResultScreen") as ResultScreen
-    assert_true(market_result.visible)
 
     var loaded := market_repository.load()
     assert_eq(loaded["status"], &"loaded")
@@ -213,110 +216,56 @@ func test_market_and_bed_finalizations_save_once_and_reach_identical_result() ->
     assert_true(canonical.restore_state(loaded["state"]))
     assert_eq(canonical.state(), market_state)
 
-    _seed_slot(pre_final)
+    _seed_slot(market_day)
     var bed_repository := CountingSaveRepository.new(TEST_PATH)
     var bed_app := await _launch_continued(bed_repository)
     var bed_world := bed_app.get_node("World") as WorldShell
     _target_bed(bed_world)
+    bed_world.hud.open_sleep_confirmation()
     bed_world.hud.sleep_requested.emit()
     assert_eq(bed_repository.save_calls, 1)
     var bed_state := bed_world._session.state()
-    await _await_world_teardown(bed_app)
-    assert_null(bed_app.get_node_or_null("World"))
-    assert_true((bed_app.get_node("ResultScreen") as ResultScreen).visible)
+    assert_true(_report_panel(bed_world).visible)
+    assert_false((bed_world.hud.get_node("HudRoot/SleepPanel") as Control).visible)
 
-    var market_compare := market_state.duplicate(true)
+    # Only the bed teaches the sleep tip; everything else matches.
+    market_state.erase("tutorial")
+    bed_state.erase("tutorial")
+    assert_eq(market_state, bed_state)
     assert_eq(
-        int(market_compare["time_minutes"]) - int(bed_state["time_minutes"]),
-        GameRules.TRAVEL_MINUTES,
-        "the market route only adds the truck trip",
-    )
-    market_compare["time_minutes"] = bed_state["time_minutes"]
-    assert_eq(market_compare, bed_state)
-    assert_eq(
-        ContentRules.build_harvest_result(market_state),
-        ContentRules.build_harvest_result(bed_state),
+        _report_panel(market_world).report_state(),
+        _report_panel(bed_world).report_state(),
     )
 
-func test_duplicate_sleep_during_finale_does_not_restart_cue() -> void:
-    _seed_slot(_day14_pre_final_state())
+func test_the_report_cue_plays_once_when_the_report_opens() -> void:
+    _seed_slot(_market_day_state())
     var repository := CountingSaveRepository.new(TEST_PATH)
     var app := await _launch_continued(repository)
     var world := app.get_node("World") as WorldShell
     _target_bed(world)
-    # First sleep on Day 14 triggers the finale and starts the cue.
-    world.hud.sleep_requested.emit()
-    assert_eq(repository.save_calls, 1)
-    var sfx := world.hud.get_node("SfxPlayer") as AudioStreamPlayer
-    assert_eq(sfx.stream.resource_path, "res://assets/audio/finale.wav")
-    # The sleep confirmation modal stays open during the cue, so a duplicate
-    # sleep request can still reach _on_sleep_requested. It must be ignored:
-    # without the guard it would resolve to FINALE_ALREADY_TRIGGERED, whose
-    # show_feedback() restarts FINALE_SFX and cuts the original cue. Clearing
-    # the stream makes any second _play_sfx() observable.
-    sfx.stream = null
-    world.hud.sleep_requested.emit()
-    assert_null(sfx.stream, "a duplicate sleep must not restart the finale cue")
-    assert_eq(repository.save_calls, 1)
-    await _await_world_teardown(app)
-
-func test_sleep_modal_close_paths_do_not_cut_finale_cue() -> void:
-    _seed_slot(_day14_pre_final_state())
-    var repository := CountingSaveRepository.new(TEST_PATH)
-    var app := await _launch_continued(repository)
-    var world := app.get_node("World") as WorldShell
-    _target_bed(world)
-    # Open the sleep confirmation modal as the player would (E at the bed),
-    # then confirm sleep to trigger the finale cue.
-    var sleep_panel := world.hud.get_node("HudRoot/SleepPanel") as Control
     world.hud.open_sleep_confirmation()
-    assert_true(sleep_panel.visible)
     world.hud.sleep_requested.emit()
-    assert_eq(repository.save_calls, 1)
     var sfx := world.hud.get_node("SfxPlayer") as AudioStreamPlayer
     assert_eq(sfx.stream, world.hud.FINALE_SFX)
-    assert_true(sfx.playing, "finale cue should be playing")
-    # The sleep modal must be hidden before the cue starts, and the HUD
-    # finale lock suppresses CONFIRM_SFX, so neither the Cancel button nor
-    # Esc (which route to close_sleep_confirmation → _close_modal) can
-    # replace FINALE_SFX mid-play.
-    assert_false(sleep_panel.visible, "sleep modal should be hidden before the cue")
-    # Cancel button path: close_sleep_confirmation is a no-op (panel hidden
-    # → _close_modal early-returns), and CONFIRM_SFX is suppressed by the
-    # finale lock regardless, so the finale stream is untouched.
-    world.hud.close_sleep_confirmation()
-    assert_eq(sfx.stream, world.hud.FINALE_SFX)
-    assert_true(sfx.playing, "Cancel must not cut the finale cue")
-    # Esc path: with the sleep panel hidden, the first ui_cancel opens the
-    # pause panel (no SFX). A second ui_cancel closes it via
-    # close_pause(), which would normally play
-    # CONFIRM_SFX; the finale lock suppresses it, so the cue survives.
-    var pause_panel := world.hud.get_node("HudRoot/PausePanel") as Control
-    var cancel_open := InputEventAction.new()
-    cancel_open.action = &"ui_cancel"
-    cancel_open.pressed = true
-    get_viewport().push_input(cancel_open)
-    await get_tree().process_frame
-    assert_true(pause_panel.visible, "first Esc should open pause")
-    assert_eq(sfx.stream, world.hud.FINALE_SFX)
-    assert_true(sfx.playing, "opening pause must not cut the cue")
-    var cancel_close := InputEventAction.new()
-    cancel_close.action = &"ui_cancel"
-    cancel_close.pressed = true
-    get_viewport().push_input(cancel_close)
-    await get_tree().process_frame
-    assert_false(pause_panel.visible, "second Esc should close pause")
-    assert_eq(sfx.stream, world.hud.FINALE_SFX)
-    assert_true(sfx.playing, "closing pause must not cut the finale cue")
-    # Dialogue close path: the finale lock suppresses CONFIRM_SFX in
-    # close_dialogue too, so even an explicit close leaves the cue intact.
-    world.hud.close_dialogue()
-    assert_eq(sfx.stream, world.hud.FINALE_SFX)
-    assert_true(sfx.playing, "dialogue close must not cut the finale cue")
-    await _await_world_teardown(app)
+    assert_true(sfx.playing, "the market cue plays as the report opens")
 
-func test_terminal_settlement_pays_pending_once_and_keeps_carried_crops() -> void:
-    _seed_slot(_day14_pre_final_state())
+    # Re-rendering the open report does not restart the cue.
+    sfx.stream = null
+    world.hud.render(world._session.snapshot())
+    assert_null(sfx.stream)
+
+    # Esc cannot open Pause over the report.
+    var pause_panel := world.hud.get_node("HudRoot/PausePanel") as Control
+    var cancel := InputEventAction.new()
+    cancel.action = &"ui_cancel"
+    cancel.pressed = true
+    get_viewport().push_input(cancel)
+    await get_tree().process_frame
+    assert_false(pause_panel.visible)
+    assert_true(_report_panel(world).visible)
+
+func test_market_settles_the_bin_once_and_keeps_carried_crops() -> void:
+    _seed_slot(_market_day_state())
     var repository := CountingSaveRepository.new(TEST_PATH)
     var app := await _launch_continued(repository)
     var world := app.get_node("World") as WorldShell
@@ -333,24 +282,24 @@ func test_terminal_settlement_pays_pending_once_and_keeps_carried_crops() -> voi
     assert_eq(state["shipped"], {&"turnip": 3, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
     assert_eq(state["pending_shipment"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
     assert_eq(state["bag"], {&"turnip_seeds": 3, &"turnip": 3}, "carried crops stay in the bag")
-    var expected_result := ContentRules.build_harvest_result(state)
-    assert_eq(int(expected_result["shipped_count"]), 3)
-    await _await_world_teardown(app)
-    var result := app.get_node("ResultScreen") as ResultScreen
+    var expected := ContentRules.build_month_report(world._session.snapshot())
+    assert_eq(int(expected["shipped_count"]), 3)
+    var report := _report_panel(world).report_state()
     assert_eq(
-        result.result_state()["stats"],
+        report["stats"],
         [
-            "%d" % int(expected_result["shipped_count"]),
-            "%dG" % int(expected_result["shipped_value"]),
-            "%dG" % int(expected_result["final_money"]),
+            "%d" % int(expected["shipped_count"]),
+            "%dG" % int(expected["shipped_value"]),
+            "%dG" % int(expected["final_money"]),
         ],
     )
+    assert_eq(report["start"], "Start 1 April")
 
-func test_finale_save_failure_still_completes_and_shows_unsaved_result() -> void:
+func test_market_save_failure_still_shows_the_report_then_flags_the_morning() -> void:
     var failure_dir := ProjectSettings.globalize_path(FAILURE_DIR)
     DirAccess.make_dir_recursive_absolute(failure_dir)
     var repository := SaveRepository.new(FAILURE_PATH)
-    assert_eq(repository.save(_day14_pre_final_state()), OK)
+    assert_eq(repository.save(_market_day_state()), OK)
 
     var app := APP_SCENE.instantiate() as AppRoot
     app.configure(repository)
@@ -358,10 +307,7 @@ func test_finale_save_failure_still_completes_and_shows_unsaved_result() -> void
     (app.get_node("TitleScreen") as TitleScreen).continue_requested.emit()
     await get_tree().process_frame
     var world := app.get_node("World") as WorldShell
-    var finale_errors: Array = []
-    world.finale_completed.connect(func(_state: Dictionary, save_error: int) -> void:
-        finale_errors.append(save_error)
-    )
+    world.clock_running = false
     _drive_to_town(world)
     _target_market(world)
 
@@ -370,18 +316,19 @@ func test_finale_save_failure_still_completes_and_shows_unsaved_result() -> void
 
     world.interact()
     world.hud.market_confirmed.emit()
-    assert_true(bool(world._session.state()["finale_triggered"]))
+    assert_eq(int(world._session.state()["day"]), MARKET_DAY + 1)
+    assert_true(_report_panel(world).visible)
 
-    await _await_world_teardown(app)
-    assert_eq(finale_errors.size(), 1)
-    assert_ne(int(finale_errors[0]), OK)
-    assert_null(app.get_node_or_null("World"))
-    var result := app.get_node("ResultScreen") as ResultScreen
-    assert_true(result.visible)
-    assert_eq(result.result_state()["save_status"], "Final result was not saved.")
+    world.hud.month_report_acknowledged.emit()
+    assert_false(_report_panel(world).visible)
+    assert_true(_summary_panel(world).visible)
+    assert_eq(
+        _summary_panel(world).save_status_text(),
+        "Save failed — this morning is not persisted.",
+    )
 
-func test_result_return_to_title_reloads_save_and_new_game_keeps_slot() -> void:
-    _seed_slot(_day14_pre_final_state())
+func test_continue_after_the_market_reopens_the_report_then_starts_1_april() -> void:
+    _seed_slot(_market_day_state())
     var repository := CountingSaveRepository.new(TEST_PATH)
     var app := await _launch_continued(repository)
     var world := app.get_node("World") as WorldShell
@@ -390,30 +337,23 @@ func test_result_return_to_title_reloads_save_and_new_game_keeps_slot() -> void:
     world.interact()
     world.hud.market_confirmed.emit()
     assert_eq(repository.save_calls, 1)
-    await _await_world_teardown(app)
-    var result := app.get_node("ResultScreen") as ResultScreen
-    assert_true(result.visible)
 
-    (result.get_node("Actions/ReturnToTitle") as Button).pressed.emit()
-    var title := app.get_node("TitleScreen") as TitleScreen
-    assert_true(title.visible)
-    assert_false(result.visible)
-    assert_false((title.get_node("Menu/Continue") as Button).disabled)
+    # Quit here and Continue: the saved morning still opens on the report.
+    var next_repository := CountingSaveRepository.new(TEST_PATH)
+    var next_app := await _launch_continued(next_repository)
+    var next_world := next_app.get_node("World") as WorldShell
+    assert_eq(int(next_world._session.state()["day"]), MARKET_DAY + 1)
+    assert_true(_report_panel(next_world).visible)
 
-    title.continue_requested.emit()
-    assert_null(app.get_node_or_null("World"))
-    assert_true(result.visible)
-
-    # The old World was removed before queue_free(), so the guard already
-    # cleared and a same-frame New Game launches a fresh run.
-    (result.get_node("Actions/NewGame") as Button).pressed.emit()
-    var fresh_world := app.get_node("World") as WorldShell
-    assert_eq(fresh_world._session.state()["day"], 1)
-    assert_false(fresh_world._session.state()["finale_triggered"])
-
-    var existing := repository.load()
-    assert_eq(existing["status"], &"loaded")
-    assert_true(bool(existing["state"]["finale_triggered"]))
+    next_world.hud.month_report_acknowledged.emit()
+    assert_false(_report_panel(next_world).visible)
+    assert_true(_summary_panel(next_world).visible)
+    next_world.hud.morning_summary_acknowledged.emit()
+    assert_false(_summary_panel(next_world).visible)
+    assert_false(next_world.hud.has_blocking_modal())
+    var april := CalendarRules.date(int(next_world._session.snapshot()["day"]))
+    assert_eq([april["month"], april["day"]], [4, 1])
+    assert_eq(next_repository.save_calls, 0, "acknowledging writes nothing")
 
 func test_sleep_writes_once_and_continue_restores_complete_morning() -> void:
     var prepared := _command_driven_pre_save_state()

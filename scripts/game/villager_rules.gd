@@ -9,7 +9,8 @@ const GIFT_POINTS := 3
 const FAVOURITE_GIFT_BONUS := 2
 const FRIEND_POINTS := 12
 const CLOSE_FRIEND_POINTS := 18
-const MARKET_DIALOGUE_START_DAY := 12
+## Market talk joins the rotation this many days before the month's market.
+const MARKET_DIALOGUE_DAYS := 2
 
 const VILLAGER_KEYS: Array[StringName] = [&"shopkeeper", &"farmer", &"resident"]
 const DISPLAY_NAMES: Array[String] = ["Sato-san", "Gen-san", "Hana"]
@@ -118,12 +119,12 @@ const FAVOURITE_GIFT_LINES: Array[String] = [
 ]
 const FINALE_LINES: Array = [
     [
-        "A quiet first season, but the field is yours now.",
+        "A quiet month, but the field is yours now.",
         "You kept my counter busy. That was good for both of us.",
-        "You came in for seeds and stayed for the town. Come back in spring.",
+        "You came in for seeds and stayed for the town.",
     ],
     [
-        "Every farmer starts with one tilled square. Plant twice as many in spring.",
+        "Every farmer starts with one tilled square. Plant twice as many next month.",
         "Your rows grew as steady as any I ever kept.",
         "I would trust you with my own field. A farmer has no higher words.",
     ],
@@ -178,7 +179,7 @@ static func ordinary_dialogue_candidates(
         candidates.append(RAINY_DIALOGUE[id])
     if has_settled_shipment:
         candidates.append(SHIPPED_DIALOGUE[id])
-    if day >= MARKET_DIALOGUE_START_DAY:
+    if CalendarRules.days_to_market(day) <= MARKET_DIALOGUE_DAYS:
         candidates.append(MARKET_DIALOGUE[id])
     return candidates
 

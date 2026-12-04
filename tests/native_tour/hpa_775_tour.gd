@@ -1,6 +1,7 @@
 extends "res://tests/native_tour/rain_tour_base.gd"
 
-const SEEDED_DAY := GameRules.MAX_DAY
+# 31 March: the first Harvest Market day.
+const SEEDED_DAY := 31
 
 var _out_dir: String
 
@@ -84,7 +85,6 @@ func _run() -> void:
 		)
 	await _phase_travel()
 	await _phase_market()
-	await _phase_title_completed()
 	_finish("tour=hpa-775")
 
 func _overlay_cover(overlay: Control) -> float:
@@ -420,7 +420,7 @@ func _phase_market() -> void:
 	var panel := _world.hud.get_node_or_null("HudRoot/MarketConfirmPanel") as Control
 	if panel == null or not panel.visible:
 		_failures.append(
-			"market: Day-14 E did not open MarketConfirmPanel (target %s)"
+			"market: market-day E did not open MarketConfirmPanel (target %s)"
 			% str(_world.player.current_target_cell())
 		)
 		return
@@ -443,71 +443,18 @@ func _phase_market() -> void:
 		return
 	await _key(KEY_ENTER)
 	var waited := 0.0
-	var result := _app.get_node_or_null("ResultScreen") as ResultScreen
-	while (result == null or not result.visible) and waited < 15.0:
+	var report := _world.hud.get_node_or_null("HudRoot/MonthReportPanel") as Control
+	while (report == null or not report.visible) and waited < 15.0:
 		await _frames(10)
 		waited += 0.3
-		result = _app.get_node_or_null("ResultScreen") as ResultScreen
-	if result == null or not result.visible:
-		_failures.append("market: result screen never appeared after confirm")
+	if report == null or not report.visible:
+		_failures.append("market: month report never appeared after confirm")
 		return
-	await _shot("A2-market-result")
-	_log("market: result visible after one confirm")
-
-func _phase_title_completed() -> void:
-	await _key(KEY_ESCAPE)
-	var title := _app.get_node("TitleScreen")
-	var result := _app.get_node_or_null("ResultScreen") as ResultScreen
-	var waited := 0.0
-	while (
-		(not title.visible or not bool(title._continue_available))
-		and waited < 15.0
-	):
-		await _frames(10)
-		waited += 0.3
-	if result != null and result.visible:
-		_failures.append("title: Esc did not close the result screen")
-	if not title.visible:
-		_failures.append("title: title screen never returned after Esc")
-		return
-	if not bool(title._continue_available):
-		_failures.append("title: completed save did not keep Continue available")
-	_log(
-		"title selection=%s (expect new_game for completed save)"
-		% str(title.selected_action())
-	)
-	if str(title.selected_action()) != "new_game":
-		_failures.append(
-			"title: completed save did not default to New Game (got %s)"
-			% str(title.selected_action())
-		)
-	await _shot("A1-title-completed-newgame")
-	await _key(KEY_S)
-	await _frames(10)
-	_log("title selection=%s" % str(title.selected_action()))
-	if str(title.selected_action()) != "continue":
-		_failures.append(
-			"title: move_down did not select Continue (got %s)"
-			% str(title.selected_action())
-		)
-		return
-	await _shot("A1-title-completed-continue")
-	await _key(KEY_ENTER)
-	result = _app.get_node_or_null("ResultScreen") as ResultScreen
-	waited = 0.0
-	while (result == null or not result.visible) and waited < 15.0:
-		await _frames(10)
-		waited += 0.3
-		result = _app.get_node_or_null("ResultScreen") as ResultScreen
-	if result == null or not result.visible:
-		_failures.append(
-			"title: Continue on the completed save did not reopen the result"
-		)
-		return
-	if _app.get_node_or_null("World") != null:
-		_failures.append("title: Continue on the completed save re-entered the world")
-	await _shot("A1-title-completed-result")
-	_log("title: completed-save Continue reopened the result screen")
+	var day := int(_world._session.state()["day"])
+	if day != SEEDED_DAY + 1:
+		_failures.append("market: confirm woke on day %d, expected %d" % [day, SEEDED_DAY + 1])
+	await _shot("A2-market-report")
+	_log("market: month report visible after one confirm")
 
 func _shot(shot_name: String) -> void:
 	await process_frame

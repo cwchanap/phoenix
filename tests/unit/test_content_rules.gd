@@ -54,30 +54,31 @@ func test_tutorial_helpers_derive_from_the_table() -> void:
         assert_false(progress[id])
     assert_eq(ContentRules.tutorial_for_code(GameRules.CommandCode.SEED_SELECTED), &"")
 
-func test_diary_lines_pin_one_nonempty_line_per_day() -> void:
-    assert_eq(ContentRules.DIARY_LINES.size(), GameRules.MAX_DAY)
-    for day in range(1, GameRules.MAX_DAY + 1):
+## HPA-1271: the diary keeps its fourteen authored entries, then stops.
+func test_diary_lines_pin_one_nonempty_line_for_each_of_the_first_fourteen_days() -> void:
+    assert_eq(ContentRules.DIARY_LINES.size(), 14)
+    for day in range(1, 15):
         assert_ne(ContentRules.diary_line(day).strip_edges(), "", "day %d has no diary line" % day)
 
-func test_diary_line_maps_the_first_and_last_day() -> void:
+func test_diary_line_maps_the_first_and_last_entry() -> void:
     assert_eq(ContentRules.diary_line(1), "No stand-up. No sprint. Just an enormous field and me.")
     assert_eq(
-        ContentRules.diary_line(GameRules.MAX_DAY),
+        ContentRules.diary_line(14),
         "Whatever happens at the market, this is the first thing I chose for myself.",
     )
 
-func test_diary_line_clamps_out_of_range_day() -> void:
-    assert_eq(ContentRules.diary_line(0), ContentRules.diary_line(1))
-    assert_eq(ContentRules.diary_line(-5), ContentRules.diary_line(1))
-    assert_eq(ContentRules.diary_line(99), ContentRules.diary_line(GameRules.MAX_DAY))
+func test_diary_line_is_empty_outside_the_authored_entries() -> void:
+    for day in [0, -5, 15, 31, 99]:
+        assert_eq(ContentRules.diary_line(day), "", "day %d" % day)
 
 func test_tool_and_order_codes_complete_no_tutorial() -> void:
     for code in [
         GameRules.CommandCode.TOOL_BOUGHT,
         GameRules.CommandCode.TOOL_ALREADY_OWNED,
         GameRules.CommandCode.ORDER_PLACED,
-        GameRules.CommandCode.ORDERS_CLOSED,
         GameRules.CommandCode.NOT_SOLD_HERE,
+        GameRules.CommandCode.MARKET_HELD,
+        GameRules.CommandCode.MONTH_REPORT_CLOSED,
     ]:
         assert_eq(ContentRules.tutorial_for_code(code), &"")
 
@@ -301,11 +302,15 @@ func _counts(values: Array) -> Dictionary:
 func _result_for(
     shipped: Array,
     points: Array,
-    harvested: Array = [0, 0, 0],
+    shipped_before: Array = [0, 0, 0],
 ) -> Dictionary:
-    return ContentRules.build_harvest_result({
-        "shipped": _counts(shipped),
-        "harvested": _counts(harvested),
+    return ContentRules.build_month_report({
+        "pending_morning_summary": {
+            "completed_day": 31,
+            "next_day": 32,
+            "month_shipped": _counts(shipped),
+        },
+        "shipped": _counts(shipped_before),
         "money": 150,
         "relationships": {
             &"shopkeeper": {"points": points[0]},
@@ -314,7 +319,7 @@ func _result_for(
         },
     })
 
-func test_harvest_result_tier_boundaries() -> void:
+func test_month_report_tier_boundaries() -> void:
     # 2 potatoes = 150G -> Promising
     assert_eq(_result_for([0, 2, 0], [0, 0, 0])["tier"], &"promising_farmer")
 
@@ -336,7 +341,7 @@ func test_harvest_result_tier_boundaries() -> void:
     # Below both boundaries -> New Beginning
     assert_eq(_result_for([0, 1, 0], [0, 0, 0])["tier"], &"new_beginning")
 
-func test_harvest_result_totals_derive_from_sale_value_and_ignore_harvested() -> void:
+func test_month_report_totals_count_only_this_month() -> void:
     var result := _result_for([1, 2, 0], [0, 0, 0])
     assert_eq(result["shipped_count"], 3)
     assert_eq(
@@ -345,14 +350,16 @@ func test_harvest_result_totals_derive_from_sale_value_and_ignore_harvested() ->
             + 2 * GameRules.sale_value(GameRules.CropKind.POTATO),
     )
     assert_eq(result["final_money"], 150)
+    assert_eq(result["market_day"], 31)
+    assert_eq(result["next_day"], 32)
 
-    # Carried harvested inventory is not scoring state.
+    # Lifetime shipments from earlier months do not score this month.
     assert_eq(
         _result_for([0, 2, 0], [0, 0, 0]),
         _result_for([0, 2, 0], [0, 0, 0], [5, 5, 5]),
     )
 
-func test_harvest_result_titles_and_closest_villager_summary() -> void:
+func test_month_report_titles_and_closest_villager_summary() -> void:
     assert_eq(_result_for([0, 0, 0], [0, 0, 0])["title"], "New Beginning")
     assert_eq(_result_for([0, 2, 0], [0, 0, 0])["title"], "Promising Farmer")
     assert_eq(
@@ -386,7 +393,7 @@ func test_result_tiers_cover_the_three_exact_titles_and_epilogues() -> void:
         assert_eq(definition.get("title", ""), expected[tier]["title"], "%s title" % tier)
         assert_eq(definition.get("epilogue", ""), expected[tier]["epilogue"], "%s epilogue" % tier)
 
-func test_harvest_result_reads_the_tier_title_and_epilogue_from_the_table() -> void:
+func test_month_report_reads_the_tier_title_and_epilogue_from_the_table() -> void:
     var cases := [
         {"shipped": [0, 1, 0], "points": [0, 0, 0], "tier": &"new_beginning"},
         {"shipped": [0, 2, 0], "points": [0, 0, 0], "tier": &"promising_farmer"},
@@ -401,7 +408,7 @@ func test_harvest_result_reads_the_tier_title_and_epilogue_from_the_table() -> v
         assert_eq(result["title"], ContentRules.RESULT_TIERS[case["tier"]]["title"])
         assert_eq(result["epilogue"], ContentRules.RESULT_TIERS[case["tier"]]["epilogue"])
 
-func test_harvest_result_carries_every_villager_level_and_line() -> void:
+func test_month_report_carries_every_villager_level_and_line() -> void:
     # Mixed final levels: one Close Friend, one Friend, one Stranger.
     var points := [
         VillagerRules.CLOSE_FRIEND_POINTS,
@@ -464,9 +471,11 @@ func test_prologue_copy_pins_the_fixed_gameplay_facts() -> void:
     var seeds: int = GameRules.starting_seed_counts()[GameRules.CropKind.TURNIP]
     assert_eq(GameRules.TRAVEL_MINUTES, 30)
     assert_true(texts[33].contains("%d minutes" % GameRules.TRAVEL_MINUTES), "line 34 drive time")
-    assert_eq(GameRules.MAX_DAY, 14)
-    assert_true(texts[34].contains("Day %d" % GameRules.MAX_DAY), "line 35 market day")
-    assert_true(texts[57].contains("%d days" % (GameRules.MAX_DAY - 1)), "line 58 days from Day 1")
+    assert_true(texts[34].contains("last day of every month"), "line 35 market day")
+    assert_eq(CalendarRules.month_length(CalendarRules.FIRST_MONTH) - 1, 30)
+    assert_true(texts[57].contains("end of March"), "line 58 first market")
+    assert_true(texts[57].contains("Thirty days"), "line 58 days from 1 March")
+    assert_eq(String(ContentRules.PROLOGUE_SCENES[5]["tag"]), "1 March · 06:00")
     assert_eq(GameRules.ACTION_CUTOFF_MINUTES, 22 * 60)
     assert_true(texts[35].contains("22:00"), "line 36 farming cutoff")
     assert_true(texts[41].contains("morning"), "line 42 overnight shipping")

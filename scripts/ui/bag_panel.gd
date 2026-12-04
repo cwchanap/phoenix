@@ -1019,11 +1019,7 @@ func _update_info() -> void:
 			count += int(pending.get(GameRules.crop_key(kind), 0))
 		var payout := int(GameRules.shipment_payout(pending)["total"]) if count > 0 else 0
 		_info_title.text = tr("%d crops in the bin") % count if count > 0 else "The bin is empty"
-		_info_note.text = (
-			"Paid at season end"
-			if int(_snapshot.get("day", 1)) >= GameRules.MAX_DAY
-			else "Pays out tomorrow morning"
-		)
+		_info_note.text = "Pays out tomorrow morning"
 		_info_value.visible = count > 0
 		_info_value.text = "+%dG" % payout
 	else:

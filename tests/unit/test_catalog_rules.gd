@@ -45,27 +45,6 @@ func test_kumo_mart_sells_only_what_town_never_stocks() -> void:
     assert_eq(CatalogRules.cheapest_seed_price(CatalogRules.Store.SEED_SHOP), 20)
     assert_eq(CatalogRules.cheapest_seed_price(CatalogRules.Store.KUMO_MART), 15)
 
-## A seed is too late once tomorrow's planting cannot mature by Day 14:
-## the last useful order day is the crop's last planting day minus one.
-func test_too_late_to_harvest_boundaries() -> void:
-    for case_data in [
-        [&"melon_seeds", 4],
-        [&"eggplant_seeds", 9],
-        [&"komatsuna_seeds", 11],
-    ]:
-        var id: StringName = case_data[0]
-        var last_order_day: int = case_data[1]
-        assert_false(CatalogRules.too_late_to_harvest(id, 1), "%s Day 1" % id)
-        assert_false(
-            CatalogRules.too_late_to_harvest(id, last_order_day),
-            "%s ordered on Day %d still matures" % [id, last_order_day],
-        )
-        assert_true(
-            CatalogRules.too_late_to_harvest(id, last_order_day + 1),
-            "%s ordered on Day %d is too late" % [id, last_order_day + 1],
-        )
-    assert_false(CatalogRules.too_late_to_harvest(&"light_hoe", 13), "tools are never late")
-
 func test_every_item_icon_and_fact_icon_loads() -> void:
     for id in CatalogRules.ids():
         assert_not_null(load(CatalogRules.icon_path(id)), "%s icon" % id)
@@ -159,13 +138,6 @@ func test_delivery_fee_rides_the_first_order_of_a_parcel() -> void:
     assert_eq(CatalogRules.parcel_paid({}), 0)
     assert_eq(CatalogRules.parcel_paid({&"harvest_basket": 1}), 130)
     assert_eq(CatalogRules.parcel_paid({&"light_hoe": 1, &"harvest_basket": 1}), 310)
-
-func test_orders_close_on_the_last_day() -> void:
-    for day in range(1, GameRules.MAX_DAY):
-        assert_true(CatalogRules.orders_open(day))
-    assert_false(CatalogRules.orders_open(GameRules.MAX_DAY))
-    assert_true(CatalogRules.is_last_parcel_day(GameRules.MAX_DAY - 1))
-    assert_false(CatalogRules.is_last_parcel_day(GameRules.MAX_DAY))
 
 func test_canonical_shapes_use_catalog_order_and_names() -> void:
     var parcel := CatalogRules.canonical_parcel({"harvest_basket": 1, &"light_hoe": 1, &"turnip_seeds": 0})

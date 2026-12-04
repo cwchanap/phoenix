@@ -12,6 +12,7 @@ signal sleep_requested
 signal market_confirmed
 signal gift_requested(villager_id: int, crop_kind: int)
 signal morning_summary_acknowledged
+signal month_report_acknowledged
 signal intro_acknowledged
 signal modal_state_changed
 
@@ -66,6 +67,7 @@ const CALENDAR_SCENE := preload("res://scenes/ui/calendar_panel.tscn")
 const KUMO_MART_SCENE := preload("res://scenes/ui/kumo_mart_panel.tscn")
 const DIALOGUE_SCENE := preload("res://scenes/ui/dialogue_panel.tscn")
 const MORNING_SUMMARY_SCENE := preload("res://scenes/ui/morning_summary_panel.tscn")
+const MONTH_REPORT_SCENE := preload("res://scenes/ui/month_report_panel.tscn")
 const SLEEP_SCENE := preload("res://scenes/ui/sleep_panel.tscn")
 const MARKET_CONFIRM_SCENE := preload("res://scenes/ui/market_confirm_panel.tscn")
 const PAUSE_SCENE := preload("res://scenes/ui/pause_panel.tscn")
@@ -89,6 +91,7 @@ var _market_panel: MarketConfirmPanel
 var _dialogue_panel: DialoguePanel
 var _onboarding_overlay: OnboardingOverlay
 var _morning_summary_panel: MorningSummaryPanel
+var _month_report_panel: MonthReportPanel
 var _pause_panel: PausePanel
 var _settings_panel: SettingsPanel
 var _travel_overlay: TravelOverlay
@@ -104,7 +107,6 @@ var _river_ambience_player: AudioStreamPlayer
 var _rain_ambience_player: AudioStreamPlayer
 var _settings: UiSettings
 var _last_snapshot: Dictionary = {}
-var _finale_in_progress := false
 var _primary_modals: Array[Control] = []
 ## Ordinary phone menus that keep the contextual tip visible; every other
 ## visible primary modal masks tips by default.
@@ -130,6 +132,7 @@ func _ready() -> void:
         _market_panel,
         _dialogue_panel,
         _morning_summary_panel,
+        _month_report_panel,
         _travel_overlay,
         _settings_panel,
         _pause_panel,
@@ -247,9 +250,20 @@ func render(snapshot: Dictionary) -> void:
     _morning_summary_panel.set_status_time(status_time)
     _pause_panel.set_day_weather(day, snapshot["weather"])
 
+    # A night that closed a month shows its report first; the morning
+    # summary follows once the report is acknowledged.
     var summary: Variant = snapshot["pending_morning_summary"]
-    _set_morning_summary_visible(summary != null)
-    if summary != null:
+    var report_due: bool = summary != null and summary.get("month_shipped") != null
+    var report_opening := report_due and not _month_report_panel.visible
+    _set_session_modal_visible(_month_report_panel, report_due)
+    _set_session_modal_visible(_morning_summary_panel, summary != null and not report_due)
+    if summary == null:
+        _morning_summary_panel.set_save_status(&"idle")
+    if report_due:
+        _month_report_panel.present(ContentRules.build_month_report(snapshot))
+        if report_opening:
+            _play_sfx(FINALE_SFX)
+    elif summary != null:
         _morning_summary_panel.present(summary)
     _sleep_panel.present(snapshot)
 
@@ -270,12 +284,6 @@ func play_travel(
     if not _open_modal(_travel_overlay):
         return
     _travel_overlay.play(destination, departure_minutes, arrival_minutes, swap)
-
-func set_finale_in_progress(value: bool) -> void:
-    # While the finale cue plays, no close path may replace FINALE_SFX with
-    # CONFIRM_SFX. WorldShell sets this before closing the sleep modal and
-    # starting the cue; the modal close path checks it.
-    _finale_in_progress = value
 
 func set_save_status(status: StringName, message: String = "") -> void:
     _morning_summary_panel.set_save_status(status, message)
@@ -397,12 +405,14 @@ func close_pause() -> void:
 
 ## Tears down every open user modal in one transaction on map replacement.
 ## A swap is not a user close, so no CONFIRM_SFX plays; the session-driven
-## morning summary, travel overlay, and opening overlay are preserved if active.
+## month report, morning summary, travel overlay, and opening overlay are
+## preserved if active.
 func close_modals() -> void:
     var any_closed := false
     for panel in _primary_modals:
         if (
             panel == _morning_summary_panel
+            or panel == _month_report_panel
             or panel == _travel_overlay
             or not panel.visible
         ):
@@ -445,8 +455,8 @@ func feedback_text(code: GameRules.CommandCode) -> String:
         GameRules.CommandCode.CROP_GIFTED, \
         GameRules.CommandCode.INTRO_ACKNOWLEDGED, \
         GameRules.CommandCode.INTRO_ALREADY_ACKNOWLEDGED, \
-        GameRules.CommandCode.FINALE_TRIGGERED, \
-        GameRules.CommandCode.FINALE_ALREADY_TRIGGERED, \
+        GameRules.CommandCode.MARKET_HELD, \
+        GameRules.CommandCode.MONTH_REPORT_CLOSED, \
         GameRules.CommandCode.TRAVELLED, \
         GameRules.CommandCode.ITEMS_STORED, \
         GameRules.CommandCode.ITEMS_TAKEN:
@@ -461,8 +471,6 @@ func feedback_text(code: GameRules.CommandCode) -> String:
             return "Not enough of that item."
         GameRules.CommandCode.TOOL_ALREADY_OWNED:
             return "You already have that tool."
-        GameRules.CommandCode.ORDERS_CLOSED:
-            return "Orders are closed today."
         GameRules.CommandCode.NOT_SOLD_HERE:
             return "That isn't sold here."
         GameRules.CommandCode.NO_TARGET:
@@ -512,7 +520,7 @@ func feedback_text(code: GameRules.CommandCode) -> String:
         GameRules.CommandCode.GIFT_ALREADY_GIVEN:
             return "Gift already given today."
         GameRules.CommandCode.MARKET_NOT_READY:
-            return "The Harvest Market opens on Day 14."
+            return "The Harvest Market opens on the last day of the month."
         GameRules.CommandCode.NOT_AT_MARKET:
             return "Stand at the Harvest Market."
         _:
@@ -566,9 +574,9 @@ func _sfx_for_code(code: GameRules.CommandCode) -> AudioStream:
         GameRules.CommandCode.DAY_ADVANCED, \
         GameRules.CommandCode.DAY_STARTED:
             return DAY_TRANSITION_SFX
-        GameRules.CommandCode.FINALE_TRIGGERED, \
-        GameRules.CommandCode.FINALE_ALREADY_TRIGGERED:
-            return FINALE_SFX
+        # The month report plays the market fanfare as it opens.
+        GameRules.CommandCode.MARKET_HELD, \
+        GameRules.CommandCode.MONTH_REPORT_CLOSED, \
         GameRules.CommandCode.INTRO_ACKNOWLEDGED, \
         GameRules.CommandCode.INTRO_ALREADY_ACKNOWLEDGED:
             return null
@@ -679,20 +687,8 @@ func _add_audio_player(
         player.play()
     return player
 
-func await_feedback_cue() -> void:
-    # Lets a caller hold the world until the just-started feedback stream has
-    # been heard. Never waits off-tree: a detached World replays feedback
-    # silently (see _play_sfx) and must not hang the awaiting caller.
-    if not is_inside_tree():
-        return
-    var stream := _sfx_player.stream
-    if stream == null or not _sfx_player.playing:
-        return
-    await get_tree().create_timer(maxf(stream.get_length(), 0.05)).timeout
-
 func _play_sfx(stream: AudioStream) -> void:
-    # A detached World can still receive commands (e.g. duplicate terminal
-    # attempts after the result teardown); playing off-tree only logs errors.
+    # Playing off-tree only logs errors.
     if not is_inside_tree():
         return
     _sfx_player.stream = stream
@@ -792,6 +788,11 @@ func _build_modals() -> void:
     _morning_summary_panel.acknowledged.connect(func() -> void:
         morning_summary_acknowledged.emit()
     )
+    _month_report_panel = MONTH_REPORT_SCENE.instantiate() as MonthReportPanel
+    _root.add_child(_month_report_panel)
+    _month_report_panel.acknowledged.connect(func() -> void:
+        month_report_acknowledged.emit()
+    )
     _dialogue_panel = DIALOGUE_SCENE.instantiate() as DialoguePanel
     _root.add_child(_dialogue_panel)
     _dialogue_panel.gift_requested.connect(func(villager_id: int, crop_kind: int) -> void:
@@ -820,6 +821,7 @@ func _build_modals() -> void:
     _market_panel.visible = false
     _dialogue_panel.visible = false
     _morning_summary_panel.visible = false
+    _month_report_panel.visible = false
     _pause_panel.visible = false
     _settings_panel.visible = false
     # Overlay above the phone menus, then travel and the later toast above it.
@@ -849,15 +851,15 @@ func _on_seed_card_pressed() -> void:
     var kind := GameRules.CROP_KEYS.find(_last_snapshot["selected_seed"])
     select_seed_requested.emit(GameRules.next_held_seed(kind, _last_snapshot["seeds"]))
 
-func _set_morning_summary_visible(is_visible: bool) -> void:
-    var was_visible := _morning_summary_panel.visible
+## Shows or hides a session-driven modal (the month report or the morning
+## summary): the snapshot, not the player, opens and closes them.
+func _set_session_modal_visible(panel: Control, is_visible: bool) -> void:
+    var was_visible := panel.visible
     if is_visible:
-        if not _open_modal(_morning_summary_panel):
+        if not _open_modal(panel):
             return
     else:
-        _morning_summary_panel.visible = false
-    if not is_visible:
-        _morning_summary_panel.set_save_status(&"idle")
+        panel.visible = false
     _reconcile_modal_presentation()
     if was_visible != is_visible:
         modal_state_changed.emit()
@@ -878,6 +880,7 @@ func _reconcile_modal_presentation() -> void:
 func _open_modal(panel: Control) -> bool:
     if (
         (_morning_summary_panel.visible and panel != _morning_summary_panel)
+        or (_month_report_panel.visible and panel != _month_report_panel)
         or (_travel_overlay.visible and panel != _travel_overlay)
     ):
         return false
@@ -896,8 +899,7 @@ func _close_modal(panel: Control) -> void:
     if not panel.visible:
         return
     _hide_modal_panel(panel)
-    if not _finale_in_progress:
-        _play_sfx(CONFIRM_SFX)
+    _play_sfx(CONFIRM_SFX)
     _finish_modal_transition()
 
 func _hide_modal_panel(panel: Control) -> void:

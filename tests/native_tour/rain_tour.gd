@@ -134,7 +134,7 @@ func _phase_town_full() -> void:
 	await _interact()
 	await _frames(8)
 	await _shot("26-market-refusal")
-	if _world.hud.toast_text().find("Day 14") == -1:
+	if _world.hud.toast_text().find("last day of the month") == -1:
 		_failures.append("market refusal toast missing: '%s'" % _world.hud.toast_text())
 	_observe("town-market-refusal")
 	await _frames(60)
