@@ -127,6 +127,17 @@ func test_plant_prompt_requires_tilled_empty_soil_and_a_seed() -> void:
     _plant_crop(snapshot, 0, false)
     assert_eq(ContentRules.next_tutorial_prompt(snapshot)["id"], &"water")
 
+func test_plant_prompt_waits_for_a_seed_that_grows_today() -> void:
+    var snapshot := _fresh_snapshot()
+    _complete(snapshot, [&"farm_basics"])
+    snapshot["farm"][0]["tilled"] = true
+    snapshot["day"] = SeasonFixture.SUMMER_START
+    snapshot["seeds"] = {&"turnip": 3, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0}
+    assert_eq(ContentRules.next_tutorial_prompt(snapshot), {}, "turnips do not grow in summer")
+
+    snapshot["seeds"][&"tomato"] = 1
+    assert_eq(ContentRules.next_tutorial_prompt(snapshot)["id"], &"plant")
+
 func test_water_prompt_requires_sunny_immature_unwatered_crop() -> void:
     var snapshot := _fresh_snapshot()
     _complete(snapshot, [&"farm_basics", &"plant"])
