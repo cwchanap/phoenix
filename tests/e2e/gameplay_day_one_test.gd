@@ -109,6 +109,15 @@ func _tap_key(game, keycode: Key, physical := true) -> void:
 	assert_bool(await game.input_key(keycode, false, physical)).is_true()
 
 
+## HPA-1273: the truck card is open; a real Enter drives its selected
+## (first) destination.
+func _drive_from_card(game) -> void:
+	assert_bool(
+		await game.wait_for_property(HUD + "/TruckPanel", "visible", true, 5.0)
+	).is_true()
+	await _tap_key(game, KEY_ENTER, false)
+
+
 # Successes raise no HUD text (only refusals toast), so each caller asserts
 # the world change itself; a refusal toast here means the action failed.
 # Transport errors surface via is_failure().
@@ -149,9 +158,11 @@ func test_day_one_town_trip_farming_loop_and_sleep() -> void:
 
 	await _stand_at_target(game, WorldContract.TRUCK_CELL, RIGHT)
 	assert_str(await game.call_method(GAME_HUD, "prompt_text")).is_equal(
-		"[E] Drive to town"
+		"[E] Kei truck"
 	)
+	# HPA-1273: E opens the truck card with Town first; Enter drives there.
 	await _tap_key(game, KEY_E)
+	await _drive_from_card(game)
 	assert_bool(await game.wait_for_node(WORLD + "/TownMap", 5.0)).is_true()
 	await _wait_travel_release(game)
 
@@ -177,9 +188,10 @@ func test_day_one_town_trip_farming_loop_and_sleep() -> void:
 
 	await _stand_at_target(game, TownContract.TRUCK_CELL, LEFT)
 	assert_str(await game.call_method(GAME_HUD, "prompt_text")).is_equal(
-		"[E] Drive home"
+		"[E] Kei truck"
 	)
 	await _tap_key(game, KEY_E)
+	await _drive_from_card(game)
 	assert_bool(await game.wait_for_node(WORLD + "/FarmMap", 5.0)).is_true()
 	await _wait_travel_release(game)
 
@@ -365,6 +377,7 @@ func test_shop_purchase_updates_money() -> void:
 	# target the authored shop cell.
 	await _stand_at_target(game, WorldContract.TRUCK_CELL, RIGHT)
 	await game.call_method(WORLD, "interact")
+	await _drive_from_card(game)
 	await _wait_travel_release(game)
 	await _stand_at_target(game, TownContract.SHOP_CELL, RIGHT)
 	await game.call_method(WORLD, "interact")
@@ -386,6 +399,56 @@ func test_shop_purchase_updates_money() -> void:
 	assert_bool(
 		await game.wait_for_property(HUD + "/ShopPanel", "visible", false, 5.0)
 	).is_true()
+
+
+# HPA-1273 with real keys: E at the farm truck, S then Enter picks the hills,
+# a held Space works a boulder hit after hit until it is used up, and the
+# stone lands in the Bag.
+func test_hills_trip_works_a_boulder_with_held_space() -> void:
+	var game = await _start_new_game()
+	if game == null or is_failure():
+		return
+	var card := HUD + "/TruckPanel"
+	await _stand_at_target(game, WorldContract.TRUCK_CELL, RIGHT)
+	await _tap_key(game, KEY_E)
+	assert_bool(await game.wait_for_property(card, "visible", true, 5.0)).is_true()
+	# The clock runs live here, so only the destination half is pinned.
+	assert_str(await game.call_method(card, "drive_text")).starts_with("Drive to town · arrive ")
+	await _tap_key(game, KEY_S)
+	assert_str(await game.call_method(card, "drive_text")).starts_with(
+		"Drive to the hills · arrive "
+	)
+	await _tap_key(game, KEY_ENTER, false)
+	await _wait_travel_release(game)
+	assert_bool(await game.wait_for_node(WORLD + "/HillsMap", 5.0)).is_true()
+	if is_failure():
+		return
+
+	# Against the boulder's face, like E: the probe passes the boulder, the
+	# faced spot within reach answers.
+	var boulder := Vector2i(20, 6)
+	await _stand(game, Vector2(20.5, 7.25), UP)
+	assert_str(
+		await _wait_for_call_value(
+			game, GAME_HUD, "prompt_text", "[Space] Mine stone · 2 stamina · hit 1 of 3"
+		)
+	).is_equal("[Space] Mine stone · 2 stamina · hit 1 of 3")
+	assert_bool(await game.input_key(KEY_SPACE, true, true)).is_true()
+	await _assert_stamina(game, GameRules.MAX_STAMINA - 6)
+	assert_bool(await game.input_key(KEY_SPACE, false, true)).is_true()
+	assert_bool(
+		await game.call_method(
+			WORLD + "/HillsMap", "spot_shows_used_up", [HillsContract.spot_at(boulder)]
+		)
+	).is_true()
+	assert_str(
+		await _wait_for_call_value(game, GAME_HUD, "prompt_text", "Used up. Back in 4 nights.")
+	).is_equal("Used up. Back in 4 nights.")
+	await _assert_stamina(game, GameRules.MAX_STAMINA - 6)
+
+	await _tap_key(game, KEY_I)
+	assert_bool(await game.wait_for_property(BAG, "visible", true, 5.0)).is_true()
+	assert_array(await _bag_stacks(game)).contains(["stone ×3"])
 
 
 # One valid save seeded before launch: 255G, unowned efficient can,
@@ -465,6 +528,7 @@ func test_continue_seeded_save_buys_upgrade_and_waters_with_one_stamina() -> voi
 	# W/S navigation down to the Efficient Can row.
 	await _stand_at_target(game, WorldContract.TRUCK_CELL, RIGHT)
 	await game.call_method(WORLD, "interact")
+	await _drive_from_card(game)
 	await _wait_travel_release(game)
 	await _stand_at_target(game, TownContract.SHOP_CELL, RIGHT)
 	await game.call_method(WORLD, "interact")
@@ -499,6 +563,7 @@ func test_continue_seeded_save_buys_upgrade_and_waters_with_one_stamina() -> voi
 
 	await _stand_at_target(game, TownContract.TRUCK_CELL, LEFT)
 	await game.call_method(WORLD, "interact")
+	await _drive_from_card(game)
 	await _wait_travel_release(game)
 
 	# Primary feedback: the Water prompt reads 1 stamina. Secondary: its
@@ -1071,7 +1136,10 @@ func _run_travel_beat(
 	var probe_specs: Array = [
 		{"type": "action", "action_name": "move_right", "pressed": true},
 	]
+	# E opens the truck card and Enter drives its first destination; the
+	# second E and everything after it land on the travel overlay.
 	probe_specs.append_array(_phys_tap(KEY_E))
+	probe_specs.append_array(_tap(KEY_ENTER))
 	probe_specs.append_array(_phys_tap(KEY_E))
 	probe_specs.append_array(_tap(KEY_ESCAPE))
 	probe_specs.append_array(_phys_tap(KEY_SPACE))

@@ -1,0 +1,241 @@
+extends GutTest
+## HPA-1273 in the running shell: the truck card's three-way drives, the
+## hills map, and Space gathering by contact with hold-to-work.
+
+func _world() -> WorldShell:
+    var world := (load("res://scenes/world/world.tscn") as PackedScene).instantiate() as WorldShell
+    world.clock_running = false
+    add_child_autoqfree(world)
+    (world.hud.get_node("HudRoot/OnboardingOverlay") as OnboardingOverlay).animate = false
+    for pressed in [true, false]:
+        var cancel := InputEventAction.new()
+        cancel.action = &"ui_cancel"
+        cancel.pressed = pressed
+        world.get_viewport().push_input(cancel)
+    return world
+
+func _card(world: WorldShell) -> TruckPanel:
+    return world.hud.get_node("HudRoot/TruckPanel") as TruckPanel
+
+func _overlay(world: WorldShell) -> TravelOverlay:
+    return world.hud.get_node("HudRoot/TravelOverlay") as TravelOverlay
+
+func _finish_travel(world: WorldShell) -> void:
+    var overlay := _overlay(world)
+    var steps := 0
+    while overlay.visible and overlay._tween != null and overlay._tween.is_valid() and steps < 16:
+        overlay._tween.custom_step(0.5)
+        steps += 1
+
+func _stand(world: WorldShell, grid: Vector2, facing: WorldMath.Facing) -> void:
+    world.player.global_position = WorldMath.grid_to_world(grid)
+    world.player.facing = facing
+    world.player.velocity = Vector2.ZERO
+    await get_tree().physics_frame
+    world._process(0.0)
+
+func _face_truck(world: WorldShell, truck: Vector2i, facing: WorldMath.Facing) -> void:
+    var offset: Vector2i = WorldMath.TARGET_OFFSETS[facing]
+    await _stand(world, Vector2(truck - offset) + Vector2(0.5, 0.5), facing)
+
+func _press_enter(world: WorldShell) -> void:
+    for pressed in [true, false]:
+        var key := InputEventKey.new()
+        key.keycode = KEY_ENTER
+        key.physical_keycode = KEY_ENTER
+        key.pressed = pressed
+        world.get_viewport().push_input(key)
+
+func _drive(world: WorldShell, destination: GameRules.MapId) -> void:
+    world.interact()
+    var card := _card(world)
+    assert_true(card.visible, "E at the truck opens the card")
+    card.select(card.destinations().find(destination))
+    _press_enter(world)
+    _finish_travel(world)
+
+func _to_hills(world: WorldShell) -> void:
+    await _face_truck(world, WorldContract.TRUCK_CELL, WorldMath.Facing.RIGHT)
+    _drive(world, GameRules.MapId.HILLS)
+    assert_eq(world._session.snapshot()["location"], GameRules.MapId.HILLS)
+
+func test_the_truck_card_lists_the_two_other_places_and_each_drive_takes_thirty_minutes() -> void:
+    var world := _world()
+    var session := world._session
+    var start := int(session.snapshot()["time_minutes"])
+    await _face_truck(world, WorldContract.TRUCK_CELL, WorldMath.Facing.RIGHT)
+    assert_eq(world.hud.prompt_text(), "[E] Kei truck")
+    world.interact()
+    var card := _card(world)
+    assert_true(card.visible)
+    assert_true(world.hud.has_blocking_modal())
+    assert_eq(card.destinations(), [GameRules.MapId.TOWN, GameRules.MapId.HILLS])
+    assert_eq(card.selected_destination(), GameRules.MapId.TOWN)
+    assert_eq(card.drive_text(), "Drive to town · arrive 06:30")
+    card.select(1)
+    assert_eq(card.drive_text(), "Drive to the hills · arrive 06:30")
+    _press_enter(world)
+    assert_false(card.visible)
+    assert_true(_overlay(world).visible)
+    assert_eq((_overlay(world).get_node("Center/Column/Title") as Label).text, "Driving to the hills")
+    _finish_travel(world)
+
+    assert_eq(session.snapshot()["location"], GameRules.MapId.HILLS)
+    assert_eq(int(session.snapshot()["time_minutes"]), start + GameRules.TRAVEL_MINUTES)
+    var hills := world.get_child(0) as HillsMap
+    assert_not_null(hills)
+    assert_null(world.get_node_or_null("FarmMap"))
+    assert_true(world.player.get_parent() == hills.get_node("Entities"))
+    assert_eq(
+        WorldMath.world_to_grid(world.player.global_position),
+        Vector2(HillsContract.TRUCK_ARRIVAL) + Vector2(0.5, 0.5),
+    )
+    assert_null(world.farm_view, "farm-only views stay off in the hills")
+
+    await _face_truck(world, HillsContract.TRUCK_CELL, WorldMath.Facing.UP)
+    assert_eq(world.hud.prompt_text(), "[E] Kei truck")
+    world.interact()
+    assert_eq(card.destinations(), [GameRules.MapId.FARM, GameRules.MapId.TOWN])
+    card.select(1)
+    _press_enter(world)
+    _finish_travel(world)
+    assert_eq(session.snapshot()["location"], GameRules.MapId.TOWN)
+    assert_not_null(world.get_node_or_null("TownMap"))
+    assert_eq(int(session.snapshot()["time_minutes"]), start + 2 * GameRules.TRAVEL_MINUTES)
+
+    await _face_truck(world, TownContract.TRUCK_CELL, WorldMath.Facing.LEFT)
+    world.interact()
+    assert_eq(card.destinations(), [GameRules.MapId.FARM, GameRules.MapId.HILLS])
+    _press_enter(world)
+    _finish_travel(world)
+    assert_eq(session.snapshot()["location"], GameRules.MapId.FARM)
+    assert_not_null(world.get_node_or_null("FarmMap"))
+    assert_eq(int(session.snapshot()["time_minutes"]), start + 3 * GameRules.TRAVEL_MINUTES)
+
+func test_esc_closes_the_truck_card_without_driving() -> void:
+    var world := _world()
+    await _face_truck(world, WorldContract.TRUCK_CELL, WorldMath.Facing.RIGHT)
+    var before := world._session.snapshot()
+    world.interact()
+    assert_true(_card(world).visible)
+    for pressed in [true, false]:
+        var cancel := InputEventAction.new()
+        cancel.action = &"ui_cancel"
+        cancel.pressed = pressed
+        world.get_viewport().push_input(cancel)
+    assert_false(_card(world).visible)
+    assert_false(world.hud.has_blocking_modal())
+    assert_eq(world._session.snapshot(), before)
+    assert_not_null(world.get_node_or_null("FarmMap"))
+
+func test_the_hills_camera_and_map_come_from_the_contract() -> void:
+    var world := _world()
+    await _to_hills(world)
+    var hills := world.get_child(0) as HillsMap
+    assert_eq(hills.camera_bounds(), HillsContract.camera_bounds())
+    var camera := world.player.get_node("Camera2D") as Camera2D
+    var bounds := HillsContract.camera_bounds()
+    assert_eq(camera.limit_left, int(bounds.position.x))
+    assert_eq(camera.limit_top, int(bounds.position.y))
+    assert_eq(camera.limit_right, int(bounds.end.x))
+    assert_eq(camera.limit_bottom, int(bounds.end.y))
+
+func test_space_gathers_the_faced_spot_by_contact_and_holding_keeps_working() -> void:
+    var world := _world()
+    await _to_hills(world)
+    var session := world._session
+    var index := HillsContract.spot_at(Vector2i(20, 6))
+    assert_eq(HillsContract.spot_kind(index), GatherRules.SpotKind.BOULDER)
+    # Against the boulder's south-west face: the probe slides past to (19,6),
+    # but the faced spot within reach answers, like E.
+    await _stand(world, Vector2(20.5, 7.25), WorldMath.Facing.UP)
+    assert_ne(world.player.current_target_cell(), Vector2i(20, 6))
+    assert_eq(world._work_target(), Vector2i(20, 6))
+    assert_eq(world.hud.prompt_text(), "[Space] Mine stone · 2 stamina · hit 1 of 3")
+    assert_eq(world.player.target_highlight.points, WorldMath.cell_diamond(Vector2i(20, 6)))
+
+    var before := session.snapshot()
+    world.use_target_action()
+    var after := session.snapshot()
+    assert_eq(int(after["bag"].get(&"stone", 0)), 1)
+    assert_eq(int(after["time_minutes"]), int(before["time_minutes"]) + 20)
+    assert_eq(int(after["stamina"]), int(before["stamina"]) - 2)
+    world._process(0.0)
+    assert_eq(world.hud.prompt_text(), "[Space] Mine stone · 2 stamina · hit 2 of 3")
+
+    # A held Space keeps working the same spot, one hit per dwell.
+    var press := InputEventAction.new()
+    press.action = &"use_action"
+    press.pressed = true
+    world.get_viewport().push_input(press)
+    assert_eq(int(session.snapshot()["bag"][&"stone"]), 2, "the fresh press hits once")
+    world._process(WorldShell.ACTION_HOLD_DWELL_SECONDS)
+    assert_eq(int(session.snapshot()["bag"][&"stone"]), 3, "the dwell hits again")
+    world._process(WorldShell.ACTION_HOLD_DWELL_SECONDS)
+    assert_eq(int(session.snapshot()["bag"][&"stone"]), 3, "a used-up boulder gives no more")
+    var release := InputEventAction.new()
+    release.action = &"use_action"
+    release.pressed = false
+    world.get_viewport().push_input(release)
+
+    var hills := world.get_child(0) as HillsMap
+    assert_true(hills.spot_shows_used_up(index))
+    world._process(0.0)
+    assert_eq(world.hud.prompt_text(), "Used up. Back in 4 nights.")
+    world.use_target_action()
+    assert_eq(world.hud.toast_text(), "That is used up for now.")
+
+func test_space_off_a_spot_says_nothing_to_gather_and_shows_no_prompt() -> void:
+    var world := _world()
+    await _to_hills(world)
+    # On the quarry terrace facing the wall: the raw target is a cliff cell
+    # and no spot is in reach, so the diamond stays neutral with no prompt.
+    await _stand(world, Vector2(14.5, 2.2), WorldMath.Facing.UP)
+    var target: Variant = world._work_target()
+    assert_eq(target, world.player.current_target_cell())
+    assert_eq(HillsContract.spot_at(target), -1)
+    assert_eq(world.hud.prompt_text(), "")
+    var before := world._session.snapshot()
+    world.use_target_action()
+    assert_eq(world.hud.toast_text(), "Nothing to gather here.")
+    assert_eq(world._session.snapshot(), before)
+
+func test_a_full_bag_refuses_gathering_with_the_bag_full_toast() -> void:
+    var world := _world()
+    var state := world._session.state()
+    state["bag"] = {
+        &"turnip_seeds": 3,
+        &"potato": ItemRules.STACK_SIZE * (ItemRules.BAG_STACKS - 1),
+    }
+    assert_true(world._session.restore_state(state))
+    await _to_hills(world)
+    var cell := HillsContract.spot_cell(0)
+    var offset: Vector2i = WorldMath.TARGET_OFFSETS[WorldMath.Facing.RIGHT]
+    await _stand(world, Vector2(cell - offset) + Vector2(0.5, 0.5), WorldMath.Facing.RIGHT)
+    assert_eq(world._work_target(), cell)
+    assert_eq(world.hud.prompt_text(), "Bag full. Send items home with I.")
+    var before := world._session.snapshot()
+    world.use_target_action()
+    assert_eq(world.hud.toast_text(), "Bag full. Send items home with I.")
+    assert_eq(world._session.snapshot(), before)
+
+func test_the_bag_lists_gathered_materials_with_their_own_type() -> void:
+    var world := _world()
+    await _to_hills(world)
+    var cell := HillsContract.spot_cell(HillsContract.spot_at(Vector2i(22, 12)))
+    assert_eq(world._session.gather(cell), GameRules.CommandCode.MATERIAL_GATHERED)
+    world._refresh_from_session()
+    world.hud.open_bag()
+    var bag := world.hud.get_node("HudRoot/BagPanel") as BagPanel
+    var reed := -1
+    for index in bag.stacks().size():
+        if bag.stacks()[index]["item"] == &"reed":
+            reed = index
+    assert_ne(reed, -1, "the reeds are in the bag")
+    bag._select_index(reed)
+    assert_eq(bag.detail_title_text(), "Reed")
+    assert_eq(bag.detail_type_text(), "Material")
+    assert_eq(bag.detail_description_text(), "Cut from the reed beds around the hills pond.")
+    assert_eq(bag.detail_favourite_text(), "")
+    assert_false(bag.detail_store_tag_visible())
+    world.hud.close_bag()

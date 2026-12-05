@@ -10,7 +10,7 @@ func _state_with_pending_summary() -> Dictionary:
     return session.state()
 
 func test_codec_round_trip_restores_canonical_state() -> void:
-    assert_eq(SaveFileCodec.SCHEMA_VERSION, 8)
+    assert_eq(SaveFileCodec.SCHEMA_VERSION, 9)
     var original := _state_with_pending_summary()
     var decoded := SaveFileCodec.decode(SaveFileCodec.encode(original))
     assert_true(decoded["ok"])

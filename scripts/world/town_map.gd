@@ -24,6 +24,15 @@ func _ready() -> void:
 func spawn_position(_arrived_by_truck: bool = false) -> Vector2:
     return SPAWN
 
+func interact_regions() -> Array:
+    return TownContract.interact_regions()
+
+func truck_cell() -> Vector2i:
+    return TownContract.TRUCK_CELL
+
+func multi_cell_occluders() -> Dictionary:
+    return TownContract.multi_cell_occluders()
+
 func camera_bounds() -> Rect2:
     return CAMERA_BOUNDS
 

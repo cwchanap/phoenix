@@ -5,10 +5,13 @@
 Phoenix is a Godot 4.7.1 project using the standard non-.NET editor and
 statically typed GDScript. Open the repository in Godot and run
 `scenes/app/app.tscn`; WASD moves, `2` cycles the selected seed, Space
-automatically tills, plants, waters, or harvests the faced farm cell, and E
+automatically tills, plants, waters, or harvests the faced farm cell (in the
+hills it chops, mines, cuts or digs the faced gathering spot), and E
 interacts — physical near-contact first, exact raw cell only as the
-fixture/legacy fallback — with the bed, shipping bin, farm/town trucks, town
-Seed Shop, Harvest Market, or faced villager. A new run opens on the
+fixture/legacy fallback — with the bed, shipping bin, the three trucks, town
+Seed Shop, Harvest Market, or faced villager. E at any truck opens the
+`TruckPanel` destination card (HPA-1273): W/S pick one of the other two
+places, Enter drives (30 game minutes), Esc stays. A new run opens on the
 skippable six-scene prologue: Enter, Space or a click finishes a line still
 typing, then advances one line, and Esc or Skip acknowledges at any moment.
 There is no JavaScript or Tauri runtime in the current checkout.
@@ -57,6 +60,30 @@ There is no JavaScript or Tauri runtime in the current checkout.
   below farm `HomesteadAmbience` at `z_index = 7`, `TargetHighlight` at
   `z_index = 10`, and each map's Y-sorted `Entities` at `z_index = 20`), the
   shell-owned `TargetHighlight`, and the `GameHud`.
+- HPA-1273 hills: `scripts/world/hills_contract.gd` (`HillsContract`) is the
+  single source for the 34x28 hills map (layout draft 1): its ordered
+  terrain (stamped on the farm `terrain_tileset.tres`, so farm ground tiles
+  and the shell `RainLayer` show there), the quarry cliff and mine mouth,
+  the truck `(16,21)` with arrival `(17,22)`, the 40 gathering spots in
+  save order, scenery, camera bounds, work/interact regions, and the
+  front-face sort proxies (every spot, the truck and occluding scenery).
+  `scenes/world/hills_map.tscn` + `scripts/world/hills_map.gd` (`HillsMap`)
+  build the props and collisions from it at `_ready()` and swap a spot to
+  its `-used` art from the snapshot. `GatherRules` is the one stateless
+  gathering table: six `SpotKind`s with hits, pieces per hit and regrow
+  nights, each mapped to a bag item and a `FarmingAction` (`CHOP`, `MINE`,
+  `CUT`, `DIG`, after the farm four) whose minutes and stamina sit in
+  `GameRules` like any farming action, so `_cost_for()` stays the one cost
+  seam. `GameSession.gather()` works a spot through
+  `apply_target_action()`: same day rules as farming, `SPOT_USED_UP` with
+  no cost once used up, `BAG_FULL` when its material does not fit, and
+  `NOTHING_TO_GATHER` (neutral, no prompt) when Space faces no spot; spots
+  regrow in `_end_day()` and persist as the `spots` list. The six materials
+  are unsellable `ItemRules` rows. Space in the hills resolves the faced
+  spot contact-first like E (`WorldShell._work_target()` and E's resolver
+  share `_nearest_faced_cell()`); the farm stays tile-exact. Farming, the
+  bed and the bin refuse off the farm as before. The quarry `Cliff` draws
+  at z 15, over `TargetHighlight` and rain and under `Entities`.
 - `scenes/world/farm_map.tscn` and `scripts/world/farm_map.gd` (`FarmMap`)
   own the authored 48x40 farm map: the stamped `Ground`/`Backdrop`
   `TileMapLayer`s, `FarmSoil`, `FarmActionEffects`, `HomesteadAmbience`
@@ -89,16 +116,18 @@ There is no JavaScript or Tauri runtime in the current checkout.
   hides the prompt, closes user-opened modals via `hud.close_modals()`
   while preserving the morning summary and opening overlay, clears the
   target tint, detaches the persistent `Player`, frees the old map,
-  instances the new one as the first `World` child (runtime order
-  `FarmMap`/`TownMap`, `RainLayer`, `TargetHighlight`, `GameHud`; the same
+  instances the new one from `MAP_SCENES[location]` as the first `World`
+  child (runtime order `FarmMap`/`TownMap`/`HillsMap`, `RainLayer`,
+  `TargetHighlight`, `GameHud`; the same
   shell-owned `RainLayer` instance persists across swaps), reparents the same
   `Player` under the active `Entities` root at index 0 with `owner`
   restored so `World/%Player` keeps resolving, and places it via
   `player.enter_map()` at the authored farm spawn or the arrived-by-truck
   `TRUCK_ARRIVAL`. The swap is presentation-only — `GameSession`, the
   `Camera2D`, `GameHud`, and its signal connections survive untouched.
-  A successful E at the active truck previews the trip with
-  `GameSession.preview_travel()`, opens `TravelOverlay` via
+  E at the active truck (`GameMap.truck_cell()`) opens the `TruckPanel`
+  card listing `GameRules.travel_destinations()`; its Enter previews the
+  chosen trip with `GameSession.preview_travel()`, opens `TravelOverlay` via
   `GameHud.play_travel()` (a registered blocking modal), and defers both
   `GameSession.travel()` and `load_map(true)` to the mid-beat opaque-scrim
   swap so session, map, and clock agree throughout; farm-only
@@ -216,9 +245,11 @@ There is no JavaScript or Tauri runtime in the current checkout.
   `location != FARM`), `buy_seeds`/`buy_tool` and
   `visit_harvest_market` require the town shop/market cells, and
   `talk_to`/`gift_crop` require `location == TOWN` while `WorldShell`
-  resolves which villager is faced from town interactables. `travel()`
-  requires the exact active truck cell, adds `TRAVEL_MINUTES` (30, clamped
-  at the 22:00 cutoff), and flips the location — it stays legal after 22:00
+  resolves which villager is faced from town interactables, and `gather()`
+  requires `location == HILLS`. `travel(target, destination)` requires the
+  exact active truck cell and a destination other than the current map,
+  adds `TRAVEL_MINUTES` (30, clamped at the 22:00 cutoff), and sets the
+  location — it stays legal after 22:00
   so a late drive cannot strand the player.
 - GameSession owns relationship points, daily talk/gift flags, and close_friend_dialogue_seen.
 - GameSession derives tutorial completion only inside `_commit()` via
@@ -310,7 +341,8 @@ There is no JavaScript or Tauri runtime in the current checkout.
   sheet); panels configure header content and accessories, add footer
   controls, and build body rows in the mount.
   Shop, shipping, dialogue, `MarketConfirmPanel`, `MonthReportPanel`,
-  `TravelOverlay`, title, and the intro overlay are native without the frame. `GameHud`
+  `TruckPanel`, `TravelOverlay`, title, and the intro overlay are native
+  without the frame. `GameHud`
   remains the modal owner — no navigation framework or second session holder.
 - DialoguePanel owns transient line/focus/gift-choice presentation only.
 - OnboardingOverlay is code-built under `GameHud` (like DialoguePanel) and
@@ -418,9 +450,10 @@ There is no JavaScript or Tauri runtime in the current checkout.
 - scripts/app/app_root.gd owns title/load/launch lifecycle and one concrete SaveRepository.
 - There is no result screen or completed run (HPA-1271): Continue always
   enters the world, and a report morning reopens the month report in game.
-- scripts/persistence/save_file.gd owns schema-v8 JSON transport only; older
+- scripts/persistence/save_file.gd owns schema-v9 JSON transport only; older
   schema versions are intentionally incompatible and there is no migration.
-  HPA-1272 moved to schema 8 for the twelve crops (six-crop saves fail
+  HPA-1273 moved to schema 9 for the hills `spots` list. HPA-1272 earlier
+  moved to schema 8 for the twelve crops (six-crop saves fail
   validation). HPA-1271 earlier moved to schema 7 for `month_shipped` and the month-local
   `weather_history` (dropping `finale_triggered`).
   HPA-1270 earlier moved to schema 6 for `bag` and `warehouse` (replacing `seeds`
@@ -512,7 +545,11 @@ and the three `0.6x0.6` villager footprints block movement. Both town
 grass/paving/road four-phase sources are `world-v2/ground/*-phases.png`.
 
 Farm camera bounds are `Rect2(-512,-96,2816,1504)` with `96` pixels of top
-padding.
+padding. The hills are `HillsContract`: `34x28` cells on the same
+projection, with camera bounds from `WorldMath.map_camera_bounds()`; both
+its `Ground` and `Backdrop` are stamped by `tools/stamp_farm_ground.gd` from
+`HillsContract.material_at()`, which keeps the county road running on past
+the side edges and shows grass beyond the top and bottom.
 The project renders at a single 1080p: a `1920x1080` base viewport with
 `canvas_items`/`keep` stretching, fractional scale, 2D transform pixel snap,
 nearest filtering, and a minimum `960x540` window (`UiSettings`). The world

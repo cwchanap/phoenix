@@ -10,6 +10,7 @@ signal store_requested(item_id: StringName, quantity: int)
 signal take_requested(item_id: StringName, quantity: int)
 signal sleep_requested
 signal market_confirmed
+signal travel_requested(destination: int)
 signal gift_requested(villager_id: int, crop_kind: int)
 signal morning_summary_acknowledged
 signal month_report_acknowledged
@@ -44,6 +45,10 @@ const ACTION_ICONS: Array[Texture2D] = [
     preload("res://assets/ui/icons/seeds.png"),
     preload("res://assets/ui/icons/watering-can.png"),
     preload("res://assets/ui/icons/hands.png"),
+    preload("res://assets/ui/icons/axe.png"),
+    preload("res://assets/ui/icons/pickaxe.png"),
+    preload("res://assets/ui/icons/axe.png"),
+    preload("res://assets/ui/icons/hoe.png"),
 ]
 const WARNING_ICON := preload("res://assets/ui/icons/warning.png")
 const TOAST_SECONDS := 2.5
@@ -81,6 +86,7 @@ const MARKET_CONFIRM_SCENE := preload("res://scenes/ui/market_confirm_panel.tscn
 const PAUSE_SCENE := preload("res://scenes/ui/pause_panel.tscn")
 const SETTINGS_SCENE := preload("res://scenes/ui/settings_panel.tscn")
 const TRAVEL_OVERLAY_SCENE := preload("res://scenes/ui/travel_overlay.tscn")
+const TRUCK_SCENE := preload("res://scenes/ui/truck_panel.tscn")
 
 var _root: Control
 var _weather_tint: ColorRect
@@ -97,6 +103,7 @@ var _calendar_panel: CalendarPanel
 var _kumo_panel: KumoMartPanel
 var _sleep_panel: SleepPanel
 var _market_panel: MarketConfirmPanel
+var _truck_panel: TruckPanel
 var _dialogue_panel: DialoguePanel
 var _onboarding_overlay: OnboardingOverlay
 var _morning_summary_panel: MorningSummaryPanel
@@ -140,6 +147,7 @@ func _ready() -> void:
         _kumo_panel,
         _sleep_panel,
         _market_panel,
+        _truck_panel,
         _dialogue_panel,
         _morning_summary_panel,
         _month_report_panel,
@@ -166,6 +174,7 @@ func _ready() -> void:
         {"control": _kumo_panel, "close": close_kumo_mart},
         {"control": _sleep_panel, "close": close_sleep_confirmation},
         {"control": _market_panel, "close": close_market_confirmation},
+        {"control": _truck_panel, "close": close_truck},
         {"control": _settings_panel, "close": close_settings},
         {"control": _pause_panel, "close": close_pause},
     ]
@@ -301,25 +310,38 @@ func set_save_status(status: StringName, message: String = "") -> void:
 
 ## Floating prompts over the target cell; `anchor` is the cell centre in
 ## screen coordinates. WorldShell picks the prompt; the HUD owns the copy.
+## A hills spot names its gathering verb and, when it takes several hits,
+## which hit this is.
 func show_farming_prompt(anchor: Vector2, preview: Dictionary) -> void:
     var action: GameRules.FarmingAction = preview["action"]
-    var crop_suffix := ""
-    if preview["crop"] != null:
-        crop_suffix = " %s" % tr(GameRules.crop_display_name(preview["crop"]))
-    _chrome.show_prompt(
-        anchor,
-        "Space",
-        action_icon(action),
-        tr(FARMING_PREVIEW_VERBS[action]) + crop_suffix,
-        tr("· %d stamina") % int(preview["cost"]["stamina"]),
-    )
+    var small := tr("· %d stamina") % int(preview["cost"]["stamina"])
+    var text: String
+    var spot: Variant = preview.get("spot")
+    if spot != null:
+        text = tr(GatherRules.verb(spot["kind"]))
+        if int(spot["hits"]) > 1:
+            small += " " + tr("· hit %d of %d") % [int(spot["hit"]), int(spot["hits"])]
+    else:
+        text = tr(FARMING_PREVIEW_VERBS[action])
+        if preview["crop"] != null:
+            text += " %s" % tr(GameRules.crop_display_name(preview["crop"]))
+    _chrome.show_prompt(anchor, "Space", action_icon(action), text, small)
 
 func show_blocked_prompt(anchor: Vector2, preview: Dictionary) -> void:
     var icon: Texture2D = null if preview["action"] == null else action_icon(preview["action"])
     var text := tr(feedback_text(preview["code"]))
     if preview["code"] == GameRules.CommandCode.OUT_OF_SEASON and preview["crop"] != null:
         text = DateText.grows_in(preview["crop"])
+    var spot: Variant = preview.get("spot")
+    if preview["code"] == GameRules.CommandCode.SPOT_USED_UP and spot != null:
+        text = regrow_text(int(spot["regrow_nights"]))
     _chrome.show_prompt(anchor, "", icon, text, "", true)
+
+## A used-up hills spot's blocked prompt: when it comes back.
+static func regrow_text(nights: int) -> String:
+    if nights <= 1:
+        return TranslationServer.translate("Used up. Back tomorrow.")
+    return TranslationServer.translate("Used up. Back in %d nights.") % nights
 
 func show_interact_prompt(anchor: Vector2, label: String) -> void:
     _chrome.show_prompt(anchor, "E", null, tr(label))
@@ -400,6 +422,14 @@ func open_market_confirmation() -> void:
 func close_market_confirmation() -> void:
     _close_modal(_market_panel)
 
+## The kei truck's destination card: the two other maps, 30 minutes each.
+func open_truck() -> void:
+    if _open_modal(_truck_panel):
+        _truck_panel.open_panel(_last_snapshot)
+
+func close_truck() -> void:
+    _close_modal(_truck_panel)
+
 func open_dialogue(villager_id: int, result: Dictionary, snapshot: Dictionary) -> void:
     if _open_modal(_dialogue_panel):
         _dialogue_panel.present(villager_id, result, snapshot)
@@ -473,7 +503,8 @@ func feedback_text(code: GameRules.CommandCode) -> String:
         GameRules.CommandCode.MONTH_REPORT_CLOSED, \
         GameRules.CommandCode.TRAVELLED, \
         GameRules.CommandCode.ITEMS_STORED, \
-        GameRules.CommandCode.ITEMS_TAKEN:
+        GameRules.CommandCode.ITEMS_TAKEN, \
+        GameRules.CommandCode.MATERIAL_GATHERED:
             return ""
         GameRules.CommandCode.BAG_FULL:
             return "Bag full. Send items home with I."
@@ -491,6 +522,8 @@ func feedback_text(code: GameRules.CommandCode) -> String:
             return "No target."
         GameRules.CommandCode.NOT_FARM_CELL:
             return "That is not a farm cell."
+        GameRules.CommandCode.NOTHING_TO_GATHER:
+            return "Nothing to gather here."
         GameRules.CommandCode.ALREADY_TILLED:
             return "Soil is already tilled."
         GameRules.CommandCode.SOIL_UNTILLED:
@@ -539,6 +572,8 @@ func feedback_text(code: GameRules.CommandCode) -> String:
             return "Stand at the Harvest Market."
         GameRules.CommandCode.OUT_OF_SEASON:
             return "That seed is out of season."
+        GameRules.CommandCode.SPOT_USED_UP:
+            return "That is used up for now."
         _:
             assert(false, "unmapped command feedback: %s" % code)
             return ""
@@ -577,7 +612,9 @@ func _sfx_for_code(code: GameRules.CommandCode) -> AudioStream:
         GameRules.CommandCode.ITEMS_STORED, \
         GameRules.CommandCode.ITEMS_TAKEN:
             return ACTION_SFX
-        GameRules.CommandCode.SOIL_TILLED:
+        # Gathering borrows the hoe thud until HPA-1281 adds its own sounds.
+        GameRules.CommandCode.SOIL_TILLED, \
+        GameRules.CommandCode.MATERIAL_GATHERED:
             return FARM_HOE_SFX
         GameRules.CommandCode.CROP_PLANTED:
             return FARM_PLANT_SFX
@@ -614,7 +651,8 @@ func _build_audio() -> void:
     _river_ambience_player = _add_audio_player(&"RiverAmbience", RIVER_AMBIENCE, -80.0, true)
     _rain_ambience_player = _add_audio_player(&"RainAmbience", RAIN_AMBIENCE, -80.0)
 
-## The background loop for the live map and time of day.
+## The background loop for the live map and time of day. The hills borrow
+## the farm loops until HPA-1281 adds their own.
 static func music_for(snapshot: Dictionary) -> AudioStream:
     if snapshot["location"] == GameRules.MapId.TOWN:
         return MUSIC_TOWN
@@ -805,6 +843,12 @@ func _build_modals() -> void:
         market_confirmed.emit()
     )
     _market_panel.close_requested.connect(close_market_confirmation)
+    _truck_panel = TRUCK_SCENE.instantiate() as TruckPanel
+    _root.add_child(_truck_panel)
+    _truck_panel.travel_requested.connect(func(destination: int) -> void:
+        travel_requested.emit(destination)
+    )
+    _truck_panel.close_requested.connect(close_truck)
     _morning_summary_panel = MORNING_SUMMARY_SCENE.instantiate() as MorningSummaryPanel
     _root.add_child(_morning_summary_panel)
     _morning_summary_panel.acknowledged.connect(func() -> void:

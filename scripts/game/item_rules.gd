@@ -5,9 +5,10 @@ extends RefCounted
 ## from the counts at STACK_SIZE apiece, so there are no slot positions to
 ## manage. Seeds keep their CatalogRules ids and crops their GameRules keys;
 ## later tickets add materials, crafted goods and furniture as new rows here.
-## Prices stay in GameRules and CatalogRules. Stateless.
+## Prices stay in GameRules and CatalogRules. The hills materials (HPA-1273)
+## carry their own name, icon and note, and cannot be sold. Stateless.
 
-enum ItemType { SEED, CROP }
+enum ItemType { SEED, CROP, MATERIAL }
 enum SortOrder { TYPE, COUNT, VALUE, NAME }
 
 const STACK_SIZE := 99
@@ -18,9 +19,10 @@ const WAREHOUSE_STACKS := 100
 const SORT_KEYS: Array[StringName] = [&"type", &"count", &"value", &"name"]
 const SORT_NAMES: Array[String] = ["Type", "Count", "Value", "Name"]
 ## One caption per ItemType; English source text, views translate it.
-const TYPE_NAMES: Array[String] = ["Seeds", "Crop"]
+const TYPE_NAMES: Array[String] = ["Seeds", "Crop", "Material"]
 
-## Every seed, then every crop, in GameRules.CropKind order.
+## Every seed, then every crop, in GameRules.CropKind order, then the hills
+## materials in GatherRules.SpotKind order. `icon` names `ui/icons/<icon>.png`.
 const ITEMS: Array[Dictionary] = [
     {"id": &"turnip_seeds", "type": ItemType.SEED, "crop": GameRules.CropKind.TURNIP},
     {"id": &"potato_seeds", "type": ItemType.SEED, "crop": GameRules.CropKind.POTATO},
@@ -46,6 +48,30 @@ const ITEMS: Array[Dictionary] = [
     {"id": &"sweet_potato", "type": ItemType.CROP, "crop": GameRules.CropKind.SWEET_POTATO},
     {"id": &"daikon", "type": ItemType.CROP, "crop": GameRules.CropKind.DAIKON},
     {"id": &"napa_cabbage", "type": ItemType.CROP, "crop": GameRules.CropKind.NAPA_CABBAGE},
+    {
+        "id": &"wood", "type": ItemType.MATERIAL, "name": "Wood", "icon": "wood",
+        "note": "Chopped from the cedars in the hills.",
+    },
+    {
+        "id": &"stone", "type": ItemType.MATERIAL, "name": "Stone", "icon": "stone",
+        "note": "Mined from the boulders in the hills quarry.",
+    },
+    {
+        "id": &"iron_ore", "type": ItemType.MATERIAL, "name": "Iron ore", "icon": "iron-ore",
+        "note": "Mined from the ore veins under the quarry cliff.",
+    },
+    {
+        "id": &"bamboo", "type": ItemType.MATERIAL, "name": "Bamboo", "icon": "bamboo",
+        "note": "Cut from the bamboo grove in the hills.",
+    },
+    {
+        "id": &"reed", "type": ItemType.MATERIAL, "name": "Reed", "icon": "reed",
+        "note": "Cut from the reed beds around the hills pond.",
+    },
+    {
+        "id": &"clay", "type": ItemType.MATERIAL, "name": "Clay", "icon": "clay",
+        "note": "Dug from the clay bank by the hills pond.",
+    },
 ]
 
 static func ids() -> Array[StringName]:
@@ -86,15 +112,25 @@ static func is_sellable(id: StringName) -> bool:
 
 ## English source text; views translate the crop name inside it.
 static func display_name(id: StringName) -> String:
+    var entry := item(id)
+    if entry.has("name"):
+        return String(entry["name"])
     var crop_name := GameRules.crop_display_name(crop_for(id))
     return "%s seeds" % crop_name if type_of(id) == ItemType.SEED else crop_name
 
 static func icon_path(id: StringName) -> String:
+    var entry := item(id)
+    if entry.has("icon"):
+        return "res://assets/ui/icons/%s.png" % entry["icon"]
     if type_of(id) == ItemType.SEED:
         return CatalogRules.icon_path(id)
     return "res://assets/ui/crops/%s.png" % GameRules.crop_slug(crop_for(id))
 
+## English source text for the Bag detail card.
 static func note(id: StringName) -> String:
+    var entry := item(id)
+    if entry.has("note"):
+        return String(entry["note"])
     return GameRules.crop_note(crop_for(id))
 
 ## The bag a new run starts with.

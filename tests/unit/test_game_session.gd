@@ -18,7 +18,8 @@ func _assert_preview(
 ) -> Dictionary:
     var before := session.snapshot()
     var preview: Dictionary = session.preview_target_action(target)
-    assert_eq(preview.size(), 4)
+    assert_eq(preview.size(), 5)
+    assert_null(preview["spot"])
     assert_eq(preview["code"], expected_code)
     assert_eq(preview["action"], expected_action)
     if expected_crop == null:
@@ -88,13 +89,13 @@ func _session_with_money(money: int) -> GameSession:
 
 func _drive_to_town(session: GameSession) -> void:
     assert_eq(
-        session.travel(WorldContract.TRUCK_CELL),
+        session.travel(WorldContract.TRUCK_CELL, GameRules.MapId.TOWN),
         GameRules.CommandCode.TRAVELLED,
     )
 
 func _drive_home(session: GameSession) -> void:
     assert_eq(
-        session.travel(TownContract.TRUCK_CELL),
+        session.travel(TownContract.TRUCK_CELL, GameRules.MapId.FARM),
         GameRules.CommandCode.TRAVELLED,
     )
 
@@ -126,7 +127,7 @@ func _water_target_session(stamina: int, upgraded: bool, weather: StringName = &
 func test_new_session_has_exact_starter_state() -> void:
     var session := GameSession.new(func() -> float: return 0.9)
     var snapshot := session.snapshot()
-    assert_eq(snapshot.size(), 23)
+    assert_eq(snapshot.size(), 24)
     assert_eq(snapshot.keys(), [
         "day",
         "time_minutes",
@@ -142,6 +143,7 @@ func test_new_session_has_exact_starter_state() -> void:
         "harvested",
         "pending_shipment",
         "farm",
+        "spots",
         "pending_morning_summary",
         "relationships",
         "intro_acknowledged",
@@ -899,6 +901,7 @@ func test_target_preview_nonfarm_results_keep_their_error_codes_and_shape() -> v
             "action": null,
             "crop": null,
             "cost": {},
+            "spot": null,
         })
         assert_eq(session.apply_target_action(row["target"]), row["code"])
         _assert_unchanged(session, before)
@@ -1924,7 +1927,7 @@ func test_the_month_report_then_the_morning_summary_gate_the_next_day() -> void:
         GameRules.CommandCode.DAY_SUMMARY_PENDING,
     )
     assert_eq(
-        session.travel(WorldContract.TRUCK_CELL),
+        session.travel(WorldContract.TRUCK_CELL, GameRules.MapId.TOWN),
         GameRules.CommandCode.DAY_SUMMARY_PENDING,
     )
     assert_false(session.advance_clock(1))
@@ -2678,7 +2681,7 @@ func test_travel_drives_between_farm_and_town_for_thirty_minutes() -> void:
     assert_eq(before["location"], GameRules.MapId.FARM)
 
     assert_eq(
-        session.travel(WorldContract.TRUCK_CELL),
+        session.travel(WorldContract.TRUCK_CELL, GameRules.MapId.TOWN),
         GameRules.CommandCode.TRAVELLED,
     )
     var arrived := session.snapshot()
@@ -2690,7 +2693,7 @@ func test_travel_drives_between_farm_and_town_for_thirty_minutes() -> void:
     assert_eq(arrived["stamina"], before["stamina"])
 
     assert_eq(
-        session.travel(TownContract.TRUCK_CELL),
+        session.travel(TownContract.TRUCK_CELL, GameRules.MapId.FARM),
         GameRules.CommandCode.TRAVELLED,
     )
     var returned := session.snapshot()
@@ -2711,19 +2714,19 @@ func test_travel_rejects_wrong_and_remote_targets_without_mutation() -> void:
         TownContract.TRUCK_CELL,
     ]:
         assert_eq(
-            session.travel(target),
+            session.travel(target, GameRules.MapId.TOWN),
             GameRules.CommandCode.NOTHING_TO_INTERACT,
         )
         _assert_unchanged(session, before)
 
     assert_eq(
-        session.travel(WorldContract.TRUCK_CELL),
+        session.travel(WorldContract.TRUCK_CELL, GameRules.MapId.TOWN),
         GameRules.CommandCode.TRAVELLED,
     )
     var town := session.snapshot()
     for target: Variant in [null, Vector2i(0, 0), WorldContract.TRUCK_CELL]:
         assert_eq(
-            session.travel(target),
+            session.travel(target, GameRules.MapId.FARM),
             GameRules.CommandCode.NOTHING_TO_INTERACT,
         )
         _assert_unchanged(session, town)
@@ -2732,7 +2735,7 @@ func test_travel_clamps_late_departures_at_the_cutoff() -> void:
     var session := GameSession.new(func() -> float: return 0.9)
     session.set("_time_minutes", GameRules.ACTION_CUTOFF_MINUTES - 15)
     assert_eq(
-        session.travel(WorldContract.TRUCK_CELL),
+        session.travel(WorldContract.TRUCK_CELL, GameRules.MapId.TOWN),
         GameRules.CommandCode.TRAVELLED,
     )
     assert_eq(
@@ -2744,7 +2747,7 @@ func test_travel_still_succeeds_at_the_cutoff() -> void:
     var session := GameSession.new(func() -> float: return 0.9)
     session.set("_time_minutes", GameRules.ACTION_CUTOFF_MINUTES)
     assert_eq(
-        session.travel(WorldContract.TRUCK_CELL),
+        session.travel(WorldContract.TRUCK_CELL, GameRules.MapId.TOWN),
         GameRules.CommandCode.TRAVELLED,
     )
     var snapshot := session.snapshot()
@@ -2756,7 +2759,7 @@ func test_travel_is_gated_by_a_pending_summary_or_month_report() -> void:
     assert_eq(pending.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
     var pending_before := pending.snapshot()
     assert_eq(
-        pending.travel(WorldContract.TRUCK_CELL),
+        pending.travel(WorldContract.TRUCK_CELL, GameRules.MapId.TOWN),
         GameRules.CommandCode.DAY_SUMMARY_PENDING,
     )
     _assert_unchanged(pending, pending_before)
@@ -2769,7 +2772,7 @@ func test_travel_is_gated_by_a_pending_summary_or_month_report() -> void:
     )
     var completed_before := completed.snapshot()
     assert_eq(
-        completed.travel(WorldContract.TRUCK_CELL),
+        completed.travel(WorldContract.TRUCK_CELL, GameRules.MapId.TOWN),
         GameRules.CommandCode.DAY_SUMMARY_PENDING,
     )
     _assert_unchanged(completed, completed_before)
@@ -2777,7 +2780,7 @@ func test_travel_is_gated_by_a_pending_summary_or_month_report() -> void:
 func test_travel_location_is_transient_and_resets_to_farm_on_restore() -> void:
     var session := GameSession.new(func() -> float: return 0.9)
     assert_eq(
-        session.travel(WorldContract.TRUCK_CELL),
+        session.travel(WorldContract.TRUCK_CELL, GameRules.MapId.TOWN),
         GameRules.CommandCode.TRAVELLED,
     )
     assert_eq(session.snapshot()["location"], GameRules.MapId.TOWN)
@@ -2802,7 +2805,7 @@ func test_travel_to_town_makes_farm_cells_ineligible() -> void:
         null,
     )
     assert_eq(
-        session.travel(WorldContract.TRUCK_CELL),
+        session.travel(WorldContract.TRUCK_CELL, GameRules.MapId.TOWN),
         GameRules.CommandCode.TRAVELLED,
     )
 

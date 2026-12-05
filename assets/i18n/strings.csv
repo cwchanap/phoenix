@@ -246,7 +246,7 @@ I used to count releases. Now I count what grew.,以前我數發版次數。現�
 BEGIN DAY 1,開始第 1 天,1日目を始める
 CONTROLS,操作說明,操作方法
 Walk; you face the tile you'll work,走路；你面向的格子就是要施作的格子,歩く。向いているマスが作業対象
-"Till, plant, water or harvest. Hold to keep going.",翻土、種植、澆水或收成。長按可以連續工作。,耕す・植える・水やり・収穫。長押しで続けて作業。
+"Till, plant, water, harvest or gather. Hold to keep going.",翻土、種植、澆水、收成或採集。長按可以連續工作。,耕す・植える・水やり・収穫・採集。長押しで続けて作業。
 Switch seed,切換種子,種を切り替え
 "Talk, shop, bin, bed, truck",對話、商店、出貨箱、床、貨車,話す・店・出荷箱・ベッド・トラック
 Back to the game,回到遊戲,ゲームに戻る
@@ -317,8 +317,7 @@ Seed Shop,種子行,種屋
 Go to bed,去睡覺,寝る
 Shipping,出貨箱,出荷箱
 Harvest Market,豐收市集,収穫市
-Drive to town,開車去鎮上,町までドライブ
-Drive home,開車回家,家までドライブ
+Kei truck,小貨車,軽トラ
 switch,切換,切替
 Bag,背包,かばん
 Almanac,圖鑑,図鑑
@@ -530,3 +529,45 @@ now in season,當季上市,今が旬
 {season} stock,{season}貨品,{season}の品ぞろえ
 Too late to harvest,來不及收成,収穫に間に合わない
 No crops in the bag.,背包裡沒有作物。,かばんに作物がない。
+Farm,農場,農場
+Town,小鎮,町
+Hills,山丘,里山
+"Your fields, the shipping bin and your bed",你的田地、出貨箱和床,畑と出荷箱とベッド
+"Seed Shop, Harvest Market and your neighbours",種子行、豐收市集和你的鄰居,種屋と収穫市とご近所さん
+"Wood, stone, iron ore, bamboo, reed and clay",木材、石頭、鐵礦、竹子、蘆葦和黏土,木材・石・鉄鉱石・竹・葦・粘土
+Where to? You are on the farm.,要去哪裡？你在農場。,どこへ行く？いまは農場にいる。
+Where to? You are in town.,要去哪裡？你在鎮上。,どこへ行く？いまは町にいる。
+Where to? You are in the hills.,要去哪裡？你在山丘。,どこへ行く？いまは里山にいる。
+Drive home · arrive %s,開車回家 · %s 抵達,家へドライブ · %s 着
+Drive to town · arrive %s,開車去鎮上 · %s 抵達,町へドライブ · %s 着
+Drive to the hills · arrive %s,開車去山丘 · %s 抵達,里山へドライブ · %s 着
+%d min,%d 分鐘,%d分
+Drive,車程,ドライブ
+destination,目的地,行き先
+stay,留下,とどまる
+Driving to the hills,開車上山中,里山までドライブ中
+Chop wood,砍柴,木を切る
+Mine stone,採石,石を掘る
+Mine iron ore,採鐵礦,鉄鉱石を掘る
+Cut bamboo,砍竹子,竹を切る
+Cut reeds,割蘆葦,葦を刈る
+Dig clay,挖黏土,粘土を掘る
+Wood,木材,木材
+Stone,石頭,石
+Iron ore,鐵礦,鉄鉱石
+Bamboo,竹子,竹
+Reed,蘆葦,葦
+Clay,黏土,粘土
+Chopped from the cedars in the hills.,從山丘的杉樹砍來的。,里山の杉から切り出した。
+Mined from the boulders in the hills quarry.,從山丘採石場的大石頭採來的。,里山の石切り場の岩から掘り出した。
+Mined from the ore veins under the quarry cliff.,從採石場崖壁下的礦脈採來的。,石切り場の崖下の鉱脈から掘り出した。
+Cut from the bamboo grove in the hills.,從山丘的竹林砍來的。,里山の竹林から切り出した。
+Cut from the reed beds around the hills pond.,從山丘池塘邊的蘆葦叢割來的。,里山の池のまわりの葦原から刈り取った。
+Dug from the clay bank by the hills pond.,從山丘池塘邊的黏土坡挖來的。,里山の池のそばの粘土の土手から掘り出した。
+Material,材料,素材
+Materials,材料,素材
+· hit %d of %d,· 第 %d / %d 下,· %d / %d 回目
+Used up. Back tomorrow.,已經採完了。明天會恢復。,取り尽くした。明日には戻る。
+Used up. Back in %d nights.,已經採完了。%d 晚後會恢復。,取り尽くした。%d晩で戻る。
+That is used up for now.,這裡暫時採完了。,今は取り尽くしている。
+Nothing to gather here.,這裡沒有東西可以採集。,ここには採れるものがない。

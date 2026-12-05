@@ -3,11 +3,22 @@ extends Node2D
 
 const FARM_MAP_SCENE := preload("res://scenes/world/farm_map.tscn")
 const TOWN_MAP_SCENE := preload("res://scenes/world/town_map.tscn")
+const HILLS_MAP_SCENE := preload("res://scenes/world/hills_map.tscn")
+## Per GameRules.MapId.
+const MAP_SCENES: Array[PackedScene] = [FARM_MAP_SCENE, TOWN_MAP_SCENE, HILLS_MAP_SCENE]
+## Every Space success: the four farming results and a hills gathering hit.
 const FARM_ACTION_SUCCESS_CODES := [
     GameRules.CommandCode.SOIL_TILLED,
     GameRules.CommandCode.CROP_PLANTED,
     GameRules.CommandCode.CROP_WATERED,
     GameRules.CommandCode.CROP_HARVESTED,
+    GameRules.CommandCode.MATERIAL_GATHERED,
+]
+## Previews with nothing to work: the target stays neutral with no prompt.
+const NEUTRAL_PREVIEW_CODES := [
+    GameRules.CommandCode.NO_TARGET,
+    GameRules.CommandCode.NOT_FARM_CELL,
+    GameRules.CommandCode.NOTHING_TO_GATHER,
 ]
 
 const ACTION_HOLD_DWELL_SECONDS := 0.15
@@ -90,6 +101,7 @@ func _ready() -> void:
     hud.take_requested.connect(_on_take_requested)
     hud.sleep_requested.connect(_on_sleep_requested)
     hud.market_confirmed.connect(_on_market_confirmed)
+    hud.travel_requested.connect(_on_travel_requested)
     hud.gift_requested.connect(_on_gift_requested)
     hud.morning_summary_acknowledged.connect(_on_morning_summary_acknowledged)
     hud.month_report_acknowledged.connect(_on_month_report_acknowledged)
@@ -101,7 +113,7 @@ func _ready() -> void:
 func load_map(arrived_by_truck: bool = false) -> void:
     var snapshot := _session.snapshot()
     var location: int = snapshot["location"]
-    var scene := TOWN_MAP_SCENE if location == GameRules.MapId.TOWN else FARM_MAP_SCENE
+    var scene := MAP_SCENES[location]
 
     _cancel_action_hold()
     hud.hide_prompt()
@@ -117,16 +129,8 @@ func load_map(arrived_by_truck: bool = false) -> void:
 
     var map := scene.instantiate() as GameMap
     _map = map
-    _interact_regions = (
-        WorldContract.interact_regions()
-        if _map is FarmMap
-        else TownContract.interact_regions()
-    )
-    _multi_cell_occluders = (
-        WorldContract.multi_cell_occluders()
-        if _map is FarmMap
-        else TownContract.multi_cell_occluders()
-    )
+    _interact_regions = _map.interact_regions()
+    _multi_cell_occluders = _map.multi_cell_occluders()
     _interact_target = null
     add_child(_map)
     move_child(_map, 0)
@@ -152,7 +156,9 @@ func _process(delta: float) -> void:
     player.refresh_target()
     if clock_running and _clock_window_focused:
         _advance_passive_clock(minf(delta, CLOCK_DELTA_CLAMP))
-    var target: Variant = player.current_target_cell()
+    var target: Variant = _work_target()
+    if target != null and target != player.current_target_cell():
+        player.target_highlight.points = WorldMath.cell_diamond(target)
 
     var view := farm_view
     if not _world_input_enabled:
@@ -170,9 +176,7 @@ func _process(delta: float) -> void:
     # active-day gate like morning summary blocks all actions), so the visible
     # hint and E always agree and only one cell is highlighted.
     var active_day_blocked: bool = (
-        preview["action"] == null
-        and preview["code"] != GameRules.CommandCode.NO_TARGET
-        and preview["code"] != GameRules.CommandCode.NOT_FARM_CELL
+        preview["action"] == null and not NEUTRAL_PREVIEW_CODES.has(preview["code"])
     )
     if not active_day_blocked and (not _action_hold_active or preview["action"] == null):
         var resolved := _resolve_interactable()
@@ -203,7 +207,7 @@ func _process(delta: float) -> void:
         player.set_target_tint(PlayerController.TargetTint.VALID)
         hud.show_farming_prompt(_farming_prompt_anchor(target), preview)
         return
-    if preview["code"] != GameRules.CommandCode.NO_TARGET and preview["code"] != GameRules.CommandCode.NOT_FARM_CELL:
+    if not NEUTRAL_PREVIEW_CODES.has(preview["code"]):
         player.set_target_tint(PlayerController.TargetTint.INVALID)
         hud.show_blocked_prompt(_farming_prompt_anchor(target), preview)
         return
@@ -263,18 +267,15 @@ static func _sprite_global_bounds(sprite: Sprite2D) -> Rect2:
 func _interactable(target: Variant) -> Dictionary:
     if target == null:
         return {}
+    if target == _map.truck_cell():
+        return {"label": "Kei truck", "action": func() -> void: _open_truck(target)}
     if _map is FarmMap:
         match target:
             WorldContract.BED_CELL:
                 return {"label": "Go to bed", "action": hud.open_sleep_confirmation}
             WorldContract.SHIPPING_CELL:
                 return {"label": "Shipping", "action": hud.open_shipping}
-            WorldContract.TRUCK_CELL:
-                return {
-                    "label": "Drive to town",
-                    "action": func() -> void: _attempt_travel(target),
-                }
-    else:
+    elif _map is TownMap:
         var villager_id := TownContract.villager_at(target)
         if villager_id >= 0:
             return {
@@ -290,12 +291,20 @@ func _interactable(target: Variant) -> Dictionary:
                     "label": "Harvest Market",
                     "action": func() -> void: _attempt_market(target),
                 }
-            TownContract.TRUCK_CELL:
-                return {
-                    "label": "Drive home",
-                    "action": func() -> void: _attempt_travel(target),
-                }
     return {}
+
+## The cell Space works and the prompt describes: the raw target, or on a
+## map with work regions (the hills spots) the nearest faced spot whose
+## contact is within E's reach, so a one-cell blocker the probe slides past
+## still answers. The raw target wins when it is a spot itself.
+func _work_target() -> Variant:
+    var raw: Variant = player.current_target_cell()
+    var regions: Array = _map.work_regions() if _map != null else []
+    for region in regions:
+        if region["cell"] == raw:
+            return raw
+    var faced: Variant = _nearest_faced_cell(regions)
+    return faced if faced != null else raw
 
 ## HPA-743 one E resolver: physical contact regions first — the nearest
 ## canonical cell whose projected footprint contact sits within the inclusive
@@ -306,34 +315,51 @@ func _interactable(target: Variant) -> Dictionary:
 ## target can be the tile under the feet, and the bed's cell is the walkable
 ## door step, so backing off it must not open Sleep facing away.
 func _resolve_interactable() -> Dictionary:
+    var faced: Variant = _nearest_faced_cell(_interact_regions)
+    if faced != null:
+        return _resolved_interactable(faced)
+    var raw_target: Variant = player.current_target_cell()
+    for region in _interact_regions:
+        var contact := _region_contact(region)
+        if float(contact["distance"]) <= WorldContract.INTERACT_REACH_PIXELS:
+            return {}
+        if raw_target != null and region["cell"] == raw_target and not contact["faced"]:
+            return {}
+    return _resolved_interactable(raw_target)
+
+## The one reach-and-facing rule E and Space share: the cell of the nearest
+## region whose footprint contact is within the inclusive reach and is
+## positively faced (the first region wins a tie), or null. Each caller keeps
+## its own fallback.
+func _nearest_faced_cell(regions: Array) -> Variant:
+    var best: Variant = null
+    var best_distance := INF
+    for region in regions:
+        var contact := _region_contact(region)
+        var distance := float(contact["distance"])
+        if (
+            contact["faced"]
+            and distance <= WorldContract.INTERACT_REACH_PIXELS
+            and distance < best_distance
+        ):
+            best = region["cell"]
+            best_distance = distance
+    return best
+
+## Where the player touches a region's footprint: the distance to its nearest
+## point, and whether the player faces that point.
+func _region_contact(region: Dictionary) -> Dictionary:
     var player_position := player.global_position
+    var contact := WorldMath.closest_contact(player_position, region["footprint"])
     # The facing's screen direction, sign-equivalent without normalization:
     # the facing's grid diagonal projected through the isometric transform.
     var facing_direction := WorldMath.grid_delta_to_world(
         WorldMath.TARGET_OFFSETS[player.facing]
     )
-    var raw_target: Variant = player.current_target_cell()
-    var raw_target_behind := false
-    var best_cell: Variant = null
-    var best_distance := INF
-    var any_within_reach := false
-    for region in _interact_regions:
-        var contact := WorldMath.closest_contact(player_position, region["footprint"])
-        var distance := player_position.distance_to(contact)
-        var faced := facing_direction.dot(contact - player_position) > 0.0
-        if raw_target != null and region["cell"] == raw_target and not faced:
-            raw_target_behind = true
-        if distance > WorldContract.INTERACT_REACH_PIXELS:
-            continue
-        any_within_reach = true
-        if faced and distance < best_distance:
-            best_cell = region["cell"]
-            best_distance = distance
-    if best_cell != null:
-        return _resolved_interactable(best_cell)
-    if any_within_reach or raw_target_behind:
-        return {}
-    return _resolved_interactable(raw_target)
+    return {
+        "distance": player_position.distance_to(contact),
+        "faced": facing_direction.dot(contact - player_position) > 0.0,
+    }
 
 ## `_interactable(cell)` plus the canonical cell it resolved, so hints,
 ## prompts and submit handlers share one dictionary ({cell, label, action}).
@@ -382,9 +408,7 @@ func _refresh_from_session(snapshot: Dictionary = {}) -> void:
     if snapshot.is_empty():
         snapshot = _session.snapshot()
     rain_layer.render(snapshot)
-    var farm := _map as FarmMap
-    if farm != null:
-        farm.entities.refresh(snapshot)
+    _map.refresh(snapshot)
     hud.render(snapshot)
     _refresh_world_input_gate()
 
@@ -439,6 +463,9 @@ func _advance_action_hold(delta: float, target: Variant, preview: Dictionary) ->
         return false
     if preview["action"] != _action_hold_action:
         return false
+    # A hills spot answers the same action several hits running, so each
+    # hit waits out a fresh dwell instead of firing every frame.
+    _action_hold_dwell = 0.0
     _attempt_target_action(target, preview)
     return true
 
@@ -446,7 +473,7 @@ func use_target_action() -> void:
     if not _world_input_enabled:
         return
     # One-shot wrapper: it never starts or advances hold state.
-    var target: Variant = player.current_target_cell()
+    var target: Variant = _work_target()
     _attempt_target_action(target, _session.preview_target_action(target))
 
 func _notification(what: int) -> void:
@@ -477,8 +504,26 @@ func interact() -> void:
     if not hud.has_blocking_modal():
         _interact_target = null
 
-func _attempt_travel(target: Variant) -> void:
-    var preview := _session.preview_travel(target)
+## E at a truck opens its destination card, unless the session would refuse
+## any drive from here (a pending morning summary), which toasts instead.
+func _open_truck(target: Variant) -> void:
+    var location: GameRules.MapId = _session.snapshot()["location"]
+    var first := GameRules.travel_destinations(location)[0]
+    var code: GameRules.CommandCode = _session.preview_travel(target, first)["code"]
+    if code != GameRules.CommandCode.TRAVELLED:
+        hud.show_feedback(code)
+        return
+    hud.open_truck()
+
+## The truck card's Enter: the drive previews first, then the session
+## travels and the map swaps at the overlay's opaque mid-beat.
+func _on_travel_requested(destination: int) -> void:
+    var target: Variant = _submit_target_cell()
+    hud.close_truck()
+    _attempt_travel(target, destination as GameRules.MapId)
+
+func _attempt_travel(target: Variant, destination: GameRules.MapId) -> void:
+    var preview := _session.preview_travel(target, destination)
     var code: GameRules.CommandCode = preview["code"]
     hud.show_feedback(code)
     if code != GameRules.CommandCode.TRAVELLED:
@@ -488,7 +533,7 @@ func _attempt_travel(target: Variant) -> void:
         preview["departure_minutes"],
         preview["arrival_minutes"],
         func() -> void:
-            if _session.travel(target) == GameRules.CommandCode.TRAVELLED:
+            if _session.travel(target, destination) == GameRules.CommandCode.TRAVELLED:
                 load_map(true),
     )
 
@@ -508,7 +553,7 @@ func _unhandled_input(event: InputEvent) -> void:
             return
         _cancel_action_hold()
         _action_hold_active = true
-        _action_hold_target = player.current_target_cell()
+        _action_hold_target = _work_target()
         _action_hold_dwell = 0.0
         var press_preview := _session.preview_target_action(_action_hold_target)
         _action_hold_action = press_preview["action"]

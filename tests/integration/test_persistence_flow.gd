@@ -50,7 +50,7 @@ func _command_driven_pre_save_state() -> Dictionary:
     assert_eq(session.harvest(first), GameRules.CommandCode.CROP_HARVESTED)
     assert_eq(session.harvest(second), GameRules.CommandCode.CROP_HARVESTED)
     assert_eq(
-        session.travel(WorldContract.TRUCK_CELL),
+        session.travel(WorldContract.TRUCK_CELL, GameRules.MapId.TOWN),
         GameRules.CommandCode.TRAVELLED,
     )
     var june := VillagerRules.VillagerId.RESIDENT
@@ -66,7 +66,7 @@ func _command_driven_pre_save_state() -> Dictionary:
         GameRules.CommandCode.CROP_GIFTED,
     )
     assert_eq(
-        session.travel(TownContract.TRUCK_CELL),
+        session.travel(TownContract.TRUCK_CELL, GameRules.MapId.FARM),
         GameRules.CommandCode.TRAVELLED,
     )
     assert_eq(
@@ -118,7 +118,11 @@ func _drive_to_town(world: WorldShell) -> void:
     )
     world.player.facing = WorldMath.Facing.RIGHT
     assert_eq(world.player.current_target_cell(), WorldContract.TRUCK_CELL)
+    # HPA-1273: E opens the truck card, whose first row is Town.
     world.interact()
+    var card := world.hud.get_node("HudRoot/TruckPanel") as TruckPanel
+    assert_eq(card.selected_destination(), GameRules.MapId.TOWN)
+    card._drive_selected()
     _finish_travel(world.hud)
     assert_not_null(world.get_node_or_null("TownMap"))
 
