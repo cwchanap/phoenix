@@ -1,7 +1,10 @@
 class_name GameRules
 extends RefCounted
 
-enum CropKind { TURNIP, POTATO, PUMPKIN, KOMATSUNA, EGGPLANT, MELON }
+enum CropKind {
+    TURNIP, POTATO, PUMPKIN, KOMATSUNA, EGGPLANT, MELON,
+    STRAWBERRY, TOMATO, CORN, SWEET_POTATO, DAIKON, NAPA_CABBAGE,
+}
 enum FarmingAction { HOE, SEEDS, WATERING_CAN, HANDS }
 enum Weather { SUNNY, RAINY }
 enum MapId { FARM, TOWN }
@@ -57,39 +60,67 @@ enum CommandCode {
     INSUFFICIENT_ITEMS,
     ITEMS_STORED,
     ITEMS_TAKEN,
+    OUT_OF_SEASON,
 }
 
 const DAY_START_MINUTES := 360
 const ACTION_CUTOFF_MINUTES := 1320
 const REAL_SECONDS_PER_GAME_MINUTE := 0.15
 const MAX_STAMINA := 20
-const RAIN_CHANCE := 0.25
+## The chance a day is rainy, by CalendarRules.Season (HPA-1272).
+const RAIN_CHANCES: Array[float] = [0.25, 0.35, 0.3, 0.15]
 const DRY_NIGHTS_TO_WITHER := 2
 const STARTING_MONEY := 150
 const TRAVEL_MINUTES := 30
 
-# Crop tables, indexed by CropKind. The first three grow from town seeds; the
-# last three are the Kumo Mart specialty crops (HPA-1339). Which store sells a
-# seed is CatalogRules' business, not the crop table's.
+# Crop tables, indexed by CropKind. Which store sells a seed is
+# CatalogRules' business, not the crop table's; which seasons a crop grows in
+# is here (HPA-1272). The last six are the seasonal crops, in the order of the
+# HPA-1277 rows of `crops.png`.
 const CROP_KEYS: Array[StringName] = [
     &"turnip", &"potato", &"pumpkin", &"komatsuna", &"eggplant", &"melon",
+    &"strawberry", &"tomato", &"corn", &"sweet_potato", &"daikon", &"napa_cabbage",
 ]
 const WEATHER_KEYS: Array[StringName] = [&"sunny", &"rainy"]
 const CROP_DISPLAY_NAMES: Array[String] = [
     "Turnip", "Potato", "Pumpkin", "Komatsuna", "Eggplant", "Melon",
+    "Strawberry", "Tomato", "Corn", "Sweet potato", "Daikon", "Napa cabbage",
 ]
 ## One line per crop for the Bag detail card; English source text.
 const CROP_NOTES: Array[String] = [
     "Cheapest and fastest of the town seeds.",
     "Best return per seed coin.",
-    "The town's biggest earner per night.",
+    "Autumn's biggest earner per night.",
     "Fastest crop: two nights from seed to harvest. A good late planting.",
-    "Four nights to grow; fills the gap between Turnip and Potato.",
+    "Four nights to grow; a steady summer middle ground.",
     "Premium and slow: nine nights from seed to harvest.",
+    "A spring treat from Kumo Mart: six nights to ripen.",
+    "Quick summer staple: four nights from seed to harvest.",
+    "Summer's biggest earner per night, in seven nights.",
+    "A good-value autumn root: five nights to grow.",
+    "Hardy winter radish: four nights to grow.",
+    "Winter's biggest earner per night, in six nights.",
 ]
-const GROWTH_NIGHTS: Array[int] = [3, 5, 7, 2, 4, 9]
-const SEED_PRICES: Array[int] = [20, 30, 70, 15, 45, 110]
-const SALE_VALUES: Array[int] = [35, 75, 140, 26, 80, 200]
+## The seasons each crop grows in (CalendarRules.Season). Planting is
+## refused outside them, and the first morning of a season withers the crops
+## that do not grow in it.
+const CROP_SEASONS: Array[Array] = [
+    [CalendarRules.Season.SPRING],
+    [CalendarRules.Season.SPRING],
+    [CalendarRules.Season.AUTUMN],
+    [CalendarRules.Season.SPRING, CalendarRules.Season.AUTUMN, CalendarRules.Season.WINTER],
+    [CalendarRules.Season.SUMMER],
+    [CalendarRules.Season.SUMMER],
+    [CalendarRules.Season.SPRING],
+    [CalendarRules.Season.SUMMER],
+    [CalendarRules.Season.SUMMER],
+    [CalendarRules.Season.AUTUMN],
+    [CalendarRules.Season.WINTER],
+    [CalendarRules.Season.WINTER],
+]
+const GROWTH_NIGHTS: Array[int] = [3, 5, 7, 2, 4, 9, 6, 4, 7, 5, 4, 6]
+const SEED_PRICES: Array[int] = [20, 30, 70, 15, 45, 110, 60, 30, 70, 35, 25, 50]
+const SALE_VALUES: Array[int] = [35, 75, 140, 26, 80, 200, 110, 60, 145, 80, 55, 110]
 const ACTION_MINUTES: Array[int] = [30, 20, 20, 20]
 const ACTION_STAMINA: Array[int] = [3, 1, 2, 1]
 
@@ -110,6 +141,10 @@ static func crop_key(kind: CropKind) -> StringName:
 
 static func weather_key(weather: Weather) -> StringName:
     return WEATHER_KEYS[weather]
+
+## The crop key as UI art file names spell it ("sweet-potato").
+static func crop_slug(kind: CropKind) -> String:
+    return String(CROP_KEYS[kind]).replace("_", "-")
 
 static func crop_display_name(kind: CropKind) -> String:
     return CROP_DISPLAY_NAMES[kind]
@@ -149,6 +184,40 @@ static func next_held_seed(current: CropKind, seeds: Dictionary) -> CropKind:
         if int(seeds.get(crop_key(kind), 0)) > 0:
             return kind
     return current
+
+## The seasons `kind` grows in, in CalendarRules.Season order.
+static func crop_seasons(kind: CropKind) -> Array:
+    return CROP_SEASONS[kind].duplicate()
+
+static func grows_in(kind: CropKind, season: CalendarRules.Season) -> bool:
+    return CROP_SEASONS[kind].has(season)
+
+static func grows_on(kind: CropKind, day: int) -> bool:
+    return grows_in(kind, CalendarRules.season_of_day(day))
+
+## The last day of the unbroken run of seasons `kind` grows in that holds
+## `day` (Komatsuna's runs from 1 September to 31 May), or -1 when it does not
+## grow on `day`. The morning after it, the crop withers.
+static func season_run_end(kind: CropKind, day: int) -> int:
+    if not grows_on(kind, day):
+        return -1
+    var end := CalendarRules.season_end(day)
+    for _season in CalendarRules.Season.size() - 1:
+        if not grows_on(kind, end + 1):
+            break
+        end = CalendarRules.season_end(end + 1)
+    return end
+
+## The last day a seed of `kind` planted from `day` on still ripens before its
+## seasons end, or -1 when it does not grow on `day`.
+static func last_planting_day(kind: CropKind, day: int) -> int:
+    var end := season_run_end(kind, day)
+    return -1 if end < 0 else end - growth_nights(kind)
+
+## Whether a seed planted on `day` and watered every night can be harvested
+## before its season ends.
+static func can_ripen(kind: CropKind, day: int) -> bool:
+    return grows_on(kind, day) and day <= last_planting_day(kind, day)
 
 static func is_mature(kind: CropKind, progress: int) -> bool:
     return progress >= growth_nights(kind)
@@ -190,9 +259,12 @@ static func shipment_payout(counts: Dictionary) -> Dictionary:
         total += amount
     return {"lines": lines, "total": total}
 
-static func weather_from_roll(roll: float) -> Weather:
+static func rain_chance(season: CalendarRules.Season) -> float:
+    return RAIN_CHANCES[season]
+
+static func weather_from_roll(roll: float, season: CalendarRules.Season) -> Weather:
     assert(roll >= 0.0 and roll < 1.0)
-    return Weather.RAINY if roll < RAIN_CHANCE else Weather.SUNNY
+    return Weather.RAINY if roll < rain_chance(season) else Weather.SUNNY
 
 static func format_time(minutes: int) -> String:
     assert(minutes >= 0 and minutes < 1440)

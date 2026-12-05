@@ -49,5 +49,27 @@ static func season_year(day: int) -> String:
 static func season(day: int) -> String:
 	return _t(CalendarRules.season_name(CalendarRules.date(day)["season"]))
 
+## "spring", "spring and summer", "spring, autumn and winter": seasons as
+## words inside a sentence, in CalendarRules.Season order.
+static func season_list(seasons: Array) -> String:
+	var words: Array[String] = []
+	for season in seasons:
+		words.append(_t(CalendarRules.season_name(season).to_lower()))
+	match words.size():
+		1:
+			return words[0]
+		2:
+			return _t("{a} and {b}").format({"a": words[0], "b": words[1]})
+		3:
+			return _t("{a}, {b} and {c}").format({"a": words[0], "b": words[1], "c": words[2]})
+	return _t("every season")
+
+## "Turnip grows in spring." The refusal for planting a seed out of season.
+static func grows_in(kind: int) -> String:
+	return _t("{crop} grows in {seasons}.").format({
+		"crop": _t(GameRules.crop_display_name(kind)),
+		"seasons": season_list(GameRules.crop_seasons(kind)),
+	})
+
 static func _t(text: String) -> String:
 	return String(TranslationServer.translate(text))

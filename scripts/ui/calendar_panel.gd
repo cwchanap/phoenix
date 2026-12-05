@@ -592,7 +592,8 @@ func _fit_coming_scroll() -> void:
 	_coming_hint.visible = rows.size() > shown
 
 ## Crop kinds by the day counter each planted crop can first be harvested,
-## if watered every night from today.
+## if watered every night from today. A crop that would wither at the season
+## change first gets no marker (HPA-1272).
 func _readiness_markers(current_day: int) -> Dictionary:
 	var result: Dictionary = {}
 	for entry_variant in _snapshot.get("farm", []):
@@ -603,6 +604,8 @@ func _readiness_markers(current_day: int) -> Dictionary:
 		var crop: Dictionary = crop_variant
 		var kind := GameRules.CROP_KEYS.find(StringName(crop["kind"]))
 		var ready_day := GameRules.earliest_ready_day(kind, int(crop["growth"]), current_day)
+		if ready_day > GameRules.season_run_end(kind, current_day):
+			continue
 		var kinds: Array = result.get(ready_day, [])
 		if not kinds.has(kind):
 			kinds.append(kind)

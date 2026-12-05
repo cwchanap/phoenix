@@ -26,14 +26,15 @@ func _window_point(logical: Vector2) -> Vector2:
 	return get_window().get_final_transform() * logical
 
 func _counts(partial: Dictionary) -> Dictionary:
-	var result := {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
+	var result := {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0}
 	for key in partial:
 		result[key] = partial[key]
 	return result
 
-func _shop_snapshot(money: int, seeds: Dictionary = {}, upgraded := false) -> Dictionary:
+func _shop_snapshot(money: int, seeds: Dictionary = {}, upgraded := false, day := 1) -> Dictionary:
 	var session := GameSession.new()
 	var state := session.state()
+	SeasonFixture.on_day(state, day)
 	state["money"] = money
 	BagFixture.seeds(state, _counts(seeds))
 	state["owned_tools"] = [&"efficient_can"] if upgraded else []
@@ -214,9 +215,11 @@ func test_shipping_action_pill_names_quantity_and_total() -> void:
 	if shipping == null:
 		return
 	shipping.open_panel(
-		_shipping_snapshot({&"turnip": 7, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
+		_shipping_snapshot({&"turnip": 7, &"potato": 0, &"pumpkin": 2, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0})
 	)
 	await _settle()
+	assert_eq(shipping.shown_kinds(), [GameRules.CropKind.TURNIP, GameRules.CropKind.PUMPKIN], "only crops in the bag get a row")
+	assert_false(_row(shipping, GameRules.CropKind.POTATO).visible)
 	assert_eq(shipping.selected_action_text(), "Ship 1 · 35G")
 	await _press("move_right")
 	assert_eq(shipping.selected_action_text(), "Ship 2 · 70G")
@@ -224,11 +227,11 @@ func test_shipping_action_pill_names_quantity_and_total() -> void:
 	assert_eq(shipping.selected_quantity(), 7)
 	assert_eq(shipping.selected_action_text(), "Ship 7 · 245G")
 	await _press("move_down")
-	assert_eq(shipping.selected_quantity(), 0)
-	assert_eq(shipping.selected_action_text(), "Ship 0 · 0G")
+	assert_eq(shipping.selected_kind(), GameRules.CropKind.PUMPKIN, "W/S skip crops the bag lacks")
+	assert_eq(shipping.selected_quantity(), 2)
+	assert_eq(shipping.selected_action_text(), "Ship 2 · 280G")
 	await _press("move_down")
-	assert_eq(shipping.selected_kind(), GameRules.CropKind.PUMPKIN)
-	assert_eq(shipping.selected_action_text(), "Ship 0 · 0G")
+	assert_eq(shipping.selected_kind(), GameRules.CropKind.TURNIP, "the list wraps")
 
 func _assert_gradient_header_band(panel: Control) -> void:
 	var card := _card(panel)
@@ -396,7 +399,7 @@ func test_shipping_header_is_a_large_gradient_band() -> void:
 		return
 	shipping.open_panel(
 		_shipping_snapshot(
-			{&"turnip": 7}, 1, {&"turnip": 4, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
+			{&"turnip": 7}, 1, {&"turnip": 4, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0}
 		)
 	)
 	await _settle()
@@ -476,7 +479,7 @@ func test_commerce_cards_match_reference_width_and_rows() -> void:
 		return
 	shop.open_panel(_shop_snapshot(150, {&"turnip": 3}))
 	shipping.open_panel(
-		_shipping_snapshot({&"turnip": 7, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
+		_shipping_snapshot({&"turnip": 7, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0})
 	)
 	await _settle()
 	for panel in [shop, shipping]:
@@ -557,7 +560,7 @@ func test_shop_rows_list_price_nights_and_held() -> void:
 	if shop == null:
 		return
 	shop.open_panel(
-		_shop_snapshot(150, {&"turnip": 3, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
+		_shop_snapshot(150, {&"turnip": 3, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0})
 	)
 	await _settle()
 	assert_eq(
@@ -566,11 +569,10 @@ func test_shop_rows_list_price_nights_and_held() -> void:
 		"display_price_for_row keeps its numeric contract",
 	)
 	assert_eq(shop.display_price_for_row(1), "30")
-	assert_eq(shop.display_price_for_row(2), "70")
+	assert_eq(shop.display_price_for_row(2), "200", "spring stocks two seeds, then the can")
 	for entry in [
 		[0, "20G each · 3 nights · 3 held"],
 		[1, "30G each · 5 nights · 0 held"],
-		[2, "70G each · 7 nights · 0 held"],
 	]:
 		var sub := _row_part(_row(shop, entry[0]), "Sub") as Label
 		assert_not_null(sub)
@@ -602,20 +604,80 @@ func test_shop_rows_list_price_nights_and_held() -> void:
 		)
 		assert_eq(idle_value.text, "30G")
 
+## HPA-1272: the counter holds only the season's two town seeds and the can,
+## and its header chip names the season.
+func test_shop_stocks_only_the_seasons_seeds() -> void:
+	var expected := {
+		SeasonFixture.SPRING_START: ["Spring stock", &"turnip_seeds", &"potato_seeds"],
+		SeasonFixture.SUMMER_START: ["Summer stock", &"tomato_seeds", &"corn_seeds"],
+		SeasonFixture.AUTUMN_START: ["Autumn stock", &"pumpkin_seeds", &"sweet_potato_seeds"],
+		SeasonFixture.WINTER_START: ["Winter stock", &"daikon_seeds", &"napa_cabbage_seeds"],
+	}
+	var shop := _spawn_panel(SHOP_SCENE) as ShopPanel
+	if shop == null:
+		return
+	for day in expected:
+		var row: Array = expected[day]
+		shop.open_panel(_shop_snapshot(500, {}, false, day))
+		await _settle()
+		assert_eq(shop.season_stock_text(), row[0])
+		assert_eq(shop.items(), [row[1], row[2], &"efficient_can"], row[0])
+		assert_eq(shop.selected_kind(), CatalogRules.crop_for(row[1]), row[0])
+		var card := _card(shop)
+		assert_true(
+			card.get_global_rect().encloses(_row(shop, 2).get_global_rect()),
+			"%s: the can row stays on the card" % row[0],
+		)
+
+## Twelve crops in the bag: six rows show at a time and W/S scrolls the
+## selected one into view, inside the 1080p screen (HPA-1272).
+func test_shipping_with_every_crop_scrolls_six_rows_at_a_time() -> void:
+	var shipping := _spawn_panel(SHIPPING_SCENE) as ShippingPanel
+	if shipping == null:
+		return
+	var every := {}
+	for kind in GameRules.CropKind.size():
+		every[GameRules.crop_key(kind)] = kind + 1
+	shipping.open_panel(_shipping_snapshot(every, CalendarRules.next_month_start(1) - 1))
+	await _settle()
+	assert_eq(shipping.shown_kinds().size(), GameRules.CropKind.size())
+	assert_true(shipping.market_warning_visible(), "the market-day warning shows too")
+	var card := _card(shipping)
+	assert_true(
+		Rect2(Vector2.ZERO, Vector2(UiSettings.WINDOW_SIZE)).encloses(card.get_global_rect()),
+		"the card fits the 1080p screen",
+	)
+	var scroll := shipping.find_child("Scroll", true, false) as ScrollContainer
+	assert_not_null(scroll)
+	assert_almost_eq(
+		scroll.size.y,
+		float(ShippingPanel.VISIBLE_ROWS * ShippingPanel.ROW_HEIGHT + (ShippingPanel.VISIBLE_ROWS - 1) * ShippingPanel.ROW_GAP),
+		1.0,
+	)
+	for _step in GameRules.CropKind.size() - 1:
+		await _press("move_down")
+	await _settle()
+	assert_eq(shipping.selected_kind(), GameRules.CropKind.NAPA_CABBAGE)
+	var last := _row(shipping, GameRules.CropKind.NAPA_CABBAGE)
+	assert_true(
+		scroll.get_global_rect().grow(0.5).encloses(last.get_global_rect()),
+		"the last crop scrolled into view",
+	)
+
 func test_shop_upgrade_row_matches_reference() -> void:
 	var shop := _spawn_panel(SHOP_SCENE) as ShopPanel
 	if shop == null:
 		return
 	shop.open_panel(_shop_snapshot(150))
 	await _settle()
-	for _i in range(3):
+	for _i in range(2):
 		await _press("move_down")
-	assert_eq(shop.selected_row(), 3)
+	assert_eq(shop.selected_row(), 2)
 	assert_eq(
 		shop.selected_action_text(), "Buy 1 · 200G",
 		"upgrade pill names the one-time purchase",
 	)
-	var row := _row(shop, 3)
+	var row := _row(shop, 2)
 	var sub := _row_part(row, "Sub") as Label
 	if sub == null:
 		sub = _row_part(row, "Note") as Label
@@ -638,7 +700,7 @@ func test_shop_upgrade_row_matches_reference() -> void:
 	if meta_value != null:
 		assert_eq(meta_value.text, "200G", "upgrade row shows its price")
 	assert_eq(
-		shop.display_price_for_row(3),
+		shop.display_price_for_row(2),
 		"200",
 		"display_price_for_row keeps its numeric contract on the upgrade row",
 	)
@@ -649,7 +711,7 @@ func test_shop_upgrade_row_affordable_and_owned_states() -> void:
 		return
 	shop.open_panel(_shop_snapshot(255))
 	await _settle()
-	var row := _row(shop, 3)
+	var row := _row(shop, 2)
 	var need := _row_part(row, "NeedChip") as Control
 	assert_not_null(need, "NeedChip exists in the upgrade row")
 	if need != null:
@@ -662,7 +724,7 @@ func test_shop_upgrade_row_affordable_and_owned_states() -> void:
 		return
 	owned_shop.open_panel(_shop_snapshot(55, {}, true))
 	await _settle()
-	for _i in range(3):
+	for _i in range(2):
 		await _press("move_down")
 	assert_eq(owned_shop.selected_action_text(), "OWNED")
 
@@ -673,7 +735,7 @@ func test_unaffordable_and_empty_rows_dim_like_the_reference() -> void:
 		return
 	shop.open_panel(_shop_snapshot(15))
 	shipping.open_panel(
-		_shipping_snapshot({&"turnip": 7, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
+		_shipping_snapshot({&"turnip": 7, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0})
 	)
 	await _settle()
 	var seed_row := _row(shop, 0)
@@ -694,14 +756,12 @@ func test_off_rows_fade_pale_like_the_reference_not_dark_tint() -> void:
 		return
 	shop.open_panel(_shop_snapshot(15))
 	shipping.open_panel(
-		_shipping_snapshot({&"turnip": 7, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
+		_shipping_snapshot({&"turnip": 7, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0})
 	)
 	await _settle()
 	for entry in [
 		[_row(shop, 0), "unaffordable seed row"],
-		[_row(shop, 3), "unaffordable upgrade row"],
-		[_row(shipping, 1), "empty potato row"],
-		[_row(shipping, 2), "empty pumpkin row"],
+		[_row(shop, 2), "unaffordable upgrade row"],
 	]:
 		var row: Control = entry[0]
 		var tag: String = entry[1]
@@ -717,7 +777,7 @@ func test_off_rows_fade_pale_like_the_reference_not_dark_tint() -> void:
 				channel, 0.9,
 				"%s stays a pale multiply, not a dark tint" % tag,
 			)
-	var need := _row_part(_row(shop, 3), "NeedChip") as Control
+	var need := _row_part(_row(shop, 2), "NeedChip") as Control
 	assert_not_null(need, "the off upgrade row still names its price")
 	if need != null:
 		assert_true(need.is_visible_in_tree())
@@ -824,7 +884,7 @@ func test_commerce_cards_stay_contained_in_all_locales() -> void:
 		shop.open_panel(_shop_snapshot(150, {&"turnip": 3}))
 		shipping.open_panel(
 			_shipping_snapshot(
-				{&"turnip": 7, &"potato": 2, &"pumpkin": 1, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}, 31
+				{&"turnip": 7, &"potato": 2, &"pumpkin": 1, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0}, 31
 			)
 		)
 		await _settle()
@@ -930,7 +990,7 @@ func test_shipping_action_button_click_deposits_the_shown_quantity() -> void:
 	if shipping == null:
 		return
 	shipping.open_panel(
-		_shipping_snapshot({&"turnip": 7, &"potato": 2, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
+		_shipping_snapshot({&"turnip": 7, &"potato": 2, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0})
 	)
 	await _settle()
 	var action := _action_button(shipping)
@@ -1028,7 +1088,7 @@ func test_shipping_action_button_zero_quantity_stays_inert() -> void:
 	if shipping == null:
 		return
 	shipping.open_panel(
-		_shipping_snapshot({&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
+		_shipping_snapshot({&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0})
 	)
 	await _settle()
 	assert_eq(shipping.selected_quantity(), 0)
@@ -1050,9 +1110,9 @@ func test_shop_action_button_upgrade_click_emits_upgrade() -> void:
 		return
 	shop.open_panel(_shop_snapshot(255))
 	await _settle()
-	for _i in range(3):
+	for _i in range(2):
 		await _press("move_down")
-	assert_eq(shop.selected_row(), 3)
+	assert_eq(shop.selected_row(), 2)
 	var action := _action_button(shop)
 	if action == null:
 		return
@@ -1068,7 +1128,7 @@ func test_shop_action_button_owned_upgrade_click_emits_nothing() -> void:
 		return
 	shop.open_panel(_shop_snapshot(55, {}, true))
 	await _settle()
-	for _i in range(3):
+	for _i in range(2):
 		await _press("move_down")
 	assert_eq(shop.selected_action_text(), "OWNED")
 	var action := _action_button(shop)
@@ -1381,15 +1441,15 @@ func test_shop_row_click_selects_the_clicked_crop() -> void:
 	shop.open_panel(_shop_snapshot(255, {&"turnip": 3}))
 	await _settle()
 	watch_signals(shop)
-	var pumpkin := _row(shop, 2)
-	assert_not_null(pumpkin, "the pumpkin row exists")
-	if pumpkin == null:
+	var potato := _row(shop, 1)
+	assert_not_null(potato, "the potato row exists")
+	if potato == null:
 		return
-	await _click(_tile(pumpkin))
-	assert_eq(shop.selected_row(), 2, "the click selects the pumpkin row")
-	assert_eq(shop.selected_kind(), GameRules.CropKind.PUMPKIN)
+	await _click(_tile(potato))
+	assert_eq(shop.selected_row(), 1, "the click selects the potato row")
+	assert_eq(shop.selected_kind(), GameRules.CropKind.POTATO)
 	assert_eq(
-		shop.selected_action_text(), "Buy 1 · 70G",
+		shop.selected_action_text(), "Buy 1 · 30G",
 		"the action pill follows the clicked crop",
 	)
 	var action := _action_button(shop)
@@ -1397,7 +1457,7 @@ func test_shop_row_click_selects_the_clicked_crop() -> void:
 		return
 	await _click(action)
 	assert_signal_emitted_with_parameters(
-		shop, "buy_requested", [GameRules.CropKind.PUMPKIN, 1]
+		shop, "buy_requested", [GameRules.CropKind.POTATO, 1]
 	)
 	assert_signal_emit_count(shop, "buy_requested", 1)
 
@@ -1434,7 +1494,7 @@ func test_shipping_row_click_selects_the_clicked_crop() -> void:
 	if shipping == null:
 		return
 	shipping.open_panel(
-		_shipping_snapshot({&"turnip": 7, &"potato": 2, &"pumpkin": 1, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
+		_shipping_snapshot({&"turnip": 7, &"potato": 2, &"pumpkin": 1, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0})
 	)
 	await _settle()
 	watch_signals(shipping)

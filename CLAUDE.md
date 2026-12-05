@@ -169,24 +169,34 @@ There is no JavaScript or Tauri runtime in the current checkout.
 - `scripts/game/catalog_rules.gd` (`CatalogRules`, HPA-1337) is the one
   stateless buyable-item table. Every item is sold by exactly one store
   (`Store.SEED_SHOP` or `Store.KUMO_MART`); the town Seed Shop rows come
-  from it (Turnip/Potato/Pumpkin seeds and the Efficient Can) and Kumo Mart
-  sells only what town never stocks: the HPA-1339 specialty seeds
-  (Komatsuna, Eggplant, Melon) and the two tools. It owns prices, icons, tool
-  effects and fact-chip copy, and the 10G `DELIVERY_FEE`. Kumo Mart never
-  closes and has no "too late" warning: the year never ends (HPA-1271).
-- HPA-1339 grew `GameRules.CropKind` to six crops: Turnip, Potato, Pumpkin
-  (town) and Komatsuna 2 nights 15G→26G, Eggplant 4 nights 45G→80G, Melon
-  9 nights 110G→200G (Kumo Mart). Every crop table, `CROP_NOTES` (the Bag
-  detail line), the `crops.png` atlas rows (its last six, HPA-1277's seasonal
-  crops, are art that waits for HPA-1272) and every crop list in the UI key
-  off `CropKind.size()`; no specialty crop beats every town crop on profit
-  per night (`test_no_specialty_crop_beats_every_town_crop_on_profit_per_night`).
+  from it (the town seeds and the Efficient Can) and Kumo Mart sells only
+  what town never stocks: the specialty seeds (Komatsuna, Strawberry,
+  Eggplant, Melon) and the two tools. It owns prices, icons, tool effects
+  and fact-chip copy, and the 10G `DELIVERY_FEE`. Kumo Mart never closes
+  (HPA-1271). HPA-1272 made both stores seasonal: `stock_for(store, day)`
+  lists only the seeds whose crop grows that day's season (tools always),
+  the panels rebuild their rows when the season turns, and
+  `too_late_to_harvest()` flags, never blocks, a Kumo seed that could not
+  ripen from tomorrow's delivery before its season ends.
+- HPA-1272 grew `GameRules.CropKind` to twelve crops, each growing only in
+  the seasons of `GameRules.CROP_SEASONS`. Town: Turnip, Potato (spring),
+  Tomato 4 nights 30G→60G, Corn 7 nights 70G→145G (summer), Sweet potato
+  5 nights 35G→80G, Pumpkin (autumn), Daikon 4 nights 25G→55G, Napa cabbage
+  6 nights 50G→110G (winter). Kumo Mart: Komatsuna (spring, autumn and
+  winter), Strawberry 6 nights 60G→110G (spring), Eggplant and Melon
+  (summer). Every crop table, `CROP_NOTES` (the Bag detail line), the
+  `crops.png` atlas rows and every crop list in the UI key off
+  `CropKind.size()`; no specialty crop beats every town crop on profit per
+  night (`test_no_specialty_crop_beats_every_town_crop_on_profit_per_night`).
   A crop with no villager fan shows a Kumo Mart tag in the Bag and Almanac
-  instead of the favourite chip. Six crops fit by layout: the Bag grid is six
-  68 px stack tiles a row, gift chips and morning shipment rows wrap in a
-  grid, the morning lock clock is 64 px, a Calendar day shows its first crop
-  and counts the rest, and the Kumo parcel bar fits all five kinds.
-  Three-crop saves fail validation (no schema bump, no migration).
+  (`UiStyle.store_tag()`; the Almanac shows the Seed Shop tag too, plus one
+  `UiStyle.season_chip()` per growing season). Twelve crops fit by layout:
+  the Bag grid is six 68 px stack tiles a row, gift chips wrap three a row
+  (number keys 1-9 only; later crops are picked with A/D), the shipping bin
+  lists only held crops and scrolls six rows at a time, a morning with more
+  than six shipment lines turns them into six-column count chips, a Calendar
+  day shows its first crop and counts the rest, and the Kumo parcel bar
+  fits all five kinds.
 - `GameSession.order_online()` places a Kumo Mart order: pay at once (the
   first item into an empty parcel also pays the delivery fee, counted toward
   funds), no clock cost, tools one each and never when owned or already in
@@ -229,6 +239,17 @@ There is no JavaScript or Tauri runtime in the current checkout.
   "3月1日（月）"); views never format dates by hand. Nothing ends: sleep
   always advances, Kumo Mart never closes, and `ContentRules.diary_line()`
   returns "" after the 14 authored entries.
+- HPA-1272 seasons: `CalendarRules.season_of_day()`/`season_end()`/
+  `is_season_start()` drive every season rule. Planting a seed outside its
+  seasons refuses with `OUT_OF_SEASON` (the prompt and toast read
+  "Turnip grows in spring."); the town shop and Kumo Mart stock only
+  in-season seeds. The first morning of a season clears every crop on the
+  field that does not grow in it, mature or not, counted as
+  `season_withered` in the morning summary (a 12th summary key), whose
+  Season card shows on each season's first morning with the crops now in
+  season. Tomorrow's weather rolls against `GameRules.RAIN_CHANCES` for
+  tomorrow's season. Calendar readiness markers stop at the crop's season
+  end. `GameHud` lays a light `SeasonTint` (`SEASON_TINTS`) over the world.
 - Both routes to tomorrow share `GameSession._end_day()`: sleeping, or on a
   market day `visit_harvest_market()` at the town market (`MARKET_HELD`,
   wakes at home on the farm). On a month's last day `_end_day()` also puts
@@ -396,9 +417,10 @@ There is no JavaScript or Tauri runtime in the current checkout.
 - scripts/app/app_root.gd owns title/load/launch lifecycle and one concrete SaveRepository.
 - There is no result screen or completed run (HPA-1271): Continue always
   enters the world, and a report morning reopens the month report in game.
-- scripts/persistence/save_file.gd owns schema-v7 JSON transport only; older
+- scripts/persistence/save_file.gd owns schema-v8 JSON transport only; older
   schema versions are intentionally incompatible and there is no migration.
-  HPA-1271 moved to schema 7 for `month_shipped` and the month-local
+  HPA-1272 moved to schema 8 for the twelve crops (six-crop saves fail
+  validation). HPA-1271 earlier moved to schema 7 for `month_shipped` and the month-local
   `weather_history` (dropping `finale_triggered`).
   HPA-1270 earlier moved to schema 6 for `bag` and `warehouse` (replacing `seeds`
   and `harvested`), so a schema 5 save leaves Continue disabled. HPA-1337

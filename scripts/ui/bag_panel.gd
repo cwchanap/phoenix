@@ -625,7 +625,7 @@ func _build_detail_card() -> PanelContainer:
 	_detail_favourite = UiStyle.label("", 15, UiStyle.ACCENT_DEEP, 800)
 	_detail_favourite.name = "Label"
 	favourite_row.add_child(_detail_favourite)
-	_detail_store_chip = UiStyle.store_tag("Kumo Mart")
+	_detail_store_chip = UiStyle.store_tag(CatalogRules.Store.KUMO_MART)
 	_detail_store_chip.name = "StoreChip"
 	top.add_child(_detail_store_chip)
 	_detail_type_chip = PanelContainer.new()
@@ -1061,10 +1061,8 @@ func _update_detail() -> void:
 	_detail_favourite.text = (
 		tr("%s's favourite") % tr(VillagerRules.display_name(favourite)) if favourite >= 0 else ""
 	)
-	_detail_store_chip.visible = (
-		favourite < 0
-		and CatalogRules.store_for(CatalogRules.seed_item(kind)) == CatalogRules.Store.KUMO_MART
-	)
+	_detail_store_chip.visible = favourite < 0
+	UiStyle.set_store_tag(_detail_store_chip, CatalogRules.store_for(CatalogRules.seed_item(kind)))
 	_fill_chips(_detail_chips, item_id, true)
 	var transfer := _transfer_state(item_id)
 	UiStyle.set_primary_action(_action_button, String(transfer["text"]), bool(transfer["enabled"]))

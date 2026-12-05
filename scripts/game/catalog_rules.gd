@@ -7,7 +7,9 @@ extends RefCounted
 ## specialty seed (HPA-1339) is one row here and one crop there. A tool item
 ## names the farming action it changes and the cost fields it overrides, so
 ## `effective_action_cost()` is the one place tool effects apply; Kumo Mart
-## tools also carry the `fact` chip copy the store shows. Stateless.
+## tools also carry the `fact` chip copy the store shows. Both stores stock a
+## seed only in the seasons its crop grows (HPA-1272); tools never go out of
+## stock. Stateless.
 
 enum Store { SEED_SHOP, KUMO_MART }
 
@@ -21,6 +23,12 @@ const ITEMS: Array[Dictionary] = [
     {"id": &"komatsuna_seeds", "store": Store.KUMO_MART, "crop": GameRules.CropKind.KOMATSUNA},
     {"id": &"eggplant_seeds", "store": Store.KUMO_MART, "crop": GameRules.CropKind.EGGPLANT},
     {"id": &"melon_seeds", "store": Store.KUMO_MART, "crop": GameRules.CropKind.MELON},
+    {"id": &"strawberry_seeds", "store": Store.KUMO_MART, "crop": GameRules.CropKind.STRAWBERRY},
+    {"id": &"tomato_seeds", "store": Store.SEED_SHOP, "crop": GameRules.CropKind.TOMATO},
+    {"id": &"corn_seeds", "store": Store.SEED_SHOP, "crop": GameRules.CropKind.CORN},
+    {"id": &"sweet_potato_seeds", "store": Store.SEED_SHOP, "crop": GameRules.CropKind.SWEET_POTATO},
+    {"id": &"daikon_seeds", "store": Store.SEED_SHOP, "crop": GameRules.CropKind.DAIKON},
+    {"id": &"napa_cabbage_seeds", "store": Store.SEED_SHOP, "crop": GameRules.CropKind.NAPA_CABBAGE},
     {
         "id": &"efficient_can",
         "store": Store.SEED_SHOP,
@@ -76,10 +84,31 @@ static func items_for(store: Store) -> Array[StringName]:
             result.append(entry["id"])
     return result
 
-## The cheapest seed one store sells (the Reinvest card asks about the town's).
-static func cheapest_seed_price(store: Store) -> int:
-    var cheapest := 0
+## What one store has on its shelf on `day`: its tools, and the seeds of
+## crops that grow in that day's season, in catalog order.
+static func stock_for(store: Store, day: int) -> Array[StringName]:
+    var result: Array[StringName] = []
     for id in items_for(store):
+        if in_stock(id, day):
+            result.append(id)
+    return result
+
+static func in_stock(id: StringName, day: int) -> bool:
+    var crop := crop_for(id)
+    return crop < 0 or GameRules.grows_on(crop, day)
+
+## Whether a seed ordered online on `day`, which arrives the next morning,
+## can no longer ripen before its season ends. A warning only: the order
+## still goes through. Tools never are.
+static func too_late_to_harvest(id: StringName, day: int) -> bool:
+    var crop := crop_for(id)
+    return crop >= 0 and not GameRules.can_ripen(crop, day + 1)
+
+## The cheapest seed one store has in stock on `day` (the buy-seeds tip asks
+## about the town's), or 0 when it has none.
+static func cheapest_seed_price(store: Store, day: int) -> int:
+    var cheapest := 0
+    for id in stock_for(store, day):
         if crop_for(id) >= 0 and (cheapest == 0 or price(id) < cheapest):
             cheapest = price(id)
     return cheapest
@@ -124,7 +153,7 @@ static func display_name(id: StringName) -> String:
 static func icon_path(id: StringName) -> String:
     var entry := item(id)
     if entry.has("crop"):
-        return "res://assets/ui/crops/seed-packet-%s.png" % GameRules.crop_key(entry["crop"])
+        return "res://assets/ui/crops/seed-packet-%s.png" % GameRules.crop_slug(entry["crop"])
     return String(entry["icon"])
 
 ## A tool's one change as `{"field", "from", "to"}`, e.g. stamina 3 → 2.

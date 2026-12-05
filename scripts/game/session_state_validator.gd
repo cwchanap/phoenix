@@ -460,7 +460,7 @@ static func _morning_summary_state_error(
     if not bool(summary_result["ok"]):
         return String(summary_result["error"])
     var summary: Dictionary = summary_result["value"]
-    if summary.size() != 11:
+    if summary.size() != 12:
         return "pending_morning_summary has an invalid shape"
 
     var completed_day_result := _int_field(
@@ -511,6 +511,15 @@ static func _morning_summary_state_error(
         or int(crops_withered_result["value"]) > farm_cell_count
     ):
         return "crops_withered is out of range"
+
+    var season_withered_result := _int_field(summary, "season_withered", "season_withered")
+    if not bool(season_withered_result["ok"]):
+        return String(season_withered_result["error"])
+    var season_withered := int(season_withered_result["value"])
+    if season_withered < 0 or season_withered > farm_cell_count:
+        return "season_withered is out of range"
+    if season_withered > 0 and not CalendarRules.is_season_start(next_day):
+        return "season_withered needs a season's first morning"
 
     var next_weather_result := _named_field(
         summary,

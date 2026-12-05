@@ -22,6 +22,7 @@ var _name: Label
 var _favourite_value: Label
 var _favourite_chip: PanelContainer
 var _store_chip: PanelContainer
+var _season_chips: Array[PanelContainer] = []
 var _pips: Array[Dictionary] = []
 var _growth_value: Label
 var _seed_value: Label
@@ -72,6 +73,17 @@ func crop_favourite_text() -> String:
 
 func store_tag_visible() -> bool:
 	return _store_chip.visible
+
+func store_tag_text() -> String:
+	return (_store_chip.get_node("Label") as Label).text if _store_chip.visible else ""
+
+## The paged crop's season chips, in season order ("Spring", "Autumn", ...).
+func season_chip_names() -> Array[String]:
+	var result: Array[String] = []
+	for season in _season_chips.size():
+		if _season_chips[season].visible:
+			result.append(CalendarRules.season_name(season))
+	return result
 
 func _input(event: InputEvent) -> void:
 	if not visible or not event.is_pressed() or event.is_echo():
@@ -194,7 +206,7 @@ func _name_row() -> HBoxContainer:
 	)
 	row.add_child(chip)
 	_favourite_chip = chip
-	_store_chip = UiStyle.store_tag("Kumo Mart")
+	_store_chip = UiStyle.store_tag(CatalogRules.Store.KUMO_MART)
 	_store_chip.name = "StoreChip"
 	row.add_child(_store_chip)
 	var chip_row := UiStyle.hbox(6)
@@ -217,9 +229,19 @@ func _growth_card() -> PanelContainer:
 	card.add_theme_stylebox_override("panel", box)
 	var column := UiStyle.vbox(8)
 	card.add_child(column)
+	var head := UiStyle.hbox(6)
+	head.name = "Head"
+	column.add_child(head)
 	var caption := UiStyle.label("GROWTH", 14, UiStyle.INK_MUTED, 900)
 	caption.name = "Caption"
-	column.add_child(caption)
+	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	head.add_child(caption)
+	# Every season the crop grows in (HPA-1272); the page shows its own.
+	for season in CalendarRules.Season.size():
+		var season_chip := UiStyle.season_chip(season)
+		head.add_child(season_chip)
+		_season_chips.append(season_chip)
 	var row := UiStyle.hbox(12)
 	row.name = "Row"
 	column.add_child(row)
@@ -344,9 +366,11 @@ func _update_page() -> void:
 	_favourite_value.text = (
 		tr("%s's favourite") % tr(VillagerRules.display_name(favourite)) if favourite >= 0 else ""
 	)
-	_store_chip.visible = (
-		CatalogRules.store_for(CatalogRules.seed_item(kind)) == CatalogRules.Store.KUMO_MART
-	)
+	# A crop shows its fan, or where to buy its seeds when nobody favours it.
+	_store_chip.visible = favourite < 0
+	UiStyle.set_store_tag(_store_chip, CatalogRules.store_for(CatalogRules.seed_item(kind)))
+	for season in _season_chips.size():
+		_season_chips[season].visible = GameRules.grows_in(kind, season)
 	var growth := GameRules.growth_nights(kind)
 	_growth_value.text = tr("%d watered nights") % growth
 	for index in _pips.size():

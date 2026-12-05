@@ -298,23 +298,45 @@ static func icon(texture: Texture2D, size: int = 32) -> TextureRect:
 ## Crop art by GameRules.CropKind: the 64x64 harvested crop, its seed packet
 ## and the Almanac painting. Every crop list reads its art here.
 static func crop_texture(kind: int) -> Texture2D:
-	return load("res://assets/ui/crops/%s.png" % GameRules.crop_key(kind)) as Texture2D
+	return load("res://assets/ui/crops/%s.png" % GameRules.crop_slug(kind)) as Texture2D
 
 static func seed_packet_texture(kind: int) -> Texture2D:
 	return load(CatalogRules.icon_path(CatalogRules.seed_item(kind))) as Texture2D
 
 static func crop_art_texture(kind: int) -> Texture2D:
-	return load("res://assets/ui/crops/%s-art.png" % GameRules.crop_key(kind)) as Texture2D
+	return load("res://assets/ui/crops/%s-art.png" % GameRules.crop_slug(kind)) as Texture2D
 
-## The small blue Kumo Mart pill that tags where a crop's seeds are sold.
-static func store_tag(text_value: String) -> PanelContainer:
+## The small pill that tags where a crop's seeds are sold: blue for Kumo
+## Mart, green for the town Seed Shop (HPA-1272). set_store_tag() restyles it.
+static func store_tag(store: int) -> PanelContainer:
 	var chip := PanelContainer.new()
 	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var caption := label("", 15, KUMO_INK, 800)
+	caption.name = "Label"
+	chip.add_child(caption)
+	set_store_tag(chip, store)
+	return chip
+
+static func set_store_tag(chip: PanelContainer, store: int) -> void:
+	var kumo := store == CatalogRules.Store.KUMO_MART
 	chip.add_theme_stylebox_override(
-		"panel", card(KUMO_SOFT, PILL_RADIUS, [12, 3, 12, 3], false)
+		"panel", card(KUMO_SOFT if kumo else MINT, PILL_RADIUS, [12, 3, 12, 3], false)
 	)
-	var caption := label(text_value, 15, KUMO_INK, 800)
+	var caption := chip.get_node("Label") as Label
+	caption.text = "Kumo Mart" if kumo else "Seed Shop"
+	caption.add_theme_color_override("font_color", KUMO_INK if kumo else LEAF_DEEP)
+
+## A filled pill naming one season in its hue ("Spring"), HPA-1272.
+static func season_chip(season: int) -> PanelContainer:
+	var chip := PanelContainer.new()
+	chip.name = "Season_%s" % CalendarRules.season_name(season)
+	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	chip.add_theme_stylebox_override(
+		"panel", card(SEASON_COLORS[season], PILL_RADIUS, [10, 2, 10, 2], false)
+	)
+	var caption := label(CalendarRules.season_name(season), 13, CARD, 800)
 	caption.name = "Label"
 	chip.add_child(caption)
 	return chip

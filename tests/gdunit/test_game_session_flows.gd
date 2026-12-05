@@ -150,7 +150,7 @@ func test_shop_purchase_and_guards() -> void:
 		session.buy_seeds(GameRules.CropKind.TURNIP, 0, SHOP)
 	).is_equal(GameRules.CommandCode.INVALID_QUANTITY)
 	assert_int(
-		session.buy_seeds(GameRules.CropKind.PUMPKIN, 3, SHOP)
+		session.buy_seeds(GameRules.CropKind.POTATO, 4, SHOP)
 	).is_equal(GameRules.CommandCode.INSUFFICIENT_FUNDS)
 	assert_int(int(session.snapshot()["money"])).is_equal(110)
 
