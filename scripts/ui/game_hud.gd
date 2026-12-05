@@ -522,6 +522,8 @@ func feedback_text(code: GameRules.CommandCode) -> String:
             return "No target."
         GameRules.CommandCode.NOT_FARM_CELL:
             return "That is not a farm cell."
+        GameRules.CommandCode.NOTHING_TO_GATHER:
+            return "Nothing to gather here."
         GameRules.CommandCode.ALREADY_TILLED:
             return "Soil is already tilled."
         GameRules.CommandCode.SOIL_UNTILLED:

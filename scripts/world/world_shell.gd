@@ -14,6 +14,12 @@ const FARM_ACTION_SUCCESS_CODES := [
     GameRules.CommandCode.CROP_HARVESTED,
     GameRules.CommandCode.MATERIAL_GATHERED,
 ]
+## Previews with nothing to work: the target stays neutral with no prompt.
+const NEUTRAL_PREVIEW_CODES := [
+    GameRules.CommandCode.NO_TARGET,
+    GameRules.CommandCode.NOT_FARM_CELL,
+    GameRules.CommandCode.NOTHING_TO_GATHER,
+]
 
 const ACTION_HOLD_DWELL_SECONDS := 0.15
 # A hitched or breakpoint-stalled frame must not bank game minutes.
@@ -170,9 +176,7 @@ func _process(delta: float) -> void:
     # active-day gate like morning summary blocks all actions), so the visible
     # hint and E always agree and only one cell is highlighted.
     var active_day_blocked: bool = (
-        preview["action"] == null
-        and preview["code"] != GameRules.CommandCode.NO_TARGET
-        and preview["code"] != GameRules.CommandCode.NOT_FARM_CELL
+        preview["action"] == null and not NEUTRAL_PREVIEW_CODES.has(preview["code"])
     )
     if not active_day_blocked and (not _action_hold_active or preview["action"] == null):
         var resolved := _resolve_interactable()
@@ -203,7 +207,7 @@ func _process(delta: float) -> void:
         player.set_target_tint(PlayerController.TargetTint.VALID)
         hud.show_farming_prompt(_farming_prompt_anchor(target), preview)
         return
-    if preview["code"] != GameRules.CommandCode.NO_TARGET and preview["code"] != GameRules.CommandCode.NOT_FARM_CELL:
+    if not NEUTRAL_PREVIEW_CODES.has(preview["code"]):
         player.set_target_tint(PlayerController.TargetTint.INVALID)
         hud.show_blocked_prompt(_farming_prompt_anchor(target), preview)
         return
@@ -296,28 +300,11 @@ func _interactable(target: Variant) -> Dictionary:
 func _work_target() -> Variant:
     var raw: Variant = player.current_target_cell()
     var regions: Array = _map.work_regions() if _map != null else []
-    if regions.is_empty():
-        return raw
-    var player_position := player.global_position
-    var facing_direction := WorldMath.grid_delta_to_world(
-        WorldMath.TARGET_OFFSETS[player.facing]
-    )
-    var best: Variant = null
-    var best_distance := INF
     for region in regions:
         if region["cell"] == raw:
             return raw
-        var contact := WorldMath.closest_contact(player_position, region["footprint"])
-        var distance := player_position.distance_to(contact)
-        if (
-            distance > WorldContract.INTERACT_REACH_PIXELS
-            or facing_direction.dot(contact - player_position) <= 0.0
-        ):
-            continue
-        if distance < best_distance:
-            best = region["cell"]
-            best_distance = distance
-    return best if best != null else raw
+    var faced: Variant = _nearest_faced_cell(regions)
+    return faced if faced != null else raw
 
 ## HPA-743 one E resolver: physical contact regions first — the nearest
 ## canonical cell whose projected footprint contact sits within the inclusive
@@ -328,34 +315,51 @@ func _work_target() -> Variant:
 ## target can be the tile under the feet, and the bed's cell is the walkable
 ## door step, so backing off it must not open Sleep facing away.
 func _resolve_interactable() -> Dictionary:
+    var faced: Variant = _nearest_faced_cell(_interact_regions)
+    if faced != null:
+        return _resolved_interactable(faced)
+    var raw_target: Variant = player.current_target_cell()
+    for region in _interact_regions:
+        var contact := _region_contact(region)
+        if float(contact["distance"]) <= WorldContract.INTERACT_REACH_PIXELS:
+            return {}
+        if raw_target != null and region["cell"] == raw_target and not contact["faced"]:
+            return {}
+    return _resolved_interactable(raw_target)
+
+## The one reach-and-facing rule E and Space share: the cell of the nearest
+## region whose footprint contact is within the inclusive reach and is
+## positively faced (the first region wins a tie), or null. Each caller keeps
+## its own fallback.
+func _nearest_faced_cell(regions: Array) -> Variant:
+    var best: Variant = null
+    var best_distance := INF
+    for region in regions:
+        var contact := _region_contact(region)
+        var distance := float(contact["distance"])
+        if (
+            contact["faced"]
+            and distance <= WorldContract.INTERACT_REACH_PIXELS
+            and distance < best_distance
+        ):
+            best = region["cell"]
+            best_distance = distance
+    return best
+
+## Where the player touches a region's footprint: the distance to its nearest
+## point, and whether the player faces that point.
+func _region_contact(region: Dictionary) -> Dictionary:
     var player_position := player.global_position
+    var contact := WorldMath.closest_contact(player_position, region["footprint"])
     # The facing's screen direction, sign-equivalent without normalization:
     # the facing's grid diagonal projected through the isometric transform.
     var facing_direction := WorldMath.grid_delta_to_world(
         WorldMath.TARGET_OFFSETS[player.facing]
     )
-    var raw_target: Variant = player.current_target_cell()
-    var raw_target_behind := false
-    var best_cell: Variant = null
-    var best_distance := INF
-    var any_within_reach := false
-    for region in _interact_regions:
-        var contact := WorldMath.closest_contact(player_position, region["footprint"])
-        var distance := player_position.distance_to(contact)
-        var faced := facing_direction.dot(contact - player_position) > 0.0
-        if raw_target != null and region["cell"] == raw_target and not faced:
-            raw_target_behind = true
-        if distance > WorldContract.INTERACT_REACH_PIXELS:
-            continue
-        any_within_reach = true
-        if faced and distance < best_distance:
-            best_cell = region["cell"]
-            best_distance = distance
-    if best_cell != null:
-        return _resolved_interactable(best_cell)
-    if any_within_reach or raw_target_behind:
-        return {}
-    return _resolved_interactable(raw_target)
+    return {
+        "distance": player_position.distance_to(contact),
+        "faced": facing_direction.dot(contact - player_position) > 0.0,
+    }
 
 ## `_interactable(cell)` plus the canonical cell it resolved, so hints,
 ## prompts and submit handlers share one dictionary ({cell, label, action}).

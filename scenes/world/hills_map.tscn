@@ -17,7 +17,7 @@ tile_map_data = PackedByteArray("AAAAAAAAAwAAAAAAAAABAAAAAwABAAAAAAACAAAAAwAAAAA
 tile_set = ExtResource("2_terrain")
 
 [node name="Cliff" type="Node2D" parent="."]
-z_index = 4
+z_index = 15
 
 [node name="StaticCollision" type="StaticBody2D" parent="."]
 

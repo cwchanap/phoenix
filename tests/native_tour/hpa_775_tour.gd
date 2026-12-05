@@ -246,10 +246,15 @@ func _run_beat(
 	)
 	_world._clock_elapsed_seconds = 0.0
 	_observe_beat(overlay, watch, minutes_before, expected_minutes, expect_town)
-	var beat_start := Time.get_ticks_msec()
+	# E opens the truck card (HPA-1273); its Enter starts the beat.
 	_push_key_event(KEY_E, true)
 	await _frames(1)
 	_push_key_event(KEY_E, false)
+	await _frames(1)
+	var beat_start := Time.get_ticks_msec()
+	_push_key_event(KEY_ENTER, true)
+	await _frames(1)
+	_push_key_event(KEY_ENTER, false)
 	if (
 		not overlay.visible
 		or not _world.hud.has_blocking_modal()

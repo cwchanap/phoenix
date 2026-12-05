@@ -76,11 +76,14 @@ There is no JavaScript or Tauri runtime in the current checkout.
   `GameRules` like any farming action, so `_cost_for()` stays the one cost
   seam. `GameSession.gather()` works a spot through
   `apply_target_action()`: same day rules as farming, `SPOT_USED_UP` with
-  no cost once used up, `BAG_FULL` when its material does not fit; spots
+  no cost once used up, `BAG_FULL` when its material does not fit, and
+  `NOTHING_TO_GATHER` (neutral, no prompt) when Space faces no spot; spots
   regrow in `_end_day()` and persist as the `spots` list. The six materials
   are unsellable `ItemRules` rows. Space in the hills resolves the faced
-  spot contact-first like E (`WorldShell._work_target()`); the farm stays
-  tile-exact. Farming, the bed and the bin refuse off the farm as before.
+  spot contact-first like E (`WorldShell._work_target()` and E's resolver
+  share `_nearest_faced_cell()`); the farm stays tile-exact. Farming, the
+  bed and the bin refuse off the farm as before. The quarry `Cliff` draws
+  at z 15, over `TargetHighlight` and rain and under `Entities`.
 - `scenes/world/farm_map.tscn` and `scripts/world/farm_map.gd` (`FarmMap`)
   own the authored 48x40 farm map: the stamped `Ground`/`Backdrop`
   `TileMapLayer`s, `FarmSoil`, `FarmActionEffects`, `HomesteadAmbience`
