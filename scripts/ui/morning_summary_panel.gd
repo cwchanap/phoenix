@@ -20,10 +20,12 @@ const LOCK_CLOCK_SIZE := 64
 const SAVE_STATUS_WIDTH := 420.0
 const SAVE_STATUS_SCROLL_STEP := 30
 ## Up to six shipped crops sit two to a row with names and amounts
-## (HPA-1339). More than that (HPA-1272) fold into six count chips a row; the
-## Bank headline still carries the total.
+## (HPA-1339). More than that (HPA-1272) fold into four count chips a row, as
+## tall as six named rows; the Bank headline still carries the total. Both
+## span the Bank card's full width so three-digit counts and five-digit
+## amounts fit.
 const COMPACT_SHIPMENTS := 6
-const DENSE_COLUMNS := 6
+const DENSE_COLUMNS := 4
 
 var _frame: PhoneFrame
 var _day_line: Label
@@ -462,7 +464,7 @@ func _build() -> void:
 	_card_captions.append(bank["header"])
 	var shipments := UiStyle.vbox(5)
 	shipments.name = "Shipments"
-	bank["lines"].add_child(shipments)
+	bank["body"].add_child(shipments)
 	_shipment_single = _shipment_row("ShipmentRow", 24, 14, 14)
 	_shipment_single.visible = false
 	shipments.add_child(_shipment_single)
@@ -488,7 +490,7 @@ func _build() -> void:
 	shipments.add_child(_shipment_empty)
 	var balance := UiStyle.hbox(8)
 	balance.name = "BalanceRow"
-	bank["lines"].add_child(balance)
+	bank["body"].add_child(balance)
 	var coin := UiStyle.icon(MONEY_ICON, 20)
 	coin.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	balance.add_child(coin)
@@ -653,8 +655,12 @@ func _notification_card(
 	card.add_theme_stylebox_override(
 		"panel", UiStyle.card(UiStyle.HUD_CARD, 22, [14, 4, 14, 4])
 	)
+	# The body holds the tile row; a card may add full-width rows below it.
+	var body := UiStyle.vbox(0)
+	body.name = "Body"
+	card.add_child(body)
 	var row := UiStyle.hbox(12)
-	card.add_child(row)
+	body.add_child(row)
 	var tile := PanelContainer.new()
 	tile.name = "Tile"
 	tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -692,6 +698,7 @@ func _notification_card(
 	lines.add_child(headline)
 	return {
 		"card": card,
+		"body": body,
 		"tile_box": tile_box,
 		"tile_icon": tile_icon,
 		"lines": lines,
