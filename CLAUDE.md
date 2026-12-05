@@ -193,8 +193,9 @@ There is no JavaScript or Tauri runtime in the current checkout.
   and the Almanac shows one `UiStyle.season_chip()` per growing season. Twelve crops fit by layout:
   the Bag grid is six 68 px stack tiles a row, gift chips wrap three a row
   (number keys 1-9 only; later crops are picked with A/D), the shipping bin
-  lists only held crops and scrolls six rows at a time, a morning with more
-  than six shipment lines turns them into six-column count chips, a Calendar
+  lists only held crops and scrolls six rows at a time, the morning's
+  shipment lines span the Bank card's full width and more than six turn
+  into four-column count chips (as tall as six named rows), a Calendar
   day shows its first crop and counts the rest, and the Kumo parcel bar
   fits all five kinds.
 - `GameSession.order_online()` places a Kumo Mart order: pay at once (the

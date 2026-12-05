@@ -424,22 +424,9 @@ func test_store_and_sheet_stay_inside_the_phone_in_every_language() -> void:
 					"%s %s text fits its pill" % [locale, name],
 				)
 
-# HPA-1339's fullest morning: all six crops shipped and a five-kind parcel
-# (three seed quantities plus both tools).
-const FULLEST_SHIPMENTS := [
-	{"crop": &"turnip", "quantity": 4, "amount": 140},
-	{"crop": &"potato", "quantity": 2, "amount": 150},
-	{"crop": &"pumpkin", "quantity": 1, "amount": 140},
-	{"crop": &"komatsuna", "quantity": 3, "amount": 78},
-	{"crop": &"eggplant", "quantity": 2, "amount": 160},
-	{"crop": &"melon", "quantity": 1, "amount": 200},
-	{"crop": &"strawberry", "quantity": 2, "amount": 220},
-	{"crop": &"tomato", "quantity": 3, "amount": 180},
-	{"crop": &"corn", "quantity": 1, "amount": 145},
-	{"crop": &"sweet_potato", "quantity": 2, "amount": 160},
-	{"crop": &"daikon", "quantity": 4, "amount": 220},
-	{"crop": &"napa_cabbage", "quantity": 1, "amount": 110},
-]
+# The fullest mornings: every crop shipped as dense count chips, or exactly
+# six as three named rows (MorningFixture), plus a five-kind parcel (three
+# seed quantities and both tools, HPA-1339).
 const FULLEST_DELIVERY := [
 	{"item": &"komatsuna_seeds", "quantity": 6, "warehoused": 4},
 	{"item": &"eggplant_seeds", "quantity": 2, "warehoused": 2},
@@ -452,7 +439,12 @@ const FULLEST_DELIVERED_STATE := [
 	"light_hoe", "harvest_basket",
 ]
 
-func _morning(delivered: Array, completed_day: int = 5) -> Dictionary:
+func _morning(
+	delivered: Array,
+	completed_day: int = 5,
+	shipments: Array = MorningFixture.shipments(MorningFixture.DENSE_COUNTS),
+) -> Dictionary:
+	var income := MorningFixture.income(shipments)
 	return {
 		"completed_day": completed_day,
 		"next_day": completed_day + 1,
@@ -461,9 +453,9 @@ func _morning(delivered: Array, completed_day: int = 5) -> Dictionary:
 		"season_withered": 3 if CalendarRules.is_season_start(completed_day + 1) else 0,
 		"next_weather": GameRules.weather_key(GameRules.Weather.SUNNY),
 		"stamina_restored": GameRules.MAX_STAMINA,
-		"shipments": FULLEST_SHIPMENTS,
-		"shipping_income": 868,
-		"money_after_shipping": 1288,
+		"shipments": shipments,
+		"shipping_income": income,
+		"money_after_shipping": income + 420,
 		"delivered": delivered,
 	}
 
@@ -507,8 +499,17 @@ func test_the_fullest_morning_stays_inside_the_phone_in_every_language() -> void
 		return
 	# Every crop shipped, two withered, a five-kind parcel, and Day 6's
 	# two-line diary entry: everything the morning can carry at once. A
-	# season's first morning swaps the diary for the season card (HPA-1272).
-	var mornings := [_morning(FULLEST_DELIVERY), _morning(FULLEST_DELIVERY, SeasonFixture.SUMMER_START - 1)]
+	# season's first morning swaps the diary for the season card (HPA-1272),
+	# and exactly six crops take three named rows instead of count chips.
+	var mornings := [
+		_morning(FULLEST_DELIVERY),
+		_morning(FULLEST_DELIVERY, SeasonFixture.SUMMER_START - 1),
+		_morning(
+			FULLEST_DELIVERY,
+			SeasonFixture.SUMMER_START - 1,
+			MorningFixture.shipments(MorningFixture.SIX_COUNTS),
+		),
+	]
 	var season_card := summary.find_child("SeasonCard", true, false) as Control
 	assert_not_null(season_card)
 	var diary := summary.find_child("DiaryCard", true, false) as Control
@@ -531,16 +532,32 @@ func test_the_fullest_morning_stays_inside_the_phone_in_every_language() -> void
 		summary.set_save_status(&"saved")
 		summary.visible = true
 		await _settle()
-		var where := "%s fullest %s morning" % [locale, "season" if season_morning else "diary"]
+		var shipped := (fullest["shipments"] as Array).size()
+		var dense := shipped > MorningSummaryPanel.COMPACT_SHIPMENTS
+		var where := "%s fullest %s %d-crop morning" % [
+			locale, "season" if season_morning else "diary", shipped,
+		]
 		_assert_inside_phone(summary, where)
 		var screen := _screen_rect(summary).grow(0.5)
 		var state := summary.summary_state()
-		assert_eq(state["shipment_mode"], "dense", where)
-		assert_eq((state["shipments"] as Array).size(), GameRules.CropKind.size(), where)
-		for index in GameRules.CropKind.size():
+		assert_eq(state["shipment_mode"], "dense" if dense else "compact", where)
+		assert_eq((state["shipments"] as Array).size(), shipped, where)
+		for index in shipped:
 			var row := summary.find_child("Row_%d" % index, true, false) as Control
 			assert_true(row.is_visible_in_tree(), "%s: shipment row %d shows" % [where, index])
 			assert_true(screen.encloses(row.get_global_rect()), "%s: shipment row %d fits" % [where, index])
+			var row_rect := row.get_global_rect().grow(0.5)
+			for part in ["Row/Name", "Row/Amount"]:
+				var label := row.get_node(part) as Label
+				if label.is_visible_in_tree():
+					assert_true(
+						row_rect.encloses(label.get_global_rect()),
+						"%s: shipment row %d %s stays inside its row" % [where, index, part],
+					)
+			assert_eq(
+				(row.get_node("Row/Amount") as Label).is_visible_in_tree(), not dense,
+				"%s: shipment row %d shows its amount only in named rows" % [where, index],
+			)
 		assert_true(state["withered_visible"], "%s: the withered warning shows" % where)
 		assert_eq(state["delivered"], FULLEST_DELIVERED_STATE, where)
 		var card_rect := parcel_card.get_global_rect().grow(0.5)

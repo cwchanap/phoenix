@@ -1307,26 +1307,15 @@ func test_morning_long_localized_errors_wrap_fully_without_silent_loss() -> void
 func test_morning_full_content_long_error_keeps_acknowledge_reachable() -> void:
 	var full := _morning_summary()
 	full["crops_withered"] = 2
-	# HPA-1339: every crop shipped and a five-kind Kumo Mart parcel
-	# (three seed quantities plus both tools). HPA-1270: the bag was full, so
-	# some seeds overflowed into the warehouse and the overflow headline shows.
-	# HPA-1272: twelve crops, and a season's first morning adds its card.
-	full["shipments"] = [
-		{"crop": &"turnip", "quantity": 4, "amount": 140},
-		{"crop": &"potato", "quantity": 2, "amount": 150},
-		{"crop": &"pumpkin", "quantity": 1, "amount": 140},
-		{"crop": &"komatsuna", "quantity": 3, "amount": 78},
-		{"crop": &"eggplant", "quantity": 2, "amount": 160},
-		{"crop": &"melon", "quantity": 1, "amount": 200},
-		{"crop": &"strawberry", "quantity": 2, "amount": 220},
-		{"crop": &"tomato", "quantity": 3, "amount": 180},
-		{"crop": &"corn", "quantity": 1, "amount": 145},
-		{"crop": &"sweet_potato", "quantity": 2, "amount": 160},
-		{"crop": &"daikon", "quantity": 4, "amount": 220},
-		{"crop": &"napa_cabbage", "quantity": 1, "amount": 110},
+	# HPA-1339: a five-kind Kumo Mart parcel (three seed quantities plus
+	# both tools). HPA-1270: the bag was full, so some seeds overflowed into
+	# the warehouse and the overflow headline shows. HPA-1272: all twelve
+	# crops as dense count chips or exactly six as three named rows, at real
+	# multi-stack counts, and a season's first morning adds its card.
+	var shipment_sets := [
+		MorningFixture.shipments(MorningFixture.DENSE_COUNTS),
+		MorningFixture.shipments(MorningFixture.SIX_COUNTS),
 	]
-	full["shipping_income"] = 868
-	full["money_after_shipping"] = 1288
 	full["delivered"] = [
 		{"item": &"komatsuna_seeds", "quantity": 6, "warehoused": 4},
 		{"item": &"eggplant_seeds", "quantity": 2, "warehoused": 2},
@@ -1340,6 +1329,7 @@ func test_morning_full_content_long_error_keeps_acknowledge_reachable() -> void:
 		"light_hoe", "harvest_basket",
 	]
 	var shipped_kinds := GameRules.CropKind.size()
+	full["shipments"] = shipment_sets[0]
 	var summary := _morning_panel(full)
 	if summary == null:
 		return
@@ -1406,14 +1396,21 @@ func test_morning_full_content_long_error_keeps_acknowledge_reachable() -> void:
 		TranslationServer.set_locale(locale)
 		# The diary keeps fourteen entries; check its first, middle and last,
 		# then summer's first morning, which shows the season card instead.
-		for day in [2, 7, 14, SeasonFixture.SUMMER_START]:
+		for case in shipment_sets.size() * 4:
+			var lines: Array = shipment_sets[case / 4]
+			var day: int = [2, 7, 14, SeasonFixture.SUMMER_START][case % 4]
+			var shipped := lines.size()
+			var dense := shipped > MorningSummaryPanel.COMPACT_SHIPMENTS
+			full["shipments"] = lines
+			full["shipping_income"] = MorningFixture.income(lines)
+			full["money_after_shipping"] = MorningFixture.income(lines) + 420
 			full["completed_day"] = day - 1
 			full["next_day"] = day
 			full["season_withered"] = 3 if CalendarRules.is_season_start(day) else 0
 			summary.present(full)
 			summary.set_save_status(&"error", long_message)
 			await _settle()
-			var where := "%s day %d" % [locale, day]
+			var where := "%s day %d, %d crops" % [locale, day, shipped]
 			var screen_rect := _screen_rect(summary)
 			assert_eq(
 				frame.size,
@@ -1422,10 +1419,21 @@ func test_morning_full_content_long_error_keeps_acknowledge_reachable() -> void:
 			)
 			var shipment_state := summary.summary_state()["shipments"] as Array
 			assert_eq(
-				shipment_state.size(), shipped_kinds,
+				shipment_state.size(), shipped,
 				"%s: every shipment stays listed" % where,
 			)
+			assert_eq(
+				summary.summary_state()["shipment_mode"],
+				"dense" if dense else "compact",
+				where,
+			)
 			for index in shipped_kinds:
+				if index >= shipped:
+					assert_false(
+						shipment_rows[index].visible,
+						"%s: unused shipment row %d hides" % [where, index],
+					)
+					continue
 				var row := shipment_rows[index]
 				assert_true(
 					row.is_visible_in_tree(),
