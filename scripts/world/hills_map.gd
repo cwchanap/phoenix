@@ -25,6 +25,8 @@ const WIDE_SHADOW_SCALE := 9.0
 
 ## One Sprite2D per spot, in HillsContract.SPOTS order.
 var _spot_sprites: Array[Sprite2D] = []
+## Each SpotKind's [ready, used-up] textures, loaded once.
+var _spot_art: Dictionary = {}
 
 func _ready() -> void:
     _build_cliff($Cliff as Node2D)
@@ -61,9 +63,9 @@ func refresh(snapshot: Dictionary) -> void:
     var spots: Array = snapshot.get("spots", [])
     for index in mini(spots.size(), _spot_sprites.size()):
         var used_up := int(spots[index]["hits_left"]) == 0
-        _spot_sprites[index].texture = load(
-            GatherRules.art_path(HillsContract.spot_kind(index), used_up)
-        ) as Texture2D
+        var texture := _spot_texture(HillsContract.spot_kind(index), used_up)
+        if _spot_sprites[index].texture != texture:
+            _spot_sprites[index].texture = texture
 
 ## Whether a spot currently shows its used-up frame (a test seam).
 func spot_shows_used_up(index: int) -> bool:
@@ -107,11 +109,21 @@ func _build_spots(entities: Node2D) -> void:
         var root := _prop(
             HillsContract.spot_node_name(index),
             HillsContract.spot_footprint(index),
-            load(GatherRules.art_path(kind, false)) as Texture2D,
+            _spot_texture(kind, false),
             true,
         )
         entities.add_child(root)
         _spot_sprites.append(root.get_node("Sprite2D") as Sprite2D)
+
+## refresh() runs on every session refresh, clock ticks included, so the
+## art is loaded once per kind rather than per spot per frame.
+func _spot_texture(kind: GatherRules.SpotKind, used_up: bool) -> Texture2D:
+    if not _spot_art.has(kind):
+        _spot_art[kind] = [
+            load(GatherRules.art_path(kind, false)) as Texture2D,
+            load(GatherRules.art_path(kind, true)) as Texture2D,
+        ]
+    return _spot_art[kind][1 if used_up else 0]
 
 func _build_scenery(entities: Node2D) -> void:
     for index in HillsContract.SCENERY.size():
