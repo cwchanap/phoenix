@@ -562,7 +562,7 @@ static func _tutorial_relevant(id: StringName, snapshot: Dictionary) -> bool:
         &"plant":
             return (
                 on_farm
-                and _has_any_count(snapshot["seeds"])
+                and _has_seed_in_season(snapshot["seeds"], int(snapshot["day"]))
                 and _has_tilled_empty_soil(snapshot["farm"])
             )
         &"water":
@@ -599,6 +599,14 @@ static func _tutorial_relevant(id: StringName, snapshot: Dictionary) -> bool:
 static func _has_any_count(counts: Dictionary) -> bool:
     for key in counts:
         if int(counts[key]) > 0:
+            return true
+    return false
+
+# Only a seed that may be planted today makes the plant tip relevant, so the
+# tip never asks for a step the session would refuse as out of season.
+static func _has_seed_in_season(seeds: Dictionary, day: int) -> bool:
+    for key in seeds:
+        if int(seeds[key]) > 0 and GameRules.grows_on(GameRules.CROP_KEYS.find(key), day):
             return true
     return false
 
