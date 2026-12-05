@@ -71,8 +71,8 @@ func test_turnip_lifecycle_from_seed_to_payout() -> void:
 	assert_int(_count(session.snapshot()["harvested"], GameRules.CropKind.TURNIP)).is_equal(1)
 	assert_that(_farm_entry(session, cell)["crop"]).is_null()
 
-	assert_int(session.deposit_crop(GameRules.CropKind.TURNIP, 1, SHIPPING)).is_equal(
-		GameRules.CommandCode.CROP_DEPOSITED
+	assert_int(session.ship_item(&"turnip", 1, SHIPPING)).is_equal(
+		GameRules.CommandCode.ITEMS_SHIPPED
 	)
 	snapshot = session.snapshot()
 	assert_int(_count(snapshot["harvested"], GameRules.CropKind.TURNIP)).is_equal(0)

@@ -7,7 +7,9 @@ extends Control
 ## sheet that sends the stack to the warehouse or, on the farm only, brings
 ## it back to the bag. Code-built on PhoneFrame like Kumo Mart; the panel
 ## owns the tab, cursor, sheet and quantity only. GameHud owns the modal and
-## the sort preference; WorldShell sends transfers to the session.
+## the sort preference; WorldShell sends transfers to the session. On the
+## Warehouse tab a card shows the next warehouse size and what the workbench
+## needs to build it (HPA-1274); the limit follows the saved shelf level.
 
 signal close_requested
 signal store_requested(item_id: StringName, quantity: int)
@@ -26,19 +28,14 @@ const BAG_ICON := preload("res://assets/ui/icons/bag.png")
 const COIN_ICON := preload("res://assets/ui/icons/coin.png")
 const GROWTH_ICON := preload("res://assets/ui/icons/growth.png")
 const HEART_ICON := preload("res://assets/ui/icons/heart-filled.png")
-## The kura cutout stands in as the warehouse icon; it is 2x world art, so
-## it is cropped to the building and drawn with the linear filter.
-const STOREHOUSE_ART := preload("res://assets/sprites/world-v2/cutouts/storehouse.png")
-const STOREHOUSE_REGION := Rect2(96, 102, 448, 410)
 ## Tile fill and legend dot per ItemRules.ItemType.
-const TYPE_FILLS: Array[Color] = [UiStyle.ACCENT_SOFT, UiStyle.MINT, Color("f8ead2")]
-const TYPE_DOTS: Array[Color] = [Color("ff8fb4"), Color("5fd49a"), Color("d39a52")]
-const TYPE_LEGEND: Array[String] = ["Seeds", "Crops", "Materials"]
+const TYPE_FILLS: Array[Color] = [UiStyle.ACCENT_SOFT, UiStyle.MINT, Color("f8ead2"), UiStyle.KUMO_SOFT]
+const TYPE_DOTS: Array[Color] = [Color("ff8fb4"), Color("5fd49a"), Color("d39a52"), Color("6f9bff")]
+const TYPE_LEGEND: Array[String] = ["Seeds", "Crops", "Materials", "Goods"]
 ## The detail card's type caption colour per ItemRules.ItemType.
-const TYPE_INKS: Array[Color] = [UiStyle.ACCENT_DEEP, UiStyle.LEAF_DEEP, UiStyle.WARN_INK]
+const TYPE_INKS: Array[Color] = [UiStyle.ACCENT_DEEP, UiStyle.LEAF_DEEP, UiStyle.WARN_INK, UiStyle.KUMO_INK]
 const GLOW := Color(1.0, 0.24, 0.5, 0.38)
 const SCRIM := Color(UiStyle.INK, 0.46)
-const LIMITS: Array[int] = [ItemRules.BAG_STACKS, ItemRules.WAREHOUSE_STACKS]
 
 var _snapshot: Dictionary = {}
 var _tab := Tab.BAG
@@ -63,6 +60,11 @@ var _info_icon: TextureRect
 var _info_title: Label
 var _info_note: Label
 var _info_value: Label
+var _info_card: PanelContainer
+var _upgrade_card: PanelContainer
+var _upgrade_caption: Label
+var _upgrade_title: Label
+var _upgrade_chips: HFlowContainer
 var _detail_title: Label
 var _detail_type: Label
 var _detail_type_chip: PanelContainer
@@ -90,9 +92,8 @@ var _confirm_button: Button
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	_storehouse_icon = AtlasTexture.new()
-	_storehouse_icon.atlas = STOREHOUSE_ART
-	_storehouse_icon.region = STOREHOUSE_REGION
+	# The kura cutout stands in as the warehouse icon (UiStyle).
+	_storehouse_icon = UiStyle.storehouse_texture()
 	_build()
 	visible = false
 	_update_view()
@@ -216,6 +217,16 @@ func info_note_text() -> String:
 
 func info_value_text() -> String:
 	return _info_value.text if _info_value.visible else ""
+
+## The Warehouse tab's next-size card: caption, title and need chips.
+func upgrade_card_state() -> Dictionary:
+	if not _upgrade_card.visible:
+		return {}
+	return {
+		"caption": _upgrade_caption.text,
+		"title": _upgrade_title.text,
+		"chips": _chip_texts(_upgrade_chips) if _upgrade_chips.visible else [],
+	}
 
 func sheet_state() -> Dictionary:
 	var meters: Array[String] = []
@@ -348,8 +359,18 @@ func _other(tab: int) -> int:
 ## room the other store has. Zero when nothing fits.
 func _max_quantity(item_id: StringName) -> int:
 	var target := _other(_tab)
-	var room := ItemRules.room_for(_store(target), item_id, LIMITS[target])
+	var room := ItemRules.room_for(_store(target), item_id, _limit(target))
 	return mini(ItemRules.count_in(_store(_tab), item_id), room)
+
+## A tab's stack limit: the bag's is fixed, the warehouse's grows with its
+## shelf level.
+func _limit(tab: int) -> int:
+	if tab == Tab.BAG:
+		return ItemRules.BAG_STACKS
+	return ItemRules.warehouse_stacks(int(_snapshot.get("warehouse_level", 0)))
+
+func _warehouse_level() -> int:
+	return int(_snapshot.get("warehouse_level", 0))
 
 func _at_home() -> bool:
 	return _snapshot.get("location", GameRules.MapId.FARM) == GameRules.MapId.FARM
@@ -372,7 +393,8 @@ func _transfer_state(item_id: StringName) -> Dictionary:
 
 ## The shown name of an item, translated; NAME sorting uses it too.
 func _item_name(item_id: StringName) -> String:
-	if ItemRules.type_of(item_id) == ItemRules.ItemType.MATERIAL:
+	var type := ItemRules.type_of(item_id)
+	if type == ItemRules.ItemType.MATERIAL or type == ItemRules.ItemType.GOODS:
 		return tr(ItemRules.display_name(item_id))
 	var crop_name := tr(GameRules.crop_display_name(ItemRules.crop_for(item_id)))
 	if ItemRules.type_of(item_id) == ItemRules.ItemType.SEED:
@@ -398,6 +420,7 @@ func _build() -> void:
 	column.add_child(_build_tabs())
 	column.add_child(_build_grid_card())
 	column.add_child(_build_info_row())
+	column.add_child(_build_upgrade_card())
 	column.add_child(_build_detail_card())
 	_build_footer()
 	_build_sheet()
@@ -572,6 +595,7 @@ func _tile(index: int) -> Dictionary:
 ## where stored items come back out on the Warehouse tab.
 func _build_info_row() -> PanelContainer:
 	var card := _card("Info", [16, 5, 18, 5])
+	_info_card = card
 	var row := UiStyle.hbox(14)
 	row.name = "Row"
 	card.add_child(row)
@@ -595,6 +619,43 @@ func _build_info_row() -> PanelContainer:
 	_info_value.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(_info_value)
 	return card
+
+## The Warehouse tab's card under the grid: the next size and what it takes
+## at the workbench, met needs in green and short ones in red.
+func _build_upgrade_card() -> PanelContainer:
+	_upgrade_card = _card("Upgrade", [14, 8, 16, 8])
+	_upgrade_card.visible = false
+	var row := UiStyle.hbox(14)
+	row.name = "Row"
+	_upgrade_card.add_child(row)
+	var tile := PanelContainer.new()
+	tile.name = "Tile"
+	tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tile.custom_minimum_size = Vector2(60, 60)
+	tile.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tile.add_theme_stylebox_override("panel", UiStyle.card(UiStyle.WARN, 14, [0, 0, 0, 0], false))
+	row.add_child(tile)
+	var icon := UiStyle.icon(_storehouse_icon, 52)
+	icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	tile.add_child(icon)
+	var text := UiStyle.vbox(3)
+	text.name = "Text"
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(text)
+	_upgrade_caption = UiStyle.label("", 13, UiStyle.INK_MUTED, 900)
+	_upgrade_caption.name = "Caption"
+	text.add_child(_upgrade_caption)
+	_upgrade_title = UiStyle.label("", 18, UiStyle.INK, 900)
+	_upgrade_title.name = "Title"
+	text.add_child(_upgrade_title)
+	_upgrade_chips = HFlowContainer.new()
+	_upgrade_chips.name = "Chips"
+	_upgrade_chips.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_upgrade_chips.add_theme_constant_override("h_separation", 6)
+	_upgrade_chips.add_theme_constant_override("v_separation", 6)
+	text.add_child(_upgrade_chips)
+	return _upgrade_card
 
 func _build_detail_card() -> PanelContainer:
 	var card := _card("Detail", [16, 10, 16, 10])
@@ -945,7 +1006,7 @@ func _update_view() -> void:
 
 func _update_meters() -> void:
 	var used := _used(_tab)
-	var limit: int = LIMITS[_tab]
+	var limit := _limit(_tab)
 	_meter_label.text = "%d / %d" % [used, limit]
 	_meter_bar.set_value(
 		float(used) / float(limit), UiStyle.gradient_texture([UiStyle.CARD, UiStyle.CARD])
@@ -957,7 +1018,7 @@ func _update_meters() -> void:
 		var caption := entry["label"] as Label
 		caption.add_theme_color_override("font_color", UiStyle.CARD if active else UiStyle.INK)
 		var count := entry["count"] as Label
-		count.text = "%d / %d" % [_used(tab), LIMITS[tab]]
+		count.text = "%d / %d" % [_used(tab), _limit(tab)]
 		count.add_theme_color_override(
 			"font_color", Color(UiStyle.CARD, 0.85) if active else UiStyle.INK_MUTED
 		)
@@ -1014,15 +1075,17 @@ func _scroll_to_cursor() -> void:
 		_scroll.scroll_vertical = top + int(SLOT_SIZE.y) - view
 
 func _update_info() -> void:
+	_info_card.visible = _tab == Tab.BAG
+	_upgrade_card.visible = _tab == Tab.WAREHOUSE
+	if _tab == Tab.WAREHOUSE:
+		_update_upgrade_card()
 	if _tab == Tab.BAG:
 		_info_icon.texture = SHIPPING_ICON
 		_info_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		var pending: Dictionary = _snapshot.get("pending_shipment", {})
-		var count := 0
-		for kind in range(GameRules.CropKind.size()):
-			count += int(pending.get(GameRules.crop_key(kind), 0))
-		var payout := int(GameRules.shipment_payout(pending)["total"]) if count > 0 else 0
-		_info_title.text = tr("%d crops in the bin") % count if count > 0 else "The bin is empty"
+		var count := ItemRules.total_count(pending)
+		var payout := int(ItemRules.shipment_payout(pending)["total"]) if count > 0 else 0
+		_info_title.text = tr("%d items in the bin") % count if count > 0 else "The bin is empty"
 		_info_note.text = "Pays out tomorrow morning"
 		_info_value.visible = count > 0
 		_info_value.text = "+%dG" % payout
@@ -1032,6 +1095,28 @@ func _update_info() -> void:
 		_info_title.text = "Stored at home"
 		_info_note.text = "Items come back out only on the farm."
 		_info_value.visible = false
+
+func _update_upgrade_card() -> void:
+	var level := _warehouse_level()
+	var size := ItemRules.warehouse_stacks(level)
+	var full := level >= ItemRules.max_warehouse_level()
+	_upgrade_chips.visible = not full
+	for child in _upgrade_chips.get_children():
+		_upgrade_chips.remove_child(child)
+		child.queue_free()
+	if full:
+		_upgrade_caption.text = tr("FULL SIZE")
+		_upgrade_title.text = tr("Warehouse %d stacks") % size
+		return
+	_upgrade_caption.text = tr("NEXT SIZE · BUILD AT THE WORKBENCH")
+	_upgrade_title.text = tr("Warehouse %d → %d stacks") % [
+		size, ItemRules.warehouse_stacks(level + 1),
+	]
+	for chip in UiStyle.need_chips(
+		&"warehouse_shelves", _store(Tab.BAG), _store(Tab.WAREHOUSE),
+		int(_snapshot.get("money", 0)), level, 18,
+	):
+		_upgrade_chips.add_child(chip)
 
 func _update_detail() -> void:
 	var stack := selected_stack()
@@ -1100,7 +1185,7 @@ func _update_sheet() -> void:
 	for tab in Tab.size():
 		var meter: Dictionary = _sheet_meters[tab]
 		var used_after := ItemRules.stacks_used(after[tab])
-		var limit: int = LIMITS[tab]
+		var limit := _limit(tab)
 		(meter["bar"] as HudChrome.Bar).set_value(
 			float(used_after) / float(limit), UiStyle.gradient_texture(UiStyle.ACCENT_GRADIENT)
 		)

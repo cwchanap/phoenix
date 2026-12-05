@@ -400,7 +400,7 @@ func test_state_error_rejects_out_of_int64_range_floats_on_every_platform() -> v
     overflowing["pending_shipment"]["turnip"] = 1e19
     assert_eq(
         SessionStateValidator.state_error(overflowing),
-        "crop count turnip is out of range",
+        "shipping count turnip is out of range",
     )
 
     overflowing = GameSession.new().state()
@@ -532,5 +532,5 @@ func test_bag_may_not_exceed_its_stack_limit_but_the_warehouse_may() -> void:
     assert_eq(SessionStateValidator.state_error(state), "bag holds more stacks than its limit")
 
     state["bag"] = {}
-    state["warehouse"] = {"turnip_seeds": ItemRules.STACK_SIZE * ItemRules.WAREHOUSE_STACKS + 5}
+    state["warehouse"] = {"turnip_seeds": ItemRules.STACK_SIZE * ItemRules.warehouse_stacks(0) + 5}
     assert_eq(SessionStateValidator.state_error(state), "")

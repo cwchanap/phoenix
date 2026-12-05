@@ -19,13 +19,13 @@ const SAVE_STATUS_MAX_SHOWN := 2
 const LOCK_CLOCK_SIZE := 64
 const SAVE_STATUS_WIDTH := 420.0
 const SAVE_STATUS_SCROLL_STEP := 30
-## Up to six shipped crops sit two to a row with names and amounts
-## (HPA-1339). More than that (HPA-1272) fold into four count chips a row, as
-## tall as six named rows; the Bank headline still carries the total. Both
-## span the Bank card's full width so three-digit counts and five-digit
-## amounts fit.
+## Up to six shipped items sit two to a row with names and amounts
+## (HPA-1339). More than that (HPA-1272) fold into five count chips a row, so
+## all fifteen sellable items (HPA-1274) are as tall as six named rows; the
+## Bank headline still carries the total. Both span the Bank card's full
+## width so three-digit counts and five-digit amounts fit.
 const COMPACT_SHIPMENTS := 6
-const DENSE_COLUMNS := 4
+const DENSE_COLUMNS := 5
 
 var _frame: PhoneFrame
 var _day_line: Label
@@ -141,16 +141,15 @@ func present(summary: Dictionary) -> void:
 	visible = true
 
 func _render_shipment_row(row: Dictionary, shipment: Dictionary, dense := false) -> void:
-	var crop_key := StringName(shipment.get("crop", &"turnip"))
-	var kind := GameRules.CROP_KEYS.find(crop_key)
+	var item_id := StringName(shipment.get("item", &"turnip"))
 	var quantity := int(shipment.get("quantity", 0))
 	(row["name"] as Label).text = (
 		"×%d" % quantity if dense
-		else "%s ×%d" % [tr(GameRules.crop_display_name(kind)), quantity]
+		else "%s ×%d" % [tr(ItemRules.display_name(item_id)), quantity]
 	)
 	(row["amount"] as Label).text = "%dG" % int(shipment.get("amount", 0))
 	(row["amount"] as Label).visible = not dense
-	(row["icon"] as TextureRect).texture = UiStyle.crop_texture(kind)
+	(row["icon"] as TextureRect).texture = load(ItemRules.icon_path(item_id)) as Texture2D
 
 ## The season card shows only on a season's first morning (HPA-1272): the
 ## new season, the crops now in stock at either store, and how many of last
@@ -478,13 +477,13 @@ func _build() -> void:
 	_shipment_compact.add_theme_constant_override("v_separation", 4)
 	_shipment_compact.visible = false
 	shipments.add_child(_shipment_compact)
-	for index in GameRules.CropKind.size():
+	for index in ItemRules.sellable_ids().size():
 		var row := _shipment_row("Row_%d" % index, 16, 13, 13)
 		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.visible = false
 		_shipment_compact.add_child(row)
 		_compact_rows.append(_row_children(row))
-	_shipment_empty = UiStyle.label("No crops shipped.", 14, UiStyle.INK_MUTED, 500)
+	_shipment_empty = UiStyle.label("Nothing shipped.", 14, UiStyle.INK_MUTED, 500)
 	_shipment_empty.name = "EmptyShipment"
 	_shipment_empty.visible = false
 	shipments.add_child(_shipment_empty)

@@ -1560,9 +1560,9 @@ func test_report_names_the_month_in_its_kicker_and_captions() -> void:
 	if report == null:
 		return
 	var expected := {
-		"en": ["Harvest Market · March, Year 1", ["Crops shipped in March", "March earnings", "Balance"], "Start 1 April"],
-		"zh_TW": ["豐收市集 · 第 1 年 3月", ["3月出貨作物", "3月收入", "餘額"], "開始 4月1日"],
-		"ja": ["収穫市 · 1年目 3月", ["3月に出荷した作物", "3月の売上", "残高"], "4月1日を始める"],
+		"en": ["Harvest Market · March, Year 1", ["Items shipped in March", "March earnings", "Balance"], "Start 1 April"],
+		"zh_TW": ["豐收市集 · 第 1 年 3月", ["3月出貨的品項", "3月收入", "餘額"], "開始 4月1日"],
+		"ja": ["収穫市 · 1年目 3月", ["3月に出荷した品物", "3月の売上", "残高"], "4月1日を始める"],
 	}
 	for locale in expected:
 		TranslationServer.set_locale(locale)

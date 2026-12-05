@@ -323,16 +323,17 @@ func test_action_budget_checks_time_before_stamina() -> void:
         {"ok": false, "code": GameRules.CommandCode.INSUFFICIENT_STAMINA},
     )
 
-func test_shipment_payout_is_itemized_in_crop_order() -> void:
+func test_shipment_payout_is_itemized_in_table_order() -> void:
     assert_eq(
-        GameRules.shipment_payout({&"turnip": 2, &"potato": 1, &"pumpkin": 1, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0}),
+        ItemRules.shipment_payout({&"charcoal": 2, &"turnip": 2, &"potato": 1, &"pumpkin": 1, &"komatsuna": 0}),
         {
             "lines": [
-                {"crop": &"turnip", "quantity": 2, "amount": 70},
-                {"crop": &"potato", "quantity": 1, "amount": 75},
-                {"crop": &"pumpkin", "quantity": 1, "amount": 140},
+                {"item": &"turnip", "quantity": 2, "amount": 70},
+                {"item": &"potato", "quantity": 1, "amount": 75},
+                {"item": &"pumpkin", "quantity": 1, "amount": 140},
+                {"item": &"charcoal", "quantity": 2, "amount": 90},
             ],
-            "total": 285,
+            "total": 375,
         },
     )
 

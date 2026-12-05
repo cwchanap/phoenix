@@ -753,8 +753,8 @@ func test_kumo_komatsuna_order_survives_continue_and_ships_for_26g() -> void:
 	assert_bool(await game.wait_for_property(SHIPPING, "visible", true, 5.0)).is_true()
 	for _row in GameRules.CropKind.KOMATSUNA:
 		await _tap_key(game, KEY_S)
-	assert_int(int(await game.call_method(SHIPPING, "selected_kind"))).is_equal(
-		GameRules.CropKind.KOMATSUNA
+	assert_str(String(await game.call_method(SHIPPING, "selected_item"))).is_equal(
+		"komatsuna"
 	)
 	await _tap_key(game, KEY_M)
 	assert_str(

@@ -96,7 +96,8 @@ func _ready() -> void:
     hud.buy_requested.connect(_on_buy_requested)
     hud.tool_requested.connect(_on_tool_requested)
     hud.order_requested.connect(_on_order_requested)
-    hud.deposit_requested.connect(_on_deposit_requested)
+    hud.ship_requested.connect(_on_ship_requested)
+    hud.craft_requested.connect(_on_craft_requested)
     hud.store_requested.connect(_on_store_requested)
     hud.take_requested.connect(_on_take_requested)
     hud.sleep_requested.connect(_on_sleep_requested)
@@ -278,6 +279,8 @@ func _interactable(target: Variant) -> Dictionary:
                 return {"label": "Go to bed", "action": hud.open_sleep_confirmation}
             WorldContract.SHIPPING_CELL:
                 return {"label": "Shipping", "action": hud.open_shipping}
+            WorldContract.WORKBENCH_CELL:
+                return {"label": "Workbench", "action": hud.open_workbench}
     elif _map is TownMap:
         var villager_id := TownContract.villager_at(target)
         if villager_id >= 0:
@@ -589,8 +592,12 @@ func _on_store_requested(item_id: StringName, quantity: int) -> void:
 func _on_take_requested(item_id: StringName, quantity: int) -> void:
     _finish_command(_session.take_from_warehouse(item_id, quantity))
 
-func _on_deposit_requested(kind: int, quantity: int) -> void:
-    _finish_command(_session.deposit_crop(kind, quantity, _submit_target_cell()))
+func _on_ship_requested(item_id: StringName, quantity: int) -> void:
+    _finish_command(_session.ship_item(item_id, quantity, _submit_target_cell()))
+
+## The workbench's Enter: the session checks the cell, materials and time.
+func _on_craft_requested(recipe_id: StringName, quantity: int) -> void:
+    _finish_command(_session.craft(recipe_id, quantity, _submit_target_cell()))
 
 func _on_sleep_requested() -> void:
     var code := _session.sleep(_submit_target_cell())

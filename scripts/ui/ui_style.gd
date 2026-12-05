@@ -327,6 +327,68 @@ static func set_store_tag(chip: PanelContainer, store: int) -> void:
 	caption.text = "Kumo Mart" if kumo else "Seed Shop"
 	caption.add_theme_color_override("font_color", KUMO_INK if kumo else LEAF_DEEP)
 
+## The kura cutout as the warehouse's icon: it is 2x world art, so it is
+## cropped to the building; draw it with the linear filter.
+static func storehouse_texture() -> AtlasTexture:
+	var texture := AtlasTexture.new()
+	texture.atlas = preload("res://assets/sprites/world-v2/cutouts/storehouse.png")
+	texture.region = Rect2(96, 102, 448, 410)
+	return texture
+
+## One recipe's need chips (HPA-1274), shared by the workbench and the Bag
+## app's warehouse card: "held / needed" per material with its icon, then the
+## upgrade's cash. A met need is green, a short one red.
+static func need_chips(
+	recipe_id: StringName,
+	bag: Dictionary,
+	warehouse: Dictionary,
+	money: int,
+	warehouse_level: int,
+	text_size: int = 17,
+) -> Array[PanelContainer]:
+	var result: Array[PanelContainer] = []
+	var materials := CraftRules.needs(recipe_id, warehouse_level)
+	for item_id in materials:
+		var have := CraftRules.held(bag, warehouse, item_id)
+		var need := int(materials[item_id])
+		result.append(need_chip(
+			load(ItemRules.icon_path(item_id)) as Texture2D,
+			"%d / %d" % [have, need],
+			have >= need,
+			text_size,
+		))
+	var cash := CraftRules.money(recipe_id, warehouse_level)
+	if cash > 0:
+		result.append(need_chip(
+			preload("res://assets/ui/icons/coin.png"), "%dG" % cash, money >= cash, text_size
+		))
+	return result
+
+## A pill with an icon and a caption named "Label": mint and green when the
+## need is met, pink and red when it is short.
+static func need_chip(
+	texture: Texture2D, text_value: String, met: bool, text_size: int = 17
+) -> PanelContainer:
+	var chip := PanelContainer.new()
+	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	chip.add_theme_stylebox_override(
+		"panel", card(MINT if met else BAD_SOFT, PILL_RADIUS, [8, 2, 12, 2], false)
+	)
+	var row := hbox(5)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	chip.add_child(row)
+	var picture := icon(texture, text_size + 5)
+	# The item icons are 64 px paintings: shrink them smoothly.
+	picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	picture.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(picture)
+	var caption := label(text_value, text_size, LEAF_DEEP if met else BAD, 900)
+	caption.name = "Label"
+	caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(caption)
+	return chip
+
 ## A filled pill naming one season in its hue ("Spring"), HPA-1272.
 static func season_chip(season: int) -> PanelContainer:
 	var chip := PanelContainer.new()
@@ -463,7 +525,9 @@ static func gradient_band(
 	)
 	return band
 
-static func commerce_footer(max_hint: String = "max") -> HBoxContainer:
+static func commerce_footer(
+	max_hint: String = "max", choose_hint: String = "choose crop", amount_hint: String = "quantity"
+) -> HBoxContainer:
 	var footer := hbox(20)
 	footer.name = "Footer"
 	var caps := hbox(4)
@@ -471,7 +535,7 @@ static func commerce_footer(max_hint: String = "max") -> HBoxContainer:
 	for key in ["W", "S"]:
 		caps.add_child(keycap(key, true))
 	footer.add_child(caps)
-	var choose := label("choose crop", 17, INK_MUTED, 800)
+	var choose := label(choose_hint, 17, INK_MUTED, 800)
 	choose.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	footer.add_child(choose)
 	var adjust_caps := hbox(4)
@@ -479,7 +543,7 @@ static func commerce_footer(max_hint: String = "max") -> HBoxContainer:
 	for key in ["A", "D"]:
 		adjust_caps.add_child(keycap(key, true))
 	footer.add_child(adjust_caps)
-	var quantity_hint := label("quantity", 17, INK_MUTED, 800)
+	var quantity_hint := label(amount_hint, 17, INK_MUTED, 800)
 	quantity_hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	footer.add_child(quantity_hint)
 	var max_cap := keycap("M", true)

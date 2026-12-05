@@ -26,7 +26,7 @@ func _window_point(logical: Vector2) -> Vector2:
 	return get_window().get_final_transform() * logical
 
 func _counts(partial: Dictionary) -> Dictionary:
-	var result := {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0}
+	var result := ItemRules.empty_sellable_counts()
 	for key in partial:
 		result[key] = partial[key]
 	return result
@@ -218,7 +218,7 @@ func test_shipping_action_pill_names_quantity_and_total() -> void:
 		_shipping_snapshot({&"turnip": 7, &"potato": 0, &"pumpkin": 2, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0})
 	)
 	await _settle()
-	assert_eq(shipping.shown_kinds(), [GameRules.CropKind.TURNIP, GameRules.CropKind.PUMPKIN], "only crops in the bag get a row")
+	assert_eq(shipping.shown_items(), [&"turnip", &"pumpkin"], "only items in the bag get a row")
 	assert_false(_row(shipping, GameRules.CropKind.POTATO).visible)
 	assert_eq(shipping.selected_action_text(), "Ship 1 · 35G")
 	await _press("move_right")
@@ -227,11 +227,11 @@ func test_shipping_action_pill_names_quantity_and_total() -> void:
 	assert_eq(shipping.selected_quantity(), 7)
 	assert_eq(shipping.selected_action_text(), "Ship 7 · 245G")
 	await _press("move_down")
-	assert_eq(shipping.selected_kind(), GameRules.CropKind.PUMPKIN, "W/S skip crops the bag lacks")
+	assert_eq(shipping.selected_item(), &"pumpkin", "W/S skip crops the bag lacks")
 	assert_eq(shipping.selected_quantity(), 2)
 	assert_eq(shipping.selected_action_text(), "Ship 2 · 280G")
 	await _press("move_down")
-	assert_eq(shipping.selected_kind(), GameRules.CropKind.TURNIP, "the list wraps")
+	assert_eq(shipping.selected_item(), &"turnip", "the list wraps")
 
 func _assert_gradient_header_band(panel: Control) -> void:
 	var card := _card(panel)
@@ -640,7 +640,7 @@ func test_shipping_with_every_crop_scrolls_six_rows_at_a_time() -> void:
 		every[GameRules.crop_key(kind)] = kind + 1
 	shipping.open_panel(_shipping_snapshot(every, CalendarRules.next_month_start(1) - 1))
 	await _settle()
-	assert_eq(shipping.shown_kinds().size(), GameRules.CropKind.size())
+	assert_eq(shipping.shown_items().size(), GameRules.CropKind.size())
 	assert_true(shipping.market_warning_visible(), "the market-day warning shows too")
 	var card := _card(shipping)
 	assert_true(
@@ -657,7 +657,7 @@ func test_shipping_with_every_crop_scrolls_six_rows_at_a_time() -> void:
 	for _step in GameRules.CropKind.size() - 1:
 		await _press("move_down")
 	await _settle()
-	assert_eq(shipping.selected_kind(), GameRules.CropKind.NAPA_CABBAGE)
+	assert_eq(shipping.selected_item(), &"napa_cabbage")
 	var last := _row(shipping, GameRules.CropKind.NAPA_CABBAGE)
 	assert_true(
 		scroll.get_global_rect().grow(0.5).encloses(last.get_global_rect()),
@@ -1001,17 +1001,17 @@ func test_shipping_action_button_click_deposits_the_shown_quantity() -> void:
 	await _click(action)
 	assert_signal_emitted_with_parameters(
 		shipping,
-		"deposit_requested",
-		[GameRules.CropKind.TURNIP, 7],
+		"ship_requested",
+		[&"turnip", 7],
 	)
-	assert_signal_emit_count(shipping, "deposit_requested", 1)
+	assert_signal_emit_count(shipping, "ship_requested", 1)
 	await _press("move_down")
 	await _press("panel_max")
 	await _click(action)
 	assert_signal_emitted_with_parameters(
 		shipping,
-		"deposit_requested",
-		[GameRules.CropKind.POTATO, 2],
+		"ship_requested",
+		[&"potato", 2],
 	)
 
 func test_shop_action_button_release_outside_cancels() -> void:
@@ -1040,9 +1040,9 @@ func test_shipping_action_button_release_outside_cancels() -> void:
 		return
 	watch_signals(shipping)
 	await _press_and_release_outside(action)
-	assert_signal_not_emitted(shipping, "deposit_requested")
+	assert_signal_not_emitted(shipping, "ship_requested")
 	await _click(action)
-	assert_signal_emitted(shipping, "deposit_requested")
+	assert_signal_emitted(shipping, "ship_requested")
 
 func test_shop_action_button_click_outside_does_not_buy() -> void:
 	var shop := _spawn_panel(SHOP_SCENE) as ShopPanel
@@ -1098,10 +1098,10 @@ func test_shipping_action_button_zero_quantity_stays_inert() -> void:
 	assert_true(action.disabled, "a zero-quantity deposit cannot be committed")
 	watch_signals(shipping)
 	await _click(action)
-	assert_signal_not_emitted(shipping, "deposit_requested")
+	assert_signal_not_emitted(shipping, "ship_requested")
 	await _press("ui_accept")
 	assert_signal_not_emitted(
-		shipping, "deposit_requested", "Enter never emits a zero-quantity deposit"
+		shipping, "ship_requested", "Enter never emits a zero-quantity deposit"
 	)
 
 func test_shop_action_button_upgrade_click_emits_upgrade() -> void:
@@ -1161,10 +1161,10 @@ func test_action_buttons_do_nothing_while_the_panel_is_hidden() -> void:
 	await _click_at(shop_center)
 	assert_signal_not_emitted(shop, "buy_requested")
 	await _click_at(ship_center)
-	assert_signal_not_emitted(shipping, "deposit_requested")
+	assert_signal_not_emitted(shipping, "ship_requested")
 	await _press("ui_accept")
 	assert_signal_not_emitted(shop, "buy_requested")
-	assert_signal_not_emitted(shipping, "deposit_requested")
+	assert_signal_not_emitted(shipping, "ship_requested")
 
 func test_shop_enter_activates_the_focused_button_exactly_once() -> void:
 	var shop := _spawn_panel(SHOP_SCENE) as ShopPanel
@@ -1211,12 +1211,12 @@ func test_shipping_enter_activates_the_focused_button_exactly_once() -> void:
 		return
 	watch_signals(shipping)
 	await _click(action)
-	assert_signal_emit_count(shipping, "deposit_requested", 1)
+	assert_signal_emit_count(shipping, "ship_requested", 1)
 	assert_eq(get_viewport().gui_get_focus_owner(), action)
 	await _press("ui_accept")
 	assert_signal_emit_count(
 		shipping,
-		"deposit_requested",
+		"ship_requested",
 		2,
 		"Enter on the focused button dispatches once, not through both paths",
 	)
@@ -1278,7 +1278,7 @@ func test_action_button_click_works_in_all_locales() -> void:
 				_window_point(shipping_action.get_global_rect().get_center())
 			)
 			assert_signal_emitted(
-				shipping, "deposit_requested", "%s shipping click" % context
+				shipping, "ship_requested", "%s shipping click" % context
 			)
 			shipping.visible = false
 			await _settle()
@@ -1380,27 +1380,27 @@ func test_shipping_action_button_edges_and_cancel_at_both_sizes() -> void:
 				_window_point(rect.position + Vector2(4, mid))
 			)
 			assert_signal_emitted_with_parameters(
-				shipping, "deposit_requested", [GameRules.CropKind.TURNIP, 1]
+				shipping, "ship_requested", [&"turnip", 1]
 			)
 			await _click_at(
 				_window_point(rect.end - Vector2(4, mid))
 			)
 			assert_signal_emit_count(
-				shipping, "deposit_requested", 2,
+				shipping, "ship_requested", 2,
 				"%s: both painted edges dispatch the request" % context,
 			)
 			await _press_at_release_outside_at(
 				_window_point(rect.get_center())
 			)
 			assert_signal_emit_count(
-				shipping, "deposit_requested", 2,
+				shipping, "ship_requested", 2,
 				"%s: release outside cancels" % context,
 			)
 			await _press_outside_release_at(
 				_window_point(rect.get_center())
 			)
 			assert_signal_emit_count(
-				shipping, "deposit_requested", 2,
+				shipping, "ship_requested", 2,
 				"%s: a press starting outside never arms the button" % context,
 			)
 			assert_eq(
@@ -1409,14 +1409,14 @@ func test_shipping_action_button_edges_and_cancel_at_both_sizes() -> void:
 			)
 			await _press("ui_accept")
 			assert_signal_emit_count(
-				shipping, "deposit_requested", 3,
+				shipping, "ship_requested", 3,
 				"%s: focused Enter dispatches exactly once" % context,
 			)
 			action.release_focus()
 			await _settle()
 			await _press("ui_accept")
 			assert_signal_emit_count(
-				shipping, "deposit_requested", 4,
+				shipping, "ship_requested", 4,
 				"%s: unfocused Enter dispatches once via the panel" % context,
 			)
 			shipping.visible = false
@@ -1503,7 +1503,7 @@ func test_shipping_row_click_selects_the_clicked_crop() -> void:
 	if potato == null:
 		return
 	await _click(_tile(potato))
-	assert_eq(shipping.selected_kind(), GameRules.CropKind.POTATO)
+	assert_eq(shipping.selected_item(), &"potato")
 	assert_eq(
 		shipping.selected_action_text(), "Ship 1 · 75G",
 		"the action pill follows the clicked crop",
@@ -1513,9 +1513,9 @@ func test_shipping_row_click_selects_the_clicked_crop() -> void:
 		return
 	await _click(action)
 	assert_signal_emitted_with_parameters(
-		shipping, "deposit_requested", [GameRules.CropKind.POTATO, 1]
+		shipping, "ship_requested", [&"potato", 1]
 	)
-	assert_signal_emit_count(shipping, "deposit_requested", 1)
+	assert_signal_emit_count(shipping, "ship_requested", 1)
 
 func test_commerce_row_clicks_do_nothing_while_the_panels_are_hidden() -> void:
 	var shop := _spawn_panel(SHOP_SCENE) as ShopPanel
@@ -1541,6 +1541,6 @@ func test_commerce_row_clicks_do_nothing_while_the_panels_are_hidden() -> void:
 	)
 	await _click_at(shipping_center)
 	assert_eq(
-		shipping.selected_kind(), GameRules.CropKind.TURNIP,
+		shipping.selected_item(), &"turnip",
 		"a hidden shipping row cannot be clicked",
 	)

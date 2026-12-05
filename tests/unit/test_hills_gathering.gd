@@ -254,7 +254,7 @@ func test_spots_only_answer_in_the_hills_and_farming_refuses_there() -> void:
     assert_eq(session.preview_target_action(null)["code"], GameRules.CommandCode.NO_TARGET)
     assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.NOT_AT_BED)
     assert_eq(
-        session.deposit_crop(GameRules.CropKind.TURNIP, 1, WorldContract.SHIPPING_CELL),
+        session.ship_item(&"turnip", 1, WorldContract.SHIPPING_CELL),
         GameRules.CommandCode.NOT_AT_SHIPPING_BIN,
     )
     assert_eq(session.snapshot(), before)
@@ -279,4 +279,4 @@ func test_spot_state_validates_and_old_saves_are_refused() -> void:
         (cases[name] as Callable).call(broken)
         assert_ne(SessionStateValidator.state_error(broken), "", name)
         assert_false(_session().restore_state(broken), name)
-    assert_eq(SaveFileCodec.SCHEMA_VERSION, 9)
+    assert_eq(SaveFileCodec.SCHEMA_VERSION, 10)

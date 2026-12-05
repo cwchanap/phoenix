@@ -190,7 +190,7 @@ func _morning_summary() -> Dictionary:
 		"crops_withered": 0,
 		"next_weather": GameRules.weather_key(GameRules.Weather.RAINY),
 		"stamina_restored": GameRules.MAX_STAMINA,
-		"shipments": [{"crop": &"turnip", "quantity": 2, "amount": 70}],
+		"shipments": [{"item": &"turnip", "quantity": 2, "amount": 70}],
 		"shipping_income": 70,
 		"money_after_shipping": 220,
 	}
@@ -875,13 +875,13 @@ func test_morning_bank_card_renders_empty_and_three_shipments() -> void:
 	assert_not_null(empty_label)
 	if empty_label != null:
 		assert_true(empty_label.visible)
-		assert_eq(empty_label.text, "No crops shipped.")
+		assert_eq(empty_label.text, "Nothing shipped.")
 
 	var full := _morning_summary()
 	full["shipments"] = [
-		{"crop": &"turnip", "quantity": 2, "amount": 70},
-		{"crop": &"potato", "quantity": 1, "amount": 80},
-		{"crop": &"pumpkin", "quantity": 3, "amount": 300},
+		{"item": &"turnip", "quantity": 2, "amount": 70},
+		{"item": &"potato", "quantity": 1, "amount": 80},
+		{"item": &"pumpkin", "quantity": 3, "amount": 300},
 	]
 	full["shipping_income"] = 450
 	var packed := _morning_panel(full)
@@ -1309,8 +1309,8 @@ func test_morning_full_content_long_error_keeps_acknowledge_reachable() -> void:
 	full["crops_withered"] = 2
 	# HPA-1339: a five-kind Kumo Mart parcel (three seed quantities plus
 	# both tools). HPA-1270: the bag was full, so some seeds overflowed into
-	# the warehouse and the overflow headline shows. HPA-1272: all twelve
-	# crops as dense count chips or exactly six as three named rows, at real
+	# the warehouse and the overflow headline shows. HPA-1272: every sellable
+	# item (HPA-1274 adds the three goods) as dense count chips or exactly six as three named rows, at real
 	# multi-stack counts, and a season's first morning adds its card.
 	var shipment_sets := [
 		MorningFixture.shipments(MorningFixture.DENSE_COUNTS),
@@ -1328,7 +1328,7 @@ func test_morning_full_content_long_error_keeps_acknowledge_reachable() -> void:
 		"komatsuna_seeds ×6", "eggplant_seeds ×2", "melon_seeds",
 		"light_hoe", "harvest_basket",
 	]
-	var shipped_kinds := GameRules.CropKind.size()
+	var shipped_kinds := ItemRules.sellable_ids().size()
 	full["shipments"] = shipment_sets[0]
 	var summary := _morning_panel(full)
 	if summary == null:
@@ -1743,9 +1743,9 @@ func test_market_day_morning_summary_stays_inside_the_phone() -> void:
 	market_eve["completed_day"] = MARKET_DAY - 1
 	market_eve["next_day"] = MARKET_DAY
 	market_eve["shipments"] = [
-		{"crop": &"turnip", "quantity": 2, "amount": 70},
-		{"crop": &"potato", "quantity": 1, "amount": 80},
-		{"crop": &"pumpkin", "quantity": 3, "amount": 300},
+		{"item": &"turnip", "quantity": 2, "amount": 70},
+		{"item": &"potato", "quantity": 1, "amount": 80},
+		{"item": &"pumpkin", "quantity": 3, "amount": 300},
 	]
 	var summary := _morning_panel(market_eve)
 	if summary == null:
