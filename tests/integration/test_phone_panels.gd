@@ -35,14 +35,14 @@ func _snapshot() -> Dictionary:
 	var state := session.state()
 	BagFixture.seeds(state, {&"turnip": 3, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0})
 	BagFixture.harvested(state, {&"turnip": 7, &"potato": 2, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0})
-	state["pending_shipment"] = {&"turnip": 1, &"potato": 2, &"pumpkin": 1, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0}
+	state["pending_shipment"] = {&"turnip": 1, &"potato": 2, &"pumpkin": 1, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0, &"bamboo_basket": 0, &"charcoal": 0, &"clay_pot": 0}
 	assert_true(session.restore_state(state))
 	return session.snapshot()
 
 func _empty_bin_snapshot() -> Dictionary:
 	var session := GameSession.new()
 	var state := session.state()
-	state["pending_shipment"] = {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0}
+	state["pending_shipment"] = {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0, &"bamboo_basket": 0, &"charcoal": 0, &"clay_pot": 0}
 	assert_true(session.restore_state(state))
 	return session.snapshot()
 
@@ -497,7 +497,7 @@ func test_bag_info_row_shows_the_shipping_bin() -> void:
 		return
 	bag.open_panel(_snapshot())
 	await _settle()
-	assert_eq(bag.info_title_text(), "4 crops in the bin")
+	assert_eq(bag.info_title_text(), "4 items in the bin")
 	assert_eq(bag.info_note_text(), "Pays out tomorrow morning")
 	assert_eq(bag.info_value_text(), "+325G")
 

@@ -5,7 +5,8 @@ signal select_seed_requested(kind: int)
 signal buy_requested(kind: int, quantity: int)
 signal tool_requested(item_id: StringName)
 signal order_requested(item_id: StringName, quantity: int)
-signal deposit_requested(kind: int, quantity: int)
+signal ship_requested(item_id: StringName, quantity: int)
+signal craft_requested(recipe_id: StringName, quantity: int)
 signal store_requested(item_id: StringName, quantity: int)
 signal take_requested(item_id: StringName, quantity: int)
 signal sleep_requested
@@ -87,6 +88,7 @@ const PAUSE_SCENE := preload("res://scenes/ui/pause_panel.tscn")
 const SETTINGS_SCENE := preload("res://scenes/ui/settings_panel.tscn")
 const TRAVEL_OVERLAY_SCENE := preload("res://scenes/ui/travel_overlay.tscn")
 const TRUCK_SCENE := preload("res://scenes/ui/truck_panel.tscn")
+const WORKBENCH_SCENE := preload("res://scenes/ui/workbench_panel.tscn")
 
 var _root: Control
 var _weather_tint: ColorRect
@@ -104,6 +106,7 @@ var _kumo_panel: KumoMartPanel
 var _sleep_panel: SleepPanel
 var _market_panel: MarketConfirmPanel
 var _truck_panel: TruckPanel
+var _workbench_panel: WorkbenchPanel
 var _dialogue_panel: DialoguePanel
 var _onboarding_overlay: OnboardingOverlay
 var _morning_summary_panel: MorningSummaryPanel
@@ -148,6 +151,7 @@ func _ready() -> void:
         _sleep_panel,
         _market_panel,
         _truck_panel,
+        _workbench_panel,
         _dialogue_panel,
         _morning_summary_panel,
         _month_report_panel,
@@ -175,6 +179,7 @@ func _ready() -> void:
         {"control": _sleep_panel, "close": close_sleep_confirmation},
         {"control": _market_panel, "close": close_market_confirmation},
         {"control": _truck_panel, "close": close_truck},
+        {"control": _workbench_panel, "close": close_workbench},
         {"control": _settings_panel, "close": close_settings},
         {"control": _pause_panel, "close": close_pause},
     ]
@@ -244,6 +249,8 @@ func render(snapshot: Dictionary) -> void:
         _kumo_panel.present(snapshot)
     if _market_panel.visible:
         _market_panel.present(snapshot)
+    if _workbench_panel.visible:
+        _workbench_panel.present(snapshot)
     _onboarding_overlay.render(snapshot)
     var rainy: bool = snapshot["weather"] == GameRules.weather_key(GameRules.Weather.RAINY)
     _weather_tint.color = RAINY_TINT if rainy else SUNNY_TINT
@@ -430,6 +437,14 @@ func open_truck() -> void:
 func close_truck() -> void:
     _close_modal(_truck_panel)
 
+## The farm workbench's recipe card (HPA-1274).
+func open_workbench() -> void:
+    if _open_modal(_workbench_panel):
+        _workbench_panel.open_panel(_last_snapshot)
+
+func close_workbench() -> void:
+    _close_modal(_workbench_panel)
+
 func open_dialogue(villager_id: int, result: Dictionary, snapshot: Dictionary) -> void:
     if _open_modal(_dialogue_panel):
         _dialogue_panel.present(villager_id, result, snapshot)
@@ -492,7 +507,7 @@ func feedback_text(code: GameRules.CommandCode) -> String:
         GameRules.CommandCode.SEEDS_PURCHASED, \
         GameRules.CommandCode.TOOL_BOUGHT, \
         GameRules.CommandCode.ORDER_PLACED, \
-        GameRules.CommandCode.CROP_DEPOSITED, \
+        GameRules.CommandCode.ITEMS_SHIPPED, \
         GameRules.CommandCode.DAY_ADVANCED, \
         GameRules.CommandCode.DAY_STARTED, \
         GameRules.CommandCode.VILLAGER_TALKED, \
@@ -504,7 +519,8 @@ func feedback_text(code: GameRules.CommandCode) -> String:
         GameRules.CommandCode.TRAVELLED, \
         GameRules.CommandCode.ITEMS_STORED, \
         GameRules.CommandCode.ITEMS_TAKEN, \
-        GameRules.CommandCode.MATERIAL_GATHERED:
+        GameRules.CommandCode.MATERIAL_GATHERED, \
+        GameRules.CommandCode.ITEM_CRAFTED:
             return ""
         GameRules.CommandCode.BAG_FULL:
             return "Bag full. Send items home with I."
@@ -574,6 +590,14 @@ func feedback_text(code: GameRules.CommandCode) -> String:
             return "That seed is out of season."
         GameRules.CommandCode.SPOT_USED_UP:
             return "That is used up for now."
+        GameRules.CommandCode.NOT_AT_WORKBENCH:
+            return "Stand at the workbench."
+        GameRules.CommandCode.MISSING_MATERIALS:
+            return "Not enough materials."
+        GameRules.CommandCode.STORAGE_FULL:
+            return "The bag and the warehouse are full."
+        GameRules.CommandCode.WAREHOUSE_AT_FULL_SIZE:
+            return "The warehouse is already at full size."
         _:
             assert(false, "unmapped command feedback: %s" % code)
             return ""
@@ -612,9 +636,11 @@ func _sfx_for_code(code: GameRules.CommandCode) -> AudioStream:
         GameRules.CommandCode.ITEMS_STORED, \
         GameRules.CommandCode.ITEMS_TAKEN:
             return ACTION_SFX
-        # Gathering borrows the hoe thud until HPA-1281 adds its own sounds.
+        # Gathering and crafting borrow the hoe thud until HPA-1281 adds
+        # their own sounds.
         GameRules.CommandCode.SOIL_TILLED, \
-        GameRules.CommandCode.MATERIAL_GATHERED:
+        GameRules.CommandCode.MATERIAL_GATHERED, \
+        GameRules.CommandCode.ITEM_CRAFTED:
             return FARM_HOE_SFX
         GameRules.CommandCode.CROP_PLANTED:
             return FARM_PLANT_SFX
@@ -625,7 +651,7 @@ func _sfx_for_code(code: GameRules.CommandCode) -> AudioStream:
         GameRules.CommandCode.SEEDS_PURCHASED, \
         GameRules.CommandCode.TOOL_BOUGHT, \
         GameRules.CommandCode.ORDER_PLACED, \
-        GameRules.CommandCode.CROP_DEPOSITED:
+        GameRules.CommandCode.ITEMS_SHIPPED:
             return COMMERCE_SFX
         GameRules.CommandCode.VILLAGER_TALKED, \
         GameRules.CommandCode.CROP_GIFTED:
@@ -805,8 +831,8 @@ func _build_modals() -> void:
     _shop_panel.close_requested.connect(close_shop)
     _shipping_panel = SHIPPING_SCENE.instantiate() as ShippingPanel
     _root.add_child(_shipping_panel)
-    _shipping_panel.deposit_requested.connect(func(kind: int, quantity: int) -> void:
-        deposit_requested.emit(kind, quantity)
+    _shipping_panel.ship_requested.connect(func(item_id: StringName, quantity: int) -> void:
+        ship_requested.emit(item_id, quantity)
     )
     _shipping_panel.close_requested.connect(close_shipping)
     _bag_panel = BAG_SCENE.instantiate() as BagPanel
@@ -849,6 +875,12 @@ func _build_modals() -> void:
         travel_requested.emit(destination)
     )
     _truck_panel.close_requested.connect(close_truck)
+    _workbench_panel = WORKBENCH_SCENE.instantiate() as WorkbenchPanel
+    _root.add_child(_workbench_panel)
+    _workbench_panel.craft_requested.connect(func(recipe_id: StringName, quantity: int) -> void:
+        craft_requested.emit(recipe_id, quantity)
+    )
+    _workbench_panel.close_requested.connect(close_workbench)
     _morning_summary_panel = MORNING_SUMMARY_SCENE.instantiate() as MorningSummaryPanel
     _root.add_child(_morning_summary_panel)
     _morning_summary_panel.acknowledged.connect(func() -> void:
@@ -885,6 +917,7 @@ func _build_modals() -> void:
     _kumo_panel.visible = false
     _sleep_panel.visible = false
     _market_panel.visible = false
+    _workbench_panel.visible = false
     _dialogue_panel.visible = false
     _morning_summary_panel.visible = false
     _month_report_panel.visible = false

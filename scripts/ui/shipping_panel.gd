@@ -1,21 +1,25 @@
 class_name ShippingPanel
 extends Control
 
-signal deposit_requested(kind: int, quantity: int)
+## The shipping bin: one row per sellable item the bag holds, the crops
+## then the workbench goods (HPA-1274), in ItemRules order.
+
+signal ship_requested(item_id: StringName, quantity: int)
 signal close_requested
 
 const SHIPPING_ICON := preload("res://assets/ui/icons/shipping.png")
 const WARNING_ICON := preload("res://assets/ui/icons/warning.png")
 const COIN_ICON := preload("res://assets/ui/icons/coin.png")
 const DIMMED := Color(1.0, 1.0, 1.0, 0.45)
-## Rows show only the crops in the bag (HPA-1272), six at a time; W/S
-## scrolls the rest into view.
+## Rows show only the sellable items in the bag (HPA-1272), six at a time;
+## W/S scrolls the rest into view.
 const ROW_HEIGHT := 100
 const ROW_GAP := 10
 const VISIBLE_ROWS := 6
 
 var _snapshot: Dictionary = {}
-var _selected_kind := GameRules.CropKind.TURNIP
+var _items: Array[StringName] = ItemRules.sellable_ids()
+var _selected_item: StringName = &"turnip"
 var _quantity := 1
 var _sub: Label
 var _pending: Label
@@ -35,8 +39,8 @@ func _ready() -> void:
 
 func open_panel(snapshot: Dictionary) -> void:
 	_snapshot = snapshot.duplicate(true)
-	var held := _held_kinds()
-	_selected_kind = held[0] if not held.is_empty() else GameRules.CropKind.TURNIP
+	var held := _held_items()
+	_selected_item = held[0] if not held.is_empty() else _items[0]
 	_quantity = 1
 	present(snapshot)
 	visible = true
@@ -46,8 +50,8 @@ func present(snapshot: Dictionary) -> void:
 	_quantity = _clamped_quantity(_quantity)
 	_update_rows()
 
-func selected_kind() -> int:
-	return _selected_kind
+func selected_item() -> StringName:
+	return _selected_item
 
 func selected_quantity() -> int:
 	return _quantity
@@ -64,28 +68,29 @@ func market_warning_visible() -> bool:
 func market_warning_text() -> String:
 	return _warning_text.text
 
-## The crop kinds with a row on screen, top to bottom.
-func shown_kinds() -> Array[int]:
-	var result := _held_kinds()
-	if not result.is_empty() and not result.has(_selected_kind):
-		result.append(_selected_kind)
-		result.sort()
+## The items with a row on screen, top to bottom.
+func shown_items() -> Array[StringName]:
+	var held := _held_items()
+	var result: Array[StringName] = []
+	for item_id in _items:
+		if held.has(item_id) or (not held.is_empty() and item_id == _selected_item):
+			result.append(item_id)
 	return result
 
-func _held_kinds() -> Array[int]:
-	var result: Array[int] = []
-	for kind in range(GameRules.CropKind.size()):
-		if _max_quantity(kind) > 0:
-			result.append(kind)
+func _held_items() -> Array[StringName]:
+	var result: Array[StringName] = []
+	for item_id in _items:
+		if _max_quantity(item_id) > 0:
+			result.append(item_id)
 	return result
 
 func _input(event: InputEvent) -> void:
 	if not visible or not event.is_pressed() or event.is_echo():
 		return
 	if event.is_action_pressed("move_up"):
-		_select_kind(-1)
+		_select_item(-1)
 	elif event.is_action_pressed("move_down"):
-		_select_kind(1)
+		_select_item(1)
 	elif event.is_action_pressed("move_left"):
 		_adjust_quantity(-1)
 	elif event.is_action_pressed("move_right"):
@@ -101,48 +106,43 @@ func _input(event: InputEvent) -> void:
 		return
 	get_viewport().set_input_as_handled()
 
-func _select_kind(delta: int) -> void:
-	var shown := shown_kinds()
+func _select_item(delta: int) -> void:
+	var shown := shown_items()
 	if shown.is_empty():
 		return
-	_choose_kind(shown[posmod(shown.find(_selected_kind) + delta, shown.size())])
+	_choose_item(shown[posmod(shown.find(_selected_item) + delta, shown.size())])
 
-func _choose_kind(index: int) -> void:
-	_selected_kind = index
+func _choose_item(item_id: StringName) -> void:
+	_selected_item = item_id
 	_quantity = _clamped_quantity(_quantity)
 	_update_rows()
 
 func _row_gui_input(event: InputEvent, index: int) -> void:
 	var click := event as InputEventMouseButton
 	if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
-		_choose_kind(index)
+		_choose_item(_items[index])
 
 func _adjust_quantity(delta: int) -> void:
-	_quantity = clampi(_quantity + delta, 0, _max_quantity(_selected_kind))
+	_quantity = clampi(_quantity + delta, 0, _max_quantity(_selected_item))
 	_update_rows()
 
 func _select_max() -> void:
-	_quantity = _max_quantity(_selected_kind)
+	_quantity = _max_quantity(_selected_item)
 	_update_rows()
 
 func _deposit() -> void:
 	if _quantity <= 0:
 		return
-	deposit_requested.emit(_selected_kind, _quantity)
+	ship_requested.emit(_selected_item, _quantity)
 
 func _clamped_quantity(quantity: int) -> int:
-	return clampi(quantity, 0, _max_quantity(_selected_kind))
+	return clampi(quantity, 0, _max_quantity(_selected_item))
 
-func _max_quantity(kind: int) -> int:
-	var harvested: Dictionary = _snapshot.get("harvested", {})
-	return int(harvested.get(GameRules.crop_key(kind), 0))
+func _max_quantity(item_id: StringName) -> int:
+	return ItemRules.count_in(_snapshot.get("bag", {}), item_id)
 
 func _pending_value() -> int:
-	var pending: Dictionary = _snapshot.get("pending_shipment", {})
-	var result := 0
-	for kind in range(GameRules.CropKind.size()):
-		result += int(pending.get(GameRules.crop_key(kind), 0)) * GameRules.sale_value(kind)
-	return result
+	return int(ItemRules.shipment_payout(_snapshot.get("pending_shipment", {}))["total"])
 
 func _build() -> void:
 	var dim := ColorRect.new()
@@ -189,9 +189,9 @@ func _build() -> void:
 	rows.name = "Rows"
 	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(rows)
-	for kind in range(GameRules.CropKind.size()):
-		rows.add_child(_row(kind))
-	_empty = UiStyle.label("No crops in the bag.", 20, UiStyle.INK_MUTED, 700)
+	for index in _items.size():
+		rows.add_child(_row(index))
+	_empty = UiStyle.label("Nothing to ship in the bag.", 20, UiStyle.INK_MUTED, 700)
 	_empty.name = "Empty"
 	_empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	content.add_child(_empty)
@@ -406,40 +406,37 @@ func _update_rows() -> void:
 	_sub.text = tr("Pays out tomorrow morning")
 	_pending.text = "%dG" % _pending_value()
 	_action.text = tr("Ship %d · %dG") % [
-		_quantity, GameRules.sale_value(_selected_kind) * _quantity,
+		_quantity, ItemRules.sale_value(_selected_item) * _quantity,
 	]
 	_action_button.disabled = _quantity <= 0
 	_action_button.modulate = DIMMED if _action_button.disabled else Color.WHITE
-	var harvested: Dictionary = _snapshot.get("harvested", {})
-	var shown := shown_kinds()
+	var shown := shown_items()
 	_empty.visible = shown.is_empty()
 	_scroll.visible = not shown.is_empty()
 	var view_rows := mini(shown.size(), VISIBLE_ROWS)
 	_scroll.custom_minimum_size = Vector2(0, view_rows * ROW_HEIGHT + maxi(view_rows - 1, 0) * ROW_GAP)
-	for kind in range(GameRules.CropKind.size()):
-		var row := _rows[kind]
-		(row["panel"] as Control).visible = shown.has(kind)
-		var selected := kind == _selected_kind
-		var held := int(harvested.get(GameRules.crop_key(kind), 0))
-		(row["name"] as Label).text = GameRules.crop_display_name(kind)
-		(row["sub"] as Label).text = tr("%d in bag · %dG each") % [
-			held,
-			GameRules.sale_value(kind),
-		]
+	for index in _items.size():
+		var item_id := _items[index]
+		var row := _rows[index]
+		(row["panel"] as Control).visible = shown.has(item_id)
+		var selected := item_id == _selected_item
+		var held := _max_quantity(item_id)
+		var value := ItemRules.sale_value(item_id)
+		(row["name"] as Label).text = ItemRules.display_name(item_id)
+		(row["sub"] as Label).text = tr("%d in bag · %dG each") % [held, value]
 		(row["quantity"] as Label).text = "×%d" % _quantity
 		(row["meta_caption"] as Label).text = "VALUE" if selected else ""
-		(row["meta_value"] as Label).text = (
-			"%dG" % (GameRules.sale_value(kind) * _quantity) if selected else "—"
-		)
-		(row["icon"] as TextureRect).texture = UiStyle.crop_texture(kind)
+		(row["meta_value"] as Label).text = "%dG" % (value * _quantity) if selected else "—"
+		(row["icon"] as TextureRect).texture = load(ItemRules.icon_path(item_id)) as Texture2D
 		(row["stepper"] as Control).visible = selected
 		(row["minus"] as Button).disabled = _quantity <= 0
 		(row["plus"] as Button).disabled = _quantity >= held
 		(row["max"] as Button).disabled = _quantity >= held
 		(row["panel"] as Control).modulate = Color.WHITE if held > 0 else DIMMED
-		_style_row(kind, selected)
-	if shown.has(_selected_kind):
-		_scroll.ensure_control_visible.call_deferred(_rows[_selected_kind]["panel"])
+		_style_row(index, selected)
+	var selected_index := _items.find(_selected_item)
+	if shown.has(_selected_item):
+		_scroll.ensure_control_visible.call_deferred(_rows[selected_index]["panel"])
 
 func _style_row(index: int, selected: bool) -> void:
 	var row_box := _row_boxes[index]

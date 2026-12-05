@@ -32,7 +32,8 @@ state and pending morning summary. Continue restores gameplay at the authored
 farm spawn `(23.5,11.5)`. Invalid/incompatible loads and save failures never
 block New Game or roll back an already completed day.
 
-Farm saves use schema 9 (HPA-1273: the hills gathering spots; HPA-1272:
+Farm saves use schema 10 (HPA-1274: the warehouse size and shipped counts
+for crafted goods; HPA-1273: the hills gathering spots; HPA-1272:
 twelve seasonal crops; HPA-1271: the
 running day counter of the endless year, month-local weather history, and
 the month's shipped counts) and have no migration path; older schema
@@ -178,10 +179,16 @@ renders when a town resident is the E target.
    one hit. A used-up spot shows its cut or dug look and grows back after a
    few nights (cedar 5, boulder 4, ore vein 6, bamboo and reed 2, clay 3).
    The materials go into the Bag (a full Bag refuses the hit) and cannot be
-   shipped; crafting comes later.
-6. **Ship.** Face the farm shipping cell and press E to open the bin: deposit
-   harvested crops into the pending shipment.
-7. **Sleep.** Face the farm bed cell and press E to open a sleep confirmation.
+   shipped.
+6. **Craft.** Press E at the workbench in the farmyard. W/S pick a recipe,
+   A/D and M set how many, and Enter crafts. It uses materials from the Bag
+   and the warehouse together and takes game time but no stamina. Bamboo
+   baskets, charcoal and clay pots sell at the bin; the Sharp axe and Sturdy
+   pickaxe cut chopping and mining to 1 stamina; Warehouse shelves grow the
+   warehouse from 100 to 150, 200 and then 300 stacks.
+7. **Ship.** Face the farm shipping cell and press E to open the bin: deposit
+   harvested crops and crafted goods into the pending shipment.
+8. **Sleep.** Face the farm bed cell and press E to open a sleep confirmation.
    Sleeping pays out the pending shipment and grows watered crops. An
    immature crop withers after two consecutive nights without watering or
    rain; mature crops stay harvestable. Sleep restores stamina, rolls
@@ -279,6 +286,7 @@ accessories through `app_header_accessory()`, add footer controls through
 | House bottom-center anchor | `(1248, 560)` projected world |
 | Farm bed | cell `(23,10)`, contact slice `(23,9.75,1,0.25)` |
 | Farm shipping bin | cell `(22,19)`, full-cell footprint `(22,19,1,1)` |
+| Farm workbench | cell `(27,10)`, full-cell footprint `(27,10,1,1)` |
 | Farm truck | cell `(33,12)`, arrival `(32,13)` |
 | Town truck | cell `(2,9)`, arrival `(3,8)` |
 | Hills truck | cell `(16,21)`, arrival `(17,22)` |

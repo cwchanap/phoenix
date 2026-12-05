@@ -1,7 +1,8 @@
 # HPA-863 acceptance harness, not a CI test. The Godot MCP runtime bridge can
 # only press BaseButtons, so this scene exposes one button per real-input step
 # (HPA-1271 added WalkMarket, Enter and Calendar; HPA-1273 added the hills
-# truck and spot walks, HoldAction and Bag):
+# truck and spot walks, HoldAction and Bag; HPA-1274 added WalkWorkbench,
+# Left, Right, Max, SpaceKey and TabRight):
 # every movement and interaction below still travels through Input actions and
 # the live WorldShell/collision path — nothing teleports or edits the session.
 # Remaining fixture controls are presentation-only: `ClockOff` pauses the
@@ -88,6 +89,7 @@ func _build_ui() -> void:
 	for action_name in [
 		"EnglishUI", "SkipIntro", "DismissTutorial", "ClockOff", "ToggleUI", "Cancel", "Enter", "Calendar", "Interact", "Action",
 		"Up", "Down", "Seed", "HoldAction", "Bag",
+		"Left", "Right", "Max", "SpaceKey", "TabRight", "WalkWorkbench",
 		"WalkHillsTruck", "WalkCedar", "WalkBoulder", "WalkOreVein", "WalkBambooSpot",
 		"WalkReed", "WalkClay", "WalkQuarryWall", "WalkWestCorner", "PushRight",
 		"WalkFrontDoor", "WalkStorehouse", "WalkField", "WalkBin", "WalkBed", "WalkFarmTruck",
@@ -150,6 +152,20 @@ func _on_button(action_name: String) -> void:
 			_tap(&"select_seeds")
 		"Bag":
 			_tap(&"toggle_bag")
+		# HPA-1274: A/D step an amount, M takes the most, E turns the Bag
+		# app to its Warehouse tab, and a real Space key must never craft.
+		"Left":
+			_tap(&"move_left")
+		"Right":
+			_tap(&"move_right")
+		"Max":
+			_tap(&"panel_max")
+		"SpaceKey":
+			_tap_key(KEY_SPACE)
+		"TabRight":
+			_tap(&"panel_tab_right")
+		"WalkWorkbench":
+			_goto_interact(_spot_pose(WorldContract.WORKBENCH_CELL, WorldContract.WORKBENCH_FOOTPRINT, "workbench"))
 		# HPA-1273: Space held for a second works a hills spot hit after hit.
 		"HoldAction":
 			_hold(&"use_action", 1.0)
@@ -603,6 +619,10 @@ func _log(event_name: String, data: Dictionary) -> void:
 			"prompt": world.hud.prompt_text(),
 			"toast": world.hud.toast_text(),
 			"bag": snapshot["bag"],
+			"warehouse": snapshot["warehouse"],
+			"warehouse_level": snapshot["warehouse_level"],
+			"owned_tools": snapshot["owned_tools"],
+			"pending_shipment": snapshot["pending_shipment"],
 		}
 	log_file.store_line(JSON.stringify(entry))
 	log_file.flush()

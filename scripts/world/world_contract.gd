@@ -14,6 +14,9 @@ const SHIPPING_FOOTPRINT := Rect2(22.0, 19.0, 1.0, 1.0)
 const TRUCK_CELL := Vector2i(33, 12)
 const TRUCK_ARRIVAL := Vector2i(32, 13)
 const TRUCK_FOOTPRINT := Rect2(33.0, 12.0, 1.0, 1.0)
+## The crafting station beside the tool shed (HPA-1274).
+const WORKBENCH_CELL := Vector2i(27, 10)
+const WORKBENCH_FOOTPRINT := Rect2(27.0, 10.0, 1.0, 1.0)
 # One world (art) pixel draws as CAMERA_ZOOM screen pixels on the 1920x1080
 # canvas, so the camera still frames a 640x360 world view.
 const CAMERA_ZOOM := 3.0
@@ -81,7 +84,7 @@ static func blocking_props() -> Array:
         {"node": "Well", "footprint": Rect2(20.0, 11.0, 1.0, 1.0)},
         {"node": "ToolShed", "footprint": Rect2(27.0, 7.0, 2.0, 2.0)},
         {"node": "Woodpile", "footprint": Rect2(29.0, 7.0, 1.0, 1.0)},
-        {"node": "Workbench", "footprint": Rect2(27.0, 10.0, 1.0, 1.0)},
+        {"node": "Workbench", "footprint": WORKBENCH_FOOTPRINT},
         {"node": "Crates", "footprint": Rect2(29.0, 10.0, 1.0, 1.0)},
         {"node": "StoneLanternA", "footprint": Rect2(22.0, 13.0, 1.0, 1.0)},
         {"node": "StoneLanternB", "footprint": Rect2(25.0, 13.0, 1.0, 1.0)},
@@ -202,14 +205,16 @@ const RIVER_RIPPLE_CELLS: Array[Vector2i] = [
 static func bed_contact_footprint() -> Rect2:
     return Rect2(BED_CELL.x, HOUSE_FOOTPRINT.end.y - 0.25, 1.0, 0.25)
 
-## Canonical E-interact regions in contract order: shipping and truck use their
-## collision footprints, while the bed uses the synthetic bed_contact_footprint()
-## door slice inside HOUSE_FOOTPRINT rather than a separate collider.
+## Canonical E-interact regions in contract order: shipping, truck and the
+## workbench use their collision footprints, while the bed uses the synthetic
+## bed_contact_footprint() door slice inside HOUSE_FOOTPRINT rather than a
+## separate collider.
 static func interact_regions() -> Array:
     return [
         {"cell": BED_CELL, "footprint": bed_contact_footprint()},
         {"cell": SHIPPING_CELL, "footprint": SHIPPING_FOOTPRINT},
         {"cell": TRUCK_CELL, "footprint": TRUCK_FOOTPRINT},
+        {"cell": WORKBENCH_CELL, "footprint": WORKBENCH_FOOTPRINT},
     ]
 
 static func perimeter_footprints(map_size: Vector2i) -> Array[Rect2]:

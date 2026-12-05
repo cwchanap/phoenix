@@ -9,7 +9,7 @@ func test_tutorial_table_is_exact_and_unique() -> void:
         {"id": &"talk", "code": GameRules.CommandCode.VILLAGER_TALKED},
         {"id": &"buy_seeds", "code": GameRules.CommandCode.SEEDS_PURCHASED},
         {"id": &"harvest", "code": GameRules.CommandCode.CROP_HARVESTED},
-        {"id": &"shipping", "code": GameRules.CommandCode.CROP_DEPOSITED},
+        {"id": &"shipping", "code": GameRules.CommandCode.ITEMS_SHIPPED},
         {"id": &"gift", "code": GameRules.CommandCode.CROP_GIFTED},
     ]
 

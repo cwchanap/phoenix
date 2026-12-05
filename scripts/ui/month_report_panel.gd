@@ -2,7 +2,7 @@ class_name MonthReportPanel
 extends Control
 ## The monthly Harvest Market report (HPA-1271): shown inside the running game
 ## after the month's last day, by either route (the market in town or a night's
-## sleep). It judges that month only: crops shipped, their value, the balance
+## sleep). It judges that month only: items shipped, their value, the balance
 ## and the three friendships pick a title. Enter starts the new month. GameHud
 ## owns it as a session-driven modal, like the morning summary that follows.
 
@@ -15,7 +15,7 @@ const STAT_ICONS: Array[Texture2D] = [
     preload("res://assets/ui/icons/money-bag.png"),
 ]
 ## Caption templates; the first two name the month.
-const STAT_CAPTIONS: Array[String] = ["Crops shipped in %s", "%s earnings", "Balance"]
+const STAT_CAPTIONS: Array[String] = ["Items shipped in %s", "%s earnings", "Balance"]
 const HEART_FILLED_ICON := preload("res://assets/ui/icons/heart-filled.png")
 const HEART_OUTLINE_ICON := preload("res://assets/ui/icons/heart-outline.png")
 

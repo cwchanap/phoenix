@@ -402,7 +402,7 @@ func _init() -> void:
 
     # --- Interact regions: a real area each, and the door slice not the origin ---
     var regions := WorldContract.interact_regions()
-    if not _expect(regions.size() == 3, "three farm E regions"):
+    if not _expect(regions.size() == 4, "four farm E regions"):
         return
     for region in regions:
         if not _expect(

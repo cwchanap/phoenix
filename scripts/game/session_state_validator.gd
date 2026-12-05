@@ -93,6 +93,12 @@ static func state_error(candidate: Variant) -> String:
     if ItemRules.stacks_used(ItemRules.canonical(state["bag"])) > ItemRules.BAG_STACKS:
         return "bag holds more stacks than its limit"
 
+    var level_result := _non_negative_int_field(state, "warehouse_level", "warehouse_level")
+    if not bool(level_result["ok"]):
+        return String(level_result["error"])
+    if int(level_result["value"]) > ItemRules.max_warehouse_level():
+        return "warehouse_level is out of range"
+
     var intro_result := _bool_field(
         state,
         "intro_acknowledged",
@@ -267,12 +273,13 @@ static func _array_field(map: Dictionary, key: String, label: String) -> Diction
         return field
     return _array(field["value"], label)
 
+## A shipping tally: one non-negative count per sellable item.
 static func _counts_state_error(value: Dictionary) -> String:
-    if value.size() != GameRules.CROP_KEYS.size():
-        return "crop counts must contain exactly the crop keys"
-    for kind in range(GameRules.CropKind.size()):
-        var key := GameRules.crop_key(kind)
-        var count_result := _non_negative_named_int(value, key, "crop count %s" % key)
+    var sellable := ItemRules.sellable_ids()
+    if value.size() != sellable.size():
+        return "shipping counts must contain exactly the sellable items"
+    for key in sellable:
+        var count_result := _non_negative_named_int(value, key, "shipping count %s" % key)
         if not bool(count_result["ok"]):
             return String(count_result["error"])
     return ""
@@ -599,14 +606,14 @@ static func _morning_summary_state_error(
         if line.size() != 3:
             return "shipments[%d] has an invalid shape" % index
 
-        var crop_result := _named_field(
+        var item_result := _named_field(
             line,
-            "crop",
-            GameRules.CROP_KEYS,
-            "shipments[%d].crop" % index,
+            "item",
+            ItemRules.sellable_ids(),
+            "shipments[%d].item" % index,
         )
-        if not bool(crop_result["ok"]):
-            return String(crop_result["error"])
+        if not bool(item_result["ok"]):
+            return String(item_result["error"])
 
         var quantity_result := _non_negative_int_field(
             line,
