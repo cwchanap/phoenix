@@ -550,9 +550,12 @@ func show_feedback(code: GameRules.CommandCode) -> void:
     # names the step that works from there; the farming prompt keeps the I hint.
     if code == GameRules.CommandCode.BAG_FULL and _shop_panel.visible:
         text = "Bag full. Close the shop, then send items home with I."
-    # Planting out of season names the seed and its seasons.
+    # Planting out of season names the seed and its seasons; any other
+    # out-of-season refusal keeps the plain line.
     if code == GameRules.CommandCode.OUT_OF_SEASON and not _last_snapshot.is_empty():
-        text = DateText.grows_in(GameRules.CROP_KEYS.find(_last_snapshot["selected_seed"]))
+        var seed := GameRules.CROP_KEYS.find(_last_snapshot["selected_seed"])
+        if not GameRules.grows_on(seed, int(_last_snapshot["day"])):
+            text = DateText.grows_in(seed)
     if text != "":
         _toast_label.text = text
         _toast.visible = true
