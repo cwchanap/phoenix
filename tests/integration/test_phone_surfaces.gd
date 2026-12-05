@@ -816,6 +816,47 @@ func test_morning_notification_cards_carry_real_facts() -> void:
 		(weather_card.find_child("Header", true, false) as Label).text, "WEATHER"
 	)
 
+## HPA-1272: a season's first morning adds the season card: the new season,
+## the crops now in stock (town first), and last season's withered count.
+func test_morning_season_card_shows_only_on_a_seasons_first_morning() -> void:
+	var summary := _morning_panel()
+	if summary == null:
+		return
+	await _settle()
+	assert_false(summary.summary_state()["season_visible"], "an ordinary morning has no season card")
+	var summer := _morning_summary()
+	summer["completed_day"] = SeasonFixture.SUMMER_START - 1
+	summer["next_day"] = SeasonFixture.SUMMER_START
+	summer["season_withered"] = 3
+	summary.present(summer)
+	await _settle()
+	var state := summary.summary_state()
+	assert_true(state["season_visible"])
+	assert_eq(state["season_headline"], "Summer begins")
+	assert_eq(state["season_crops"], [&"tomato", &"corn", &"eggplant", &"melon"])
+	assert_eq(state["season_withered"], "3 SPRING CROPS WITHERED")
+	var card := summary.find_child("SeasonCard", true, false) as Control
+	assert_true(_screen_rect(summary).encloses(card.get_global_rect()))
+	assert_eq((card.find_child("Header", true, false) as Label).text, "SEASON")
+	summer["season_withered"] = 0
+	TranslationServer.set_locale("zh_TW")
+	summary.present(summer)
+	await _settle()
+	state = summary.summary_state()
+	assert_eq(state["season_headline"], "夏季開始了")
+	assert_eq(state["season_withered"], "", "nothing withered, no red line")
+	TranslationServer.set_locale("ja")
+	summer["completed_day"] = SeasonFixture.WINTER_START - 1
+	summer["next_day"] = SeasonFixture.WINTER_START
+	summer["season_withered"] = 1
+	summary.present(summer)
+	await _settle()
+	state = summary.summary_state()
+	assert_eq(state["season_headline"], "冬が始まった")
+	assert_eq(state["season_crops"], [&"daikon", &"napa_cabbage", &"komatsuna"])
+	assert_eq(state["season_withered"], "秋の作物が 1 株枯れた")
+	TranslationServer.set_locale("en")
+
 func test_morning_bank_card_renders_empty_and_three_shipments() -> void:
 	var empty := _morning_summary()
 	empty["shipments"] = []
@@ -1266,9 +1307,10 @@ func test_morning_long_localized_errors_wrap_fully_without_silent_loss() -> void
 func test_morning_full_content_long_error_keeps_acknowledge_reachable() -> void:
 	var full := _morning_summary()
 	full["crops_withered"] = 2
-	# HPA-1339: all six crops shipped and a five-kind Kumo Mart parcel
+	# HPA-1339: every crop shipped and a five-kind Kumo Mart parcel
 	# (three seed quantities plus both tools). HPA-1270: the bag was full, so
 	# some seeds overflowed into the warehouse and the overflow headline shows.
+	# HPA-1272: twelve crops, and a season's first morning adds its card.
 	full["shipments"] = [
 		{"crop": &"turnip", "quantity": 4, "amount": 140},
 		{"crop": &"potato", "quantity": 2, "amount": 150},
@@ -1276,6 +1318,12 @@ func test_morning_full_content_long_error_keeps_acknowledge_reachable() -> void:
 		{"crop": &"komatsuna", "quantity": 3, "amount": 78},
 		{"crop": &"eggplant", "quantity": 2, "amount": 160},
 		{"crop": &"melon", "quantity": 1, "amount": 200},
+		{"crop": &"strawberry", "quantity": 2, "amount": 220},
+		{"crop": &"tomato", "quantity": 3, "amount": 180},
+		{"crop": &"corn", "quantity": 1, "amount": 145},
+		{"crop": &"sweet_potato", "quantity": 2, "amount": 160},
+		{"crop": &"daikon", "quantity": 4, "amount": 220},
+		{"crop": &"napa_cabbage", "quantity": 1, "amount": 110},
 	]
 	full["shipping_income"] = 868
 	full["money_after_shipping"] = 1288
@@ -1356,10 +1404,12 @@ func test_morning_full_content_long_error_keeps_acknowledge_reachable() -> void:
 	)
 	for locale in LOCALES:
 		TranslationServer.set_locale(locale)
-		# The diary keeps fourteen entries; check its first, middle and last.
-		for day in [2, 7, 14]:
+		# The diary keeps fourteen entries; check its first, middle and last,
+		# then summer's first morning, which shows the season card instead.
+		for day in [2, 7, 14, SeasonFixture.SUMMER_START]:
 			full["completed_day"] = day - 1
 			full["next_day"] = day
+			full["season_withered"] = 3 if CalendarRules.is_season_start(day) else 0
 			summary.present(full)
 			summary.set_save_status(&"error", long_message)
 			await _settle()
@@ -1373,7 +1423,7 @@ func test_morning_full_content_long_error_keeps_acknowledge_reachable() -> void:
 			var shipment_state := summary.summary_state()["shipments"] as Array
 			assert_eq(
 				shipment_state.size(), shipped_kinds,
-				"%s: all six shipments stay listed" % where,
+				"%s: every shipment stays listed" % where,
 			)
 			for index in shipped_kinds:
 				var row := shipment_rows[index]
@@ -1459,63 +1509,73 @@ func test_morning_full_content_long_error_keeps_acknowledge_reachable() -> void:
 					<= acknowledge.get_global_rect().position.y,
 				"%s: the save error never covers acknowledge" % where,
 			)
-			assert_eq(
-				summary.summary_state()["diary_line"],
-				ContentRules.diary_line(day),
-				"%s: the diary shows that day's stable English source key" % where,
-			)
-			assert_eq(
-				diary_heading.text,
-				tr("Diary · %s") % DateText.short(day),
-				"%s: the diary heading binds the new day" % where,
-			)
-			assert_eq(
-				summary.summary_state()["action_text"],
-				tr("Start %s") % DateText.long(day),
-				"%s: the action caption reads sentence case" % where,
-			)
-			assert_true(
-				screen_rect.encloses(diary_card.get_global_rect()),
-				"%s: the diary card stays inside the phone" % where,
-			)
-			assert_true(
-				diary_card.get_global_rect().encloses(diary.get_global_rect()),
-				"%s: the diary body stays inside its card" % where,
-			)
-			assert_gte(
-				diary.get_line_count(), 1,
-				"%s: the diary is displayed" % where,
-			)
-			assert_lte(
-				diary.get_line_count(), 2,
-				"%s: the diary wraps to one or two lines" % where,
-			)
-			assert_eq(
-				diary.get_visible_line_count(), diary.get_line_count(),
-				"%s: the wrapped diary is fully displayed, not clipped" % where,
-			)
-			var diary_font := diary.get_theme_font("font")
-			var diary_font_size := diary.get_theme_font_size("font_size")
-			var wrapped := diary_font.get_multiline_string_size(
-				diary.atr(diary.text),
-				HORIZONTAL_ALIGNMENT_LEFT,
-				diary.size.x,
-				diary_font_size,
-			)
-			assert_true(
-				diary.size.y >= wrapped.y - 0.5 and diary.size.x >= wrapped.x - 0.5,
-				"%s: the Label's rect fits every wrapped line (%s vs %s)"
-					% [where, diary.size, wrapped],
-			)
-			assert_true(
-				screen_rect.encloses(diary.get_global_rect()),
-				"%s: the diary stays inside the phone screen" % where,
-			)
-			assert_true(
-				diary.get_global_rect().end.y
-					<= acknowledge.get_global_rect().position.y,
-				"%s: the diary stays above acknowledge" % where,
-			)
+			if CalendarRules.is_season_start(day):
+				var season_card := summary.find_child("SeasonCard", true, false) as Control
+				assert_false(diary_card.visible, "%s: no diary on a season morning" % where)
+				assert_true(season_card.is_visible_in_tree(), "%s: the season card shows" % where)
+				assert_ne(summary.summary_state()["season_withered"], "", where)
+				assert_true(
+					screen_rect.encloses(season_card.get_global_rect()),
+					"%s: the season card stays inside the phone" % where,
+				)
+			else:
+				assert_eq(
+					summary.summary_state()["diary_line"],
+					ContentRules.diary_line(day),
+					"%s: the diary shows that day's stable English source key" % where,
+				)
+				assert_eq(
+					diary_heading.text,
+					tr("Diary · %s") % DateText.short(day),
+					"%s: the diary heading binds the new day" % where,
+				)
+				assert_eq(
+					summary.summary_state()["action_text"],
+					tr("Start %s") % DateText.long(day),
+					"%s: the action caption reads sentence case" % where,
+				)
+				assert_true(
+					screen_rect.encloses(diary_card.get_global_rect()),
+					"%s: the diary card stays inside the phone" % where,
+				)
+				assert_true(
+					diary_card.get_global_rect().encloses(diary.get_global_rect()),
+					"%s: the diary body stays inside its card" % where,
+				)
+				assert_gte(
+					diary.get_line_count(), 1,
+					"%s: the diary is displayed" % where,
+				)
+				assert_lte(
+					diary.get_line_count(), 2,
+					"%s: the diary wraps to one or two lines" % where,
+				)
+				assert_eq(
+					diary.get_visible_line_count(), diary.get_line_count(),
+					"%s: the wrapped diary is fully displayed, not clipped" % where,
+				)
+				var diary_font := diary.get_theme_font("font")
+				var diary_font_size := diary.get_theme_font_size("font_size")
+				var wrapped := diary_font.get_multiline_string_size(
+					diary.atr(diary.text),
+					HORIZONTAL_ALIGNMENT_LEFT,
+					diary.size.x,
+					diary_font_size,
+				)
+				assert_true(
+					diary.size.y >= wrapped.y - 0.5 and diary.size.x >= wrapped.x - 0.5,
+					"%s: the Label's rect fits every wrapped line (%s vs %s)"
+						% [where, diary.size, wrapped],
+				)
+				assert_true(
+					screen_rect.encloses(diary.get_global_rect()),
+					"%s: the diary stays inside the phone screen" % where,
+				)
+				assert_true(
+					diary.get_global_rect().end.y
+						<= acknowledge.get_global_rect().position.y,
+					"%s: the diary stays above acknowledge" % where,
+				)
 			assert_true(
 				screen_rect.encloses(acknowledge.get_global_rect()),
 				"%s: acknowledge stays inside the phone" % where,

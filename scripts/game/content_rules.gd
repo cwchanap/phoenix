@@ -582,7 +582,9 @@ static func _tutorial_relevant(id: StringName, snapshot: Dictionary) -> bool:
         &"buy_seeds":
             return (
                 int(snapshot["day"]) >= 2
-                and int(snapshot["money"]) >= CatalogRules.cheapest_seed_price(CatalogRules.Store.SEED_SHOP)
+                and int(snapshot["money"]) >= CatalogRules.cheapest_seed_price(
+                    CatalogRules.Store.SEED_SHOP, int(snapshot["day"])
+                )
                 and in_town
             )
         &"harvest":

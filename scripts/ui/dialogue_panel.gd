@@ -8,6 +8,7 @@ const HEART_FILLED_ICON := preload("res://assets/ui/icons/heart-filled.png")
 const HEART_OUTLINE_ICON := preload("res://assets/ui/icons/heart-outline.png")
 const DIMMED := Color(1.0, 1.0, 1.0, 0.45)
 const GIFT_COLUMNS := 3
+const GIFT_NUMBER_KEYS := 9
 
 var _villager_id := -1
 var _lines: Array[String] = []
@@ -241,7 +242,7 @@ func _gift_area() -> HBoxContainer:
 	_gift_status.name = "GiftStatus"
 	_gift_status.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(_gift_status)
-	# Six crops wrap three to a row so the card keeps its docked width.
+	# Twelve crops wrap three to a row so the card keeps its docked width.
 	var chips := GridContainer.new()
 	chips.columns = GIFT_COLUMNS
 	chips.add_theme_constant_override("h_separation", 12)
@@ -294,10 +295,13 @@ func _gift_chip_button(kind: int) -> Button:
 	var name_line := UiStyle.hbox(4)
 	name_line.name = "NameRow"
 	stack.add_child(name_line)
-	var key_badge := UiStyle.keycap("%d" % (kind + 1), true)
-	key_badge.name = "Keycap"
-	key_badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	name_line.add_child(key_badge)
+	# Number keys 1-9 pick a gift; later crops are chosen with A/D, so they
+	# carry no keycap that no key reaches.
+	if kind < GIFT_NUMBER_KEYS:
+		var key_badge := UiStyle.keycap("%d" % (kind + 1), true)
+		key_badge.name = "Keycap"
+		key_badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		name_line.add_child(key_badge)
 	var crop_name := UiStyle.label(GameRules.crop_display_name(kind), 18, UiStyle.INK, 800)
 	crop_name.name = "Name"
 	name_line.add_child(crop_name)
@@ -658,7 +662,7 @@ func _input(event: InputEvent) -> void:
 	if code == KEY_NONE:
 		code = key_event.keycode
 	var kind := int(code) - int(KEY_1)
-	if kind < 0 or kind >= _gift_buttons.size():
+	if kind < 0 or kind >= mini(GIFT_NUMBER_KEYS, _gift_buttons.size()):
 		return
 	if (
 		key_event.ctrl_pressed

@@ -185,15 +185,18 @@ func test_a_parcel_and_its_delivery_round_trip_through_the_save_codec() -> void:
 ## refuses them.
 func test_specialty_seeds_are_sold_online_and_refused_in_town() -> void:
     var session := _session_with({"money": 400})
-    assert_eq(session.order_online(&"melon_seeds", 2), GameRules.CommandCode.ORDER_PLACED)
-    assert_eq(session.snapshot()["money"], 400 - 2 * 110 - CatalogRules.DELIVERY_FEE)
-    assert_eq(session.order_online(&"melon_seeds", 1), GameRules.CommandCode.ORDER_PLACED,
+    assert_eq(session.order_online(&"strawberry_seeds", 2), GameRules.CommandCode.ORDER_PLACED)
+    assert_eq(session.snapshot()["money"], 400 - 2 * 60 - CatalogRules.DELIVERY_FEE)
+    assert_eq(session.order_online(&"strawberry_seeds", 1), GameRules.CommandCode.ORDER_PLACED,
         "seeds can be added to the same parcel again")
-    assert_eq(session.snapshot()["parcel"], {&"melon_seeds": 3})
+    assert_eq(session.snapshot()["parcel"], {&"strawberry_seeds": 3})
 
     assert_eq(session.travel(WorldContract.TRUCK_CELL), GameRules.CommandCode.TRAVELLED)
     var in_town := session.snapshot()
-    for kind in [GameRules.CropKind.KOMATSUNA, GameRules.CropKind.EGGPLANT, GameRules.CropKind.MELON]:
+    for kind in [
+        GameRules.CropKind.KOMATSUNA, GameRules.CropKind.EGGPLANT,
+        GameRules.CropKind.MELON, GameRules.CropKind.STRAWBERRY,
+    ]:
         assert_eq(
             session.buy_seeds(kind, 1, TownContract.SHOP_CELL),
             GameRules.CommandCode.NOT_SOLD_HERE,
@@ -236,24 +239,52 @@ func test_komatsuna_ordered_today_is_planted_tomorrow_and_ships_for_its_sale_val
     assert_eq(int(paid["money"]), money_before + 26)
     assert_eq(paid["shipped"][&"komatsuna"], 1)
 
-## HPA-1271 removed the "too late to harvest" flag: with no season end,
-## a Melon ordered late in March grows on through the market into April.
-func test_a_late_month_melon_grows_through_the_market_into_the_next_month() -> void:
+## A month's market is no season end: a Strawberry ordered late in March
+## grows on through the market into April.
+func test_a_late_month_strawberry_grows_through_the_market_into_the_next_month() -> void:
     var session := _session_with({"money": 400})
     _sleep_to(session, 25)
-    assert_eq(session.order_online(&"melon_seeds", 1), GameRules.CommandCode.ORDER_PLACED)
+    assert_false(CatalogRules.too_late_to_harvest(&"strawberry_seeds", 25))
+    assert_eq(session.order_online(&"strawberry_seeds", 1), GameRules.CommandCode.ORDER_PLACED)
     _sleep_and_wake(session)  # 26 March, the seed is in the Bag
     var cell := WorldContract.farm_cells()[0]
-    assert_eq(session.select_seed(GameRules.CropKind.MELON), GameRules.CommandCode.SEED_SELECTED)
+    assert_eq(session.select_seed(GameRules.CropKind.STRAWBERRY), GameRules.CommandCode.SEED_SELECTED)
     assert_eq(session.hoe(cell), GameRules.CommandCode.SOIL_TILLED)
     assert_eq(session.plant(cell), GameRules.CommandCode.CROP_PLANTED)
-    while int(session.snapshot()["day"]) < 26 + GameRules.growth_nights(GameRules.CropKind.MELON):
+    while int(session.snapshot()["day"]) < 26 + GameRules.growth_nights(GameRules.CropKind.STRAWBERRY):
         assert_eq(session.water(cell), GameRules.CommandCode.CROP_WATERED)
         _sleep_and_wake(session)
-    assert_eq(session.snapshot()["day"], 35)
-    assert_eq(CalendarRules.date(35)["month"], 4)
+    assert_eq(session.snapshot()["day"], 32)
+    assert_eq(CalendarRules.date(32)["month"], 4)
     assert_eq(session.harvest(cell), GameRules.CommandCode.CROP_HARVESTED)
-    assert_eq(session.snapshot()["harvested"][&"melon"], 1)
+    assert_eq(session.snapshot()["harvested"][&"strawberry"], 1)
+
+## HPA-1272: Kumo Mart stocks only the season's seeds, and a seed that is
+## too late to ripen still sells: the warning never blocks.
+func test_kumo_mart_sells_only_the_seasons_seeds_and_late_seeds_still_sell() -> void:
+    var spring := _session_with({"money": 1000})
+    var before := spring.snapshot()
+    for item_id in [&"eggplant_seeds", &"melon_seeds"]:
+        assert_eq(spring.order_online(item_id, 1), GameRules.CommandCode.OUT_OF_SEASON)
+    assert_eq(spring.snapshot(), before)
+
+    var seeded := GameSession.new(func() -> float: return 0.9).state()
+    seeded["money"] = 1000
+    SeasonFixture.on_day(seeded, 92)  # 31 May, spring's last day
+    var last_day := GameSession.new(func() -> float: return 0.9)
+    assert_true(last_day.restore_state(seeded))
+    assert_true(CatalogRules.too_late_to_harvest(&"strawberry_seeds", 92))
+    assert_eq(last_day.order_online(&"strawberry_seeds", 2), GameRules.CommandCode.ORDER_PLACED)
+    assert_eq(last_day.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(last_day.acknowledge_month_report(), GameRules.CommandCode.MONTH_REPORT_CLOSED)
+    assert_eq(last_day.acknowledge_morning_summary(), GameRules.CommandCode.DAY_STARTED)
+    var june := last_day.snapshot()
+    assert_eq(june["seeds"][&"strawberry"], 2, "the seeds arrive and wait for next spring")
+    var cell := WorldContract.farm_cells()[0]
+    assert_eq(last_day.select_seed(GameRules.CropKind.STRAWBERRY), GameRules.CommandCode.SEED_SELECTED)
+    assert_eq(last_day.hoe(cell), GameRules.CommandCode.SOIL_TILLED)
+    assert_eq(last_day.plant(cell), GameRules.CommandCode.OUT_OF_SEASON)
+    assert_eq(last_day.order_online(&"eggplant_seeds", 1), GameRules.CommandCode.ORDER_PLACED)
 
 ## HPA-1339 added crop keys without a schema bump: a save whose
 ## shipment maps hold only the three town crops decodes, then fails
@@ -265,6 +296,13 @@ func test_a_three_crop_save_is_rejected() -> void:
         for key in [&"komatsuna", &"eggplant", &"melon"]:
             counts.erase(key)
     assert_ne(SessionStateValidator.state_error(state), "")
+    # HPA-1272 likewise: a six-crop save fails validation.
+    var six := GameSession.new(func() -> float: return 0.9).state()
+    for field in ["pending_shipment", "shipped", "month_shipped"]:
+        var counts: Dictionary = six[field]
+        for key in [&"strawberry", &"tomato", &"corn", &"sweet_potato", &"daikon", &"napa_cabbage"]:
+            counts.erase(key)
+    assert_ne(SessionStateValidator.state_error(six), "")
     var decoded := SaveFileCodec.decode(SaveFileCodec.encode(state))
     assert_true(decoded["ok"], "the codec carries the fixture")
     assert_ne(SessionStateValidator.state_error(decoded["state"]), "")

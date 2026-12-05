@@ -161,9 +161,9 @@ func test_new_session_has_exact_starter_state() -> void:
     assert_eq(snapshot["weather"], &"sunny")
     assert_eq(snapshot["weather_history"], [&"sunny"])
     assert_eq(snapshot["money"], GameRules.STARTING_MONEY)
-    assert_eq(snapshot["seeds"], {&"turnip": 3, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
-    assert_eq(snapshot["harvested"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
-    assert_eq(snapshot["pending_shipment"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
+    assert_eq(snapshot["seeds"], {&"turnip": 3, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0})
+    assert_eq(snapshot["harvested"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0})
+    assert_eq(snapshot["pending_shipment"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0})
     assert_eq(snapshot["selected_seed"], &"turnip")
     assert_false(session.state().has("selected_action"))
     assert_eq(snapshot["farm"].size(), WorldContract.farm_cells().size())
@@ -193,8 +193,8 @@ func test_new_session_has_exact_starter_state() -> void:
     })
     assert_false(snapshot["intro_acknowledged"])
     assert_eq(snapshot["tutorial"], ContentRules.initial_tutorial_progress())
-    assert_eq(snapshot["shipped"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
-    assert_eq(snapshot["month_shipped"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
+    assert_eq(snapshot["shipped"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0})
+    assert_eq(snapshot["month_shipped"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0})
     assert_eq(snapshot["owned_tools"], [])
     assert_eq(snapshot["parcel"], {})
     assert_eq(snapshot["location"], GameRules.MapId.FARM)
@@ -246,7 +246,7 @@ func test_snapshot_is_deeply_isolated() -> void:
 
 func test_state_is_deeply_isolated_and_excludes_derived_fields() -> void:
     var session := GameSession.new(func() -> float: return 0.9)
-    var harvested: Array[int] = [1, 0, 0, 0, 0, 0]
+    var harvested: Array[int] = [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
     _seed_harvested(session, harvested)
     var june := VillagerRules.VillagerId.RESIDENT
     _drive_to_town(session)
@@ -523,8 +523,8 @@ func test_normal_sleep_accumulates_lifetime_shipped_counts() -> void:
 
     var first := session.snapshot()
     assert_eq(first["money"], GameRules.STARTING_MONEY + 35)
-    assert_eq(first["pending_shipment"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
-    assert_eq(first["shipped"], {&"turnip": 1, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
+    assert_eq(first["pending_shipment"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0})
+    assert_eq(first["shipped"], {&"turnip": 1, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0})
     assert_eq(first["pending_morning_summary"]["shipping_income"], 35)
     assert_eq(
         first["pending_morning_summary"]["shipments"],
@@ -540,7 +540,7 @@ func test_normal_sleep_accumulates_lifetime_shipped_counts() -> void:
     assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
 
     var second := session.snapshot()
-    assert_eq(second["shipped"], {&"turnip": 2, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
+    assert_eq(second["shipped"], {&"turnip": 2, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0})
     assert_eq(second["money"], GameRules.STARTING_MONEY + 70)
     assert_eq(second["pending_morning_summary"]["shipping_income"], 35)
     assert_eq(second["pending_morning_summary"]["money_after_shipping"], GameRules.STARTING_MONEY + 70)
@@ -551,8 +551,8 @@ func test_normal_sleep_accumulates_lifetime_shipped_counts() -> void:
 
     var third := session.snapshot()
     assert_eq(third["harvested"][&"turnip"], 1)
-    assert_eq(third["pending_shipment"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
-    assert_eq(third["shipped"], {&"turnip": 2, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
+    assert_eq(third["pending_shipment"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0})
+    assert_eq(third["shipped"], {&"turnip": 2, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0})
     assert_eq(third["money"], GameRules.STARTING_MONEY + 70)
     assert_eq(third["pending_morning_summary"]["shipping_income"], 0)
     assert_eq(third["pending_morning_summary"]["shipments"], [])
@@ -579,7 +579,7 @@ func test_talk_to_awards_first_point_and_repeat_is_zero() -> void:
 
 func test_normal_gift_consumes_one_crop_and_awards_three_points() -> void:
     var session := GameSession.new(func() -> float: return 0.9)
-    var seeded: Array[int] = [1, 0, 0, 0, 0, 0]
+    var seeded: Array[int] = [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
     _seed_harvested(session, seeded)
     _drive_to_town(session)
     var mira := VillagerRules.VillagerId.SHOPKEEPER
@@ -637,7 +637,7 @@ func test_day_one_sunny_stranger_talk_is_literal_for_every_villager() -> void:
         "I left Tokyo too. I never ask why people come out here.",
     ]
     for id in range(VillagerRules.VillagerId.size()):
-        var session := _talk_session(1, false, [0, 0, 0, 0, 0, 0])
+        var session := _talk_session(1, false, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
         var result: Dictionary = session.talk_to(id)
         assert_eq(result["code"], GameRules.CommandCode.VILLAGER_TALKED)
         assert_eq(result["points_gained"], 1)
@@ -650,7 +650,7 @@ func test_market_eve_rainy_settled_stranger_talk_is_literal_for_every_villager()
         "Coffee is strong here and the trains are slow. You get used to both.",
     ]
     for id in range(VillagerRules.VillagerId.size()):
-        var session := _talk_session(29, true, [1, 0, 0, 0, 0, 0])
+        var session := _talk_session(29, true, [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
         var result: Dictionary = session.talk_to(id)
         assert_eq(result["code"], GameRules.CommandCode.VILLAGER_TALKED)
         assert_eq(result["lines"], [expected[id]])
@@ -659,8 +659,8 @@ func test_only_settled_shipments_enable_shipping_flavor() -> void:
     var mira := VillagerRules.VillagerId.SHOPKEEPER
     var no_shipment_literal := "Rain day. Let the sky water and come plan your next planting."
 
-    var harvested_state := _talk_session(29, true, [0, 0, 0, 0, 0, 0]).state()
-    BagFixture.harvested(harvested_state, {&"turnip": 2, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
+    var harvested_state := _talk_session(29, true, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]).state()
+    BagFixture.harvested(harvested_state, {&"turnip": 2, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0})
     var harvested_only := GameSession.new(func() -> float: return 0.9)
     assert_true(harvested_only.restore_state(harvested_state))
     _drive_to_town(harvested_only)
@@ -669,8 +669,8 @@ func test_only_settled_shipments_enable_shipping_flavor() -> void:
         [no_shipment_literal],
     )
 
-    var pending_state := _talk_session(29, true, [0, 0, 0, 0, 0, 0]).state()
-    pending_state["pending_shipment"] = {&"turnip": 1, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
+    var pending_state := _talk_session(29, true, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]).state()
+    pending_state["pending_shipment"] = {&"turnip": 1, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0}
     var pending_only := GameSession.new(func() -> float: return 0.9)
     assert_true(pending_only.restore_state(pending_state))
     _drive_to_town(pending_only)
@@ -679,14 +679,14 @@ func test_only_settled_shipments_enable_shipping_flavor() -> void:
         [no_shipment_literal],
     )
 
-    var settled := _talk_session(29, true, [1, 0, 0, 0, 0, 0])
+    var settled := _talk_session(29, true, [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
     assert_eq(
         settled.talk_to(mira)["lines"],
         ["Your produce has gone out. Growing and selling are different skills."],
     )
 
 func test_post_talk_points_select_the_friend_tier_literal() -> void:
-    var state := _talk_session(1, false, [0, 0, 0, 0, 0, 0]).state()
+    var state := _talk_session(1, false, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]).state()
     state["relationships"][&"shopkeeper"]["points"] = 11
     assert_eq(SessionStateValidator.state_error(state), "")
     var session := GameSession.new(func() -> float: return 0.9)
@@ -715,7 +715,7 @@ func test_talking_does_not_consume_weather_rng() -> void:
 
 func test_equivalent_restored_state_repeats_the_same_literal() -> void:
     var mira := VillagerRules.VillagerId.SHOPKEEPER
-    var session := _talk_session(29, true, [1, 0, 0, 0, 0, 0])
+    var session := _talk_session(29, true, [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
     var saved := session.state()
     var first: Dictionary = session.talk_to(mira)
     var restored := GameSession.new(func() -> float: return 0.9)
@@ -746,7 +746,7 @@ func test_social_guards_preserve_complete_snapshot_in_order() -> void:
 
     var duplicate := GameSession.new(func() -> float: return 0.9)
     var duplicate_id := VillagerRules.VillagerId.SHOPKEEPER
-    var duplicate_seeded: Array[int] = [1, 0, 0, 0, 0, 0]
+    var duplicate_seeded: Array[int] = [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
     _seed_harvested(duplicate, duplicate_seeded)
     _drive_to_town(duplicate)
     assert_eq(
@@ -781,7 +781,7 @@ func test_social_guards_preserve_complete_snapshot_in_order() -> void:
 
 func test_june_reaches_close_friend_and_special_sequence_once() -> void:
     var session := GameSession.new(func() -> float: return 0.9)
-    var seeded: Array[int] = [3, 0, 0, 0, 0, 0]
+    var seeded: Array[int] = [3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
     _seed_harvested(session, seeded)
     _drive_to_town(session)
     var june := VillagerRules.VillagerId.RESIDENT
@@ -817,7 +817,7 @@ func test_june_reaches_close_friend_and_special_sequence_once() -> void:
 
 func test_social_commands_require_town() -> void:
     var session := GameSession.new(func() -> float: return 0.9)
-    var seeded: Array[int] = [1, 0, 0, 0, 0, 0]
+    var seeded: Array[int] = [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
     _seed_harvested(session, seeded)
     var mira := VillagerRules.VillagerId.SHOPKEEPER
     var before := session.snapshot()
@@ -1148,10 +1148,18 @@ func test_buy_seeds_validates_target_quantity_and_funds_atomically() -> void:
 
     var before_insufficient_funds := session.snapshot()
     assert_eq(
-        session.buy_seeds(GameRules.CropKind.PUMPKIN, 3, TownContract.SHOP_CELL),
+        session.buy_seeds(GameRules.CropKind.POTATO, 6, TownContract.SHOP_CELL),
         GameRules.CommandCode.INSUFFICIENT_FUNDS,
     )
     _assert_unchanged(session, before_insufficient_funds)
+
+    # Pumpkin is an autumn seed: the spring shelf does not stock it.
+    var before_out_of_season := session.snapshot()
+    assert_eq(
+        session.buy_seeds(GameRules.CropKind.PUMPKIN, 1, TownContract.SHOP_CELL),
+        GameRules.CommandCode.OUT_OF_SEASON,
+    )
+    _assert_unchanged(session, before_out_of_season)
 
     assert_eq(
         session.buy_seeds(GameRules.CropKind.POTATO, 2, TownContract.SHOP_CELL),
@@ -1229,7 +1237,7 @@ func test_map_only_guards_reject_their_own_cells_on_the_wrong_map() -> void:
     _assert_unchanged(funded, funded_before)
 
     var visitor := GameSession.new(func() -> float: return 0.9)
-    _seed_harvested(visitor, [1, 0, 0, 0, 0, 0])
+    _seed_harvested(visitor, [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
     _drive_to_town(visitor)
     var visitor_before := visitor.snapshot()
     assert_eq(
@@ -1558,7 +1566,7 @@ func test_sleep_settles_shipping_once_and_stores_itemized_summary() -> void:
 
     var snapshot := session.snapshot()
     assert_eq(snapshot["money"], GameRules.STARTING_MONEY + 35)
-    assert_eq(snapshot["pending_shipment"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
+    assert_eq(snapshot["pending_shipment"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0})
     assert_eq(
         snapshot["pending_morning_summary"]["shipments"],
         [{"crop": &"turnip", "quantity": 1, "amount": 35}],
@@ -1700,13 +1708,13 @@ func _market_day_session_from(state: Dictionary, session: GameSession = null) ->
 func _market_day_state() -> Dictionary:
     return {
         "bag": {&"turnip_seeds": 3, &"turnip": 2},
-        "pending_shipment": {&"turnip": 1, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0},
-        "shipped": {&"turnip": 3, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0},
-        "month_shipped": {&"turnip": 1, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0},
+        "pending_shipment": {&"turnip": 1, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0},
+        "shipped": {&"turnip": 3, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0},
+        "month_shipped": {&"turnip": 1, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0},
     }
 
 func _empty_counts() -> Dictionary:
-    return {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
+    return {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0}
 
 func test_harvest_market_before_the_months_last_day_is_not_ready() -> void:
     var session := GameSession.new(func() -> float: return 0.9)
@@ -1919,16 +1927,13 @@ func test_the_year_wraps_from_28_february_to_1_march() -> void:
     assert_eq(snapshot["weather_history"].size(), 1)
     assert_eq(SessionStateValidator.state_error(session.state()), "")
 
+## Every town crop grows from bought seed to harvest in its own season.
 func test_public_all_crop_lifecycles_are_successful() -> void:
-    var cases: Array = [
-        [GameRules.CropKind.TURNIP, 3],
-        [GameRules.CropKind.POTATO, 5],
-        [GameRules.CropKind.PUMPKIN, 7],
-    ]
-    for case_data in cases:
-        var kind: GameRules.CropKind = case_data[0]
-        var nights: int = case_data[1]
-        var session := GameSession.new(func() -> float: return 0.9)
+    for kind in range(GameRules.CropKind.size()):
+        if CatalogRules.store_for(CatalogRules.seed_item(kind)) != CatalogRules.Store.SEED_SHOP:
+            continue
+        var nights := GameRules.growth_nights(kind)
+        var session := SeasonFixture.session_on(SeasonFixture.first_day_for(kind))
         _drive_to_town(session)
         assert_eq(
             session.buy_seeds(kind, 1, TownContract.SHOP_CELL),
@@ -2400,22 +2405,25 @@ func test_real_command_route_reaches_heart_of_the_harvest() -> void:
     assert_eq(result["villager"], "Hana")
     assert_eq(
         session.state()["shipped"],
-        {&"turnip": 5, &"potato": 2, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0},
+        {&"turnip": 5, &"potato": 2, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0},
     )
     assert_eq(int(session.state()["money"]), 315)
     assert_eq(result["next_day"], MARKET_DAY + 1)
 
 func _benchmark_session(upgraded: bool) -> GameSession:
-    # Prepared balance fixture: Day 1, ten authored farm cells already tilled
+    # Prepared balance fixture: 1 September (Pumpkin is an autumn crop), ten
+    # authored farm cells already tilled
     # and empty, ten Pumpkin seeds, always-sunny weather, and no relationship
     # shortcut. It isolates stamina throughput, not seed-shop accessibility:
     # the upgraded case starts with the can owned and the 200G already spent
     # (money 0 vs 200), so no shop trip belongs in the route.
     var session := GameSession.new(func() -> float: return 0.9)
     var seeded := session.state()
+    # Pumpkin grows in autumn (HPA-1272): the route runs from 1 September.
+    SeasonFixture.on_day(seeded, SeasonFixture.AUTUMN_START)
     seeded["money"] = 0 if upgraded else CatalogRules.price(&"efficient_can")
     seeded["owned_tools"] = [&"efficient_can"] if upgraded else []
-    BagFixture.seeds(seeded, {&"turnip": 0, &"potato": 0, &"pumpkin": 10, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
+    BagFixture.seeds(seeded, {&"turnip": 0, &"potato": 0, &"pumpkin": 10, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0})
     seeded["selected_seed"] = &"pumpkin"
     for index in 10:
         seeded["farm"][index]["tilled"] = true
@@ -2529,7 +2537,7 @@ func _run_benchmark_route(session: GameSession, crop_count: int) -> void:
         GameRules.CommandCode.CROP_DEPOSITED,
     )
     assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
-    assert_eq(int(session.snapshot()["day"]), 9)
+    assert_eq(int(session.snapshot()["day"]), SeasonFixture.AUTUMN_START + 8)
 
 func test_passive_clock_rate_models_the_uat_reference_day() -> void:
     var passive_minutes := floori(75.0 / GameRules.REAL_SECONDS_PER_GAME_MINUTE)
@@ -2555,8 +2563,8 @@ func test_balance_gate_two_hundred_gold_buys_real_throughput_by_day_nine() -> vo
 
     var baseline_result := baseline.snapshot()
     var upgraded_result := upgraded.snapshot()
-    assert_eq(int(baseline_result["day"]), 9)
-    assert_eq(int(upgraded_result["day"]), 9)
+    assert_eq(int(baseline_result["day"]), SeasonFixture.AUTUMN_START + 8)
+    assert_eq(int(upgraded_result["day"]), SeasonFixture.AUTUMN_START + 8)
     assert_eq(baseline_result["weather"], &"sunny")
     assert_eq(upgraded_result["weather"], &"sunny")
     assert_false(baseline_result["owned_tools"].has(&"efficient_can"))

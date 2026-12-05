@@ -6,7 +6,10 @@ extends Control
 ## for that item, and Enter there orders; seeds (HPA-1339) step a quantity
 ## there with A/D and M. Code-built on PhoneFrame like Bag;
 ## the panel owns selection and the sheet only. GameHud owns the modal and
-## WorldShell sends the order to the session.
+## WorldShell sends the order to the session. Only this season's seeds are on
+## the shelf (HPA-1272); a seed that can no longer ripen before its season
+## ends carries an amber flag and a "Too late to harvest" chip, but still
+## orders.
 
 signal order_requested(item_id: StringName, quantity: int)
 signal close_requested
@@ -19,6 +22,7 @@ const SEEDS_ICON := preload("res://assets/ui/icons/seeds.png")
 const TOOLS_ICON := preload("res://assets/ui/icons/hoe.png")
 const COIN_ICON := preload("res://assets/ui/icons/coin.png")
 const BAG_ICON := preload("res://assets/ui/icons/bag.png")
+const WARNING_ICON := preload("res://assets/ui/icons/warning.png")
 const PARCEL_ICON := preload("res://assets/ui/icons/parcel.png")
 const MOON_ICON := preload("res://assets/ui/icons/moon.png")
 const SHELF_FILL := Color("fff6f5")
@@ -38,6 +42,11 @@ var _quantity := 1
 var _frame: PhoneFrame
 var _wallet: Label
 var _tiles: Dictionary = {}
+## Every catalog item by shelf, tiles built once; the stock hides the rest.
+var _seed_items: Array[StringName] = []
+var _tool_items: Array[StringName] = []
+var _stock_season := -1
+var _shelf_seasons: Array[PanelContainer] = []
 var _facts_icon: TextureRect
 var _facts_chips: HBoxContainer
 var _parcel_open: HBoxContainer
@@ -68,6 +77,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_build()
 	visible = false
+	_restock()
 	_update_view()
 
 func open_panel(snapshot: Dictionary) -> void:
@@ -79,6 +89,7 @@ func open_panel(snapshot: Dictionary) -> void:
 
 func present(snapshot: Dictionary) -> void:
 	_snapshot = snapshot.duplicate(true)
+	_restock()
 	_update_view()
 
 ## GameHud.render() supplies the session clock already formatted.
@@ -131,9 +142,19 @@ func tile_state(item_id: StringName) -> Dictionary:
 		"price_red": (tile["price"] as Label).get_theme_color("font_color") == UiStyle.BAD,
 		"in_parcel": (tile["parcel_badge"] as Control).visible,
 		"parcel_count": (tile["parcel_count"] as Label).text,
+		"too_late": (tile["late_flag"] as Control).visible,
 		"owned": (tile["owned_badge"] as Control).visible,
 		"selected": item_id == selected_item(),
+		"in_stock": (tile["tile"] as Control).visible,
 	}
+
+## The items on the shelves today, in browse order.
+func stocked_items() -> Array[StringName]:
+	var result: Array[StringName] = []
+	for row in _grid:
+		for item_id in row:
+			result.append(item_id)
+	return result
 
 func facts_texts() -> Array[String]:
 	return _chip_texts(_facts_chips)
@@ -274,6 +295,33 @@ func _owned(item_id: StringName) -> bool:
 func _money() -> int:
 	return int(_snapshot.get("money", 0))
 
+func _day() -> int:
+	return int(_snapshot.get("day", 1))
+
+## Shows only the season's stock and rebuilds the browse rows when it changes.
+func _restock() -> void:
+	var season := CalendarRules.season_of_day(_day())
+	if season == _stock_season:
+		return
+	_stock_season = season
+	var selected := selected_item()
+	_grid.clear()
+	for items in [_seed_items, _tool_items]:
+		var stocked: Array[StringName] = []
+		for item_id in items:
+			var in_stock := CatalogRules.in_stock(item_id, _day())
+			(_tiles[item_id]["tile"] as Control).visible = in_stock
+			if in_stock:
+				stocked.append(item_id)
+		for start in range(0, stocked.size(), COLUMNS):
+			_grid.append(stocked.slice(start, start + COLUMNS))
+	for index in _shelf_seasons.size():
+		_shelf_seasons[index].visible = index == season
+	_row = 0
+	_column = 0
+	if selected != &"":
+		_select(selected)
+
 func _total(item_id: StringName, quantity: int = 1) -> int:
 	return CatalogRules.order_total(item_id, quantity, _parcel().is_empty())
 
@@ -320,17 +368,24 @@ func _build() -> void:
 	column.name = "Column"
 	layout.add_child(column)
 
-	var seeds: Array[StringName] = []
-	var tools: Array[StringName] = []
 	for item_id in CatalogRules.items_for(CatalogRules.Store.KUMO_MART):
 		if CatalogRules.is_tool_item(item_id):
-			tools.append(item_id)
+			_tool_items.append(item_id)
 		else:
-			seeds.append(item_id)
-	if not seeds.is_empty():
-		column.add_child(_shelf("SEEDS", SEEDS_ICON, seeds))
-	if not tools.is_empty():
-		column.add_child(_shelf("TOOLS", TOOLS_ICON, tools))
+			_seed_items.append(item_id)
+	var seed_shelf := _shelf("SEEDS", SEEDS_ICON, _seed_items)
+	column.add_child(seed_shelf)
+	# The seed shelf names the season it stocks.
+	var heading := seed_shelf.find_child("Heading", true, false) as HBoxContainer
+	var gap := Control.new()
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heading.add_child(gap)
+	for season in CalendarRules.Season.size():
+		var season_chip := UiStyle.season_chip(season)
+		heading.add_child(season_chip)
+		_shelf_seasons.append(season_chip)
+	column.add_child(_shelf("TOOLS", TOOLS_ICON, _tool_items))
 	column.add_child(_facts_row())
 	column.add_child(_parcel_bar())
 	_build_footer()
@@ -353,6 +408,7 @@ func _shelf(title: String, icon: Texture2D, items: Array[StringName]) -> PanelCo
 	heading.add_child(heading_icon)
 	var label := UiStyle.label(title, 14, UiStyle.INK_MUTED, 900)
 	label.name = "Title"
+	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	heading.add_child(label)
 	var grid := GridContainer.new()
 	grid.name = "Grid"
@@ -361,8 +417,6 @@ func _shelf(title: String, icon: Texture2D, items: Array[StringName]) -> PanelCo
 	grid.add_theme_constant_override("h_separation", 10)
 	grid.add_theme_constant_override("v_separation", 10)
 	rows.add_child(grid)
-	for start in range(0, items.size(), COLUMNS):
-		_grid.append(items.slice(start, start + COLUMNS))
 	for item_id in items:
 		grid.add_child(_tile(item_id))
 	return shelf
@@ -395,6 +449,8 @@ func _tile(item_id: StringName) -> Panel:
 	column.add_child(price)
 	var parcel_badge := _parcel_badge()
 	tile.add_child(parcel_badge)
+	var late_flag := _late_flag()
+	tile.add_child(late_flag)
 	var owned_badge := _badge(UiStyle.LEAF)
 	owned_badge.name = "OwnedBadge"
 	var check := Control.new()
@@ -412,12 +468,14 @@ func _tile(item_id: StringName) -> Panel:
 	owned_badge.add_child(check)
 	tile.add_child(owned_badge)
 	_tiles[item_id] = {
+		"tile": tile,
 		"box": box,
 		"icon": icon,
 		"name": item_name,
 		"price": price,
 		"parcel_badge": parcel_badge,
 		"parcel_count": parcel_badge.find_child("Count", true, false),
+		"late_flag": late_flag,
 		"owned_badge": owned_badge,
 	}
 	return tile
@@ -450,6 +508,26 @@ func _parcel_badge() -> PanelContainer:
 	row.add_child(count)
 	badge.visible = false
 	return badge
+
+## The amber flag at a tile's top left: this seed can no longer ripen
+## before its season ends (HPA-1272). The order still goes through.
+func _late_flag() -> Panel:
+	var flag := Panel.new()
+	flag.name = "LateFlag"
+	flag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	flag.size = Vector2(32, 32)
+	flag.position = Vector2(6, 6)
+	var box := UiStyle.card(UiStyle.SUN, 16, [0, 0, 0, 0], false)
+	box.shadow_color = Color(UiStyle.WARN_INK, 0.25)
+	box.shadow_size = 6
+	box.shadow_offset = Vector2(0, 2)
+	flag.add_theme_stylebox_override("panel", box)
+	var icon := UiStyle.icon(WARNING_ICON, 24)
+	icon.position = Vector2(4, 4)
+	icon.size = Vector2(24, 24)
+	flag.add_child(icon)
+	flag.visible = false
+	return flag
 
 func _badge(fill: Color) -> Panel:
 	var badge := Panel.new()
@@ -494,27 +572,28 @@ func _facts_row() -> PanelContainer:
 	row.add_child(_facts_chips)
 	return card
 
-func _fact_chip(icon: Texture2D, text_value: String) -> PanelContainer:
+func _fact_chip(icon: Texture2D, text_value: String, late: bool = false) -> PanelContainer:
 	var chip := PanelContainer.new()
-	chip.name = "Chip"
+	chip.name = "LateChip" if late else "Chip"
 	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	chip.custom_minimum_size = Vector2(0, 40)
 	chip.add_theme_stylebox_override(
-		"panel", UiStyle.card(UiStyle.SOFT, 14, [8, 0, 14, 0], false)
+		"panel", UiStyle.card(UiStyle.WARN if late else UiStyle.SOFT, 14, [8, 0, 14, 0], false)
 	)
 	var row := UiStyle.hbox(7)
 	chip.add_child(row)
 	var chip_icon := UiStyle.icon(icon, 26)
 	chip_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(chip_icon)
-	var text := UiStyle.label(text_value, 17, UiStyle.INK, 800)
+	var text := UiStyle.label(text_value, 17, UiStyle.WARN_INK if late else UiStyle.INK, 800)
 	text.name = "Text"
 	text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(text)
 	return chip
 
 ## The selected item's facts as icon-and-number chips. A seed shows its
-## nights and its sale price (and, browsing, how many are held).
+## nights, then either its sale price (and, browsing, how many are held) or
+## the amber warning once it can no longer ripen before its season ends.
 func _fill_fact_chips(row: Container, item_id: StringName, with_held: bool) -> void:
 	for child in row.get_children():
 		row.remove_child(child)
@@ -522,6 +601,9 @@ func _fill_fact_chips(row: Container, item_id: StringName, with_held: bool) -> v
 	var crop := CatalogRules.crop_for(item_id)
 	if crop >= 0:
 		row.add_child(_fact_chip(MOON_ICON, tr("%d nights") % GameRules.growth_nights(crop)))
+		if CatalogRules.too_late_to_harvest(item_id, _day()):
+			row.add_child(_fact_chip(WARNING_ICON, tr("Too late to harvest"), true))
+			return
 		row.add_child(_fact_chip(COIN_ICON, tr("Sells %dG") % GameRules.sale_value(crop)))
 		if with_held:
 			var seeds: Dictionary = _snapshot.get("seeds", {})
@@ -712,7 +794,7 @@ func _build_sheet() -> void:
 	_sheet_name = UiStyle.label("", 30, UiStyle.INK, 900)
 	_sheet_name.name = "Name"
 	hero_text.add_child(_sheet_name)
-	# Wraps so long translated chips never widen the sheet.
+	# Wraps so the long "Too late to harvest" chip never widens the sheet.
 	_sheet_chips = HFlowContainer.new()
 	_sheet_chips.add_theme_constant_override("h_separation", 8)
 	_sheet_chips.add_theme_constant_override("v_separation", 8)
@@ -888,6 +970,7 @@ func _update_view() -> void:
 		var count := tile["parcel_count"] as Label
 		count.visible = ordered and not is_tool
 		count.text = "+%d" % int(parcel.get(item_id, 0)) if count.visible else ""
+		(tile["late_flag"] as Control).visible = CatalogRules.too_late_to_harvest(item_id, _day())
 		(tile["owned_badge"] as Control).visible = owned
 	_update_facts()
 	_update_parcel(parcel)

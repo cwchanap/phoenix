@@ -136,22 +136,22 @@ func test_transfers_refuse_bad_amounts_and_full_stores() -> void:
     assert_eq(stuffed.snapshot()["bag"], {&"turnip_seeds": 3})
 
 func test_a_parcel_that_does_not_fit_overflows_into_the_warehouse() -> void:
-    # 40 stacks, but the melon seed stack has room for two more.
+    # 40 stacks, but the strawberry seed stack has room for two more.
     var session := _session_with({
         "money": 1000,
-        "bag": {&"melon_seeds": 97, &"potato": FULL_BAG_POTATOES},
+        "bag": {&"strawberry_seeds": 97, &"potato": FULL_BAG_POTATOES},
     })
-    assert_eq(session.order_online(&"melon_seeds", 5), GameRules.CommandCode.ORDER_PLACED)
+    assert_eq(session.order_online(&"strawberry_seeds", 5), GameRules.CommandCode.ORDER_PLACED)
     assert_eq(session.order_online(&"komatsuna_seeds", 3), GameRules.CommandCode.ORDER_PLACED)
     assert_eq(session.order_online(&"light_hoe", 1), GameRules.CommandCode.ORDER_PLACED)
     assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
     var morning := session.snapshot()
-    assert_eq(morning["bag"], {&"melon_seeds": 99, &"potato": FULL_BAG_POTATOES})
-    assert_eq(morning["warehouse"], {&"komatsuna_seeds": 3, &"melon_seeds": 3})
+    assert_eq(morning["bag"], {&"strawberry_seeds": 99, &"potato": FULL_BAG_POTATOES})
+    assert_eq(morning["warehouse"], {&"komatsuna_seeds": 3, &"strawberry_seeds": 3})
     assert_eq(morning["owned_tools"], [&"light_hoe"], "tools never take bag room")
     assert_eq(morning["pending_morning_summary"]["delivered"], [
         {"item": &"komatsuna_seeds", "quantity": 3, "warehoused": 3},
-        {"item": &"melon_seeds", "quantity": 5, "warehoused": 3},
+        {"item": &"strawberry_seeds", "quantity": 5, "warehoused": 3},
         {"item": &"light_hoe", "quantity": 1, "warehoused": 0},
     ])
 
@@ -162,10 +162,10 @@ func test_the_warehouse_may_go_past_its_limit_but_only_tops_up_after() -> void:
         "bag": {&"turnip_seeds": 3, &"potato": FULL_BAG_POTATOES},
         "warehouse": {&"pumpkin": full_warehouse},
     })
-    assert_eq(session.order_online(&"eggplant_seeds", 2), GameRules.CommandCode.ORDER_PLACED)
+    assert_eq(session.order_online(&"strawberry_seeds", 2), GameRules.CommandCode.ORDER_PLACED)
     _sleep_and_wake(session)
     var state := session.state()
-    assert_eq(state["warehouse"], {&"eggplant_seeds": 2, &"pumpkin": full_warehouse})
+    assert_eq(state["warehouse"], {&"strawberry_seeds": 2, &"pumpkin": full_warehouse})
     assert_eq(ItemRules.stacks_used(state["warehouse"]), ItemRules.WAREHOUSE_STACKS + 1)
     assert_eq(SessionStateValidator.state_error(state), "", "an overflowed warehouse still saves")
     assert_eq(session.send_to_warehouse(&"turnip_seeds", 1), GameRules.CommandCode.WAREHOUSE_FULL)

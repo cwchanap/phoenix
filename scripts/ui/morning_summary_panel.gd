@@ -11,6 +11,7 @@ const SAVE_ICON := preload("res://assets/ui/icons/save.png")
 const GROWTH_ICON := preload("res://assets/ui/icons/growth.png")
 const COIN_STACK_ICON := preload("res://assets/ui/icons/coin-stack.png")
 const PARCEL_ICON := preload("res://assets/ui/icons/parcel.png")
+const CALENDAR_ICON := preload("res://assets/ui/icons/calendar.png")
 const RAIN_TILE := Color("4d8dff")
 const DIARY_HEADING_INK := Color("806479")
 const SAVE_STATUS_MAX_SHOWN := 2
@@ -18,6 +19,11 @@ const SAVE_STATUS_MAX_SHOWN := 2
 const LOCK_CLOCK_SIZE := 64
 const SAVE_STATUS_WIDTH := 420.0
 const SAVE_STATUS_SCROLL_STEP := 30
+## Up to six shipped crops sit two to a row with names and amounts
+## (HPA-1339). More than that (HPA-1272) fold into six count chips a row; the
+## Bank headline still carries the total.
+const COMPACT_SHIPMENTS := 6
+const DENSE_COLUMNS := 6
 
 var _frame: PhoneFrame
 var _day_line: Label
@@ -30,10 +36,15 @@ var _card_captions: Array[Label] = []
 var _weather_sub: Label
 var _farm_sub: Label
 var _withered: Label
+var _season_card: PanelContainer
+var _season_headline: Label
+var _season_icons: HBoxContainer
+var _season_withered: Label
 var _shipment_single: PanelContainer
 var _single_row: Dictionary
 var _shipment_compact: GridContainer
 var _compact_rows: Array[Dictionary] = []
+var _dense_shipments := false
 var _shipment_empty: Label
 var _money: Label
 var _delivery_card: PanelContainer
@@ -97,6 +108,8 @@ func present(summary: Dictionary) -> void:
 			tr("%d CROP WITHERED") if crops_withered == 1 else tr("%d CROPS WITHERED")
 		) % crops_withered
 
+	_render_season(completed_day, next_day, int(summary.get("season_withered", 0)))
+
 	var income := int(summary.get("shipping_income", 0))
 	_card_values[2].text = (
 		tr("Shipping payout +%dG") % income if income > 0 else "No shipping payout"
@@ -107,13 +120,15 @@ func present(summary: Dictionary) -> void:
 	_shipment_single.visible = shipments.size() == 1
 	_shipment_compact.visible = shipments.size() > 1
 	_shipment_empty.visible = shipments.is_empty()
+	_dense_shipments = shipments.size() > COMPACT_SHIPMENTS
+	_shipment_compact.columns = DENSE_COLUMNS if _dense_shipments else 2
 	if _shipment_single.visible:
 		_render_shipment_row(_single_row, shipments[0])
 	for index in _compact_rows.size():
 		var row := _compact_rows[index]
 		(row["row"] as Control).visible = _shipment_compact.visible and index < shipments.size()
 		if (row["row"] as Control).visible:
-			_render_shipment_row(row, shipments[index])
+			_render_shipment_row(row, shipments[index], _dense_shipments)
 
 	_money.text = "%dG" % int(summary.get("money_after_shipping", 0))
 	_render_delivery(summary.get("delivered", []))
@@ -123,15 +138,52 @@ func present(summary: Dictionary) -> void:
 	_action_text.text = tr("Start %s") % DateText.long(next_day)
 	visible = true
 
-func _render_shipment_row(row: Dictionary, shipment: Dictionary) -> void:
+func _render_shipment_row(row: Dictionary, shipment: Dictionary, dense := false) -> void:
 	var crop_key := StringName(shipment.get("crop", &"turnip"))
 	var kind := GameRules.CROP_KEYS.find(crop_key)
-	(row["name"] as Label).text = "%s ×%d" % [
-		tr(GameRules.crop_display_name(kind)),
-		int(shipment.get("quantity", 0)),
-	]
+	var quantity := int(shipment.get("quantity", 0))
+	(row["name"] as Label).text = (
+		"×%d" % quantity if dense
+		else "%s ×%d" % [tr(GameRules.crop_display_name(kind)), quantity]
+	)
 	(row["amount"] as Label).text = "%dG" % int(shipment.get("amount", 0))
+	(row["amount"] as Label).visible = not dense
 	(row["icon"] as TextureRect).texture = UiStyle.crop_texture(kind)
+
+## The season card shows only on a season's first morning (HPA-1272): the
+## new season, the crops now in stock at either store, and how many of last
+## season's crops withered overnight.
+func _render_season(completed_day: int, next_day: int, withered: int) -> void:
+	_season_card.visible = next_day > 1 and CalendarRules.is_season_start(next_day)
+	if not _season_card.visible:
+		return
+	_season_headline.text = tr("{season} begins").format({"season": DateText.season(next_day)})
+	for child in _season_icons.get_children():
+		_season_icons.remove_child(child)
+		child.queue_free()
+	for kind in in_season_crops(next_day):
+		var icon := UiStyle.icon(UiStyle.crop_texture(kind), 24)
+		icon.name = String(GameRules.crop_key(kind))
+		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_season_icons.add_child(icon)
+	var caption := UiStyle.label("now in season", 15, UiStyle.INK_MUTED, 700)
+	caption.name = "Caption"
+	caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_season_icons.add_child(caption)
+	_season_withered.visible = withered > 0
+	_season_withered.text = (
+		tr("{count} {season} CROP WITHERED") if withered == 1 else tr("{count} {season} CROPS WITHERED")
+	).format({"count": withered, "season": DateText.season(completed_day).to_upper()})
+
+## The crops whose seeds either store stocks on `day`: the town's first.
+static func in_season_crops(day: int) -> Array[int]:
+	var result: Array[int] = []
+	for store in [CatalogRules.Store.SEED_SHOP, CatalogRules.Store.KUMO_MART]:
+		for item_id in CatalogRules.stock_for(store, day):
+			var kind := CatalogRules.crop_for(item_id)
+			if kind >= 0:
+				result.append(kind)
+	return result
 
 ## The Kumo Mart card shows only on mornings a parcel came: one icon per
 ## item, with a count when more than one arrived.
@@ -293,13 +345,17 @@ func summary_state() -> Dictionary:
 	if _shipment_single.visible:
 		shipment_mode = "single"
 	elif _shipment_compact.visible:
-		shipment_mode = "compact"
+		shipment_mode = "dense" if _dense_shipments else "compact"
 	return {
 		"day_text": _day_line.text,
 		"card_values": card_values,
 		"card_captions": card_captions,
 		"withered_visible": _withered.visible,
 		"withered_text": _withered.text,
+		"season_visible": _season_card.visible,
+		"season_headline": _season_headline.text if _season_card.visible else "",
+		"season_crops": _season_crop_keys(),
+		"season_withered": _season_withered.text if _season_card.visible and _season_withered.visible else "",
 		"shipment_mode": shipment_mode,
 		"shipments": shipments,
 		"money_text": _money.text,
@@ -310,6 +366,16 @@ func summary_state() -> Dictionary:
 		"action_text": _action_text.text,
 		"save_badge_visible": _save_badge.visible,
 	}
+
+func _season_crop_keys() -> Array[StringName]:
+	var result: Array[StringName] = []
+	if not _season_card.visible:
+		return result
+	for child in _season_icons.get_children():
+		if child.is_queued_for_deletion() or not (child is TextureRect):
+			continue
+		result.append(StringName(child.name))
+	return result
 
 func _delivery_state() -> Array[String]:
 	var result: Array[String] = []
@@ -357,6 +423,19 @@ func _build() -> void:
 	layout.add_child(column)
 
 	column.add_child(_lock_header())
+
+	var season := _notification_card("Season", UiStyle.VIOLET, CALENDAR_ICON)
+	_season_card = season["card"]
+	_season_card.visible = false
+	_season_headline = season["headline"] as Label
+	_season_icons = UiStyle.hbox(4)
+	_season_icons.name = "SeasonCrops"
+	season["lines"].add_child(_season_icons)
+	_season_withered = UiStyle.label("", 13, UiStyle.BAD, 800)
+	_season_withered.name = "SeasonWithered"
+	_season_withered.visible = false
+	season["lines"].add_child(_season_withered)
+	column.add_child(_season_card)
 
 	var weather := _notification_card("Weather", RAIN_TILE, RAIN_ICON)
 	_weather_tile_box = weather["tile_box"]

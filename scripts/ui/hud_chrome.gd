@@ -28,6 +28,8 @@ const BAG_ICON := preload("res://assets/ui/icons/bag.png")
 const SEED_COLORS: Array[Color] = [
 	UiStyle.VIOLET, Color("d9922e"), UiStyle.ORANGE,
 	Color("1f9e6e"), Color("6a35a8"), Color("8dbb22"),
+	Color("e64980"), Color("d9412b"), Color("e0a91a"),
+	Color("a14a7f"), Color("4fa3c7"), Color("4c8f2f"),
 ]
 const KEY_PILLS := [
 	["I", "Bag", UiStyle.ACCENT],

@@ -118,11 +118,8 @@ func test_browse_is_a_picture_grid_with_one_facts_row_and_an_empty_parcel() -> v
 	assert_not_null(store.find_child("SeedsShelf", true, false))
 	assert_not_null(store.find_child("ToolsShelf", true, false))
 	await _press(&"move_right")
-	assert_eq(store.selected_item(), &"eggplant_seeds")
-	assert_eq(store.facts_texts(), ["4 nights", "Sells 80G", "0 held"])
-	await _press(&"move_right")
-	assert_eq(store.selected_item(), &"melon_seeds")
-	assert_eq(store.facts_texts(), ["9 nights", "Sells 200G", "0 held"])
+	assert_eq(store.selected_item(), &"strawberry_seeds")
+	assert_eq(store.facts_texts(), ["6 nights", "Sells 110G", "0 held"])
 	await _press(&"move_right")
 	assert_eq(store.selected_item(), &"komatsuna_seeds", "seed columns wrap")
 
@@ -280,12 +277,11 @@ func test_seed_tiles_badge_the_parcel_count_and_stay_orderable() -> void:
 ## The order sheet steps a seed's quantity with A/D, M picks the most the
 ## wallet affords (fee included on an empty parcel), and Enter orders it.
 func test_the_seed_sheet_steps_quantity_and_orders_that_many() -> void:
-	var store := await _store({"money": 100})
+	var store := await _store({"money": 100, "day": SeasonFixture.SUMMER_START})
 	if store == null:
 		return
 	watch_signals(store)
-	await _press(&"move_right")
-	assert_eq(store.selected_item(), &"eggplant_seeds")
+	assert_eq(store.selected_item(), &"eggplant_seeds", "summer's first seed")
 	await _press_key(KEY_ENTER)
 	assert_true(store.is_sheet_open())
 	var receipt := store.receipt_state()
@@ -323,17 +319,51 @@ func test_the_tool_sheet_has_no_stepper() -> void:
 	await _press(&"move_right")
 	assert_eq(store.selected_quantity(), 1)
 
-## HPA-1271 removed the "too late to harvest" flag: a Melon ordered late in
-## the month grows on into the next one.
-func test_seed_facts_carry_no_late_warning() -> void:
-	var store := await _store({"day": 28})
+## HPA-1272: the shelves hold only the season's seeds; the tools stay.
+func test_the_shelves_stock_only_the_seasons_seeds() -> void:
+	var expected := {
+		SeasonFixture.SPRING_START: [&"komatsuna_seeds", &"strawberry_seeds"],
+		SeasonFixture.SUMMER_START: [&"eggplant_seeds", &"melon_seeds"],
+		SeasonFixture.AUTUMN_START: [&"komatsuna_seeds"],
+		SeasonFixture.WINTER_START: [&"komatsuna_seeds"],
+	}
+	for day in expected:
+		var store := await _store({"day": day})
+		if store == null:
+			return
+		var stock: Array = expected[day] + [&"light_hoe", &"harvest_basket"]
+		assert_eq(store.stocked_items(), stock, DateText.short(day))
+		assert_eq(store.selected_item(), stock[0], DateText.short(day))
+		for item_id in CatalogRules.items_for(CatalogRules.Store.KUMO_MART):
+			assert_eq(store.tile_state(item_id)["in_stock"], stock.has(item_id), String(item_id))
+		var heading := store.find_child("SeedsShelf", true, false).find_child("Heading", true, false)
+		var season_chips := heading.find_children("Season_*", "", true, false)
+		var shown: Array[String] = []
+		for chip in season_chips:
+			if (chip as Control).visible:
+				shown.append(String(chip.name))
+		assert_eq(shown, ["Season_%s" % CalendarRules.season_name(CalendarRules.season_of_day(day))])
+
+## HPA-1272: a seed that can no longer ripen before its season ends still
+## orders, with an amber flag on its tile and a "Too late to harvest" chip.
+func test_a_seed_too_late_for_its_season_is_flagged_but_still_orders() -> void:
+	# 28 May: Komatsuna (2 nights) still ripens by 31 May; Strawberry (6) does not.
+	var store := await _store({"day": 89})
 	if store == null:
 		return
-	await _press(&"move_left")
-	assert_eq(store.selected_item(), &"melon_seeds")
-	assert_eq(store.facts_texts(), ["9 nights", "Sells 200G", "0 held"])
+	assert_eq(store.selected_item(), &"komatsuna_seeds")
+	assert_false(store.tile_state(&"komatsuna_seeds")["too_late"])
+	assert_eq(store.facts_texts(), ["2 nights", "Sells 26G", "0 held"])
+	await _press(&"move_right")
+	assert_eq(store.selected_item(), &"strawberry_seeds")
+	assert_true(store.tile_state(&"strawberry_seeds")["too_late"])
+	assert_eq(store.facts_texts(), ["6 nights", "Too late to harvest"])
 	assert_eq(store.buy_text(), "Buy")
 	assert_true(store.buy_enabled())
+	await _press_key(KEY_ENTER)
+	assert_true(store.is_sheet_open())
+	assert_eq(store.receipt_state()["chips"], ["6 nights", "Too late to harvest"])
+	_labels_at_least_12px(store, "late seed sheet")
 
 ## Every kind in the parcel and the stepper all fit the phone.
 func test_a_full_parcel_and_the_seed_sheet_stay_inside_the_phone_in_every_language() -> void:
@@ -403,6 +433,12 @@ const FULLEST_SHIPMENTS := [
 	{"crop": &"komatsuna", "quantity": 3, "amount": 78},
 	{"crop": &"eggplant", "quantity": 2, "amount": 160},
 	{"crop": &"melon", "quantity": 1, "amount": 200},
+	{"crop": &"strawberry", "quantity": 2, "amount": 220},
+	{"crop": &"tomato", "quantity": 3, "amount": 180},
+	{"crop": &"corn", "quantity": 1, "amount": 145},
+	{"crop": &"sweet_potato", "quantity": 2, "amount": 160},
+	{"crop": &"daikon", "quantity": 4, "amount": 220},
+	{"crop": &"napa_cabbage", "quantity": 1, "amount": 110},
 ]
 const FULLEST_DELIVERY := [
 	{"item": &"komatsuna_seeds", "quantity": 6, "warehoused": 4},
@@ -416,12 +452,13 @@ const FULLEST_DELIVERED_STATE := [
 	"light_hoe", "harvest_basket",
 ]
 
-func _morning(delivered: Array) -> Dictionary:
+func _morning(delivered: Array, completed_day: int = 5) -> Dictionary:
 	return {
-		"completed_day": 5,
-		"next_day": 6,
+		"completed_day": completed_day,
+		"next_day": completed_day + 1,
 		"crops_advanced": 6,
 		"crops_withered": 2,
+		"season_withered": 3 if CalendarRules.is_season_start(completed_day + 1) else 0,
 		"next_weather": GameRules.weather_key(GameRules.Weather.SUNNY),
 		"stamina_restored": GameRules.MAX_STAMINA,
 		"shipments": FULLEST_SHIPMENTS,
@@ -468,9 +505,12 @@ func test_the_fullest_morning_stays_inside_the_phone_in_every_language() -> void
 	var summary := _spawn(MORNING_SCENE) as MorningSummaryPanel
 	if summary == null:
 		return
-	# Six crops shipped, two withered, a five-kind parcel, and Day 6's
-	# two-line diary entry: everything the morning can carry at once.
-	var fullest := _morning(FULLEST_DELIVERY)
+	# Every crop shipped, two withered, a five-kind parcel, and Day 6's
+	# two-line diary entry: everything the morning can carry at once. A
+	# season's first morning swaps the diary for the season card (HPA-1272).
+	var mornings := [_morning(FULLEST_DELIVERY), _morning(FULLEST_DELIVERY, SeasonFixture.SUMMER_START - 1)]
+	var season_card := summary.find_child("SeasonCard", true, false) as Control
+	assert_not_null(season_card)
 	var diary := summary.find_child("DiaryCard", true, false) as Control
 	var diary_line := summary.find_child("DiaryLine", true, false) as Label
 	var actions := summary.find_child("Actions", true, false) as Control
@@ -482,17 +522,20 @@ func test_the_fullest_morning_stays_inside_the_phone_in_every_language() -> void
 		assert_not_null(node)
 	if [diary, diary_line, actions, acknowledge, parcel_card, delivered_icons, lock_clock].has(null):
 		return
-	for locale in LOCALES:
+	for case in mornings.size() * LOCALES.size():
+		var fullest: Dictionary = mornings[case / LOCALES.size()]
+		var locale: String = LOCALES[case % LOCALES.size()]
+		var season_morning := int(fullest["season_withered"]) > 0
 		TranslationServer.set_locale(locale)
 		summary.present(fullest)
 		summary.set_save_status(&"saved")
 		summary.visible = true
 		await _settle()
-		var where := "%s fullest morning" % locale
+		var where := "%s fullest %s morning" % [locale, "season" if season_morning else "diary"]
 		_assert_inside_phone(summary, where)
 		var screen := _screen_rect(summary).grow(0.5)
 		var state := summary.summary_state()
-		assert_eq(state["shipment_mode"], "compact", where)
+		assert_eq(state["shipment_mode"], "dense", where)
 		assert_eq((state["shipments"] as Array).size(), GameRules.CropKind.size(), where)
 		for index in GameRules.CropKind.size():
 			var row := summary.find_child("Row_%d" % index, true, false) as Control
@@ -515,13 +558,24 @@ func test_the_fullest_morning_stays_inside_the_phone_in_every_language() -> void
 				"%s: %s stays inside the parcel card" % [where, slot.name],
 			)
 		assert_true(lock_clock.is_visible_in_tree(), "%s: a saved morning keeps the lock clock" % where)
-		assert_eq(
-			diary_line.get_visible_line_count(), diary_line.get_line_count(),
-			"%s: every diary line shows" % where,
+		assert_eq(diary.visible, not season_morning, where)
+		assert_eq(season_card.visible, season_morning, where)
+		var last_card := season_card if season_morning else diary
+		if season_morning:
+			assert_ne(state["season_withered"], "", "%s: the season's withered line shows" % where)
+			assert_true(screen.encloses(season_card.get_global_rect()), "%s: the season card fits" % where)
+		else:
+			assert_eq(
+				diary_line.get_visible_line_count(), diary_line.get_line_count(),
+				"%s: every diary line shows" % where,
+			)
+		assert_true(
+			parcel_card.get_global_rect().end.y <= actions.get_global_rect().position.y,
+			"%s: the last card clears the save chip and Start button" % where,
 		)
 		assert_true(
-			diary.get_global_rect().end.y <= actions.get_global_rect().position.y,
-			"%s diary clears the save chip and Start button" % locale,
+			last_card.get_global_rect().end.y <= actions.get_global_rect().position.y,
+			"%s: %s clears the save chip and Start button" % [where, last_card.name],
 		)
 		assert_true(acknowledge.is_visible_in_tree(), "%s: Start day shows" % where)
 		assert_true(screen.encloses(acknowledge.get_global_rect()), "%s: Start day fits" % where)

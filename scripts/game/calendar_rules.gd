@@ -70,6 +70,21 @@ static func month_start(day: int) -> int:
 static func next_month_start(day: int) -> int:
     return day + days_to_market(day) + 1
 
+static func season_of_day(day: int) -> Season:
+    return season_of_month(int(date(day)["month"]))
+
+## The day counter of the last day of the season `day` falls in.
+static func season_end(day: int) -> int:
+    var season := season_of_day(day)
+    var next := next_month_start(day)
+    while season_of_day(next) == season:
+        next = next_month_start(next)
+    return next - 1
+
+## Whether `day` is the first day of its season (1 Mar, 1 Jun, 1 Sep, 1 Dec).
+static func is_season_start(day: int) -> bool:
+    return day == 1 or season_of_day(day) != season_of_day(day - 1)
+
 static func month_name(month: int) -> String:
     return MONTH_NAMES[month - 1]
 

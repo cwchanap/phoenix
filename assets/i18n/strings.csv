@@ -109,9 +109,9 @@ IN THE SHIPPING BIN,出貨箱內,出荷箱の中
 %s seeds,%s種子,%sの種
 Cheapest and fastest of the town seeds.,鎮上種子裡最便宜、長得最快的。,町の種の中で一番安くて早い。
 Best return per seed coin.,每塊種子錢的報酬最高。,種代1Gあたりの儲けが一番大きい。
-The town's biggest earner per night.,鎮上作物中每晚賺最多的。,町の作物で一晩あたり一番稼げる。
+Autumn's biggest earner per night.,秋天每晚賺最多的作物。,秋に一晩あたり一番稼げる作物。
 "Fastest crop: two nights from seed to harvest. A good late planting.",長得最快的作物：從播種到收成只要兩晚，適合季末補種。,一番早い作物。種まきから収穫まで2晩。終盤の植え付けに向く。
-Four nights to grow; fills the gap between Turnip and Potato.,四晚就能收成，正好補上蕪菁和馬鈴薯之間的空檔。,4晩で育つ。カブとジャガイモの間を埋める作物。
+Four nights to grow; a steady summer middle ground.,四晚就能收成，是夏天穩穩的中間選擇。,4晩で育つ。夏の手堅い中間どころ。
 Premium and slow: nine nights from seed to harvest.,高價但長得慢：從播種到收成要九晚。,高級だけど遅い。種から収穫まで9晩かかる。
 %d harvested and ready for the shipping bin.,已收成 %d 個，可以放進出貨箱。,%d 個収穫済み。出荷箱に入れられる。
 Payout is collected tomorrow morning.,貨款在明天早上入帳。,代金は明日の朝に受け取る。
@@ -502,3 +502,31 @@ Autumn,秋季,秋
 Winter,冬季,冬
 Market · %s,市集 · %s,収穫市 · %s
 month,月份,月
+Strawberry,草莓,イチゴ
+Tomato,番茄,トマト
+Corn,玉米,トウモロコシ
+Sweet potato,地瓜,サツマイモ
+Daikon,白蘿蔔,大根
+Napa cabbage,大白菜,白菜
+A spring treat from Kumo Mart: six nights to ripen.,雲朵商城的春季好物：六晚成熟。,くもマートの春のごちそう。6晩で実る。
+Quick summer staple: four nights from seed to harvest.,夏天的快速主力：從播種到收成只要四晚。,夏の手早い定番。種まきから収穫まで4晩。
+"Summer's biggest earner per night, in seven nights.",夏天每晚賺最多的作物，七晚收成。,夏に一晩あたり一番稼げる作物。7晩で育つ。
+A good-value autumn root: five nights to grow.,划算的秋季根菜：五晚就能收成。,お得な秋の根菜。5晩で育つ。
+Hardy winter radish: four nights to grow.,耐寒的冬季蘿蔔：四晚就能收成。,寒さに強い冬の大根。4晩で育つ。
+"Winter's biggest earner per night, in six nights.",冬天每晚賺最多的作物，六晚收成。,冬に一晩あたり一番稼げる作物。6晩で育つ。
+spring,春季,春
+summer,夏季,夏
+autumn,秋季,秋
+winter,冬季,冬
+{a} and {b},{a}和{b},{a}と{b}
+"{a}, {b} and {c}",{a}、{b}和{c},{a}・{b}・{c}
+every season,每個季節,どの季節
+{crop} grows in {seasons}.,{crop}只在{seasons}生長。,{crop}は{seasons}に育つ。
+That seed is out of season.,這種種子現在不是當季。,その種は今の季節には植えられない。
+{season} begins,{season}開始了,{season}が始まった
+now in season,當季上市,今が旬
+{count} {season} CROP WITHERED,{count} 株{season}作物枯萎了,{season}の作物が {count} 株枯れた
+{count} {season} CROPS WITHERED,{count} 株{season}作物枯萎了,{season}の作物が {count} 株枯れた
+{season} stock,{season}貨品,{season}の品ぞろえ
+Too late to harvest,來不及收成,収穫に間に合わない
+No crops in the bag.,背包裡沒有作物。,かばんに作物がない。
