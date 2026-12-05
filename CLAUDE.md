@@ -188,9 +188,9 @@ There is no JavaScript or Tauri runtime in the current checkout.
   `crops.png` atlas rows and every crop list in the UI key off
   `CropKind.size()`; no specialty crop beats every town crop on profit per
   night (`test_no_specialty_crop_beats_every_town_crop_on_profit_per_night`).
-  A crop with no villager fan shows a Kumo Mart tag in the Bag and Almanac
-  (`UiStyle.store_tag()`; the Almanac shows the Seed Shop tag too, plus one
-  `UiStyle.season_chip()` per growing season). Twelve crops fit by layout:
+  A crop with no villager fan shows where its seeds are sold in the Bag and
+  Almanac (`UiStyle.store_tag()`: a blue Kumo Mart or green Seed Shop pill),
+  and the Almanac shows one `UiStyle.season_chip()` per growing season. Twelve crops fit by layout:
   the Bag grid is six 68 px stack tiles a row, gift chips wrap three a row
   (number keys 1-9 only; later crops are picked with A/D), the shipping bin
   lists only held crops and scrolls six rows at a time, a morning with more
