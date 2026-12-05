@@ -158,7 +158,10 @@ func _process(delta: float) -> void:
         _advance_passive_clock(minf(delta, CLOCK_DELTA_CLAMP))
     var target: Variant = _work_target()
     if target != null and target != player.current_target_cell():
+        # refresh_target() hides the diamond when the raw target is null, so
+        # show it again for the contact spot the prompt will name.
         player.target_highlight.points = WorldMath.cell_diamond(target)
+        player.target_highlight.visible = true
 
     var view := farm_view
     if not _world_input_enabled:

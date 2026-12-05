@@ -76,6 +76,8 @@ func drive_text() -> String:
 	return UiStyle.primary_action_text(_drive)
 
 func select(index: int) -> void:
+	if _destinations.is_empty():
+		return
 	_selected = posmod(index, _destinations.size())
 	_update_rows()
 
