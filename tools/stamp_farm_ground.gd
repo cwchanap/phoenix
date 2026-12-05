@@ -3,7 +3,9 @@ extends SceneTree
 ##   godot --headless --path . --script res://tools/stamp_farm_ground.gd
 ## One writer for the town phase layers and the farm's 35-source TileSet plus
 ## its 48x40 Ground/Backdrop cells, so source IDs and committed cells cannot
-## drift. HPA-863's runtime never imports the layout or runs this selection.
+## drift. The hills map (HPA-1273) is stamped from the same TileSet and the
+## same selection over `HillsContract.material_at()`. HPA-863's runtime never
+## imports the layout or runs this selection.
 
 const GROUND_DIR := "res://assets/sprites/world-v2/ground/"
 const TOWN_TILESET_PATH := "res://scenes/world/town_tileset.tres"
@@ -13,6 +15,7 @@ const TOWN_LAYERS: Array[String] = ["Backdrop", "Ground"]
 
 const FARM_TILESET_PATH := "res://scenes/world/terrain_tileset.tres"
 const FARM_MAP_PATH := "res://scenes/world/farm_map.tscn"
+const HILLS_MAP_PATH := "res://scenes/world/hills_map.tscn"
 const FARM_LAYERS: Array[String] = ["Backdrop", "Ground"]
 # The source_id order is the manifest: 11 four-phase materials, 23 two-material
 # transition sheets, then the indexed multi-junction atlas. Never reorder.
@@ -67,7 +70,11 @@ func _initialize() -> void:
 	if _failed:
 		quit(1)
 		return
-	print("stamp_farm_ground: town and farm tilesets and cells stamped")
+	_stamp_hills()
+	if _failed:
+		quit(1)
+		return
+	print("stamp_farm_ground: town, farm and hills tilesets and cells stamped")
 	quit(0)
 
 ## Neighbouring logical cells share corners, so the four mirrored phases of a
@@ -207,12 +214,13 @@ static func multi_entries() -> Array:
 ## One pure selector for both authored layers. Each corner takes its vertex
 ## majority (alphabetic ties), then the cell picks the supplied material phase,
 ## two-material transition mask, or indexed three-material junction for its
-## exact corner tuple and parity.
-static func tile_for(cell: Vector2i) -> Vector3i:
+## exact corner tuple and parity. `material_at` maps a cell to its material:
+## the farm's by default, `HillsContract.material_at` for the hills.
+static func tile_for(cell: Vector2i, material_at := Callable(WorldContract, "material_at")) -> Vector3i:
 	var corners: Array[String] = []
 	var distinct := {}
 	for corner in FARM_CORNERS:
-		var material := _vertex_material(cell + corner)
+		var material := _vertex_material(cell + corner, material_at)
 		corners.append(material)
 		distinct[material] = true
 	var parity := Vector2i(posmod(cell.x, 2), posmod(cell.y, 2))
@@ -237,10 +245,10 @@ static func tile_for(cell: Vector2i) -> Vector3i:
 	var atlas: Array = entry["atlas_cell"]
 	return Vector3i(FARM_MATERIALS.size() + FARM_TRANSITIONS.size(), atlas[0], atlas[1])
 
-static func _vertex_material(vertex: Vector2i) -> String:
+static func _vertex_material(vertex: Vector2i, material_at: Callable) -> String:
 	var counts := {}
 	for offset in [Vector2i(-1, -1), Vector2i(0, -1), Vector2i(-1, 0), Vector2i.ZERO]:
-		var raw := WorldContract.material_at(vertex + offset)
+		var raw: String = material_at.call(vertex + offset)
 		var material: String = FARM_ALIASES.get(raw, raw)
 		counts[material] = int(counts.get(material, 0)) + 1
 	var best := ""
@@ -352,11 +360,49 @@ func _stamp_farm() -> void:
 	_write(FARM_MAP_PATH, _drop_unused_ext_resources(_patch_layers(text, layer_data, tileset_id)))
 
 func _farm_cells() -> Array[Vector2i]:
+	return map_cells(WorldContract.MAP_SIZE)
+
+static func map_cells(size: Vector2i) -> Array[Vector2i]:
 	var cells: Array[Vector2i] = []
-	for y in WorldContract.MAP_SIZE.y:
-		for x in WorldContract.MAP_SIZE.x:
+	for y in size.y:
+		for x in size.x:
 			cells.append(Vector2i(x, y))
 	return cells
+
+## The hills reuse the farm TileSet the farm stamp just wrote, so only their
+## two layers' cells change.
+func _stamp_hills() -> void:
+	var material_at := Callable(HillsContract, "material_at")
+	var layers := {
+		"Backdrop": WorldMath.backdrop_cells(HillsContract.camera_bounds(), HillsContract.MAP_SIZE),
+		"Ground": map_cells(HillsContract.MAP_SIZE),
+	}
+	for layer_name in FARM_LAYERS:
+		for cell in layers[layer_name]:
+			if tile_for(cell, material_at).x < 0:
+				_fail("no hills tile resolves for %s in %s" % [cell, layer_name])
+				return
+	var tileset := ResourceLoader.load(
+		FARM_TILESET_PATH, "TileSet", ResourceLoader.CACHE_MODE_IGNORE
+	) as TileSet
+	if tileset == null:
+		_fail("cannot load %s" % FARM_TILESET_PATH)
+		return
+	var text := FileAccess.get_file_as_string(HILLS_MAP_PATH)
+	var tileset_id := _resource_id(text, FARM_TILESET_PATH)
+	if tileset_id == "":
+		_fail("%s must declare %s" % [HILLS_MAP_PATH, FARM_TILESET_PATH])
+		return
+	var layer_data := {}
+	for layer_name in FARM_LAYERS:
+		var layer := TileMapLayer.new()
+		layer.tile_set = tileset
+		for cell in layers[layer_name]:
+			var tile := tile_for(cell, material_at)
+			layer.set_cell(cell, tile.x, Vector2i(tile.y, tile.z))
+		layer_data[layer_name] = layer.tile_map_data
+		layer.free()
+	_write(HILLS_MAP_PATH, _patch_layers(text, layer_data, tileset_id))
 
 func _resource_id(text: String, path: String) -> String:
 	var path_re := RegEx.new()

@@ -6,6 +6,7 @@ extends SceneTree
 
 const TILESET_PATH := "res://scenes/world/terrain_tileset.tres"
 const MAP_PATH := "res://scenes/world/farm_map.tscn"
+const HILLS_MAP_PATH := "res://scenes/world/hills_map.tscn"
 const SOURCE_COUNT := 35
 const TILE_COUNT := 1542
 const GROUND_CELLS := 1920
@@ -16,6 +17,7 @@ var _failed := false
 func _initialize() -> void:
 	_check_tileset()
 	_check_layers()
+	_check_hills_layers()
 	_check_fixtures()
 	if _failed:
 		quit(1)
@@ -103,8 +105,48 @@ func _check_layers() -> void:
 		_check_tile(backdrop, cell)
 	map.free()
 
-func _check_tile(layer: TileMapLayer, cell: Vector2i) -> void:
-	var expected := Stamper.tile_for(cell)
+## HPA-1273: the hills reuse the farm TileSet; their Ground covers the
+## whole map and their Backdrop every camera-overdraw cell, both matching
+## tile_for over HillsContract, so the hills camera edges show no grey void.
+func _check_hills_layers() -> void:
+	var scene := load(HILLS_MAP_PATH) as PackedScene
+	if not _expect(scene != null, "%s must load" % HILLS_MAP_PATH):
+		return
+	var map := scene.instantiate()
+	var ground := map.get_node_or_null("Ground") as TileMapLayer
+	var backdrop := map.get_node_or_null("Backdrop") as TileMapLayer
+	if not _expect(ground != null and backdrop != null, "hills Ground and Backdrop must exist"):
+		map.free()
+		return
+	for layer in [ground, backdrop]:
+		_expect(
+			layer.tile_set != null and layer.tile_set.resource_path == TILESET_PATH,
+			"hills %s must use the farm TileSet" % layer.name,
+		)
+	var material_at := Callable(HillsContract, "material_at")
+	var size := HillsContract.MAP_SIZE
+	_expect(
+		ground.get_used_cells().size() == size.x * size.y,
+		"hills Ground must paint all %d cells" % (size.x * size.y),
+	)
+	for y in size.y:
+		for x in size.x:
+			_check_tile(ground, Vector2i(x, y), material_at)
+	var cells: Array[Vector2i] = WorldMath.backdrop_cells(HillsContract.camera_bounds(), size)
+	_expect(
+		backdrop.get_used_cells().size() == cells.size(),
+		"hills Backdrop must paint exactly %d camera-overdraw cells" % cells.size(),
+	)
+	for cell in cells:
+		_check_tile(backdrop, cell, material_at)
+	map.free()
+
+func _check_tile(
+	layer: TileMapLayer,
+	cell: Vector2i,
+	material_at := Callable(WorldContract, "material_at"),
+) -> void:
+	var expected := Stamper.tile_for(cell, material_at)
 	if not _expect(expected.x >= 0, "tile_for(%s) must resolve a source" % cell):
 		return
 	_expect(

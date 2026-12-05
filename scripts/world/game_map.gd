@@ -10,6 +10,28 @@ func camera_bounds() -> Rect2:
 func map_size() -> Vector2i:
 	return Vector2i.ZERO
 
+## The map's E-interact regions, from its contract (HPA-743).
+func interact_regions() -> Array:
+	return []
+
+## The parked kei truck's interactable cell; E there opens the destination card.
+func truck_cell() -> Vector2i:
+	return Vector2i(-1, -1)
+
+## The cells Space works by contact rather than by the raw target tile
+## ({cell, footprint}), like E regions: the hills spots are one-cell blockers
+## the player cannot stand on, so the probe ahead often slides past them.
+func work_regions() -> Array:
+	return []
+
+## Multi-cell occluders keyed by Entities child name, from its contract.
+func multi_cell_occluders() -> Dictionary:
+	return {}
+
+## Redraws whatever the map shows from session state.
+func refresh(_snapshot: Dictionary) -> void:
+	pass
+
 func _install_sort_proxies(entities: Node2D, occluders: Dictionary) -> void:
 	for prop_name in occluders:
 		var prop := entities.get_node_or_null(prop_name) as Node2D

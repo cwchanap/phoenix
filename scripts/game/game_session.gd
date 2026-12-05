@@ -6,6 +6,10 @@ const FARMING_ACTION_CODES := {
     GameRules.FarmingAction.SEEDS: GameRules.CommandCode.CROP_PLANTED,
     GameRules.FarmingAction.WATERING_CAN: GameRules.CommandCode.CROP_WATERED,
     GameRules.FarmingAction.HANDS: GameRules.CommandCode.CROP_HARVESTED,
+    GameRules.FarmingAction.CHOP: GameRules.CommandCode.MATERIAL_GATHERED,
+    GameRules.FarmingAction.MINE: GameRules.CommandCode.MATERIAL_GATHERED,
+    GameRules.FarmingAction.CUT: GameRules.CommandCode.MATERIAL_GATHERED,
+    GameRules.FarmingAction.DIG: GameRules.CommandCode.MATERIAL_GATHERED,
 }
 
 ## The one running day counter: 1 is 1 March, Year 1 (CalendarRules).
@@ -31,6 +35,9 @@ var _owned_tools: Array[StringName] = []
 var _parcel: Dictionary = {}
 var _farm: Array[Dictionary] = []
 var _farm_index_by_cell: Dictionary = {}
+## One entry per HillsContract spot, in its order: the hits it has left and,
+## once used up, the nights until it grows back (HPA-1273).
+var _spots: Array[Dictionary] = []
 var _relationships: Array[Dictionary] = []
 var _pending_morning_summary: Variant = null
 var _location := GameRules.MapId.FARM
@@ -41,6 +48,12 @@ func _init(weather_roll: Callable = Callable()) -> void:
     for cell in WorldContract.farm_cells():
         _farm.append({"cell": cell, "tilled": false, "crop": null})
     _rebuild_farm_index()
+    for index in HillsContract.spot_count():
+        _spots.append({
+            "cell": HillsContract.spot_cell(index),
+            "hits_left": GatherRules.hits(HillsContract.spot_kind(index)),
+            "regrow_nights": 0,
+        })
     for _id in VillagerRules.VillagerId.size():
         _relationships.append({
             "points": 0,
@@ -65,6 +78,7 @@ func state() -> Dictionary:
         "warehouse": _warehouse.duplicate(),
         "pending_shipment": _counts_snapshot(_pending_shipment_counts),
         "farm": _farm_snapshot(),
+        "spots": _spots.duplicate(true),
         "pending_morning_summary": _pending_morning_summary,
         "relationships": _relationships_state(),
         "intro_acknowledged": _intro_acknowledged,
@@ -94,6 +108,7 @@ func snapshot() -> Dictionary:
         "harvested": ItemRules.crop_counts(_bag, ItemRules.ItemType.CROP),
         "pending_shipment": state_result["pending_shipment"],
         "farm": state_result["farm"],
+        "spots": state_result["spots"],
         "pending_morning_summary": state_result["pending_morning_summary"],
         "relationships": state_result["relationships"],
         "intro_acknowledged": state_result["intro_acknowledged"],
@@ -132,6 +147,7 @@ func restore_state(candidate: Dictionary) -> bool:
     var shipped_counts: Variant = _counts_array(candidate["shipped"])
     var month_shipped_counts: Variant = _counts_array(candidate["month_shipped"])
     var farm: Variant = _farm_array(candidate["farm"])
+    var spots := _spots_array(candidate["spots"])
     var relationships: Variant = _relationship_array(candidate["relationships"])
     if (
         pending_shipment_counts == null or shipped_counts == null
@@ -177,6 +193,7 @@ func restore_state(candidate: Dictionary) -> bool:
     _parcel = CatalogRules.canonical_parcel(candidate["parcel"])
     _farm = farm
     _rebuild_farm_index()
+    _spots = spots
     _relationships = relationships
     _pending_morning_summary = pending_morning_summary
     _location = GameRules.MapId.FARM
@@ -207,6 +224,10 @@ func apply_target_action(target_cell: Variant) -> GameRules.CommandCode:
         GameRules.FarmingAction.SEEDS: plant,
         GameRules.FarmingAction.WATERING_CAN: water,
         GameRules.FarmingAction.HANDS: harvest,
+        GameRules.FarmingAction.CHOP: gather,
+        GameRules.FarmingAction.MINE: gather,
+        GameRules.FarmingAction.CUT: gather,
+        GameRules.FarmingAction.DIG: gather,
     }
     assert(commands.has(action), "unsupported farming action")
     return (commands[action] as Callable).call(target_cell)
@@ -229,9 +250,29 @@ func preview_target_action(target_cell: Variant) -> Dictionary:
         "action": action,
         "crop": null if action == null else _preview_crop(target_cell, action),
         "cost": {} if action == null else _cost_for(action),
+        "spot": _preview_spot(target_cell),
+    }
+
+## The faced hills spot for the gathering prompt: its kind, which hit this
+## is of how many, and the nights until a used-up one grows back. Null off
+## a spot.
+func _preview_spot(target_cell: Variant) -> Variant:
+    var index := _spot_index(target_cell)
+    if index == -1:
+        return null
+    var kind := HillsContract.spot_kind(index)
+    var spot: Dictionary = _spots[index]
+    return {
+        "kind": kind,
+        "hit": GatherRules.hits(kind) - int(spot["hits_left"]) + 1,
+        "hits": GatherRules.hits(kind),
+        "regrow_nights": int(spot["regrow_nights"]),
     }
 
 func _action_for_target(target_cell: Variant) -> Variant:
+    var spot := _spot_index(target_cell)
+    if spot != -1:
+        return GatherRules.action(HillsContract.spot_kind(spot))
     var index := _farm_index(target_cell)
     if index == -1:
         return null
@@ -256,6 +297,11 @@ func _failure_for(action: GameRules.FarmingAction, target_cell: Variant) -> int:
             return _water_failure(target_cell)
         GameRules.FarmingAction.HANDS:
             return _harvest_failure(target_cell)
+        GameRules.FarmingAction.CHOP, \
+        GameRules.FarmingAction.MINE, \
+        GameRules.FarmingAction.CUT, \
+        GameRules.FarmingAction.DIG:
+            return _gather_failure(target_cell)
     assert(false, "unsupported farming action")
     return GameRules.CommandCode.NO_TARGET
 
@@ -457,6 +503,47 @@ func harvest(target_cell: Variant) -> GameRules.CommandCode:
     _bag = ItemRules.added(_bag, ItemRules.crop_item(kind), 1)
     _commit_budget(budget)
     return _commit(GameRules.CommandCode.CROP_HARVESTED)
+
+## Works the faced hills spot once: the same day rules as farming, so it
+## costs its action's minutes and stamina and is refused past the cutoff.
+## The material goes into the bag; a full bag refuses with nothing changed.
+func _gather_failure(target_cell: Variant) -> int:
+    var active_failure := _active_day_failure()
+    if active_failure != -1:
+        return active_failure
+    var index := _spot_index(target_cell)
+    if index == -1:
+        return _target_failure(target_cell)
+    var kind := HillsContract.spot_kind(index)
+    if int(_spots[index]["hits_left"]) == 0:
+        return GameRules.CommandCode.SPOT_USED_UP
+    if not _bag_fits(GatherRules.item(kind), GatherRules.pieces(kind)):
+        return GameRules.CommandCode.BAG_FULL
+    var budget := GameRules.evaluate_action_budget(
+        _time_minutes,
+        _stamina,
+        _cost_for(GatherRules.action(kind)),
+    )
+    return -1 if bool(budget["ok"]) else int(budget["code"])
+
+func gather(target_cell: Variant) -> GameRules.CommandCode:
+    var failure := _gather_failure(target_cell)
+    if failure != -1:
+        return failure
+    var index := _spot_index(target_cell)
+    var kind := HillsContract.spot_kind(index)
+    var budget := GameRules.evaluate_action_budget(
+        _time_minutes,
+        _stamina,
+        _cost_for(GatherRules.action(kind)),
+    )
+    var spot: Dictionary = _spots[index]
+    spot["hits_left"] = int(spot["hits_left"]) - 1
+    if int(spot["hits_left"]) == 0:
+        spot["regrow_nights"] = GatherRules.regrow_nights(kind)
+    _bag = ItemRules.added(_bag, GatherRules.item(kind), GatherRules.pieces(kind))
+    _commit_budget(budget)
+    return _commit(GameRules.CommandCode.MATERIAL_GATHERED)
 
 func buy_seeds(
     kind: GameRules.CropKind,
@@ -788,6 +875,14 @@ func _end_day() -> void:
         tile["crop"] = crop
         _farm[index] = tile
 
+    # A used-up spot counts down its nights and grows back whole.
+    for index in _spots.size():
+        var spot: Dictionary = _spots[index]
+        if int(spot["regrow_nights"]) > 0:
+            spot["regrow_nights"] = int(spot["regrow_nights"]) - 1
+            if int(spot["regrow_nights"]) == 0:
+                spot["hits_left"] = GatherRules.hits(HillsContract.spot_kind(index))
+
     var payout := _settle_pending_shipment()
     var delivered := _deliver_parcel()
     var month_shipped: Variant = null
@@ -873,17 +968,13 @@ func acknowledge_intro() -> GameRules.CommandCode:
     _intro_acknowledged = true
     return GameRules.CommandCode.INTRO_ACKNOWLEDGED
 
-func preview_travel(target_cell: Variant) -> Dictionary:
-    var failure := _travel_failure(target_cell)
+func preview_travel(target_cell: Variant, destination: GameRules.MapId) -> Dictionary:
+    var failure := _travel_failure(target_cell, destination)
     if failure != -1:
         return {"code": failure}
     return {
         "code": GameRules.CommandCode.TRAVELLED,
-        "destination": (
-            GameRules.MapId.TOWN
-            if _location == GameRules.MapId.FARM
-            else GameRules.MapId.FARM
-        ),
+        "destination": destination,
         "departure_minutes": _time_minutes,
         "arrival_minutes": mini(
             _time_minutes + GameRules.TRAVEL_MINUTES,
@@ -891,31 +982,25 @@ func preview_travel(target_cell: Variant) -> Dictionary:
         ),
     }
 
-func travel(target_cell: Variant) -> GameRules.CommandCode:
-    var failure := _travel_failure(target_cell)
+## Drives the truck from the active map's truck cell to another map.
+func travel(target_cell: Variant, destination: GameRules.MapId) -> GameRules.CommandCode:
+    var failure := _travel_failure(target_cell, destination)
     if failure != -1:
         return failure
-    _location = (
-        GameRules.MapId.TOWN
-        if _location == GameRules.MapId.FARM
-        else GameRules.MapId.FARM
-    )
+    _location = destination
     _time_minutes = mini(
         _time_minutes + GameRules.TRAVEL_MINUTES,
         GameRules.ACTION_CUTOFF_MINUTES,
     )
     return _commit(GameRules.CommandCode.TRAVELLED)
 
-func _travel_failure(target_cell: Variant) -> int:
+func _travel_failure(target_cell: Variant, destination: GameRules.MapId) -> int:
     var active_failure := _active_day_failure()
     if active_failure != -1:
         return active_failure
-    var truck_cell := (
-        WorldContract.TRUCK_CELL
-        if _location == GameRules.MapId.FARM
-        else TownContract.TRUCK_CELL
-    )
-    if not (target_cell is Vector2i) or target_cell != truck_cell:
+    if not (target_cell is Vector2i) or target_cell != _truck_cell():
+        return GameRules.CommandCode.NOTHING_TO_INTERACT
+    if not GameRules.travel_destinations(_location).has(destination):
         return GameRules.CommandCode.NOTHING_TO_INTERACT
     return -1
 
@@ -935,6 +1020,21 @@ func _rebuild_farm_index() -> void:
     _farm_index_by_cell.clear()
     for index in _farm.size():
         _farm_index_by_cell[_farm[index]["cell"]] = index
+
+## The truck's cell on the active map.
+func _truck_cell() -> Vector2i:
+    match _location:
+        GameRules.MapId.TOWN:
+            return TownContract.TRUCK_CELL
+        GameRules.MapId.HILLS:
+            return HillsContract.TRUCK_CELL
+    return WorldContract.TRUCK_CELL
+
+## The hills spot on `target_cell`, or -1 off the hills or off a spot.
+func _spot_index(target_cell: Variant) -> int:
+    if _location != GameRules.MapId.HILLS:
+        return -1
+    return HillsContract.spot_at(target_cell)
 
 func _farm_index(target_cell: Variant) -> int:
     if _location != GameRules.MapId.FARM:
@@ -982,6 +1082,16 @@ static func _farm_array(value: Array) -> Variant:
                 "watered_today": source_crop["watered_today"],
             }
         result.append(tile)
+    return result
+
+static func _spots_array(value: Array) -> Array[Dictionary]:
+    var result: Array[Dictionary] = []
+    for source in value:
+        result.append({
+            "cell": source["cell"],
+            "hits_left": int(source["hits_left"]),
+            "regrow_nights": int(source["regrow_nights"]),
+        })
     return result
 
 static func _relationship_array(value: Dictionary) -> Variant:

@@ -47,7 +47,7 @@ func test_orders_work_on_the_farm_in_town_and_after_the_cutoff() -> void:
     assert_eq(late.snapshot()["time_minutes"], GameRules.ACTION_CUTOFF_MINUTES)
 
     var town := _session_with({"money": 400})
-    assert_eq(town.travel(WorldContract.TRUCK_CELL), GameRules.CommandCode.TRAVELLED)
+    assert_eq(town.travel(WorldContract.TRUCK_CELL, GameRules.MapId.TOWN), GameRules.CommandCode.TRAVELLED)
     assert_eq(town.snapshot()["location"], GameRules.MapId.TOWN)
     assert_eq(town.order_online(&"light_hoe", 1), GameRules.CommandCode.ORDER_PLACED)
 
@@ -90,7 +90,7 @@ func test_kumo_mart_refuses_what_it_does_not_sell() -> void:
     assert_eq(session.snapshot(), before)
 
     # And the town counter refuses Kumo Mart tools.
-    assert_eq(session.travel(WorldContract.TRUCK_CELL), GameRules.CommandCode.TRAVELLED)
+    assert_eq(session.travel(WorldContract.TRUCK_CELL, GameRules.MapId.TOWN), GameRules.CommandCode.TRAVELLED)
     var in_town := session.snapshot()
     assert_eq(
         session.buy_tool(&"light_hoe", TownContract.SHOP_CELL),
@@ -191,7 +191,7 @@ func test_specialty_seeds_are_sold_online_and_refused_in_town() -> void:
         "seeds can be added to the same parcel again")
     assert_eq(session.snapshot()["parcel"], {&"strawberry_seeds": 3})
 
-    assert_eq(session.travel(WorldContract.TRUCK_CELL), GameRules.CommandCode.TRAVELLED)
+    assert_eq(session.travel(WorldContract.TRUCK_CELL, GameRules.MapId.TOWN), GameRules.CommandCode.TRAVELLED)
     var in_town := session.snapshot()
     for kind in [
         GameRules.CropKind.KOMATSUNA, GameRules.CropKind.EGGPLANT,
