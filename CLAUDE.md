@@ -79,9 +79,13 @@ There is no JavaScript or Tauri runtime in the current checkout.
   no cost once used up, `BAG_FULL` when its material does not fit, and
   `NOTHING_TO_GATHER` (neutral, no prompt) when Space faces no spot; spots
   regrow in `_end_day()` and persist as the `spots` list. The six materials
-  are unsellable `ItemRules` rows. Space in the hills resolves the faced
-  spot contact-first like E (`WorldShell._work_target()` and E's resolver
-  share `_nearest_faced_cell()`); the farm stays tile-exact. Farming, the
+  are unsellable `ItemRules` rows. Space in the hills works the raw target
+  when it is a spot, so the highlighted diamond always wins, even over a
+  nearer spot's contact (owner's call, 2026-12-05); only when the raw
+  target is not a spot does `WorldShell._work_target()` fall back to the
+  nearest faced contact within E's reach (it shares `_nearest_faced_cell()`
+  with E's resolver), so a probe that slides past a one-cell spot still
+  answers; the farm stays tile-exact. Farming, the
   bed and the bin refuse off the farm as before. The quarry `Cliff` draws
   at z 15, over `TargetHighlight` and rain and under `Entities`.
 - `scenes/world/farm_map.tscn` and `scripts/world/farm_map.gd` (`FarmMap`)
