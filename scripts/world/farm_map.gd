@@ -65,6 +65,18 @@ func bind_player(player: PlayerController) -> void:
 func spawn_position(arrived_by_truck: bool = false) -> Vector2:
     return TRUCK_SPAWN if arrived_by_truck else SPAWN
 
+func interact_regions() -> Array:
+    return WorldContract.interact_regions()
+
+func truck_cell() -> Vector2i:
+    return WorldContract.TRUCK_CELL
+
+func multi_cell_occluders() -> Dictionary:
+    return WorldContract.multi_cell_occluders()
+
+func refresh(snapshot: Dictionary) -> void:
+    entities.refresh(snapshot)
+
 func camera_bounds() -> Rect2:
     return WorldMath.map_camera_bounds(MAP_SIZE)
 

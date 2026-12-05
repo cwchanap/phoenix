@@ -144,6 +144,17 @@ func _finish_travel(hud: GameHud) -> void:
         overlay._tween.custom_step(0.5)
         steps += 1
 
+## HPA-1273: E at a truck opens the destination card; Enter on the chosen
+## row starts the drive.
+func _start_drive(world: WorldShell, destination: GameRules.MapId) -> bool:
+    world.interact()
+    var card := world.hud.get_node("HudRoot/TruckPanel") as TruckPanel
+    if not _expect(card.visible, "E at the truck opens the destination card"):
+        return false
+    card.select(card.destinations().find(destination))
+    card._drive_selected()
+    return _expect(not card.visible, "driving closes the destination card")
+
 func _expect(condition: bool, message: String) -> bool:
     if condition:
         return true
@@ -1287,9 +1298,10 @@ func _run() -> void:
     player.facing = WorldMath.Facing.RIGHT
     await physics_frame
     world._process(0.0)
-    if not _expect(world.hud.prompt_text() == "[E] Drive to town", "farm truck prompt"):
+    if not _expect(world.hud.prompt_text() == "[E] Kei truck", "farm truck prompt"):
         return
-    world.interact()
+    if not _start_drive(world, GameRules.MapId.TOWN):
+        return
     if not _expect(
         world._session.snapshot()["location"] == GameRules.MapId.FARM,
         "farm session keeps FARM until mid-beat swap",
@@ -1655,9 +1667,10 @@ func _run() -> void:
     player.facing = WorldMath.Facing.LEFT
     await physics_frame
     world._process(0.0)
-    if not _expect(world.hud.prompt_text() == "[E] Drive home", "town truck prompt"):
+    if not _expect(world.hud.prompt_text() == "[E] Kei truck", "town truck prompt"):
         return
-    world.interact()
+    if not _start_drive(world, GameRules.MapId.FARM):
+        return
     if not _expect(
         world._session.snapshot()["location"] == GameRules.MapId.TOWN,
         "town session keeps TOWN until mid-beat swap",

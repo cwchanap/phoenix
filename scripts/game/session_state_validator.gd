@@ -130,6 +130,13 @@ static func state_error(candidate: Variant) -> String:
     if farm_error != "":
         return farm_error
 
+    var spots_result := _array_field(state, "spots", "spots")
+    if not bool(spots_result["ok"]):
+        return String(spots_result["error"])
+    var spots_error := _spots_state_error(spots_result["value"])
+    if spots_error != "":
+        return spots_error
+
     var relationships_result := _dict_field(state, "relationships", "relationships")
     if not bool(relationships_result["ok"]):
         return String(relationships_result["error"])
@@ -322,6 +329,41 @@ static func _parcel_state_error(value: Dictionary, owned_tools: Array) -> String
             return "parcel %s must be positive" % item_id
         if CatalogRules.is_tool_item(item_id) and (quantity != 1 or owned.has(item_id)):
             return "parcel %s must be one tool not yet owned" % item_id
+    return ""
+
+## One entry per HillsContract spot in its order: hits left within the
+## kind's hits, and nights to regrow set exactly while it is used up.
+static func _spots_state_error(value: Array) -> String:
+    if value.size() != HillsContract.spot_count():
+        return "spots must contain exactly the authored hills spots"
+    for index in value.size():
+        var label := "spots[%d]" % index
+        var spot_result := _dictionary(value[index], label)
+        if not bool(spot_result["ok"]):
+            return String(spot_result["error"])
+        var spot: Dictionary = spot_result["value"]
+        if spot.size() != 3:
+            return "%s has an invalid shape" % label
+        var cell_field := _field(spot, "cell", label + ".cell")
+        if not bool(cell_field["ok"]):
+            return String(cell_field["error"])
+        if not (cell_field["value"] is Vector2i) or cell_field["value"] != HillsContract.spot_cell(index):
+            return "%s.cell does not match the authored hills spots" % label
+        var kind := HillsContract.spot_kind(index)
+        var hits_result := _non_negative_int_field(spot, "hits_left", label + ".hits_left")
+        if not bool(hits_result["ok"]):
+            return String(hits_result["error"])
+        var hits_left := int(hits_result["value"])
+        if hits_left > GatherRules.hits(kind):
+            return "%s.hits_left is out of range" % label
+        var regrow_result := _non_negative_int_field(spot, "regrow_nights", label + ".regrow_nights")
+        if not bool(regrow_result["ok"]):
+            return String(regrow_result["error"])
+        var regrow_nights := int(regrow_result["value"])
+        if regrow_nights > GatherRules.regrow_nights(kind):
+            return "%s.regrow_nights is out of range" % label
+        if (hits_left == 0) != (regrow_nights > 0):
+            return "%s must be regrowing exactly while it is used up" % label
     return ""
 
 static func _farm_state_error(value: Array, expected_cells: Array[Vector2i]) -> String:

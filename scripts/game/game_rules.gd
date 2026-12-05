@@ -5,9 +5,12 @@ enum CropKind {
     TURNIP, POTATO, PUMPKIN, KOMATSUNA, EGGPLANT, MELON,
     STRAWBERRY, TOMATO, CORN, SWEET_POTATO, DAIKON, NAPA_CABBAGE,
 }
-enum FarmingAction { HOE, SEEDS, WATERING_CAN, HANDS }
+## Every Space action. The first four work the farm; the last four gather in
+## the hills (HPA-1273, GatherRules says which spot takes which), so tools
+## change gathering costs at the same `CatalogRules.effective_action_cost()`.
+enum FarmingAction { HOE, SEEDS, WATERING_CAN, HANDS, CHOP, MINE, CUT, DIG }
 enum Weather { SUNNY, RAINY }
-enum MapId { FARM, TOWN }
+enum MapId { FARM, TOWN, HILLS }
 enum CommandCode {
     SEED_SELECTED,
     SOIL_TILLED,
@@ -61,6 +64,8 @@ enum CommandCode {
     ITEMS_STORED,
     ITEMS_TAKEN,
     OUT_OF_SEASON,
+    MATERIAL_GATHERED,
+    SPOT_USED_UP,
 }
 
 const DAY_START_MINUTES := 360
@@ -121,8 +126,9 @@ const CROP_SEASONS: Array[Array] = [
 const GROWTH_NIGHTS: Array[int] = [3, 5, 7, 2, 4, 9, 6, 4, 7, 5, 4, 6]
 const SEED_PRICES: Array[int] = [20, 30, 70, 15, 45, 110, 60, 30, 70, 35, 25, 50]
 const SALE_VALUES: Array[int] = [35, 75, 140, 26, 80, 200, 110, 60, 145, 80, 55, 110]
-const ACTION_MINUTES: Array[int] = [30, 20, 20, 20]
-const ACTION_STAMINA: Array[int] = [3, 1, 2, 1]
+## Per FarmingAction: till, plant, water, harvest, then chop, mine, cut, dig.
+const ACTION_MINUTES: Array[int] = [30, 20, 20, 20, 20, 20, 20, 20]
+const ACTION_STAMINA: Array[int] = [3, 1, 2, 1, 2, 2, 1, 1]
 
 static func starting_seed_counts() -> Array[int]:
     var counts := empty_crop_counts()
@@ -265,6 +271,15 @@ static func rain_chance(season: CalendarRules.Season) -> float:
 static func weather_from_roll(roll: float, season: CalendarRules.Season) -> Weather:
     assert(roll >= 0.0 and roll < 1.0)
     return Weather.RAINY if roll < rain_chance(season) else Weather.SUNNY
+
+## Where the truck parked on `location` can drive: the other maps, in
+## MapId order.
+static func travel_destinations(location: MapId) -> Array[MapId]:
+    var result: Array[MapId] = []
+    for map_id in MapId.size():
+        if map_id != location:
+            result.append(map_id as MapId)
+    return result
 
 static func format_time(minutes: int) -> String:
     assert(minutes >= 0 and minutes < 1440)

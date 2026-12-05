@@ -176,8 +176,8 @@ func test_effective_cost_returns_fresh_dictionaries_over_an_unchanged_base_table
         CatalogRules.effective_action_cost(GameRules.FarmingAction.WATERING_CAN, [&"efficient_can"]),
         {"minutes": 20, "stamina": 1},
     )
-    assert_eq(GameRules.ACTION_MINUTES, [30, 20, 20, 20])
-    assert_eq(GameRules.ACTION_STAMINA, [3, 1, 2, 1])
+    assert_eq(GameRules.ACTION_MINUTES, [30, 20, 20, 20, 20, 20, 20, 20])
+    assert_eq(GameRules.ACTION_STAMINA, [3, 1, 2, 1, 2, 2, 1, 1])
 
 func test_delivery_fee_rides_the_first_order_of_a_parcel() -> void:
     assert_eq(CatalogRules.DELIVERY_FEE, 10)

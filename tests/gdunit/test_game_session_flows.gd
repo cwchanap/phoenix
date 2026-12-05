@@ -29,11 +29,11 @@ func _sleep(session: GameSession) -> GameRules.CommandCode:
 
 
 func _drive_to_town(session: GameSession) -> void:
-	assert_int(session.travel(WorldContract.TRUCK_CELL)).is_equal(GameRules.CommandCode.TRAVELLED)
+	assert_int(session.travel(WorldContract.TRUCK_CELL, GameRules.MapId.TOWN)).is_equal(GameRules.CommandCode.TRAVELLED)
 
 
 func _drive_home(session: GameSession) -> void:
-	assert_int(session.travel(TownContract.TRUCK_CELL)).is_equal(GameRules.CommandCode.TRAVELLED)
+	assert_int(session.travel(TownContract.TRUCK_CELL, GameRules.MapId.FARM)).is_equal(GameRules.CommandCode.TRAVELLED)
 
 
 func _farm_entry(session: GameSession, cell: Vector2i) -> Dictionary:
