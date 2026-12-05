@@ -141,9 +141,10 @@ func _phase_farm() -> void:
 
 
 func _phase_town() -> void:
-	# Real E at the truck: the travel overlay performs the map swap.
+	# Real E at the truck opens the card, Enter drives: the travel overlay
+	# performs the map swap.
 	await _pose(Vector2(32.78, 12.72), WorldMath.Facing.RIGHT, "11-farm-truck-contact", false)
-	await _interact()
+	await _drive_truck()
 	if not await _wait_map_location(false):
 		return
 	await _frames(SETTLE_FRAMES)

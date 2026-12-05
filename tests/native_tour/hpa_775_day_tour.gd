@@ -174,7 +174,7 @@ func _drive(truck: Vector2i, stand: Vector2, action: String, facing: WorldMath.F
 		)
 		return
 	_mark("drive depart")
-	await _interact()
+	await _drive_truck()
 	await _wait_map_location(not to_town)
 	_mark("drive arrive")
 

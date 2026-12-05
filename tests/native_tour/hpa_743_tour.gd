@@ -258,7 +258,7 @@ func _phase_farm() -> void:
 	await _goto_contact(
 		WorldContract.TRUCK_FOOTPRINT, 3, WorldMath.Facing.RIGHT
 	)
-	await _check_prompt("20-truck-east-edge-prompt", "Drive to town")
+	await _check_prompt("20-truck-east-edge-prompt", "Kei truck")
 
 	# Isolated wrong-facing refusal: same contact pose, opposite facing —
 	# no prompt, and E raises the red nothing-to-interact toast.
@@ -314,7 +314,7 @@ func _phase_travel_to_town() -> bool:
 	await _goto_contact(
 		WorldContract.TRUCK_FOOTPRINT, 3, WorldMath.Facing.RIGHT
 	)
-	await _interact()
+	await _drive_truck()
 	if not await _wait_map_location(false):
 		return false
 	await _frames(SETTLE_FRAMES)
@@ -325,8 +325,8 @@ func _phase_travel_home() -> bool:
 	await _goto_contact(
 		TownContract.TRUCK_FOOTPRINT, 1, WorldMath.Facing.LEFT
 	)
-	await _check_prompt("36-town-truck-contact", "Drive home")
-	await _interact()
+	await _check_prompt("36-town-truck-contact", "Kei truck")
+	await _drive_truck()
 	if not await _wait_map_location(true):
 		return false
 	await _frames(SETTLE_FRAMES)

@@ -81,6 +81,13 @@ func test_every_spot_and_the_truck_are_reachable_from_the_arrival() -> void:
             touching = touching or reached.has(cell + step)
         assert_true(touching, "%s has a reachable side" % cell)
 
+func test_no_one_can_stand_behind_the_quarry_wall_west_end() -> void:
+    var reached := _reachable_from_arrival(_blocked_cells())
+    var west := int(HillsContract.CLIFF_FOOTPRINT.position.x) - 1
+    for y in int(HillsContract.CLIFF_FOOTPRINT.end.y):
+        assert_false(reached.has(Vector2i(west, y)), "(%d, %d) is closed off" % [west, y])
+    assert_true(reached.has(Vector2i(west - 1, 1)), "the grass beside it stays open")
+
 func test_the_ground_ends_in_grass_past_the_road_and_above_the_cliff() -> void:
     assert_eq(HillsContract.material_at(Vector2i(5, 26)), "road")
     assert_eq(HillsContract.material_at(Vector2i(5, 23)), "gravel")
@@ -110,6 +117,9 @@ func test_the_map_builds_every_spot_prop_and_collision_from_the_contract() -> vo
         )
     assert_not_null(entities.find_child("Truck", true, false))
     assert_not_null(map.get_node("Cliff").get_node_or_null("MineMouth"))
+    # The wall draws over the shell's TargetHighlight (z 10) and rain, but
+    # under every actor and prop in Entities.
+    assert_between(map.get_node("Cliff").z_index, 11, entities.z_index - 1)
     var body := map.get_node("StaticCollision") as StaticBody2D
     var spot_collisions := 0
     for child in body.get_children():
