@@ -1410,6 +1410,57 @@ func test_two_unwatered_sunny_nights_wither_crop_but_keep_soil() -> void:
     assert_eq(snapshot["pending_morning_summary"]["crops_advanced"], 0)
     assert_eq(snapshot["pending_morning_summary"].get("crops_withered", -1), 1)
 
+func test_a_new_season_withers_the_crops_that_do_not_grow_in_it() -> void:
+    # 25 November: a Sweet potato ripens before winter, a Pumpkin is still
+    # growing, and a Komatsuna grows in winter too.
+    var session := SeasonFixture.session_on(SeasonFixture.WINTER_START - 6)
+    var seeded := session.state()
+    seeded["bag"] = {&"sweet_potato_seeds": 1, &"pumpkin_seeds": 1, &"komatsuna_seeds": 1}
+    assert_eq(SessionStateValidator.state_error(seeded), "")
+    assert_true(session.restore_state(seeded))
+    var cells := {
+        GameRules.CropKind.SWEET_POTATO: FARM_CELL,
+        GameRules.CropKind.PUMPKIN: SECOND_FARM_CELL,
+        GameRules.CropKind.KOMATSUNA: DEEP_FARM_CELL,
+    }
+    for kind in cells:
+        assert_eq(session.select_seed(kind), GameRules.CommandCode.SEED_SELECTED)
+        assert_eq(session.hoe(cells[kind]), GameRules.CommandCode.SOIL_TILLED)
+        assert_eq(session.plant(cells[kind]), GameRules.CommandCode.CROP_PLANTED)
+    for night in 6:
+        if night == 5:
+            var ripe: Dictionary = session.snapshot()["farm"][session._farm_index(FARM_CELL)]["crop"]
+            assert_true(
+                GameRules.is_mature(GameRules.CropKind.SWEET_POTATO, int(ripe["growth"])),
+                "the Sweet potato is ripe on 30 November",
+            )
+        for kind in cells:
+            assert_true(
+                session.water(cells[kind])
+                in [GameRules.CommandCode.CROP_WATERED, GameRules.CommandCode.CROP_MATURE],
+            )
+        assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+        if night < 5:
+            var autumn_summary: Dictionary = session.snapshot()["pending_morning_summary"]
+            assert_eq(autumn_summary["season_withered"], 0, "no season change on night %d" % night)
+            assert_eq(session.acknowledge_morning_summary(), GameRules.CommandCode.DAY_STARTED)
+
+    var snapshot := session.snapshot()
+    assert_eq(snapshot["day"], SeasonFixture.WINTER_START)
+    var summary: Dictionary = snapshot["pending_morning_summary"]
+    assert_eq(summary["season_withered"], 2, "the ripe Sweet potato and the growing Pumpkin")
+    assert_eq(summary["crops_withered"], 0, "season withering is counted on its own")
+    var farm: Array = snapshot["farm"]
+    var sweet_potato: Dictionary = farm[session._farm_index(FARM_CELL)]
+    var pumpkin: Dictionary = farm[session._farm_index(SECOND_FARM_CELL)]
+    var komatsuna: Dictionary = farm[session._farm_index(DEEP_FARM_CELL)]
+    assert_null(sweet_potato["crop"], "a ripe crop withers too")
+    assert_true(sweet_potato["tilled"], "the soil stays tilled")
+    assert_null(pumpkin["crop"])
+    assert_not_null(komatsuna["crop"], "Komatsuna grows in winter")
+    assert_eq(session.acknowledge_month_report(), GameRules.CommandCode.MONTH_REPORT_CLOSED)
+    assert_eq(session.acknowledge_morning_summary(), GameRules.CommandCode.DAY_STARTED)
+
 func test_successful_water_resets_dry_streak_before_growth_resumes() -> void:
     var session := GameSession.new(func() -> float: return 0.9)
     _plant_turnip(session)

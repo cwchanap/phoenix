@@ -58,6 +58,21 @@ func test_seasons_follow_the_months() -> void:
         assert_eq(CalendarRules.season_of_month(month), expected[month], "month %d" % month)
     assert_eq(CalendarRules.SEASON_NAMES, ["Spring", "Summer", "Autumn", "Winter"])
 
+func test_seasons_start_on_the_first_of_march_june_september_and_december() -> void:
+    var starts: Array[int] = []
+    for day in range(1, CalendarRules.DAYS_PER_YEAR + 1):
+        if CalendarRules.is_season_start(day):
+            starts.append(day)
+    assert_eq(starts, [1, 93, 185, 276] as Array[int])
+    assert_true(CalendarRules.is_season_start(CalendarRules.DAYS_PER_YEAR + 1), "1 March, Year 2")
+    assert_eq(CalendarRules.season_end(1), 92, "spring ends 31 May")
+    assert_eq(CalendarRules.season_end(92), 92)
+    assert_eq(CalendarRules.season_end(93), 184, "summer ends 31 August")
+    assert_eq(CalendarRules.season_end(200), 275, "autumn ends 30 November")
+    assert_eq(CalendarRules.season_end(300), 365, "winter runs over the new year to 28 February")
+    assert_eq(CalendarRules.season_of_day(365), CalendarRules.Season.WINTER)
+    assert_eq(CalendarRules.season_of_day(366), CalendarRules.Season.SPRING)
+
 func test_the_market_is_on_the_last_day_of_every_month() -> void:
     var market_days: Array[int] = []
     for day in range(1, CalendarRules.DAYS_PER_YEAR + 2):
