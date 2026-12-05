@@ -273,6 +273,34 @@ func test_state_error_validates_crops_withered_shape_and_range() -> void:
         "crops_withered is out of range",
     )
 
+func test_state_error_holds_season_withered_to_a_seasons_first_morning() -> void:
+    var ordinary := _session_with_morning_summary().state()
+    assert_eq(ordinary["pending_morning_summary"].get("season_withered", -1), 0)
+    assert_eq(SessionStateValidator.state_error(ordinary), "")
+
+    var invalid := ordinary.duplicate(true)
+    invalid["pending_morning_summary"].erase("season_withered")
+    assert_ne(SessionStateValidator.state_error(invalid), "")
+
+    invalid = ordinary.duplicate(true)
+    invalid["pending_morning_summary"]["season_withered"] = 1
+    assert_eq(
+        SessionStateValidator.state_error(invalid),
+        "season_withered needs a season's first morning",
+    )
+
+    # 31 May into 1 June: summer's first morning may count withered crops.
+    var summer := SeasonFixture.session_on(SeasonFixture.SUMMER_START - 1)
+    assert_eq(summer.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    var season_morning := summer.state()
+    season_morning["pending_morning_summary"]["season_withered"] = WorldContract.farm_cells().size()
+    assert_eq(SessionStateValidator.state_error(season_morning), "")
+    season_morning["pending_morning_summary"]["season_withered"] = -1
+    assert_eq(
+        SessionStateValidator.state_error(season_morning),
+        "season_withered is out of range",
+    )
+
 func test_state_error_rejects_invalid_onboarding_and_month_shapes() -> void:
     var valid := GameSession.new().state()
     assert_eq(SessionStateValidator.state_error(valid), "")

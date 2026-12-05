@@ -295,8 +295,8 @@ func _gift_chip_button(kind: int) -> Button:
 	var name_line := UiStyle.hbox(4)
 	name_line.name = "NameRow"
 	stack.add_child(name_line)
-	# Number keys 1-9 pick a gift; later crops are chosen with A/D, so they
-	# carry no keycap that no key reaches.
+	# Number keys 1-9 pick a gift; later crops are chosen with A/D and show
+	# no keycap.
 	if kind < GIFT_NUMBER_KEYS:
 		var key_badge := UiStyle.keycap("%d" % (kind + 1), true)
 		key_badge.name = "Keycap"

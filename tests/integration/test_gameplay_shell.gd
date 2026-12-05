@@ -3034,6 +3034,14 @@ func test_out_of_season_seed_hints_and_toasts_its_seasons() -> void:
     world._process(0.0)
     assert_eq(hud.prompt_text(), "メロンは夏に育つ。")
     TranslationServer.set_locale("en")
+    # A refusal that is not about the selected seed keeps the plain line.
+    state = session.state()
+    state["bag"] = {&"turnip_seeds": 2}
+    state["selected_seed"] = &"turnip"
+    assert_true(session.restore_state(state))
+    world._refresh_from_session()
+    hud.show_feedback(GameRules.CommandCode.OUT_OF_SEASON)
+    assert_eq(hud.toast_text(), "That seed is out of season.")
 
 func test_target_hint_explains_empty_seed_rain_and_already_watered_blocks() -> void:
     var world := _world()
