@@ -8,6 +8,11 @@ const SHIPPING_ICON := preload("res://assets/ui/icons/shipping.png")
 const WARNING_ICON := preload("res://assets/ui/icons/warning.png")
 const COIN_ICON := preload("res://assets/ui/icons/coin.png")
 const DIMMED := Color(1.0, 1.0, 1.0, 0.45)
+## Rows show only the crops in the bag (HPA-1272), six at a time; W/S
+## scrolls the rest into view.
+const ROW_HEIGHT := 100
+const ROW_GAP := 10
+const VISIBLE_ROWS := 6
 
 var _snapshot: Dictionary = {}
 var _selected_kind := GameRules.CropKind.TURNIP
@@ -20,6 +25,8 @@ var _warning: PanelContainer
 var _warning_text: Label
 var _rows: Array[Dictionary] = []
 var _row_boxes: Array[StyleBoxFlat] = []
+var _scroll: ScrollContainer
+var _empty: Label
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -27,7 +34,9 @@ func _ready() -> void:
 	_update_rows()
 
 func open_panel(snapshot: Dictionary) -> void:
-	_selected_kind = GameRules.CropKind.TURNIP
+	_snapshot = snapshot.duplicate(true)
+	var held := _held_kinds()
+	_selected_kind = held[0] if not held.is_empty() else GameRules.CropKind.TURNIP
 	_quantity = 1
 	present(snapshot)
 	visible = true
@@ -55,6 +64,21 @@ func market_warning_visible() -> bool:
 func market_warning_text() -> String:
 	return _warning_text.text
 
+## The crop kinds with a row on screen, top to bottom.
+func shown_kinds() -> Array[int]:
+	var result := _held_kinds()
+	if not result.is_empty() and not result.has(_selected_kind):
+		result.append(_selected_kind)
+		result.sort()
+	return result
+
+func _held_kinds() -> Array[int]:
+	var result: Array[int] = []
+	for kind in range(GameRules.CropKind.size()):
+		if _max_quantity(kind) > 0:
+			result.append(kind)
+	return result
+
 func _input(event: InputEvent) -> void:
 	if not visible or not event.is_pressed() or event.is_echo():
 		return
@@ -78,7 +102,10 @@ func _input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 func _select_kind(delta: int) -> void:
-	_choose_kind(posmod(_selected_kind + delta, GameRules.CropKind.size()))
+	var shown := shown_kinds()
+	if shown.is_empty():
+		return
+	_choose_kind(shown[posmod(shown.find(_selected_kind) + delta, shown.size())])
 
 func _choose_kind(index: int) -> void:
 	_selected_kind = index
@@ -153,11 +180,21 @@ func _build() -> void:
 	body.add_child(content)
 	_warning = _warning_card()
 	content.add_child(_warning)
-	var rows := UiStyle.vbox(10)
+	_scroll = ScrollContainer.new()
+	_scroll.name = "Scroll"
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	content.add_child(_scroll)
+	var rows := UiStyle.vbox(ROW_GAP)
 	rows.name = "Rows"
-	content.add_child(rows)
+	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.add_child(rows)
 	for kind in range(GameRules.CropKind.size()):
 		rows.add_child(_row(kind))
+	_empty = UiStyle.label("No crops in the bag.", 20, UiStyle.INK_MUTED, 700)
+	_empty.name = "Empty"
+	_empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	content.add_child(_empty)
 	column.add_child(_footer())
 
 func _header() -> PanelContainer:
@@ -244,6 +281,7 @@ func _row(index: int) -> PanelContainer:
 	row.mouse_filter = Control.MOUSE_FILTER_STOP
 	row.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	row.gui_input.connect(_row_gui_input.bind(index))
+	row.custom_minimum_size = Vector2(0, ROW_HEIGHT)
 	var box := UiStyle.card(UiStyle.SOFT, 20, [12, 12, 22, 12], false)
 	box.border_color = UiStyle.LINE
 	box.set_border_width_all(1)
@@ -373,8 +411,14 @@ func _update_rows() -> void:
 	_action_button.disabled = _quantity <= 0
 	_action_button.modulate = DIMMED if _action_button.disabled else Color.WHITE
 	var harvested: Dictionary = _snapshot.get("harvested", {})
+	var shown := shown_kinds()
+	_empty.visible = shown.is_empty()
+	_scroll.visible = not shown.is_empty()
+	var view_rows := mini(shown.size(), VISIBLE_ROWS)
+	_scroll.custom_minimum_size = Vector2(0, view_rows * ROW_HEIGHT + maxi(view_rows - 1, 0) * ROW_GAP)
 	for kind in range(GameRules.CropKind.size()):
 		var row := _rows[kind]
+		(row["panel"] as Control).visible = shown.has(kind)
 		var selected := kind == _selected_kind
 		var held := int(harvested.get(GameRules.crop_key(kind), 0))
 		(row["name"] as Label).text = GameRules.crop_display_name(kind)
@@ -394,6 +438,8 @@ func _update_rows() -> void:
 		(row["max"] as Button).disabled = _quantity >= held
 		(row["panel"] as Control).modulate = Color.WHITE if held > 0 else DIMMED
 		_style_row(kind, selected)
+	if shown.has(_selected_kind):
+		_scroll.ensure_control_visible.call_deferred(_rows[_selected_kind]["panel"])
 
 func _style_row(index: int, selected: bool) -> void:
 	var row_box := _row_boxes[index]

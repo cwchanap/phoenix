@@ -18,6 +18,14 @@ signal modal_state_changed
 
 const SUNNY_TINT := Color(1.0, 0.96, 0.86, 0.03)
 const RAINY_TINT := Color(0.38, 0.52, 0.72, 0.12)
+## A light wash over the world per CalendarRules.Season (HPA-1272), under
+## the weather tint: blossom spring, golden summer, amber autumn, cold winter.
+const SEASON_TINTS: Array[Color] = [
+    Color(1.0, 0.78, 0.88, 0.07),
+    Color(1.0, 0.9, 0.5, 0.06),
+    Color(1.0, 0.6, 0.28, 0.1),
+    Color(0.72, 0.84, 1.0, 0.14),
+]
 
 const FARMING_PREVIEW_VERBS := {
     GameRules.FarmingAction.HOE: "Till soil",
@@ -76,6 +84,7 @@ const TRAVEL_OVERLAY_SCENE := preload("res://scenes/ui/travel_overlay.tscn")
 
 var _root: Control
 var _weather_tint: ColorRect
+var _season_tint: ColorRect
 var _chrome: HudChrome
 var _toast: Control
 var _toast_label: Label
@@ -116,6 +125,7 @@ var _esc_close_order: Array[Dictionary] = []
 func _ready() -> void:
     _root = $HudRoot as Control
     _weather_tint = $HudRoot/WeatherTint as ColorRect
+    _season_tint = $HudRoot/SeasonTint as ColorRect
     _chrome = HudChrome.new()
     _root.add_child(_chrome)
     _chrome.seed_card_pressed.connect(_on_seed_card_pressed)
@@ -228,6 +238,7 @@ func render(snapshot: Dictionary) -> void:
     _onboarding_overlay.render(snapshot)
     var rainy: bool = snapshot["weather"] == GameRules.weather_key(GameRules.Weather.RAINY)
     _weather_tint.color = RAINY_TINT if rainy else SUNNY_TINT
+    _season_tint.color = SEASON_TINTS[CalendarRules.season_of_day(int(snapshot["day"]))]
     if rainy:
         # A detached World can still render (result teardown); playing
         # off-tree only logs errors, so Rain starts only inside the tree.
@@ -305,7 +316,10 @@ func show_farming_prompt(anchor: Vector2, preview: Dictionary) -> void:
 
 func show_blocked_prompt(anchor: Vector2, preview: Dictionary) -> void:
     var icon: Texture2D = null if preview["action"] == null else action_icon(preview["action"])
-    _chrome.show_prompt(anchor, "", icon, tr(feedback_text(preview["code"])), "", true)
+    var text := tr(feedback_text(preview["code"]))
+    if preview["code"] == GameRules.CommandCode.OUT_OF_SEASON and preview["crop"] != null:
+        text = DateText.grows_in(preview["crop"])
+    _chrome.show_prompt(anchor, "", icon, text, "", true)
 
 func show_interact_prompt(anchor: Vector2, label: String) -> void:
     _chrome.show_prompt(anchor, "E", null, tr(label))
@@ -523,6 +537,8 @@ func feedback_text(code: GameRules.CommandCode) -> String:
             return "The Harvest Market opens on the last day of the month."
         GameRules.CommandCode.NOT_AT_MARKET:
             return "Stand at the Harvest Market."
+        GameRules.CommandCode.OUT_OF_SEASON:
+            return "That seed is out of season."
         _:
             assert(false, "unmapped command feedback: %s" % code)
             return ""
@@ -534,6 +550,9 @@ func show_feedback(code: GameRules.CommandCode) -> void:
     # names the step that works from there; the farming prompt keeps the I hint.
     if code == GameRules.CommandCode.BAG_FULL and _shop_panel.visible:
         text = "Bag full. Close the shop, then send items home with I."
+    # Planting out of season names the seed and its seasons.
+    if code == GameRules.CommandCode.OUT_OF_SEASON and not _last_snapshot.is_empty():
+        text = DateText.grows_in(GameRules.CROP_KEYS.find(_last_snapshot["selected_seed"]))
     if text != "":
         _toast_label.text = text
         _toast.visible = true

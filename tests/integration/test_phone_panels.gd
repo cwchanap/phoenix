@@ -33,16 +33,16 @@ func _window_point(logical: Vector2) -> Vector2:
 func _snapshot() -> Dictionary:
 	var session := GameSession.new()
 	var state := session.state()
-	BagFixture.seeds(state, {&"turnip": 3, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
-	BagFixture.harvested(state, {&"turnip": 7, &"potato": 2, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0})
-	state["pending_shipment"] = {&"turnip": 1, &"potato": 2, &"pumpkin": 1, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
+	BagFixture.seeds(state, {&"turnip": 3, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0})
+	BagFixture.harvested(state, {&"turnip": 7, &"potato": 2, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0})
+	state["pending_shipment"] = {&"turnip": 1, &"potato": 2, &"pumpkin": 1, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0}
 	assert_true(session.restore_state(state))
 	return session.snapshot()
 
 func _empty_bin_snapshot() -> Dictionary:
 	var session := GameSession.new()
 	var state := session.state()
-	state["pending_shipment"] = {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
+	state["pending_shipment"] = {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0}
 	assert_true(session.restore_state(state))
 	return session.snapshot()
 
@@ -66,7 +66,7 @@ func _calendar_snapshot() -> Dictionary:
 	farm[1]["tilled"] = true
 	farm[1]["crop"] = _crop(&"potato", 2)
 	farm[2]["tilled"] = true
-	farm[2]["crop"] = _crop(&"pumpkin", 1)
+	farm[2]["crop"] = _crop(&"strawberry", 0)
 	state["farm"] = farm
 	assert_true(session.restore_state(state))
 	return session.snapshot()
@@ -85,8 +85,8 @@ func _busy_calendar_snapshot() -> Dictionary:
 		_crop(&"turnip", 0),
 		_crop(&"potato", 1),
 		_crop(&"potato", 0),
-		_crop(&"pumpkin", 1),
-		_crop(&"pumpkin", 0),
+		_crop(&"strawberry", 0),
+		_crop(&"strawberry", 0),
 	]
 	for index in crops.size():
 		farm[index]["tilled"] = true
@@ -109,7 +109,7 @@ func _three_kind_snapshot() -> Dictionary:
 	farm[1]["tilled"] = true
 	farm[1]["crop"] = _crop(&"potato", 2)
 	farm[2]["tilled"] = true
-	farm[2]["crop"] = _crop(&"pumpkin", 4)
+	farm[2]["crop"] = _crop(&"strawberry", 3)
 	state["farm"] = farm
 	assert_true(session.restore_state(state))
 	return session.snapshot()
@@ -125,7 +125,7 @@ func _max_rows_snapshot() -> Dictionary:
 	var growths: Array[Array] = [
 		[&"turnip", 2], [&"turnip", 1], [&"turnip", 0],
 		[&"potato", 4], [&"potato", 3], [&"potato", 2], [&"potato", 1],
-		[&"pumpkin", 6], [&"pumpkin", 5], [&"pumpkin", 4],
+		[&"strawberry", 5], [&"strawberry", 4], [&"strawberry", 3],
 	]
 	var farm: Array = state["farm"]
 	for index in growths.size():
@@ -135,8 +135,8 @@ func _max_rows_snapshot() -> Dictionary:
 	assert_true(session.restore_state(state))
 	return session.snapshot()
 
-## 31 March, the market day: a ripe Turnip and a fresh Pumpkin that will be
-## ready in April.
+## 31 March, the market day: a ripe Turnip and a fresh Strawberry that will
+## be ready in April.
 func _market_day_snapshot() -> Dictionary:
 	var session := GameSession.new()
 	var state := session.state()
@@ -149,7 +149,7 @@ func _market_day_snapshot() -> Dictionary:
 	farm[0]["tilled"] = true
 	farm[0]["crop"] = _crop(&"turnip", GameRules.growth_nights(GameRules.CropKind.TURNIP))
 	farm[1]["tilled"] = true
-	farm[1]["crop"] = _crop(&"pumpkin", 0)
+	farm[1]["crop"] = _crop(&"strawberry", 0)
 	state["farm"] = farm
 	assert_true(session.restore_state(state))
 	return session.snapshot()
@@ -765,7 +765,7 @@ func test_almanac_renders_reference_surface() -> void:
 	var chip := frame.find_child("PageChip", true, false) as Label
 	assert_not_null(chip, "page indicator chip")
 	if chip != null:
-		assert_eq(chip.text, "1 of 6")
+		assert_eq(chip.text, "1 of 12")
 	var artbox := almanac.find_child("ArtBox", true, false) as Control
 	assert_not_null(artbox, "full-size crop art region")
 	if artbox == null:
@@ -812,7 +812,7 @@ func test_almanac_still_pages_with_move_keys() -> void:
 	var chip := _frame(almanac).find_child("PageChip", true, false) as Label
 	assert_not_null(chip)
 	if chip != null:
-		assert_eq(chip.text, "2 of 6")
+		assert_eq(chip.text, "2 of 12")
 	assert_false(almanac.store_tag_visible())
 
 	# Past the town crops come the Kumo Mart pages.
@@ -824,9 +824,29 @@ func test_almanac_still_pages_with_move_keys() -> void:
 	assert_eq(almanac.crop_sell_text(), "200G")
 	assert_eq(almanac.crop_margin_text(), "+90")
 	assert_true(almanac.store_tag_visible())
+	assert_eq(almanac.store_tag_text(), "Kumo Mart")
+	assert_eq(almanac.season_chip_names(), ["Summer"])
 	assert_eq(almanac.crop_favourite_text(), "")
 	if chip != null:
-		assert_eq(chip.text, "6 of 6")
+		assert_eq(chip.text, "6 of 12")
+	await _press("move_left")
+	await _press("move_left")
+	assert_eq(almanac.selected_kind(), GameRules.CropKind.KOMATSUNA)
+	assert_eq(almanac.season_chip_names(), ["Spring", "Autumn", "Winter"])
+
+	# HPA-1272: a town crop nobody favours names the Seed Shop instead.
+	for _step in 4:
+		await _press("move_right")
+	assert_eq(almanac.selected_kind(), GameRules.CropKind.TOMATO)
+	assert_eq(almanac.crop_name_text(), "Tomato")
+	assert_eq(almanac.store_tag_text(), "Seed Shop")
+	assert_eq(almanac.season_chip_names(), ["Summer"])
+	await _press("move_left")
+	assert_eq(almanac.store_tag_text(), "Kumo Mart", "Strawberry comes from Kumo Mart")
+	assert_eq(almanac.season_chip_names(), ["Spring"])
+	if chip != null:
+		assert_eq(chip.text, "7 of 12")
+	_assert_descendants_inside_screen(almanac, "almanac with three season chips")
 
 func test_almanac_page_dots_page_with_a_pointer() -> void:
 	var almanac := _spawn_panel("res://scenes/ui/almanac_panel.tscn") as AlmanacPanel
@@ -843,7 +863,7 @@ func test_almanac_page_dots_page_with_a_pointer() -> void:
 	assert_eq(almanac.crop_name_text(), "Pumpkin")
 	var chip := _frame(almanac).find_child("PageChip", true, false) as Label
 	if chip != null:
-		assert_eq(chip.text, "3 of 6")
+		assert_eq(chip.text, "3 of 12")
 	await _click(dots.get_child(0) as Control)
 	assert_eq(almanac.selected_kind(), GameRules.CropKind.TURNIP)
 	assert_eq(almanac.crop_name_text(), "Turnip")
@@ -990,9 +1010,9 @@ func test_calendar_coming_up_wraps_three_crop_names_inside_the_frame() -> void:
 	if calendar == null:
 		return
 	var crop_names := {
-		"en": ["Turnip", "Potato", "Pumpkin"],
-		"zh_TW": ["蕪菁", "馬鈴薯", "南瓜"],
-		"ja": ["カブ", "ジャガイモ", "カボチャ"],
+		"en": ["Turnip", "Potato", "Strawberry"],
+		"zh_TW": ["蕪菁", "馬鈴薯", "草莓"],
+		"ja": ["カブ", "ジャガイモ", "イチゴ"],
 	}
 	var earliest := {"en": "earliest harvest", "zh_TW": "最早收成", "ja": "最短収穫"}
 	for locale in ["en", "zh_TW", "ja"]:
@@ -1038,9 +1058,9 @@ func test_calendar_coming_up_wraps_three_crop_names_inside_the_frame() -> void:
 				"en three-crop text wraps instead of widening the phone",
 			)
 
-## HPA-1339: six crops ready on one day keep all six icons in the day cell
-## and read as a count in the coming-up row, inside the phone.
-func test_calendar_six_crops_on_one_day_read_as_a_count() -> void:
+## HPA-1339: every crop of the season ready on one day (four in spring,
+## HPA-1272) reads as a count in the coming-up row, inside the phone.
+func test_calendar_every_spring_crop_on_one_day_reads_as_a_count() -> void:
 	var calendar := _spawn_panel("res://scenes/ui/calendar_panel.tscn") as CalendarPanel
 	if calendar == null:
 		return
@@ -1049,22 +1069,27 @@ func test_calendar_six_crops_on_one_day_read_as_a_count() -> void:
 	state["day"] = 5
 	state["weather_history"] = [&"sunny", &"sunny", &"sunny", &"sunny", &"sunny"]
 	var farm: Array = state["farm"]
+	var spring_crops := 0
 	for kind in GameRules.CropKind.size():
-		farm[kind]["tilled"] = true
-		farm[kind]["crop"] = _crop(GameRules.crop_key(kind), GameRules.growth_nights(kind))
+		if not GameRules.grows_on(kind, 5):
+			continue
+		farm[spring_crops]["tilled"] = true
+		farm[spring_crops]["crop"] = _crop(GameRules.crop_key(kind), GameRules.growth_nights(kind))
+		spring_crops += 1
+	assert_eq(spring_crops, 4)
 	state["farm"] = farm
 	assert_true(session.restore_state(state))
 	var expected := {
-		"en": "6 crops ready today",
-		"zh_TW": "6 種作物今日可收成",
-		"ja": "6 種が今日収穫できる",
+		"en": "4 crops ready today",
+		"zh_TW": "4 種作物今日可收成",
+		"ja": "4 種が今日収穫できる",
 	}
 	for locale in ["en", "zh_TW", "ja"]:
 		TranslationServer.set_locale(locale)
 		calendar.open_panel(session.snapshot())
 		await _settle()
 		assert_eq(calendar.coming_up_row_texts()[0], expected[locale])
-		assert_eq(calendar.day_state(5)["readiness_kinds"].size(), GameRules.CropKind.size())
+		assert_eq(calendar.day_state(5)["readiness_kinds"].size(), spring_crops)
 		var frame_rect := _frame(calendar).get_global_rect()
 		assert_eq(frame_rect.size, Vector2(560, 920), "%s keeps the phone size" % locale)
 
@@ -1073,9 +1098,9 @@ func test_calendar_coming_up_max_rows_stay_inside_the_frame() -> void:
 	if calendar == null:
 		return
 	var crop_names := {
-		"en": ["Turnip", "Potato", "Pumpkin"],
-		"zh_TW": ["蕪菁", "馬鈴薯", "南瓜"],
-		"ja": ["カブ", "ジャガイモ", "カボチャ"],
+		"en": ["Turnip", "Potato", "Strawberry"],
+		"zh_TW": ["蕪菁", "馬鈴薯", "草莓"],
+		"ja": ["カブ", "ジャガイモ", "イチゴ"],
 	}
 	var earliest := {"en": "earliest harvest", "zh_TW": "最早收成", "ja": "最短収穫"}
 	var overflow := {"en": "+1 more", "zh_TW": "還有 1", "ja": "あと 1"}
@@ -1292,7 +1317,7 @@ func test_calendar_shows_the_current_month_page() -> void:
 	assert_false(calendar.day_state(30)["market"])
 	assert_eq(calendar.day_state(32), {}, "March has 31 days")
 	assert_eq(calendar.day_state(6)["readiness_kinds"], [GameRules.CropKind.TURNIP, GameRules.CropKind.POTATO])
-	assert_eq(calendar.day_state(9)["readiness_kinds"], [GameRules.CropKind.PUMPKIN])
+	assert_eq(calendar.day_state(9)["readiness_kinds"], [GameRules.CropKind.STRAWBERRY])
 
 func test_calendar_pages_through_twelve_months_with_q_and_e() -> void:
 	var calendar := _spawn_panel("res://scenes/ui/calendar_panel.tscn") as CalendarPanel
@@ -1314,7 +1339,7 @@ func test_calendar_pages_through_twelve_months_with_q_and_e() -> void:
 	assert_false(calendar.day_state(1)["weather_known"], "April has no weather yet")
 	assert_true(calendar.day_state(30)["market"])
 	assert_eq(calendar.day_state(31), {}, "April has 30 days")
-	assert_eq(calendar.day_state(7)["readiness_kinds"], [GameRules.CropKind.PUMPKIN])
+	assert_eq(calendar.day_state(6)["readiness_kinds"], [GameRules.CropKind.STRAWBERRY])
 
 	await _press(&"panel_tab_left")
 	await _press(&"panel_tab_left")
@@ -1403,7 +1428,7 @@ func test_calendar_coming_up_lists_real_readiness_and_events() -> void:
 	var rows := calendar.coming_up_row_texts()
 	assert_eq(rows, [
 		"Turnip · Potato earliest harvest",
-		"Pumpkin earliest harvest",
+		"Strawberry earliest harvest",
 		"Town harvest market",
 	])
 	assert_eq(calendar.coming_up_day_texts(), ["6 Mar", "9 Mar", "31 Mar"])
@@ -1414,9 +1439,9 @@ func test_calendar_coming_up_lists_real_readiness_and_events() -> void:
 	assert_eq(calendar.coming_up_row_texts(), [
 		"Turnip ready today",
 		"Town harvest market",
-		"Pumpkin earliest harvest",
+		"Strawberry earliest harvest",
 	])
-	assert_eq(calendar.coming_up_day_texts(), ["31 Mar", "31 Mar", "7 Apr"])
+	assert_eq(calendar.coming_up_day_texts(), ["31 Mar", "31 Mar", "6 Apr"])
 
 func test_calendar_coming_up_row_icons_and_day_badges_render() -> void:
 	var calendar := _spawn_panel("res://scenes/ui/calendar_panel.tscn") as CalendarPanel
@@ -1455,7 +1480,7 @@ func test_calendar_coming_up_caps_crop_days_with_an_overflow_row() -> void:
 	assert_eq(texts.size(), 5, "3 crop days + overflow + market")
 	if texts.size() != 5:
 		return
-	assert_eq(texts[3], "+5 more earliest days")
+	assert_eq(texts[3], "+4 more earliest days")
 	assert_eq(texts[4], "Town harvest market")
 	_assert_descendants_inside_screen(calendar, "busy day-1 calendar")
 

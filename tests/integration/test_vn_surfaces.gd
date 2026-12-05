@@ -74,7 +74,7 @@ func _press(action: StringName) -> void:
 
 func _dialogue_snapshot() -> Dictionary:
 	var snapshot := GameSession.new().snapshot()
-	snapshot["harvested"] = {&"turnip": 7, &"potato": 2, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
+	snapshot["harvested"] = {&"turnip": 7, &"potato": 2, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0}
 	var relationship: Dictionary = snapshot["relationships"][&"shopkeeper"]
 	relationship["points"] = 13
 	relationship["level"] = VillagerRules.relationship_key(
@@ -159,17 +159,17 @@ func _report_snapshot(shipped: Dictionary, money: int, points: Array) -> Diction
 
 func _report_data() -> Dictionary:
 	return ContentRules.build_month_report(_report_snapshot(
-		{&"turnip": 4, &"potato": 3, &"pumpkin": 2, &"komatsuna": 0, &"eggplant": 0, &"melon": 0},
+		{&"turnip": 4, &"potato": 3, &"pumpkin": 2, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0},
 		505,
 		[VillagerRules.FRIEND_POINTS, 0, VillagerRules.CLOSE_FRIEND_POINTS],
 	))
 
 func _tier_report_data(tier: StringName) -> Dictionary:
-	var none := {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
+	var none := {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0}
 	match tier:
 		&"promising_farmer":
 			return ContentRules.build_month_report(_report_snapshot(
-				{&"turnip": 4, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0},
+				{&"turnip": 4, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0},
 				150,
 				[VillagerRules.FRIEND_POINTS, 0, 0],
 			))
@@ -319,6 +319,39 @@ func test_dialogue_gift_chips_show_tile_name_count_and_value() -> void:
 	assert_true(empty.disabled)
 	assert_true(empty.modulate.a < 0.5, "empty chips fade like the mockup .gift.off")
 	assert_eq(panel.gift_chip_value_text(GameRules.CropKind.PUMPKIN), "none")
+
+func test_dialogue_only_the_first_nine_gifts_carry_number_keys() -> void:
+	var snapshot := _dialogue_snapshot()
+	snapshot["harvested"][&"sweet_potato"] = 1
+	snapshot["harvested"][&"napa_cabbage"] = 1
+	var panel := _present_dialogue(
+		{
+			"code": GameRules.CommandCode.VILLAGER_TALKED,
+			"lines": ["Morning."],
+			"points_gained": 1,
+			"gift_reaction": &"",
+			"close_friend_sequence": false,
+			"selected_crop_kind": GameRules.CropKind.TURNIP,
+		},
+		snapshot,
+	)
+	if panel == null:
+		return
+	await _settle()
+	for kind in GameRules.CropKind.size():
+		var keycap := panel.gift_chip(kind).find_child("Keycap", true, false)
+		assert_eq(keycap != null, kind < 9, "keycap on %s" % GameRules.crop_key(kind))
+	watch_signals(panel)
+	# The key after 9 in keycode order would have been the tenth crop's.
+	await _press_keycode(KEY_COLON)
+	assert_signal_not_emitted(panel, "gift_requested", "only 1-9 pick a gift")
+	panel._selected_gift_kind = GameRules.CropKind.TURNIP
+	await _press(&"move_left")
+	assert_eq(
+		panel._selected_gift_kind,
+		GameRules.CropKind.NAPA_CABBAGE,
+		"A wraps back to the twelfth crop, which has no number key",
+	)
 
 func test_dialogue_footer_has_choose_hint_esc_and_primary_pill() -> void:
 	var panel := _dialogue()
@@ -1830,7 +1863,7 @@ func test_dialogue_action_pill_closes_when_gift_already_given() -> void:
 
 func test_dialogue_action_pill_closes_with_zero_inventory() -> void:
 	var snapshot := _dialogue_snapshot()
-	snapshot["harvested"] = {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
+	snapshot["harvested"] = {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0}
 	var panel := _present_dialogue(
 		{
 			"code": GameRules.CommandCode.VILLAGER_TALKED,
@@ -2087,7 +2120,7 @@ func test_dialogue_stock_change_releases_focus_from_a_disabled_chip() -> void:
 	await _settle()
 	assert_eq(get_viewport().gui_get_focus_owner(), turnip)
 	var snapshot := _dialogue_snapshot()
-	snapshot["harvested"] = {&"turnip": 0, &"potato": 2, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
+	snapshot["harvested"] = {&"turnip": 0, &"potato": 2, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0}
 	panel.present(
 		VillagerRules.VillagerId.SHOPKEEPER,
 		{
@@ -2122,7 +2155,7 @@ func test_dialogue_stock_change_releases_focus_from_a_disabled_chip() -> void:
 
 func test_dialogue_zero_inventory_enter_closes_from_the_anchor() -> void:
 	var snapshot := _dialogue_snapshot()
-	snapshot["harvested"] = {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
+	snapshot["harvested"] = {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0}
 	var panel := _present_dialogue(
 		{
 			"code": GameRules.CommandCode.VILLAGER_TALKED,
@@ -2793,7 +2826,7 @@ func test_dialogue_gift_hint_hides_on_locked_close_friend_lines() -> void:
 
 func test_dialogue_gift_hint_hides_with_zero_inventory() -> void:
 	var snapshot := _dialogue_snapshot()
-	snapshot["harvested"] = {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}
+	snapshot["harvested"] = {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0}
 	var panel := _present_dialogue(
 		{
 			"code": GameRules.CommandCode.VILLAGER_TALKED,

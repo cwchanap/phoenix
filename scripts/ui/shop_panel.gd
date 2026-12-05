@@ -3,6 +3,8 @@ extends Control
 
 ## The town Seed Shop counter. Its rows are exactly the catalog items the
 ## Seed Shop sells (HPA-1337): seed rows step a quantity, tool rows buy once.
+## Only this season's seeds are on the counter (HPA-1272), so the rows are
+## rebuilt whenever the stock changes.
 
 signal buy_requested(kind: int, quantity: int)
 signal tool_requested(item_id: StringName)
@@ -13,7 +15,7 @@ const DIMMED := Color(1.0, 1.0, 1.0, 0.45)
 const SEEDS_ICON := preload("res://assets/ui/icons/seeds.png")
 const COIN_ICON := preload("res://assets/ui/icons/coin.png")
 
-var _items: Array[StringName] = CatalogRules.items_for(CatalogRules.Store.SEED_SHOP)
+var _items: Array[StringName] = []
 var _snapshot: Dictionary = {}
 var _selected_row := 0
 var _selected_kind := GameRules.CropKind.TURNIP
@@ -24,13 +26,18 @@ var _action: Label
 var _action_button: Button
 var _rows: Array[Dictionary] = []
 var _row_boxes: Array[StyleBoxFlat] = []
+var _row_list: VBoxContainer
+var _season_label: Label
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_build()
+	_restock()
 	_update_rows()
 
 func open_panel(snapshot: Dictionary) -> void:
+	_snapshot = snapshot.duplicate(true)
+	_restock()
 	_selected_row = 0
 	_selected_kind = CatalogRules.crop_for(_items[0])
 	_quantity = 1
@@ -39,8 +46,34 @@ func open_panel(snapshot: Dictionary) -> void:
 
 func present(snapshot: Dictionary) -> void:
 	_snapshot = snapshot.duplicate(true)
+	_restock()
 	_quantity = _clamped_quantity(_quantity)
 	_update_rows()
+
+func season_stock_text() -> String:
+	return _season_label.text
+
+func _restock() -> void:
+	var day := int(_snapshot.get("day", 1))
+	var season := CalendarRules.season_of_day(day)
+	_season_label.text = tr("{season} stock").format(
+		{"season": tr(CalendarRules.season_name(season))}
+	)
+	_season_label.add_theme_color_override("font_color", UiStyle.SEASON_COLORS[season].darkened(0.15))
+	var stock := CatalogRules.stock_for(CatalogRules.Store.SEED_SHOP, day)
+	if stock == _items:
+		return
+	_items = stock
+	for child in _row_list.get_children():
+		_row_list.remove_child(child)
+		child.queue_free()
+	_rows.clear()
+	_row_boxes.clear()
+	for index in _items.size():
+		_row_list.add_child(_row(index))
+	_selected_row = mini(_selected_row, _items.size() - 1)
+	if not _is_tool_row(_selected_row):
+		_selected_kind = CatalogRules.crop_for(_items[_selected_row])
 
 func selected_kind() -> int:
 	return _selected_kind
@@ -171,11 +204,9 @@ func _build() -> void:
 	for side in [["left", 32], ["top", 20], ["right", 32], ["bottom", 24]]:
 		body.add_theme_constant_override("margin_" + side[0], side[1])
 	column.add_child(body)
-	var rows := UiStyle.vbox(10)
-	rows.name = "Rows"
-	body.add_child(rows)
-	for index in _items.size():
-		rows.add_child(_row(index))
+	_row_list = UiStyle.vbox(10)
+	_row_list.name = "Rows"
+	body.add_child(_row_list)
 	column.add_child(_footer())
 
 func _header() -> PanelContainer:
@@ -204,6 +235,17 @@ func _header() -> PanelContainer:
 	_sub = UiStyle.label("Seeds and tools", 16, Color(1.0, 1.0, 1.0, 0.85), 700)
 	_sub.name = "Sub"
 	titles.add_child(_sub)
+	var season_chip := PanelContainer.new()
+	season_chip.name = "SeasonChip"
+	season_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	season_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	season_chip.add_theme_stylebox_override(
+		"panel", UiStyle.card(UiStyle.CARD, UiStyle.PILL_RADIUS, [14, 4, 14, 4], false)
+	)
+	row.add_child(season_chip)
+	_season_label = UiStyle.label("", 17, UiStyle.INK, 900)
+	_season_label.name = "Label"
+	season_chip.add_child(_season_label)
 	var spacer := Control.new()
 	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL

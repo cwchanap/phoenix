@@ -4,9 +4,9 @@ func test_starter_and_day_constants_are_exact() -> void:
     assert_eq(GameRules.DAY_START_MINUTES, 360)
     assert_eq(GameRules.ACTION_CUTOFF_MINUTES, 1320)
     assert_eq(GameRules.MAX_STAMINA, 20)
-    assert_eq(GameRules.RAIN_CHANCE, 0.25)
+    assert_eq(GameRules.RAIN_CHANCES, [0.25, 0.35, 0.3, 0.15] as Array[float])
     assert_eq(GameRules.STARTING_MONEY, 150)
-    assert_eq(GameRules.starting_seed_counts(), [3, 0, 0, 0, 0, 0])
+    assert_eq(GameRules.starting_seed_counts(), [3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
 
 func test_crop_table_is_closed_and_exact() -> void:
     assert_eq(GameRules.CROP_KEYS.size(), GameRules.CropKind.size())
@@ -34,45 +34,126 @@ func test_crop_table_is_closed_and_exact() -> void:
     assert_eq(GameRules.seed_price(GameRules.CropKind.PUMPKIN), 70)
     assert_eq(GameRules.sale_value(GameRules.CropKind.PUMPKIN), 140)
 
-    # HPA-1339 specialty crops, sold only by Kumo Mart.
-    var specialty := [
+    # HPA-1339 specialty crops, sold only by Kumo Mart, then the HPA-1272
+    # seasonal crops (first guesses, in the range of the others).
+    var later := [
         [GameRules.CropKind.KOMATSUNA, &"komatsuna", "Komatsuna", 2, 15, 26],
         [GameRules.CropKind.EGGPLANT, &"eggplant", "Eggplant", 4, 45, 80],
         [GameRules.CropKind.MELON, &"melon", "Melon", 9, 110, 200],
+        [GameRules.CropKind.STRAWBERRY, &"strawberry", "Strawberry", 6, 60, 110],
+        [GameRules.CropKind.TOMATO, &"tomato", "Tomato", 4, 30, 60],
+        [GameRules.CropKind.CORN, &"corn", "Corn", 7, 70, 145],
+        [GameRules.CropKind.SWEET_POTATO, &"sweet_potato", "Sweet potato", 5, 35, 80],
+        [GameRules.CropKind.DAIKON, &"daikon", "Daikon", 4, 25, 55],
+        [GameRules.CropKind.NAPA_CABBAGE, &"napa_cabbage", "Napa cabbage", 6, 50, 110],
     ]
-    for row in specialty:
+    for row in later:
         assert_eq(GameRules.crop_key(row[0]), row[1])
         assert_eq(GameRules.crop_display_name(row[0]), row[2])
         assert_eq(GameRules.growth_nights(row[0]), row[3])
         assert_eq(GameRules.seed_price(row[0]), row[4])
         assert_eq(GameRules.sale_value(row[0]), row[5])
     assert_eq(GameRules.CROP_NOTES.size(), GameRules.CropKind.size())
+    assert_eq(GameRules.CROP_SEASONS.size(), GameRules.CropKind.size())
     assert_eq(GameRules.max_growth_nights(), 9)
+    assert_eq(GameRules.crop_slug(GameRules.CropKind.SWEET_POTATO), "sweet-potato")
+    assert_eq(GameRules.crop_slug(GameRules.CropKind.NAPA_CABBAGE), "napa-cabbage")
+    assert_eq(GameRules.crop_slug(GameRules.CropKind.TURNIP), "turnip")
 
-## The specialty crops add choice, not a new best crop: none beats every
-## town crop on profit per night (integer cross-products, no float drift).
-func test_no_specialty_crop_beats_every_town_crop_on_profit_per_night() -> void:
-    var town: Array[int] = []
-    var specialty: Array[int] = []
+## The ticket's season table: two town crops and one or two Kumo Mart crops
+## a season; Komatsuna is the one crop with three seasons.
+func test_every_season_has_two_town_crops_and_kumo_mart_crops() -> void:
+    var spring := CalendarRules.Season.SPRING
+    var summer := CalendarRules.Season.SUMMER
+    var autumn := CalendarRules.Season.AUTUMN
+    var winter := CalendarRules.Season.WINTER
+    var expected := {
+        spring: [[GameRules.CropKind.TURNIP, GameRules.CropKind.POTATO], [GameRules.CropKind.KOMATSUNA, GameRules.CropKind.STRAWBERRY]],
+        summer: [[GameRules.CropKind.TOMATO, GameRules.CropKind.CORN], [GameRules.CropKind.EGGPLANT, GameRules.CropKind.MELON]],
+        autumn: [[GameRules.CropKind.PUMPKIN, GameRules.CropKind.SWEET_POTATO], [GameRules.CropKind.KOMATSUNA]],
+        winter: [[GameRules.CropKind.DAIKON, GameRules.CropKind.NAPA_CABBAGE], [GameRules.CropKind.KOMATSUNA]],
+    }
+    for season in expected:
+        var town: Array = []
+        var kumo: Array = []
+        for kind in range(GameRules.CropKind.size()):
+            if not GameRules.grows_in(kind, season):
+                continue
+            if CatalogRules.store_for(CatalogRules.seed_item(kind)) == CatalogRules.Store.SEED_SHOP:
+                town.append(kind)
+            else:
+                kumo.append(kind)
+        assert_eq(town, expected[season][0], "town crops in %s" % CalendarRules.season_name(season))
+        assert_eq(kumo, expected[season][1], "Kumo Mart crops in %s" % CalendarRules.season_name(season))
+    assert_eq(GameRules.crop_seasons(GameRules.CropKind.KOMATSUNA), [spring, autumn, winter])
     for kind in range(GameRules.CropKind.size()):
-        var store := CatalogRules.store_for(CatalogRules.seed_item(kind))
-        if store == CatalogRules.Store.SEED_SHOP:
-            town.append(kind)
-        else:
-            specialty.append(kind)
-    assert_eq(town.size(), 3)
-    assert_eq(specialty.size(), 3)
-    for kind in specialty:
-        var beaten_by_town := false
-        for rival in town:
-            var profit := GameRules.sale_value(kind) - GameRules.seed_price(kind)
-            var rival_profit := GameRules.sale_value(rival) - GameRules.seed_price(rival)
-            if rival_profit * GameRules.growth_nights(kind) >= profit * GameRules.growth_nights(rival):
-                beaten_by_town = true
-        assert_true(
-            beaten_by_town,
-            "%s must not out-earn every town crop per night" % GameRules.crop_display_name(kind),
-        )
+        if kind != GameRules.CropKind.KOMATSUNA:
+            assert_eq(GameRules.crop_seasons(kind).size(), 1, GameRules.crop_display_name(kind))
+
+func test_grows_on_follows_the_calendar_season() -> void:
+    # Day 1 is 1 March (spring); day 93 is 1 June (summer).
+    assert_true(GameRules.grows_on(GameRules.CropKind.TURNIP, 1))
+    assert_true(GameRules.grows_on(GameRules.CropKind.TURNIP, 92), "31 May is still spring")
+    assert_false(GameRules.grows_on(GameRules.CropKind.TURNIP, 93))
+    assert_true(GameRules.grows_on(GameRules.CropKind.TOMATO, 93))
+    assert_false(GameRules.grows_on(GameRules.CropKind.PUMPKIN, 1))
+    assert_true(GameRules.grows_on(GameRules.CropKind.DAIKON, 276), "1 December")
+    assert_true(GameRules.grows_on(GameRules.CropKind.DAIKON, 365), "28 February")
+    assert_false(GameRules.grows_on(GameRules.CropKind.DAIKON, 366), "1 March, Year 2")
+
+func test_season_run_end_spans_a_crops_unbroken_seasons() -> void:
+    assert_eq(GameRules.season_run_end(GameRules.CropKind.TURNIP, 1), 92, "spring ends 31 May")
+    assert_eq(GameRules.season_run_end(GameRules.CropKind.TURNIP, 93), -1)
+    assert_eq(GameRules.season_run_end(GameRules.CropKind.CORN, 93), 184, "summer ends 31 August")
+    # Komatsuna runs on from 1 September through winter and spring to 31 May.
+    assert_eq(GameRules.season_run_end(GameRules.CropKind.KOMATSUNA, 185), 365 + 92)
+    assert_eq(GameRules.season_run_end(GameRules.CropKind.KOMATSUNA, 1), 92)
+    assert_eq(GameRules.season_run_end(GameRules.CropKind.KOMATSUNA, 120), -1, "summer")
+
+func test_last_planting_day_leaves_room_to_ripen() -> void:
+    # Turnip takes 3 nights: planted on 28 May it is ripe on 31 May.
+    assert_eq(GameRules.last_planting_day(GameRules.CropKind.TURNIP, 1), 89)
+    assert_true(GameRules.can_ripen(GameRules.CropKind.TURNIP, 89))
+    assert_false(GameRules.can_ripen(GameRules.CropKind.TURNIP, 90))
+    assert_false(GameRules.can_ripen(GameRules.CropKind.TURNIP, 93), "out of season")
+    assert_eq(GameRules.last_planting_day(GameRules.CropKind.TURNIP, 93), -1)
+    # Komatsuna planted on 31 August is out of season; on 1 September it has
+    # until 31 May.
+    assert_false(GameRules.can_ripen(GameRules.CropKind.KOMATSUNA, 184))
+    assert_true(GameRules.can_ripen(GameRules.CropKind.KOMATSUNA, 365))
+    assert_true(GameRules.can_ripen(GameRules.CropKind.KOMATSUNA, 365 + 90))
+    assert_false(GameRules.can_ripen(GameRules.CropKind.KOMATSUNA, 365 + 91))
+
+## The specialty crops add choice, not a new best crop: in every season, no
+## Kumo Mart crop beats every town crop of that season on profit per night
+## (integer cross-products, no float drift).
+func test_no_specialty_crop_beats_every_town_crop_on_profit_per_night() -> void:
+    for season in CalendarRules.Season.size():
+        var town: Array[int] = []
+        var specialty: Array[int] = []
+        for kind in range(GameRules.CropKind.size()):
+            if not GameRules.grows_in(kind, season):
+                continue
+            var store := CatalogRules.store_for(CatalogRules.seed_item(kind))
+            if store == CatalogRules.Store.SEED_SHOP:
+                town.append(kind)
+            else:
+                specialty.append(kind)
+        assert_eq(town.size(), 2)
+        assert_between(specialty.size(), 1, 2)
+        for kind in specialty:
+            var beaten_by_town := false
+            for rival in town:
+                var profit := GameRules.sale_value(kind) - GameRules.seed_price(kind)
+                var rival_profit := GameRules.sale_value(rival) - GameRules.seed_price(rival)
+                if rival_profit * GameRules.growth_nights(kind) >= profit * GameRules.growth_nights(rival):
+                    beaten_by_town = true
+            assert_true(
+                beaten_by_town,
+                "%s must not out-earn every %s town crop per night" % [
+                    GameRules.crop_display_name(kind), CalendarRules.season_name(season),
+                ],
+            )
 
 func test_next_held_seed_skips_seeds_the_player_does_not_hold() -> void:
     var seeds := {
@@ -244,7 +325,7 @@ func test_action_budget_checks_time_before_stamina() -> void:
 
 func test_shipment_payout_is_itemized_in_crop_order() -> void:
     assert_eq(
-        GameRules.shipment_payout({&"turnip": 2, &"potato": 1, &"pumpkin": 1, &"komatsuna": 0, &"eggplant": 0, &"melon": 0}),
+        GameRules.shipment_payout({&"turnip": 2, &"potato": 1, &"pumpkin": 1, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0}),
         {
             "lines": [
                 {"crop": &"turnip", "quantity": 2, "amount": 70},
@@ -255,16 +336,26 @@ func test_shipment_payout_is_itemized_in_crop_order() -> void:
         },
     )
 
-func test_weather_threshold_is_exact() -> void:
-    assert_eq(GameRules.weather_from_roll(0.249999), GameRules.Weather.RAINY)
-    assert_eq(GameRules.weather_from_roll(0.25), GameRules.Weather.SUNNY)
+func test_weather_threshold_is_exact_in_every_season() -> void:
+    var spring := CalendarRules.Season.SPRING
+    assert_eq(GameRules.weather_from_roll(0.249999, spring), GameRules.Weather.RAINY)
+    assert_eq(GameRules.weather_from_roll(0.25, spring), GameRules.Weather.SUNNY)
+    var summer := CalendarRules.Season.SUMMER
+    assert_eq(GameRules.weather_from_roll(0.349999, summer), GameRules.Weather.RAINY)
+    assert_eq(GameRules.weather_from_roll(0.35, summer), GameRules.Weather.SUNNY)
+    var autumn := CalendarRules.Season.AUTUMN
+    assert_eq(GameRules.weather_from_roll(0.299999, autumn), GameRules.Weather.RAINY)
+    assert_eq(GameRules.weather_from_roll(0.3, autumn), GameRules.Weather.SUNNY)
+    var winter := CalendarRules.Season.WINTER
+    assert_eq(GameRules.weather_from_roll(0.149999, winter), GameRules.Weather.RAINY)
+    assert_eq(GameRules.weather_from_roll(0.15, winter), GameRules.Weather.SUNNY)
 
 func test_weather_roll_below_zero_asserts() -> void:
-    GameRules.weather_from_roll(-0.001)
+    GameRules.weather_from_roll(-0.001, CalendarRules.Season.SPRING)
     assert_engine_error_count(1)
 
 func test_weather_roll_at_one_asserts() -> void:
-    GameRules.weather_from_roll(1.0)
+    GameRules.weather_from_roll(1.0, CalendarRules.Season.SPRING)
     assert_engine_error_count(1)
 
 func test_format_time_is_zero_padded() -> void:

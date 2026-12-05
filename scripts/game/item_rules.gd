@@ -20,6 +20,7 @@ const SORT_NAMES: Array[String] = ["Type", "Count", "Value", "Name"]
 ## One caption per ItemType; English source text, views translate it.
 const TYPE_NAMES: Array[String] = ["Seeds", "Crop"]
 
+## Every seed, then every crop, in GameRules.CropKind order.
 const ITEMS: Array[Dictionary] = [
     {"id": &"turnip_seeds", "type": ItemType.SEED, "crop": GameRules.CropKind.TURNIP},
     {"id": &"potato_seeds", "type": ItemType.SEED, "crop": GameRules.CropKind.POTATO},
@@ -27,12 +28,24 @@ const ITEMS: Array[Dictionary] = [
     {"id": &"komatsuna_seeds", "type": ItemType.SEED, "crop": GameRules.CropKind.KOMATSUNA},
     {"id": &"eggplant_seeds", "type": ItemType.SEED, "crop": GameRules.CropKind.EGGPLANT},
     {"id": &"melon_seeds", "type": ItemType.SEED, "crop": GameRules.CropKind.MELON},
+    {"id": &"strawberry_seeds", "type": ItemType.SEED, "crop": GameRules.CropKind.STRAWBERRY},
+    {"id": &"tomato_seeds", "type": ItemType.SEED, "crop": GameRules.CropKind.TOMATO},
+    {"id": &"corn_seeds", "type": ItemType.SEED, "crop": GameRules.CropKind.CORN},
+    {"id": &"sweet_potato_seeds", "type": ItemType.SEED, "crop": GameRules.CropKind.SWEET_POTATO},
+    {"id": &"daikon_seeds", "type": ItemType.SEED, "crop": GameRules.CropKind.DAIKON},
+    {"id": &"napa_cabbage_seeds", "type": ItemType.SEED, "crop": GameRules.CropKind.NAPA_CABBAGE},
     {"id": &"turnip", "type": ItemType.CROP, "crop": GameRules.CropKind.TURNIP},
     {"id": &"potato", "type": ItemType.CROP, "crop": GameRules.CropKind.POTATO},
     {"id": &"pumpkin", "type": ItemType.CROP, "crop": GameRules.CropKind.PUMPKIN},
     {"id": &"komatsuna", "type": ItemType.CROP, "crop": GameRules.CropKind.KOMATSUNA},
     {"id": &"eggplant", "type": ItemType.CROP, "crop": GameRules.CropKind.EGGPLANT},
     {"id": &"melon", "type": ItemType.CROP, "crop": GameRules.CropKind.MELON},
+    {"id": &"strawberry", "type": ItemType.CROP, "crop": GameRules.CropKind.STRAWBERRY},
+    {"id": &"tomato", "type": ItemType.CROP, "crop": GameRules.CropKind.TOMATO},
+    {"id": &"corn", "type": ItemType.CROP, "crop": GameRules.CropKind.CORN},
+    {"id": &"sweet_potato", "type": ItemType.CROP, "crop": GameRules.CropKind.SWEET_POTATO},
+    {"id": &"daikon", "type": ItemType.CROP, "crop": GameRules.CropKind.DAIKON},
+    {"id": &"napa_cabbage", "type": ItemType.CROP, "crop": GameRules.CropKind.NAPA_CABBAGE},
 ]
 
 static func ids() -> Array[StringName]:
@@ -79,7 +92,7 @@ static func display_name(id: StringName) -> String:
 static func icon_path(id: StringName) -> String:
     if type_of(id) == ItemType.SEED:
         return CatalogRules.icon_path(id)
-    return "res://assets/ui/crops/%s.png" % GameRules.crop_key(crop_for(id))
+    return "res://assets/ui/crops/%s.png" % GameRules.crop_slug(crop_for(id))
 
 static func note(id: StringName) -> String:
     return GameRules.crop_note(crop_for(id))

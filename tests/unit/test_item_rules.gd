@@ -66,7 +66,7 @@ func test_starting_bag_and_canonical_order() -> void:
     assert_eq(ItemRules.removed({&"turnip": 2}, &"turnip", 2), {})
     assert_eq(
         ItemRules.crop_counts({&"turnip_seeds": 3, &"melon": 1}, ItemRules.ItemType.SEED),
-        {&"turnip": 3, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0},
+        {&"turnip": 3, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0},
     )
 
 func _items(stacks: Array[Dictionary]) -> Array:

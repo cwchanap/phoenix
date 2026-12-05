@@ -309,6 +309,8 @@ func _plant_failure(target_cell: Variant) -> int:
         return GameRules.CommandCode.CROP_PRESENT
     if _bag_count(ItemRules.seed_item(_selected_seed)) == 0:
         return GameRules.CommandCode.NO_SELECTED_SEEDS
+    if not GameRules.grows_on(_selected_seed, _day):
+        return GameRules.CommandCode.OUT_OF_SEASON
     var budget := GameRules.evaluate_action_budget(
         _time_minutes,
         _stamina,
@@ -472,6 +474,8 @@ func buy_seeds(
         return GameRules.CommandCode.NOT_AT_SHOP
     if CatalogRules.store_for(CatalogRules.seed_item(kind)) != CatalogRules.Store.SEED_SHOP:
         return GameRules.CommandCode.NOT_SOLD_HERE
+    if not CatalogRules.in_stock(CatalogRules.seed_item(kind), _day):
+        return GameRules.CommandCode.OUT_OF_SEASON
     if quantity <= 0:
         return GameRules.CommandCode.INVALID_QUANTITY
 
@@ -515,7 +519,8 @@ func buy_tool(item_id: StringName, target_cell: Variant) -> GameRules.CommandCod
 
 ## Orders a Kumo Mart item from the phone: any map, any hour, no clock cost.
 ## The price leaves the wallet at once, plus the delivery fee when the order
-## starts today's parcel; the parcel arrives in the next sleep().
+## starts today's parcel; the parcel arrives in the next sleep(). Seeds are
+## stocked only in their season; one that is too late to ripen still sells.
 func order_online(item_id: StringName, quantity: int) -> GameRules.CommandCode:
     var active_failure := _active_day_failure()
     if active_failure != -1:
@@ -525,6 +530,8 @@ func order_online(item_id: StringName, quantity: int) -> GameRules.CommandCode:
         or CatalogRules.store_for(item_id) != CatalogRules.Store.KUMO_MART
     ):
         return GameRules.CommandCode.NOT_SOLD_HERE
+    if not CatalogRules.in_stock(item_id, _day):
+        return GameRules.CommandCode.OUT_OF_SEASON
     var is_tool := CatalogRules.is_tool_item(item_id)
     if quantity <= 0 or (is_tool and quantity != 1):
         return GameRules.CommandCode.INVALID_QUANTITY
@@ -739,21 +746,31 @@ func acknowledge_month_report() -> GameRules.CommandCode:
 ## the bin pays, the parcel arrives and the morning summary is written. On the
 ## month's last day it also closes the month: the summary carries that
 ## month's shipped counts for the report, and the month's counts and weather
-## start over.
+## start over. On a season's last night every crop that does not grow in the
+## new season withers before it can grow (HPA-1272); tomorrow's weather rolls
+## against the new season's rain chance.
 func _end_day() -> void:
     var completed_day := _day
     var completed_weather := _weather
     var stamina_restored := GameRules.MAX_STAMINA - _stamina
-    var next_weather := GameRules.weather_from_roll(float(_weather_roll.call()))
+    var next_season := CalendarRules.season_of_day(completed_day + 1)
+    var season_changes := CalendarRules.is_season_start(completed_day + 1)
+    var next_weather := GameRules.weather_from_roll(float(_weather_roll.call()), next_season)
 
     var crops_advanced := 0
     var crops_withered := 0
+    var season_withered := 0
     for index in _farm.size():
         var tile: Dictionary = _farm[index]
         if tile["crop"] == null:
             continue
         var crop: Dictionary = tile["crop"]
         var kind: GameRules.CropKind = crop["kind"]
+        if season_changes and not GameRules.grows_in(kind, next_season):
+            tile["crop"] = null
+            _farm[index] = tile
+            season_withered += 1
+            continue
         if not GameRules.is_mature(kind, int(crop["growth"])):
             var watered := bool(crop["watered_today"]) or completed_weather == GameRules.Weather.RAINY
             if watered:
@@ -788,6 +805,7 @@ func _end_day() -> void:
         "next_day": _day,
         "crops_advanced": crops_advanced,
         "crops_withered": crops_withered,
+        "season_withered": season_withered,
         "next_weather": GameRules.weather_key(next_weather),
         "stamina_restored": stamina_restored,
         "shipments": payout["lines"].duplicate(true),

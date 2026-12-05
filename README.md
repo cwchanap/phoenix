@@ -24,16 +24,17 @@ godot --path .
 ## Player contract
 
 Phoenix opens on a title screen. New Game starts a fresh run without deleting
-the current slot. Continue is enabled only for a schema-5 save accepted by
+the current slot. Continue is enabled only for a schema-8 save accepted by
 current GameSession rules at user://phoenix-save.json. Successful sleep
 advances gameplay first, then synchronously writes the completed next-morning
 state and pending morning summary. Continue restores gameplay at the authored
 farm spawn `(23.5,11.5)`. Invalid/incompatible loads and save failures never
 block New Game or roll back an already completed day.
 
-Farm saves use schema 7 (HPA-1271: the running day counter of the endless
-year, month-local weather history, and the month's shipped counts) and have
-no migration path; older schema versions are rejected.
+Farm saves use schema 8 (HPA-1272: twelve seasonal crops; HPA-1271: the
+running day counter of the endless year, month-local weather history, and
+the month's shipped counts) and have no migration path; older schema
+versions are rejected.
 Saves that still carry the retired `24x20` farm-cell order fail the current
 `WorldContract.farm_cells()` validation, and Continue stays disabled. UI
 preferences are stored separately in user://phoenix-settings.cfg.
@@ -139,17 +140,22 @@ renders when a town resident is the E target.
 3. **Drive to town.** Face the farm truck cell `(33,12)` and press E: the
    thirty-minute drive swaps the farm for the authored `16x12` town map and
    drops the player at its west truck arrival; the town truck `(2,9)` drives
-   home for the same cost. The Seed Shop `(7,4)` sells Turnip, Potato, and
-   Pumpkin seeds plus the 200G Efficient Can upgrade on the fourth row,
-   which makes every watering cost 1 stamina for the rest of the run.
+   home for the same cost. The Seed Shop `(7,4)` sells the season's two town
+   seeds (Turnip and Potato in spring, Tomato and Corn in summer, Sweet
+   potato and Pumpkin in autumn, Daikon and Napa cabbage in winter) plus the
+   200G Efficient Can upgrade on the last row, which makes every watering
+   cost 1 stamina for the rest of the run.
    Each item is sold by exactly one store (`CatalogRules`).
    Sato-san, Gen-san, and Hana stand at their own cells for the daily talk
    and one crop gift each, and the Harvest Market `(13,7)` opens on the last
    day of every month.
 4. **Order online.** Press `K` (or the fifth phone tile) anywhere, any hour,
-   to open Kumo Mart. It sells what town never stocks: three specialty seeds
-   (Komatsuna, 2 nights, 15G, sells 26G; Eggplant, 4 nights, 45G, sells 80G;
-   Melon, 9 nights, 110G, sells 200G), the 180G Light Hoe (till for 2 stamina
+   to open Kumo Mart. It sells what town never stocks: the season's specialty
+   seeds (Komatsuna, 2 nights, 15G, sells 26G, in spring, autumn and winter;
+   Strawberry, 6 nights, 60G, sells 110G, in spring; Eggplant, 4 nights, 45G,
+   sells 80G, and Melon, 9 nights, 110G, sells 200G, in summer). A seed that
+   could not ripen before its season ends shows "Too late to harvest" but
+   still orders. It also sells the 180G Light Hoe (till for 2 stamina
    instead of 3) and the 120G Harvest Basket (harvest in 10 minutes instead
    of 20). WASD picks a tile, Enter opens the order sheet, A/D or M set a
    seed quantity, Enter orders, Esc backs out. Orders cost no clock time and are paid at
@@ -195,7 +201,13 @@ window-focus check remain open.
 
 The year is 365 real days in 12 months, with no leap day (`CalendarRules`):
 Spring is March–May, Summer June–August, Autumn September–November and
-Winter December–February. The HUD clock shows the date ("Mon 1 Mar") and
+Winter December–February. Each crop grows only in its seasons: planting one
+out of season is refused ("Turnip grows in spring."), and on a season's
+first morning every crop that does not grow in the new season withers; the
+morning summary's Season card names the season, the crops now in season and
+how many withered. Rain is likeliest in summer and rarest in winter, and a
+light tint marks the season over the world. The Almanac shows each crop's
+seasons and store. The HUD clock shows the date ("Mon 1 Mar") and
 season, and the MARKET pill counts the days to the month's last day, when
 the Harvest Market opens; a Bin pill shows tomorrow's payout while the
 shipping bin is loaded. On that day, pressing E at the town Harvest Market
