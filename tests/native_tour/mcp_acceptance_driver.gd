@@ -1,6 +1,7 @@
 # HPA-863 acceptance harness, not a CI test. The Godot MCP runtime bridge can
 # only press BaseButtons, so this scene exposes one button per real-input step
-# (HPA-1271 added WalkMarket, Enter and Calendar):
+# (HPA-1271 added WalkMarket, Enter and Calendar; HPA-1273 added the hills
+# truck and spot walks, HoldAction and Bag):
 # every movement and interaction below still travels through Input actions and
 # the live WorldShell/collision path — nothing teleports or edits the session.
 # Remaining fixture controls are presentation-only: `ClockOff` pauses the
@@ -86,7 +87,9 @@ func _build_ui() -> void:
 	box.add_child(status)
 	for action_name in [
 		"EnglishUI", "SkipIntro", "DismissTutorial", "ClockOff", "ToggleUI", "Cancel", "Enter", "Calendar", "Interact", "Action",
-		"Up", "Down", "Seed",
+		"Up", "Down", "Seed", "HoldAction", "Bag",
+		"WalkHillsTruck", "WalkCedar", "WalkBoulder", "WalkOreVein", "WalkBambooSpot",
+		"WalkReed", "WalkClay",
 		"WalkFrontDoor", "WalkStorehouse", "WalkField", "WalkBin", "WalkBed", "WalkFarmTruck",
 		"WalkShop", "WalkMarket", "WalkInert", "WalkTownTruck", "WalkSouthWest",
 		"WalkNorthEast", "WalkTownWest", "WalkTownEast", "WalkTownCentre",
@@ -145,6 +148,25 @@ func _on_button(action_name: String) -> void:
 			_tap(&"move_down")
 		"Seed":
 			_tap(&"select_seeds")
+		"Bag":
+			_tap(&"toggle_bag")
+		# HPA-1273: Space held for a second works a hills spot hit after hit.
+		"HoldAction":
+			_hold(&"use_action", 1.0)
+		"WalkHillsTruck":
+			_goto_interact(_spot_pose(HillsContract.TRUCK_CELL, HillsContract.TRUCK_FOOTPRINT, "hills_truck"))
+		"WalkCedar":
+			_goto_interact(_spot_pose(Vector2i(3, 7), Rect2(3, 7, 1, 1), "cedar"))
+		"WalkBoulder":
+			_goto_interact(_spot_pose(Vector2i(20, 6), Rect2(20, 6, 1, 1), "boulder"))
+		"WalkOreVein":
+			_goto_interact(_spot_pose(Vector2i(16, 2), Rect2(16, 2, 1, 1), "ore_vein"))
+		"WalkBambooSpot":
+			_goto_interact(_spot_pose(Vector2i(6, 18), Rect2(6, 18, 1, 1), "bamboo"))
+		"WalkReed":
+			_goto_interact(_spot_pose(Vector2i(22, 12), Rect2(22, 12, 1, 1), "reed"))
+		"WalkClay":
+			_goto_interact(_spot_pose(Vector2i(25, 18), Rect2(25, 18, 1, 1), "clay"))
 		"WalkField":
 			_goto_interact(_farm_pose(Vector2i(15, 24), WorldContract.FARM_PATCH, 2, "field"))
 		"WalkFrontDoor":
@@ -215,6 +237,25 @@ func _contact_pose(footprint: Rect2, side: int, label: String, cell: Vector2i) -
 		"position": mid + outward * STANDOFF_PX,
 		"facing": _facing_for_screen(-outward),
 	}
+
+
+# The face of a hills spot (or the truck) nearest the player whose standoff
+# cell is open ground: the spot walks pick their side themselves.
+func _spot_pose(cell: Vector2i, footprint: Rect2, label: String) -> Dictionary:
+	var blockers := _footprints()
+	var best := {}
+	var best_distance := INF
+	for side in 4:
+		var pose := _contact_pose(footprint, side, label, cell)
+		var grid: Vector2 = WorldMath.world_to_grid(pose["position"])
+		var stand := Vector2i(floori(grid.x), floori(grid.y))
+		if _blocked(stand, blockers):
+			continue
+		var distance: float = player().global_position.distance_to(pose["position"])
+		if distance < best_distance:
+			best_distance = distance
+			best = pose
+	return best if not best.is_empty() else _contact_pose(footprint, 2, label, cell)
 
 
 func _facing_for_screen(direction: Vector2) -> int:
@@ -372,10 +413,56 @@ func _path(from_cell: Vector2i, to_cell: Vector2i) -> Array[Vector2i]:
 	var world := _world()
 	if world == null:
 		return []
-	var town := world.get_node_or_null("TownMap") != null
-	var map_size := TownContract.MAP_SIZE if town else WorldContract.MAP_SIZE
+	var map_size := _map_size()
+	var footprints := _footprints()
+	var grid := AStarGrid2D.new()
+	grid.region = Rect2i(Vector2i.ZERO, map_size)
+	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	grid.update()
+	for y in map_size.y:
+		for x in map_size.x:
+			grid.set_point_solid(Vector2i(x, y), _blocked(Vector2i(x, y), footprints))
+	if not grid.is_in_boundsv(from_cell) or not grid.is_in_boundsv(to_cell):
+		return []
+	if grid.is_point_solid(to_cell):
+		return []
+	return grid.get_id_path(from_cell, to_cell)
+
+
+func _map_name() -> String:
+	var world := _world()
+	if world == null:
+		return ""
+	if world.get_node_or_null("TownMap") != null:
+		return "town"
+	if world.get_node_or_null("HillsMap") != null:
+		return "hills"
+	return "farm"
+
+
+func _map_size() -> Vector2i:
+	match _map_name():
+		"town":
+			return TownContract.MAP_SIZE
+		"hills":
+			return HillsContract.MAP_SIZE
+	return WorldContract.MAP_SIZE
+
+
+func _footprints() -> Array[Rect2]:
+	var map_size := _map_size()
 	var footprints: Array[Rect2] = []
-	if town:
+	if _map_name() == "hills":
+		for y in map_size.y:
+			for x in map_size.x:
+				if HillsContract.blocks_movement(Vector2i(x, y)):
+					footprints.append(Rect2(x, y, 1, 1))
+		footprints.append(HillsContract.CLIFF_FOOTPRINT)
+		for entry in HillsContract.blocking_props():
+			footprints.append(entry["footprint"])
+		for index in HillsContract.spot_count():
+			footprints.append(HillsContract.spot_footprint(index))
+	elif _map_name() == "town":
 		footprints.append(TownContract.STATION_FOOTPRINT)
 		footprints.append(TownContract.SHOP_FOOTPRINT)
 		footprints.append(TownContract.CAFE_FOOTPRINT)
@@ -391,18 +478,7 @@ func _path(from_cell: Vector2i, to_cell: Vector2i) -> Array[Vector2i]:
 			footprints.append(entry["footprint"])
 		footprints.append_array(WorldContract.fence_footprints())
 	footprints.append_array(WorldContract.perimeter_footprints(map_size))
-	var grid := AStarGrid2D.new()
-	grid.region = Rect2i(Vector2i.ZERO, map_size)
-	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
-	grid.update()
-	for y in map_size.y:
-		for x in map_size.x:
-			grid.set_point_solid(Vector2i(x, y), _blocked(Vector2i(x, y), footprints))
-	if not grid.is_in_boundsv(from_cell) or not grid.is_in_boundsv(to_cell):
-		return []
-	if grid.is_point_solid(to_cell):
-		return []
-	return grid.get_id_path(from_cell, to_cell)
+	return footprints
 
 
 func _blocked(cell: Vector2i, footprints: Array[Rect2]) -> bool:
@@ -433,6 +509,22 @@ func _tap_key(keycode: Key) -> void:
 	Input.parse_input_event(event)
 	await get_tree().process_frame
 	_log("tap_key", {"key": OS.get_keycode_string(keycode)})
+
+
+func _hold(action: StringName, seconds: float) -> void:
+	_busy = true
+	var event := InputEventAction.new()
+	event.action = action
+	event.pressed = true
+	Input.parse_input_event(event)
+	await get_tree().create_timer(seconds).timeout
+	event = InputEventAction.new()
+	event.action = action
+	event.pressed = false
+	Input.parse_input_event(event)
+	await get_tree().process_frame
+	_busy = false
+	_log("hold", {"action": action, "seconds": seconds})
 
 
 func _tap(action: StringName) -> void:
@@ -481,7 +573,7 @@ func _log(event_name: String, data: Dictionary) -> void:
 	if world != null:
 		var snapshot: Dictionary = world._session.snapshot()
 		entry["state"] = {
-			"map": "town" if world.get_node_or_null("TownMap") != null else "farm",
+			"map": _map_name(),
 			"player_cell": WorldMath.world_to_grid(player().global_position),
 			"player_position": player().global_position,
 			"facing": player().facing,
@@ -493,6 +585,7 @@ func _log(event_name: String, data: Dictionary) -> void:
 			"modal": world.hud.has_blocking_modal(),
 			"prompt": world.hud.prompt_text(),
 			"toast": world.hud.toast_text(),
+			"bag": snapshot["bag"],
 		}
 	log_file.store_line(JSON.stringify(entry))
 	log_file.flush()
