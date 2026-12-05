@@ -218,7 +218,7 @@ func apply_target_action(target_cell: Variant) -> GameRules.CommandCode:
         return active_failure
     var action: Variant = _action_for_target(target_cell)
     if action == null:
-        return _target_failure(target_cell)
+        return _no_action_failure(target_cell)
     var commands := {
         GameRules.FarmingAction.HOE: hoe,
         GameRules.FarmingAction.SEEDS: plant,
@@ -237,7 +237,7 @@ func preview_target_action(target_cell: Variant) -> Dictionary:
     var failure := _active_day_failure()
     if failure == -1:
         if action == null:
-            failure = _target_failure(target_cell)
+            failure = _no_action_failure(target_cell)
         else:
             failure = _failure_for(action, target_cell)
     var code := GameRules.CommandCode.NO_TARGET
@@ -511,9 +511,11 @@ func _gather_failure(target_cell: Variant) -> int:
     var active_failure := _active_day_failure()
     if active_failure != -1:
         return active_failure
+    if not (target_cell is Vector2i):
+        return GameRules.CommandCode.NO_TARGET
     var index := _spot_index(target_cell)
     if index == -1:
-        return _target_failure(target_cell)
+        return GameRules.CommandCode.NOTHING_TO_GATHER
     var kind := HillsContract.spot_kind(index)
     if int(_spots[index]["hits_left"]) == 0:
         return GameRules.CommandCode.SPOT_USED_UP
@@ -1008,6 +1010,13 @@ func _active_day_failure() -> int:
     if _pending_morning_summary != null:
         return GameRules.CommandCode.DAY_SUMMARY_PENDING
     return -1
+
+## Space faced nothing to work. In the hills Space only gathers, so a miss
+## there reads as gathering, never as farming.
+func _no_action_failure(target_cell: Variant) -> int:
+    if _location == GameRules.MapId.HILLS and target_cell is Vector2i:
+        return GameRules.CommandCode.NOTHING_TO_GATHER
+    return _target_failure(target_cell)
 
 func _target_failure(target_cell: Variant) -> int:
     if not (target_cell is Vector2i):

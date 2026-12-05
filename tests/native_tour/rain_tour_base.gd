@@ -227,6 +227,12 @@ func _key(keycode: Key) -> void:
 func _interact() -> void:
 	await _key(KEY_E)
 
+## E at a truck opens the destination card (HPA-1273); Enter drives to its
+## first other place, which is town from the farm and the farm from town.
+func _drive_truck() -> void:
+	await _interact()
+	await _key(KEY_ENTER)
+
 func _close_modals() -> void:
 	var waited := 0.0
 	while _world.hud.has_blocking_modal() and waited < 4.0:

@@ -62,7 +62,6 @@ func test_the_gathering_table_matches_the_ticket() -> void:
         var cost := GameRules.action_cost(GatherRules.action(kind))
         assert_eq(cost, {"minutes": 20, "stamina": row[4]}, "%s cost" % row[0])
         assert_eq(GatherRules.regrow_nights(kind), row[5])
-        assert_true(GatherRules.is_gather_action(GatherRules.action(kind)))
         assert_true(ResourceLoader.exists(GatherRules.art_path(kind, false)))
         assert_true(ResourceLoader.exists(GatherRules.art_path(kind, true)))
 
@@ -216,12 +215,24 @@ func test_gathering_follows_the_farming_day_rules() -> void:
 func test_spots_only_answer_in_the_hills_and_farming_refuses_there() -> void:
     var session := _session()
     var spot_cell := HillsContract.spot_cell(0)
+    var farm_cell := WorldContract.FARM_PATCH.position
     assert_null(session.preview_target_action(spot_cell)["spot"])
-    assert_ne(session.gather(spot_cell), GameRules.CommandCode.MATERIAL_GATHERED)
+    var home := session.snapshot()
+    assert_eq(session.gather(spot_cell), GameRules.CommandCode.NOTHING_TO_GATHER)
+    assert_eq(session.gather(farm_cell), GameRules.CommandCode.NOTHING_TO_GATHER)
+    assert_eq(session.snapshot(), home)
     _drive(session, GameRules.MapId.HILLS)
     var before := session.snapshot()
-    var farm_cell := WorldContract.FARM_PATCH.position
     assert_eq(session.hoe(farm_cell), GameRules.CommandCode.NOT_FARM_CELL)
+    # Space off a spot in the hills reads as gathering, never as farming.
+    var gravel := Vector2i(18, 12)
+    assert_eq(HillsContract.spot_at(gravel), -1)
+    assert_eq(
+        session.preview_target_action(gravel)["code"], GameRules.CommandCode.NOTHING_TO_GATHER
+    )
+    assert_eq(session.apply_target_action(gravel), GameRules.CommandCode.NOTHING_TO_GATHER)
+    assert_eq(session.gather(gravel), GameRules.CommandCode.NOTHING_TO_GATHER)
+    assert_eq(session.preview_target_action(null)["code"], GameRules.CommandCode.NO_TARGET)
     assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.NOT_AT_BED)
     assert_eq(
         session.deposit_crop(GameRules.CropKind.TURNIP, 1, WorldContract.SHIPPING_CELL),

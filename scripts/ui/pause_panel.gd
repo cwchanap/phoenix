@@ -218,7 +218,7 @@ func _controls_card() -> PanelContainer:
 	title.name = "Title"
 	column.add_child(title)
 	column.add_child(_control_row(["W", "A", "S", "D"], "Walk; you face the tile you'll work"))
-	column.add_child(_control_row(["Space"], "Till, plant, water or harvest. Hold to keep going.", true))
+	column.add_child(_control_row(["Space"], "Till, plant, water, harvest or gather. Hold to keep going.", true))
 	column.add_child(_control_row(["2"], "Switch seed"))
 	column.add_child(_control_row(["E"], "Talk, shop, bin, bed, truck"))
 	return card

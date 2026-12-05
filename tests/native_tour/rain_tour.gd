@@ -83,7 +83,7 @@ func _phase_farm() -> void:
 
 func _phase_travel_to_town() -> void:
 	await _burst("14-farm-truck-seq", 8)
-	await _interact()
+	await _drive_truck()
 	await _wait_map_location(false)
 	await _burst("20-town-arrival-seq", 12)
 	await _frames(18)
@@ -164,7 +164,7 @@ func _phase_town_quick() -> void:
 
 func _phase_travel_home() -> void:
 	await _burst("27-town-truck-seq", 8)
-	await _interact()
+	await _drive_truck()
 	await _wait_map_location(true)
 	await _burst("30-return-farm-seq", 12)
 	await _frames(10)

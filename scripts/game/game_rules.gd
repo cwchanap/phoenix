@@ -66,6 +66,7 @@ enum CommandCode {
     OUT_OF_SEASON,
     MATERIAL_GATHERED,
     SPOT_USED_UP,
+    NOTHING_TO_GATHER,
 }
 
 const DAY_START_MINUTES := 360

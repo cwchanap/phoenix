@@ -185,6 +185,21 @@ func test_space_gathers_the_faced_spot_by_contact_and_holding_keeps_working() ->
     world.use_target_action()
     assert_eq(world.hud.toast_text(), "That is used up for now.")
 
+func test_space_off_a_spot_says_nothing_to_gather_and_shows_no_prompt() -> void:
+    var world := _world()
+    await _to_hills(world)
+    # On the quarry terrace facing the wall: the raw target is a cliff cell
+    # and no spot is in reach, so the diamond stays neutral with no prompt.
+    await _stand(world, Vector2(14.5, 2.2), WorldMath.Facing.UP)
+    var target: Variant = world._work_target()
+    assert_eq(target, world.player.current_target_cell())
+    assert_eq(HillsContract.spot_at(target), -1)
+    assert_eq(world.hud.prompt_text(), "")
+    var before := world._session.snapshot()
+    world.use_target_action()
+    assert_eq(world.hud.toast_text(), "Nothing to gather here.")
+    assert_eq(world._session.snapshot(), before)
+
 func test_a_full_bag_refuses_gathering_with_the_bag_full_toast() -> void:
     var world := _world()
     var state := world._session.state()

@@ -94,6 +94,9 @@ const SCENERY: Array[Dictionary] = [
     {"art": "broadleaf-tree", "cell": Vector2i(3, 3), "occluder": true},
     {"art": "broadleaf-tree", "cell": Vector2i(6, 1), "occluder": true},
     {"art": "broadleaf-tree", "cell": Vector2i(7, 4), "occluder": true},
+    # The tree at (7, 0) and the bush at (8, 1) close off the grass behind the
+    # quarry wall's west end, so no one stands on top of the wall there.
+    {"art": "broadleaf-tree", "cell": Vector2i(7, 0), "occluder": true},
     {"art": "broadleaf-tree", "cell": Vector2i(32, 8), "occluder": true},
     {"art": "broadleaf-tree", "cell": Vector2i(33, 12), "occluder": true},
     {"art": "broadleaf-tree", "cell": Vector2i(32, 21), "occluder": true},
@@ -110,6 +113,7 @@ const SCENERY: Array[Dictionary] = [
     {"art": "bush", "cell": Vector2i(13, 20)},
     {"art": "bush", "cell": Vector2i(31, 22)},
     {"art": "bush", "cell": Vector2i(2, 19)},
+    {"art": "bush", "cell": Vector2i(8, 1)},
     {"art": "jizo", "cell": Vector2i(16, 9)},
     {"art": "bench", "cell": Vector2i(21, 16)},
     {"art": "village-sign", "cell": Vector2i(21, 21), "occluder": true},

@@ -246,7 +246,7 @@ I used to count releases. Now I count what grew.,以前我數發版次數。現�
 BEGIN DAY 1,開始第 1 天,1日目を始める
 CONTROLS,操作說明,操作方法
 Walk; you face the tile you'll work,走路；你面向的格子就是要施作的格子,歩く。向いているマスが作業対象
-"Till, plant, water or harvest. Hold to keep going.",翻土、種植、澆水或收成。長按可以連續工作。,耕す・植える・水やり・収穫。長押しで続けて作業。
+"Till, plant, water, harvest or gather. Hold to keep going.",翻土、種植、澆水、收成或採集。長按可以連續工作。,耕す・植える・水やり・収穫・採集。長押しで続けて作業。
 Switch seed,切換種子,種を切り替え
 "Talk, shop, bin, bed, truck",對話、商店、出貨箱、床、貨車,話す・店・出荷箱・ベッド・トラック
 Back to the game,回到遊戲,ゲームに戻る
@@ -570,3 +570,4 @@ Materials,材料,素材
 Used up. Back tomorrow.,已經採完了。明天會恢復。,取り尽くした。明日には戻る。
 Used up. Back in %d nights.,已經採完了。%d 晚後會恢復。,取り尽くした。%d晩で戻る。
 That is used up for now.,這裡暫時採完了。,今は取り尽くしている。
+Nothing to gather here.,這裡沒有東西可以採集。,ここには採れるものがない。
