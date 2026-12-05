@@ -1978,36 +1978,69 @@ func test_the_year_wraps_from_28_february_to_1_march() -> void:
     assert_eq(snapshot["weather_history"].size(), 1)
     assert_eq(SessionStateValidator.state_error(session.state()), "")
 
-## Every town crop grows from bought seed to harvest in its own season.
+## Every crop is bought in its own season, grown, harvested and shipped at
+## its own sale value: town seeds at the Seed Shop, Kumo Mart seeds through a
+## real phone order and the overnight parcel.
 func test_public_all_crop_lifecycles_are_successful() -> void:
     for kind in range(GameRules.CropKind.size()):
-        if CatalogRules.store_for(CatalogRules.seed_item(kind)) != CatalogRules.Store.SEED_SHOP:
-            continue
-        var nights := GameRules.growth_nights(kind)
+        var crop_key := GameRules.crop_key(kind)
+        var seed_id := CatalogRules.seed_item(kind)
         var session := SeasonFixture.session_on(SeasonFixture.first_day_for(kind))
-        _drive_to_town(session)
-        assert_eq(
-            session.buy_seeds(kind, 1, TownContract.SHOP_CELL),
-            GameRules.CommandCode.SEEDS_PURCHASED,
-        )
-        _drive_home(session)
-        assert_eq(session.select_seed(kind), GameRules.CommandCode.SEED_SELECTED)
-        assert_eq(session.hoe(FARM_CELL), GameRules.CommandCode.SOIL_TILLED)
-        assert_eq(session.plant(FARM_CELL), GameRules.CommandCode.CROP_PLANTED)
-        for _night in nights:
-            assert_eq(session.water(FARM_CELL), GameRules.CommandCode.CROP_WATERED)
+        var held := int(session.snapshot()["seeds"][crop_key])
+        if CatalogRules.store_for(seed_id) == CatalogRules.Store.SEED_SHOP:
+            _drive_to_town(session)
+            assert_eq(
+                session.buy_seeds(kind, 1, TownContract.SHOP_CELL),
+                GameRules.CommandCode.SEEDS_PURCHASED,
+            )
+            _drive_home(session)
+        else:
+            var paid := int(session.snapshot()["money"])
+            assert_eq(session.order_online(seed_id, 1), GameRules.CommandCode.ORDER_PLACED, crop_key)
+            assert_eq(
+                paid - int(session.snapshot()["money"]),
+                CatalogRules.price(seed_id) + CatalogRules.DELIVERY_FEE,
+                "%s: the seed and the delivery fee are paid at once" % crop_key,
+            )
+            assert_eq(session.snapshot()["seeds"][crop_key], held, "%s: nothing arrives before morning" % crop_key)
             assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
             assert_eq(
-                session.acknowledge_morning_summary(),
-                GameRules.CommandCode.DAY_STARTED,
+                session.snapshot()["pending_morning_summary"]["delivered"],
+                [{"item": seed_id, "quantity": 1, "warehoused": 0}],
+                "%s: the parcel arrives overnight" % crop_key,
             )
-        assert_eq(session.harvest(FARM_CELL), GameRules.CommandCode.CROP_HARVESTED)
+            assert_eq(session.acknowledge_morning_summary(), GameRules.CommandCode.DAY_STARTED)
+        assert_eq(session.snapshot()["seeds"][crop_key], held + 1, crop_key)
+        assert_eq(session.select_seed(kind), GameRules.CommandCode.SEED_SELECTED)
+        assert_eq(session.hoe(FARM_CELL), GameRules.CommandCode.SOIL_TILLED)
+        assert_eq(session.plant(FARM_CELL), GameRules.CommandCode.CROP_PLANTED, crop_key)
+        for _night in GameRules.growth_nights(kind):
+            assert_eq(session.water(FARM_CELL), GameRules.CommandCode.CROP_WATERED)
+            _sleep_and_ack(session)
+        assert_eq(session.harvest(FARM_CELL), GameRules.CommandCode.CROP_HARVESTED, crop_key)
 
         var snapshot := session.snapshot()
-        var crop_key := GameRules.crop_key(kind)
         assert_eq(snapshot["harvested"][crop_key], 1)
         assert_true(snapshot["farm"][0]["tilled"])
         assert_null(snapshot["farm"][0]["crop"])
+
+        assert_eq(
+            session.deposit_crop(kind, 1, WorldContract.SHIPPING_CELL),
+            GameRules.CommandCode.CROP_DEPOSITED,
+        )
+        var money_before := int(session.snapshot()["money"])
+        assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+        var summary: Dictionary = session.snapshot()["pending_morning_summary"]
+        var sale := GameRules.sale_value(kind)
+        assert_eq(
+            summary["shipments"],
+            [{"crop": crop_key, "quantity": 1, "amount": sale}],
+            "%s ships at its own sale value" % crop_key,
+        )
+        assert_eq(summary["shipping_income"], sale, crop_key)
+        assert_eq(int(session.snapshot()["money"]), money_before + sale, crop_key)
+        assert_eq(session.snapshot()["shipped"][crop_key], 1, crop_key)
+        assert_eq(SessionStateValidator.state_error(session.state()), "", crop_key)
 
 func test_public_potato_loop_reinvests_shipping_income() -> void:
     var session := GameSession.new(func() -> float: return 0.9)
