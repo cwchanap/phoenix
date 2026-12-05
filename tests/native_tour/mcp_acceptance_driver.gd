@@ -89,7 +89,7 @@ func _build_ui() -> void:
 		"EnglishUI", "SkipIntro", "DismissTutorial", "ClockOff", "ToggleUI", "Cancel", "Enter", "Calendar", "Interact", "Action",
 		"Up", "Down", "Seed", "HoldAction", "Bag",
 		"WalkHillsTruck", "WalkCedar", "WalkBoulder", "WalkOreVein", "WalkBambooSpot",
-		"WalkReed", "WalkClay",
+		"WalkReed", "WalkClay", "WalkQuarryWall", "WalkWestCorner", "PushRight",
 		"WalkFrontDoor", "WalkStorehouse", "WalkField", "WalkBin", "WalkBed", "WalkFarmTruck",
 		"WalkShop", "WalkMarket", "WalkInert", "WalkTownTruck", "WalkSouthWest",
 		"WalkNorthEast", "WalkTownWest", "WalkTownEast", "WalkTownCentre",
@@ -167,6 +167,20 @@ func _on_button(action_name: String) -> void:
 			_goto_interact(_spot_pose(Vector2i(22, 12), Rect2(22, 12, 1, 1), "reed"))
 		"WalkClay":
 			_goto_interact(_spot_pose(Vector2i(25, 18), Rect2(25, 18, 1, 1), "clay"))
+		# On the quarry terrace facing up at the wall: no spot in reach.
+		"WalkQuarryWall":
+			_goto_interact({
+				"cell": Vector2i(14, 2),
+				"label": "quarry_wall",
+				"position": WorldMath.grid_to_world(Vector2(14.5, 2.3)),
+				"facing": WorldMath.Facing.UP,
+			})
+		# The open grass beside the wall's west end, between the tree and bush.
+		"WalkWestCorner":
+			_goto_cell(Vector2i(7, 1), "west_corner")
+		# D held: from the west corner this pushes toward (8, 0), behind the wall.
+		"PushRight":
+			_hold(&"move_right", 1.5)
 		"WalkField":
 			_goto_interact(_farm_pose(Vector2i(15, 24), WorldContract.FARM_PATCH, 2, "field"))
 		"WalkFrontDoor":
