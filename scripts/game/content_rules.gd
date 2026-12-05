@@ -508,7 +508,7 @@ const TUTORIALS: Array[Dictionary] = [
         "id": &"shipping",
         "title": "Ship produce",
         "body": "Carry harvested produce to the shipping bin and deposit it for next-morning income.",
-        "completed_by": GameRules.CommandCode.CROP_DEPOSITED,
+        "completed_by": GameRules.CommandCode.ITEMS_SHIPPED,
     },
     {
         "id": &"gift",
@@ -648,17 +648,14 @@ static func _tile_crop_is_mature(crop: Dictionary) -> bool:
     return GameRules.is_mature(kind, int(crop["growth"]))
 
 ## The month report (HPA-1271), from a snapshot whose pending morning summary
-## closed a month: that month's shipped crops and value, the balance, and the
-## three friendships pick one of the three titles.
+## closed a month: that month's shipped items (crops and, since HPA-1274, the
+## workbench goods) and their value, the balance, and the three friendships
+## pick one of the three titles.
 static func build_month_report(snapshot: Dictionary) -> Dictionary:
     var summary: Dictionary = snapshot["pending_morning_summary"]
     var shipped: Dictionary = summary["month_shipped"]
-    var shipped_count := 0
-    var shipped_value := 0
-    for kind in range(GameRules.CropKind.size()):
-        var count := int(shipped.get(GameRules.crop_key(kind), 0))
-        shipped_count += count
-        shipped_value += count * GameRules.sale_value(kind)
+    var shipped_count := ItemRules.total_count(shipped)
+    var shipped_value := int(ItemRules.shipment_payout(shipped)["total"])
 
     var has_close_friend := false
     var has_friend := false

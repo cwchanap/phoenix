@@ -4,25 +4,31 @@ extends RefCounted
 ## bag or the warehouse) is a map of item id -> count; stacks are worked out
 ## from the counts at STACK_SIZE apiece, so there are no slot positions to
 ## manage. Seeds keep their CatalogRules ids and crops their GameRules keys;
-## later tickets add materials, crafted goods and furniture as new rows here.
-## Prices stay in GameRules and CatalogRules. The hills materials (HPA-1273)
-## carry their own name, icon and note, and cannot be sold. Stateless.
+## later tickets add furniture as new rows here. Crop prices stay in
+## GameRules and CatalogRules. The hills materials (HPA-1273) carry their own
+## name, icon and note, and cannot be sold; the workbench goods (HPA-1274)
+## carry theirs plus the `value` the shipping bin pays. Every sellable item
+## (the crops, then the goods) has one count in the shipping tallies, and
+## `shipment_payout()` prices them. Stateless.
 
-enum ItemType { SEED, CROP, MATERIAL }
+enum ItemType { SEED, CROP, MATERIAL, GOODS }
 enum SortOrder { TYPE, COUNT, VALUE, NAME }
 
 const STACK_SIZE := 99
 const BAG_STACKS := 40
-const WAREHOUSE_STACKS := 100
+## The warehouse's size per shelf level (HPA-1274): it starts at 100 stacks
+## and the workbench's Warehouse shelves raise it three times.
+const WAREHOUSE_SIZES: Array[int] = [100, 150, 200, 300]
 
 ## Persisted spelling of each SortOrder (UiSettings), and its chip caption.
 const SORT_KEYS: Array[StringName] = [&"type", &"count", &"value", &"name"]
 const SORT_NAMES: Array[String] = ["Type", "Count", "Value", "Name"]
 ## One caption per ItemType; English source text, views translate it.
-const TYPE_NAMES: Array[String] = ["Seeds", "Crop", "Material"]
+const TYPE_NAMES: Array[String] = ["Seeds", "Crop", "Material", "Goods"]
 
 ## Every seed, then every crop, in GameRules.CropKind order, then the hills
-## materials in GatherRules.SpotKind order. `icon` names `ui/icons/<icon>.png`.
+## materials in GatherRules.SpotKind order, then the workbench goods in
+## CraftRules order. `icon` names `ui/icons/<icon>.png`.
 const ITEMS: Array[Dictionary] = [
     {"id": &"turnip_seeds", "type": ItemType.SEED, "crop": GameRules.CropKind.TURNIP},
     {"id": &"potato_seeds", "type": ItemType.SEED, "crop": GameRules.CropKind.POTATO},
@@ -72,6 +78,21 @@ const ITEMS: Array[Dictionary] = [
         "id": &"clay", "type": ItemType.MATERIAL, "name": "Clay", "icon": "clay",
         "note": "Dug from the clay bank by the hills pond.",
     },
+    {
+        "id": &"bamboo_basket", "type": ItemType.GOODS, "name": "Bamboo basket",
+        "icon": "bamboo-basket", "value": 40,
+        "note": "Woven at the workbench from bamboo. Sells at the shipping bin.",
+    },
+    {
+        "id": &"charcoal", "type": ItemType.GOODS, "name": "Charcoal",
+        "icon": "charcoal", "value": 45,
+        "note": "Burned at the workbench from wood. Sells at the shipping bin.",
+    },
+    {
+        "id": &"clay_pot", "type": ItemType.GOODS, "name": "Clay pot",
+        "icon": "clay-pot", "value": 35,
+        "note": "Shaped at the workbench from clay. Sells at the shipping bin.",
+    },
 ]
 
 static func ids() -> Array[StringName]:
@@ -103,12 +124,58 @@ static func crop_item(kind: GameRules.CropKind) -> StringName:
 
 ## What the shipping bin pays for one, or -1 when it cannot be sold.
 static func sale_value(id: StringName) -> int:
-    if type_of(id) == ItemType.CROP:
+    var entry := item(id)
+    if entry["type"] == ItemType.CROP:
         return GameRules.sale_value(crop_for(id))
-    return -1
+    return int(entry.get("value", -1))
 
 static func is_sellable(id: StringName) -> bool:
     return sale_value(id) >= 0
+
+## Every item the shipping bin buys, in table order: the crops, then the goods.
+static func sellable_ids() -> Array[StringName]:
+    var result: Array[StringName] = []
+    for entry in ITEMS:
+        if is_sellable(entry["id"]):
+            result.append(entry["id"])
+    return result
+
+## Item id -> 0 for every sellable item: an empty shipping tally.
+static func empty_sellable_counts() -> Dictionary:
+    var result: Dictionary = {}
+    for id in sellable_ids():
+        result[id] = 0
+    return result
+
+## What a shipping tally (sellable id -> count) pays: one line per item
+## shipped, in table order, and the total.
+static func shipment_payout(counts: Dictionary) -> Dictionary:
+    var lines: Array[Dictionary] = []
+    var total := 0
+    for id in sellable_ids():
+        var quantity := count_in(counts, id)
+        assert(quantity >= 0)
+        if quantity == 0:
+            continue
+        var amount := quantity * sale_value(id)
+        lines.append({"item": id, "quantity": quantity, "amount": amount})
+        total += amount
+    return {"lines": lines, "total": total}
+
+## How many items a shipping tally holds in all.
+static func total_count(counts: Dictionary) -> int:
+    var total := 0
+    for id in counts:
+        total += int(counts[id])
+    return total
+
+## The warehouse's stack limit at shelf `level`.
+static func warehouse_stacks(level: int) -> int:
+    return WAREHOUSE_SIZES[clampi(level, 0, WAREHOUSE_SIZES.size() - 1)]
+
+## The highest shelf level.
+static func max_warehouse_level() -> int:
+    return WAREHOUSE_SIZES.size() - 1
 
 ## English source text; views translate the crop name inside it.
 static func display_name(id: StringName) -> String:

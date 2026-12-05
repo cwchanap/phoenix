@@ -160,7 +160,7 @@ func render(snapshot: Dictionary) -> void:
 		_market.text = "tomorrow"
 	else:
 		_market.text = tr("in %d days") % days_left
-	var payout := int(GameRules.shipment_payout(snapshot["pending_shipment"])["total"])
+	var payout := int(ItemRules.shipment_payout(snapshot["pending_shipment"])["total"])
 	_bin.visible = payout > 0
 	_bin_amount.text = "+%dG" % payout
 	# The bin pays out the next morning, market day included.

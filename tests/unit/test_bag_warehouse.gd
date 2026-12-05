@@ -130,7 +130,7 @@ func test_transfers_refuse_bad_amounts_and_full_stores() -> void:
 
     var stuffed := _session_with({
         "bag": {&"turnip_seeds": 3},
-        "warehouse": {&"potato": ItemRules.STACK_SIZE * ItemRules.WAREHOUSE_STACKS},
+        "warehouse": {&"potato": ItemRules.STACK_SIZE * ItemRules.warehouse_stacks(0)},
     })
     assert_eq(stuffed.send_to_warehouse(&"turnip_seeds", 1), GameRules.CommandCode.WAREHOUSE_FULL)
     assert_eq(stuffed.snapshot()["bag"], {&"turnip_seeds": 3})
@@ -156,7 +156,7 @@ func test_a_parcel_that_does_not_fit_overflows_into_the_warehouse() -> void:
     ])
 
 func test_the_warehouse_may_go_past_its_limit_but_only_tops_up_after() -> void:
-    var full_warehouse := ItemRules.STACK_SIZE * ItemRules.WAREHOUSE_STACKS
+    var full_warehouse := ItemRules.STACK_SIZE * ItemRules.warehouse_stacks(0)
     var session := _session_with({
         "money": 1000,
         "bag": {&"turnip_seeds": 3, &"potato": FULL_BAG_POTATOES},
@@ -166,7 +166,7 @@ func test_the_warehouse_may_go_past_its_limit_but_only_tops_up_after() -> void:
     _sleep_and_wake(session)
     var state := session.state()
     assert_eq(state["warehouse"], {&"strawberry_seeds": 2, &"pumpkin": full_warehouse})
-    assert_eq(ItemRules.stacks_used(state["warehouse"]), ItemRules.WAREHOUSE_STACKS + 1)
+    assert_eq(ItemRules.stacks_used(state["warehouse"]), ItemRules.warehouse_stacks(0) + 1)
     assert_eq(SessionStateValidator.state_error(state), "", "an overflowed warehouse still saves")
     assert_eq(session.send_to_warehouse(&"turnip_seeds", 1), GameRules.CommandCode.WAREHOUSE_FULL)
 

@@ -127,7 +127,7 @@ func _water_target_session(stamina: int, upgraded: bool, weather: StringName = &
 func test_new_session_has_exact_starter_state() -> void:
     var session := GameSession.new(func() -> float: return 0.9)
     var snapshot := session.snapshot()
-    assert_eq(snapshot.size(), 24)
+    assert_eq(snapshot.size(), 25)
     assert_eq(snapshot.keys(), [
         "day",
         "time_minutes",
@@ -139,6 +139,7 @@ func test_new_session_has_exact_starter_state() -> void:
         "money",
         "bag",
         "warehouse",
+        "warehouse_level",
         "seeds",
         "harvested",
         "pending_shipment",
@@ -156,6 +157,7 @@ func test_new_session_has_exact_starter_state() -> void:
     ])
     assert_eq(snapshot["bag"], {&"turnip_seeds": 3})
     assert_eq(snapshot["warehouse"], {})
+    assert_eq(snapshot["warehouse_level"], 0)
     assert_eq(snapshot["max_stamina"], GameRules.MAX_STAMINA)
     assert_eq(snapshot["day"], 1)
     assert_eq(snapshot["time_minutes"], GameRules.DAY_START_MINUTES)
@@ -165,7 +167,7 @@ func test_new_session_has_exact_starter_state() -> void:
     assert_eq(snapshot["money"], GameRules.STARTING_MONEY)
     assert_eq(snapshot["seeds"], {&"turnip": 3, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0})
     assert_eq(snapshot["harvested"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0})
-    assert_eq(snapshot["pending_shipment"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0})
+    assert_eq(snapshot["pending_shipment"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0, &"bamboo_basket": 0, &"charcoal": 0, &"clay_pot": 0})
     assert_eq(snapshot["selected_seed"], &"turnip")
     assert_false(session.state().has("selected_action"))
     assert_eq(snapshot["farm"].size(), WorldContract.farm_cells().size())
@@ -195,8 +197,8 @@ func test_new_session_has_exact_starter_state() -> void:
     })
     assert_false(snapshot["intro_acknowledged"])
     assert_eq(snapshot["tutorial"], ContentRules.initial_tutorial_progress())
-    assert_eq(snapshot["shipped"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0})
-    assert_eq(snapshot["month_shipped"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0})
+    assert_eq(snapshot["shipped"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0, &"bamboo_basket": 0, &"charcoal": 0, &"clay_pot": 0})
+    assert_eq(snapshot["month_shipped"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0, &"bamboo_basket": 0, &"charcoal": 0, &"clay_pot": 0})
     assert_eq(snapshot["owned_tools"], [])
     assert_eq(snapshot["parcel"], {})
     assert_eq(snapshot["location"], GameRules.MapId.FARM)
@@ -485,13 +487,13 @@ func test_tutorials_complete_only_on_authoritative_successes() -> void:
     assert_eq(session.harvest(second), GameRules.CommandCode.CROP_HARVESTED)
 
     assert_eq(
-        session.deposit_crop(GameRules.CropKind.TURNIP, 1, Vector2i(0, 0)),
+        session.ship_item(&"turnip", 1, Vector2i(0, 0)),
         GameRules.CommandCode.NOT_AT_SHIPPING_BIN,
     )
     assert_false(session.state()["tutorial"][&"shipping"])
     assert_eq(
-        session.deposit_crop(GameRules.CropKind.TURNIP, 1, WorldContract.SHIPPING_CELL),
-        GameRules.CommandCode.CROP_DEPOSITED,
+        session.ship_item(&"turnip", 1, WorldContract.SHIPPING_CELL),
+        GameRules.CommandCode.ITEMS_SHIPPED,
     )
     assert_true(session.state()["tutorial"][&"shipping"])
 
@@ -518,31 +520,31 @@ func test_normal_sleep_accumulates_lifetime_shipped_counts() -> void:
     var session := GameSession.new(func() -> float: return 0.9)
     _grow_and_harvest_turnip(session)
     assert_eq(
-        session.deposit_crop(GameRules.CropKind.TURNIP, 1, WorldContract.SHIPPING_CELL),
-        GameRules.CommandCode.CROP_DEPOSITED,
+        session.ship_item(&"turnip", 1, WorldContract.SHIPPING_CELL),
+        GameRules.CommandCode.ITEMS_SHIPPED,
     )
     assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
 
     var first := session.snapshot()
     assert_eq(first["money"], GameRules.STARTING_MONEY + 35)
-    assert_eq(first["pending_shipment"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0})
-    assert_eq(first["shipped"], {&"turnip": 1, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0})
+    assert_eq(first["pending_shipment"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0, &"bamboo_basket": 0, &"charcoal": 0, &"clay_pot": 0})
+    assert_eq(first["shipped"], {&"turnip": 1, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0, &"bamboo_basket": 0, &"charcoal": 0, &"clay_pot": 0})
     assert_eq(first["pending_morning_summary"]["shipping_income"], 35)
     assert_eq(
         first["pending_morning_summary"]["shipments"],
-        [{"crop": &"turnip", "quantity": 1, "amount": 35}],
+        [{"item": &"turnip", "quantity": 1, "amount": 35}],
     )
     assert_eq(session.acknowledge_morning_summary(), GameRules.CommandCode.DAY_STARTED)
 
     _grow_and_harvest_turnip(session, SECOND_FARM_CELL)
     assert_eq(
-        session.deposit_crop(GameRules.CropKind.TURNIP, 1, WorldContract.SHIPPING_CELL),
-        GameRules.CommandCode.CROP_DEPOSITED,
+        session.ship_item(&"turnip", 1, WorldContract.SHIPPING_CELL),
+        GameRules.CommandCode.ITEMS_SHIPPED,
     )
     assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
 
     var second := session.snapshot()
-    assert_eq(second["shipped"], {&"turnip": 2, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0})
+    assert_eq(second["shipped"], {&"turnip": 2, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0, &"bamboo_basket": 0, &"charcoal": 0, &"clay_pot": 0})
     assert_eq(second["money"], GameRules.STARTING_MONEY + 70)
     assert_eq(second["pending_morning_summary"]["shipping_income"], 35)
     assert_eq(second["pending_morning_summary"]["money_after_shipping"], GameRules.STARTING_MONEY + 70)
@@ -553,8 +555,8 @@ func test_normal_sleep_accumulates_lifetime_shipped_counts() -> void:
 
     var third := session.snapshot()
     assert_eq(third["harvested"][&"turnip"], 1)
-    assert_eq(third["pending_shipment"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0})
-    assert_eq(third["shipped"], {&"turnip": 2, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0})
+    assert_eq(third["pending_shipment"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0, &"bamboo_basket": 0, &"charcoal": 0, &"clay_pot": 0})
+    assert_eq(third["shipped"], {&"turnip": 2, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0, &"bamboo_basket": 0, &"charcoal": 0, &"clay_pot": 0})
     assert_eq(third["money"], GameRules.STARTING_MONEY + 70)
     assert_eq(third["pending_morning_summary"]["shipping_income"], 0)
     assert_eq(third["pending_morning_summary"]["shipments"], [])
@@ -624,7 +626,7 @@ func _talk_session(day: int, rainy: bool, shipped: Array[int]) -> GameSession:
         state["weather_history"].append(
             GameRules.weather_key(weather) if index == days_this_month - 1 else GameRules.weather_key(GameRules.Weather.SUNNY)
         )
-    state["shipped"] = {}
+    state["shipped"] = ItemRules.empty_sellable_counts()
     for kind in GameRules.CropKind.size():
         state["shipped"][GameRules.crop_key(kind)] = shipped[kind]
     assert_eq(SessionStateValidator.state_error(state), "")
@@ -672,7 +674,7 @@ func test_only_settled_shipments_enable_shipping_flavor() -> void:
     )
 
     var pending_state := _talk_session(29, true, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]).state()
-    pending_state["pending_shipment"] = {&"turnip": 1, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0}
+    pending_state["pending_shipment"] = {&"turnip": 1, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0, &"bamboo_basket": 0, &"charcoal": 0, &"clay_pot": 0}
     var pending_only := GameSession.new(func() -> float: return 0.9)
     assert_true(pending_only.restore_state(pending_state))
     _drive_to_town(pending_only)
@@ -1244,8 +1246,7 @@ func test_map_only_guards_reject_their_own_cells_on_the_wrong_map() -> void:
     _drive_to_town(visitor)
     var visitor_before := visitor.snapshot()
     assert_eq(
-        visitor.deposit_crop(
-            GameRules.CropKind.TURNIP,
+        visitor.ship_item(&"turnip",
             1,
             WorldContract.SHIPPING_CELL,
         ),
@@ -1343,34 +1344,34 @@ func test_rain_still_rejects_watering_in_both_ownership_states() -> void:
         assert_eq(session.water(FARM_CELL), GameRules.CommandCode.RAIN_WATERS_CROPS)
         _assert_unchanged(session, before)
 
-func test_deposit_crop_validates_target_quantity_and_carried_inventory() -> void:
+func test_ship_item_validates_target_quantity_and_carried_inventory() -> void:
     var session := GameSession.new(func() -> float: return 0.9)
     _grow_and_harvest_turnip(session)
 
     var before_wrong_target := session.snapshot()
     assert_eq(
-        session.deposit_crop(GameRules.CropKind.TURNIP, 1, Vector2i(0, 0)),
+        session.ship_item(&"turnip", 1, Vector2i(0, 0)),
         GameRules.CommandCode.NOT_AT_SHIPPING_BIN,
     )
     _assert_unchanged(session, before_wrong_target)
 
     var before_invalid_quantity := session.snapshot()
     assert_eq(
-        session.deposit_crop(GameRules.CropKind.TURNIP, 0, WorldContract.SHIPPING_CELL),
+        session.ship_item(&"turnip", 0, WorldContract.SHIPPING_CELL),
         GameRules.CommandCode.INVALID_QUANTITY,
     )
     _assert_unchanged(session, before_invalid_quantity)
 
     var before_insufficient_crops := session.snapshot()
     assert_eq(
-        session.deposit_crop(GameRules.CropKind.POTATO, 1, WorldContract.SHIPPING_CELL),
-        GameRules.CommandCode.INSUFFICIENT_CROPS,
+        session.ship_item(&"potato", 1, WorldContract.SHIPPING_CELL),
+        GameRules.CommandCode.INSUFFICIENT_ITEMS,
     )
     _assert_unchanged(session, before_insufficient_crops)
 
     assert_eq(
-        session.deposit_crop(GameRules.CropKind.TURNIP, 1, WorldContract.SHIPPING_CELL),
-        GameRules.CommandCode.CROP_DEPOSITED,
+        session.ship_item(&"turnip", 1, WorldContract.SHIPPING_CELL),
+        GameRules.CommandCode.ITEMS_SHIPPED,
     )
     var deposited := session.snapshot()
     assert_eq(deposited["harvested"][&"turnip"], 0)
@@ -1613,17 +1614,17 @@ func test_sleep_settles_shipping_once_and_stores_itemized_summary() -> void:
     var session := GameSession.new(func() -> float: return 0.9)
     _grow_and_harvest_turnip(session)
     assert_eq(
-        session.deposit_crop(GameRules.CropKind.TURNIP, 1, WorldContract.SHIPPING_CELL),
-        GameRules.CommandCode.CROP_DEPOSITED,
+        session.ship_item(&"turnip", 1, WorldContract.SHIPPING_CELL),
+        GameRules.CommandCode.ITEMS_SHIPPED,
     )
     assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
 
     var snapshot := session.snapshot()
     assert_eq(snapshot["money"], GameRules.STARTING_MONEY + 35)
-    assert_eq(snapshot["pending_shipment"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0})
+    assert_eq(snapshot["pending_shipment"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0, &"bamboo_basket": 0, &"charcoal": 0, &"clay_pot": 0})
     assert_eq(
         snapshot["pending_morning_summary"]["shipments"],
-        [{"crop": &"turnip", "quantity": 1, "amount": 35}],
+        [{"item": &"turnip", "quantity": 1, "amount": 35}],
     )
     assert_eq(snapshot["pending_morning_summary"]["shipping_income"], 35)
     assert_eq(snapshot["pending_morning_summary"]["money_after_shipping"], 185)
@@ -1667,7 +1668,7 @@ func test_pending_morning_summary_blocks_active_commands_without_mutation() -> v
     )
     _assert_unchanged(session, before)
     assert_eq(
-        session.deposit_crop(GameRules.CropKind.TURNIP, 1, WorldContract.SHIPPING_CELL),
+        session.ship_item(&"turnip", 1, WorldContract.SHIPPING_CELL),
         GameRules.CommandCode.DAY_SUMMARY_PENDING,
     )
     _assert_unchanged(session, before)
@@ -1762,13 +1763,13 @@ func _market_day_session_from(state: Dictionary, session: GameSession = null) ->
 func _market_day_state() -> Dictionary:
     return {
         "bag": {&"turnip_seeds": 3, &"turnip": 2},
-        "pending_shipment": {&"turnip": 1, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0},
-        "shipped": {&"turnip": 3, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0},
-        "month_shipped": {&"turnip": 1, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0},
+        "pending_shipment": {&"turnip": 1, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0, &"bamboo_basket": 0, &"charcoal": 0, &"clay_pot": 0},
+        "shipped": {&"turnip": 3, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0, &"bamboo_basket": 0, &"charcoal": 0, &"clay_pot": 0},
+        "month_shipped": {&"turnip": 1, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0, &"bamboo_basket": 0, &"charcoal": 0, &"clay_pot": 0},
     }
 
 func _empty_counts() -> Dictionary:
-    return {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0}
+    return {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0, &"bamboo_basket": 0, &"charcoal": 0, &"clay_pot": 0}
 
 func test_harvest_market_before_the_months_last_day_is_not_ready() -> void:
     var session := GameSession.new(func() -> float: return 0.9)
@@ -1919,7 +1920,7 @@ func test_the_month_report_then_the_morning_summary_gate_the_next_day() -> void:
     for command in [session.hoe, session.plant, session.water, session.harvest]:
         assert_eq(command.call(FARM_CELL), GameRules.CommandCode.DAY_SUMMARY_PENDING)
     assert_eq(
-        session.deposit_crop(GameRules.CropKind.TURNIP, 1, WorldContract.SHIPPING_CELL),
+        session.ship_item(&"turnip", 1, WorldContract.SHIPPING_CELL),
         GameRules.CommandCode.DAY_SUMMARY_PENDING,
     )
     assert_eq(
@@ -2028,8 +2029,8 @@ func test_public_all_crop_lifecycles_are_successful() -> void:
         assert_null(snapshot["farm"][0]["crop"])
 
         assert_eq(
-            session.deposit_crop(kind, 1, WorldContract.SHIPPING_CELL),
-            GameRules.CommandCode.CROP_DEPOSITED,
+            session.ship_item(crop_key, 1, WorldContract.SHIPPING_CELL),
+            GameRules.CommandCode.ITEMS_SHIPPED,
         )
         var money_before := int(session.snapshot()["money"])
         assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
@@ -2037,7 +2038,7 @@ func test_public_all_crop_lifecycles_are_successful() -> void:
         var sale := GameRules.sale_value(kind)
         assert_eq(
             summary["shipments"],
-            [{"crop": crop_key, "quantity": 1, "amount": sale}],
+            [{"item": crop_key, "quantity": 1, "amount": sale}],
             "%s ships at its own sale value" % crop_key,
         )
         assert_eq(summary["shipping_income"], sale, crop_key)
@@ -2068,8 +2069,8 @@ func test_public_potato_loop_reinvests_shipping_income() -> void:
         )
     assert_eq(session.harvest(FARM_CELL), GameRules.CommandCode.CROP_HARVESTED)
     assert_eq(
-        session.deposit_crop(GameRules.CropKind.POTATO, 1, WorldContract.SHIPPING_CELL),
-        GameRules.CommandCode.CROP_DEPOSITED,
+        session.ship_item(&"potato", 1, WorldContract.SHIPPING_CELL),
+        GameRules.CommandCode.ITEMS_SHIPPED,
     )
     assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
     assert_eq(session.acknowledge_morning_summary(), GameRules.CommandCode.DAY_STARTED)
@@ -2109,8 +2110,8 @@ func test_representative_reinvestment_route_reaches_promising() -> void:
     for cell in cells:
         assert_eq(session.harvest(cell), GameRules.CommandCode.CROP_HARVESTED)
     assert_eq(
-        session.deposit_crop(GameRules.CropKind.TURNIP, 3, WorldContract.SHIPPING_CELL),
-        GameRules.CommandCode.CROP_DEPOSITED,
+        session.ship_item(&"turnip", 3, WorldContract.SHIPPING_CELL),
+        GameRules.CommandCode.ITEMS_SHIPPED,
     )
     _sleep_and_ack(session)  # Day 5, first 105G shipment settled
 
@@ -2145,8 +2146,8 @@ func test_representative_reinvestment_route_reaches_promising() -> void:
     for cell in cells.slice(0, 2):
         assert_eq(session.harvest(cell), GameRules.CommandCode.CROP_HARVESTED)
     assert_eq(
-        session.deposit_crop(GameRules.CropKind.TURNIP, 2, WorldContract.SHIPPING_CELL),
-        GameRules.CommandCode.CROP_DEPOSITED,
+        session.ship_item(&"turnip", 2, WorldContract.SHIPPING_CELL),
+        GameRules.CommandCode.ITEMS_SHIPPED,
     )
     _sleep_and_ack(session)  # Day 9, second 70G shipment settled
 
@@ -2189,8 +2190,8 @@ func test_representative_reinvestment_route_reaches_promising() -> void:
         _sleep_and_ack(session)
     assert_eq(session.harvest(april_cell), GameRules.CommandCode.CROP_HARVESTED)
     assert_eq(
-        session.deposit_crop(GameRules.CropKind.POTATO, 1, WorldContract.SHIPPING_CELL),
-        GameRules.CommandCode.CROP_DEPOSITED,
+        session.ship_item(&"potato", 1, WorldContract.SHIPPING_CELL),
+        GameRules.CommandCode.ITEMS_SHIPPED,
     )
     _sleep_and_ack(session)  # 7 April, the Potato is paid
     var paid := session.snapshot()
@@ -2255,8 +2256,8 @@ func test_upgrade_purchase_keeps_reinvestment_route_intact() -> void:
     for cell in cells:
         assert_eq(session.harvest(cell), GameRules.CommandCode.CROP_HARVESTED)
     assert_eq(
-        session.deposit_crop(GameRules.CropKind.TURNIP, 3, WorldContract.SHIPPING_CELL),
-        GameRules.CommandCode.CROP_DEPOSITED,
+        session.ship_item(&"turnip", 3, WorldContract.SHIPPING_CELL),
+        GameRules.CommandCode.ITEMS_SHIPPED,
     )
     _sleep_and_ack(session)  # Day 5, first 105G shipment settled
 
@@ -2291,8 +2292,8 @@ func test_upgrade_purchase_keeps_reinvestment_route_intact() -> void:
     for cell in cells.slice(0, 2):
         assert_eq(session.harvest(cell), GameRules.CommandCode.CROP_HARVESTED)
     assert_eq(
-        session.deposit_crop(GameRules.CropKind.TURNIP, 2, WorldContract.SHIPPING_CELL),
-        GameRules.CommandCode.CROP_DEPOSITED,
+        session.ship_item(&"turnip", 2, WorldContract.SHIPPING_CELL),
+        GameRules.CommandCode.ITEMS_SHIPPED,
     )
     _sleep_and_ack(session)  # Day 9, second 70G shipment settles into 85G
 
@@ -2361,8 +2362,8 @@ func test_real_command_route_reaches_heart_of_the_harvest() -> void:
     assert_eq(int(session.snapshot()["money"]), 70)
     _drive_home(session)
     assert_eq(
-        session.deposit_crop(GameRules.CropKind.TURNIP, 1, WorldContract.SHIPPING_CELL),
-        GameRules.CommandCode.CROP_DEPOSITED,
+        session.ship_item(&"turnip", 1, WorldContract.SHIPPING_CELL),
+        GameRules.CommandCode.ITEMS_SHIPPED,
     )
     _sleep_and_ack(session)
 
@@ -2427,8 +2428,8 @@ func test_real_command_route_reaches_heart_of_the_harvest() -> void:
     for cell in late_turnip_cells:
         assert_eq(session.water(cell), GameRules.CommandCode.CROP_WATERED)
     assert_eq(
-        session.deposit_crop(GameRules.CropKind.POTATO, 2, WorldContract.SHIPPING_CELL),
-        GameRules.CommandCode.CROP_DEPOSITED,
+        session.ship_item(&"potato", 2, WorldContract.SHIPPING_CELL),
+        GameRules.CommandCode.ITEMS_SHIPPED,
     )
     _sleep_and_ack(session)
 
@@ -2462,8 +2463,8 @@ func test_real_command_route_reaches_heart_of_the_harvest() -> void:
     for cell in late_turnip_cells:
         assert_eq(session.harvest(cell), GameRules.CommandCode.CROP_HARVESTED)
     assert_eq(
-        session.deposit_crop(GameRules.CropKind.TURNIP, 4, WorldContract.SHIPPING_CELL),
-        GameRules.CommandCode.CROP_DEPOSITED,
+        session.ship_item(&"turnip", 4, WorldContract.SHIPPING_CELL),
+        GameRules.CommandCode.ITEMS_SHIPPED,
     )
     _sleep_and_ack(session)
 
@@ -2492,7 +2493,7 @@ func test_real_command_route_reaches_heart_of_the_harvest() -> void:
     assert_eq(result["villager"], "Hana")
     assert_eq(
         session.state()["shipped"],
-        {&"turnip": 5, &"potato": 2, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0},
+        {&"turnip": 5, &"potato": 2, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0, &"bamboo_basket": 0, &"charcoal": 0, &"clay_pot": 0},
     )
     assert_eq(int(session.state()["money"]), 315)
     assert_eq(result["next_day"], MARKET_DAY + 1)
@@ -2616,12 +2617,11 @@ func _run_benchmark_route(session: GameSession, crop_count: int) -> void:
     for index in crop_count:
         assert_eq(session.harvest(cells[index]), GameRules.CommandCode.CROP_HARVESTED)
     assert_eq(
-        session.deposit_crop(
-            GameRules.CropKind.PUMPKIN,
+        session.ship_item(&"pumpkin",
             crop_count,
             WorldContract.SHIPPING_CELL,
         ),
-        GameRules.CommandCode.CROP_DEPOSITED,
+        GameRules.CommandCode.ITEMS_SHIPPED,
     )
     assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
     assert_eq(int(session.snapshot()["day"]), SeasonFixture.AUTUMN_START + 8)

@@ -18,7 +18,7 @@ enum CommandCode {
     CROP_WATERED,
     CROP_HARVESTED,
     SEEDS_PURCHASED,
-    CROP_DEPOSITED,
+    ITEMS_SHIPPED,
     DAY_ADVANCED,
     DAY_STARTED,
     NO_TARGET,
@@ -67,6 +67,11 @@ enum CommandCode {
     MATERIAL_GATHERED,
     SPOT_USED_UP,
     NOTHING_TO_GATHER,
+    ITEM_CRAFTED,
+    NOT_AT_WORKBENCH,
+    MISSING_MATERIALS,
+    STORAGE_FULL,
+    WAREHOUSE_AT_FULL_SIZE,
 }
 
 const DAY_START_MINUTES := 360
@@ -251,20 +256,6 @@ static func evaluate_action_budget(
         "time_minutes": next_time,
         "stamina": stamina - int(cost["stamina"]),
     }
-
-static func shipment_payout(counts: Dictionary) -> Dictionary:
-    var lines: Array[Dictionary] = []
-    var total := 0
-    for kind in range(CropKind.size()):
-        var key := crop_key(kind)
-        var quantity: int = counts.get(key, 0)
-        assert(quantity >= 0)
-        if quantity == 0:
-            continue
-        var amount := quantity * sale_value(kind)
-        lines.append({"crop": key, "quantity": quantity, "amount": amount})
-        total += amount
-    return {"lines": lines, "total": total}
 
 static func rain_chance(season: CalendarRules.Season) -> float:
     return RAIN_CHANCES[season]

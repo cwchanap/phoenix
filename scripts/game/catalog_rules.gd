@@ -1,8 +1,10 @@
 class_name CatalogRules
 extends RefCounted
-## The one buyable-item table (HPA-1337). Every item is sold by exactly one
-## store: the town Seed Shop keeps the staples, and Kumo Mart (the phone
-## shop) carries only what the town never stocks. Crop growth and sale data
+## The one table of shop items and tools (HPA-1337). Every item comes from
+## exactly one place: the town Seed Shop keeps the staples, Kumo Mart (the
+## phone shop) carries only what the town never stocks, and the farm
+## workbench makes the two hills tools (HPA-1274, priced by CraftRules, not
+## here). Crop growth and sale data
 ## stay in GameRules; a seed item points at its crop, so each Kumo Mart
 ## specialty seed (HPA-1339) is one row here and one crop there. A tool item
 ## names the farming action it changes and the cost fields it overrides, so
@@ -11,7 +13,7 @@ extends RefCounted
 ## seed only in the seasons its crop grows (HPA-1272); tools never go out of
 ## stock. Stateless.
 
-enum Store { SEED_SHOP, KUMO_MART }
+enum Store { SEED_SHOP, KUMO_MART, WORKBENCH }
 
 ## Charged once per day's parcel, with the first order into an empty parcel.
 const DELIVERY_FEE := 10
@@ -59,6 +61,24 @@ const ITEMS: Array[Dictionary] = [
         "effect": {"minutes": 10},
         "fact": "Harvest %d → %d min",
         "fact_icon": "res://assets/ui/icons/clock.png",
+    },
+    {
+        "id": &"sharp_axe",
+        "store": Store.WORKBENCH,
+        "name": "Sharp axe",
+        "icon": "res://assets/ui/icons/sharp-axe.png",
+        "action": GameRules.FarmingAction.CHOP,
+        "effect": {"stamina": 1},
+        "fact": "Chop %d → %d stamina",
+    },
+    {
+        "id": &"sturdy_pickaxe",
+        "store": Store.WORKBENCH,
+        "name": "Sturdy pickaxe",
+        "icon": "res://assets/ui/icons/sturdy-pickaxe.png",
+        "action": GameRules.FarmingAction.MINE,
+        "effect": {"stamina": 1},
+        "fact": "Mine %d → %d stamina",
     },
 ]
 

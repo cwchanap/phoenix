@@ -24,10 +24,15 @@ var _money: int = GameRules.STARTING_MONEY
 ## The bag and the warehouse (HPA-1270): item id -> count, canonical.
 var _bag: Dictionary = ItemRules.starting_bag()
 var _warehouse: Dictionary = {}
-var _pending_shipment_counts: Array[int] = GameRules.empty_crop_counts()
-var _shipped_counts: Array[int] = GameRules.empty_crop_counts()
-## Crops shipped (settled) this month, for the month-end report.
-var _month_shipped_counts: Array[int] = GameRules.empty_crop_counts()
+## How many times the workbench has grown the warehouse (HPA-1274):
+## ItemRules.warehouse_stacks() turns it into the stack limit.
+var _warehouse_level := 0
+## Shipping tallies, sellable item id -> count (ItemRules.sellable_ids()):
+## the bin today, everything ever settled, and this month's settled items
+## for the month-end report.
+var _pending_shipment: Dictionary = ItemRules.empty_sellable_counts()
+var _shipped: Dictionary = ItemRules.empty_sellable_counts()
+var _month_shipped: Dictionary = ItemRules.empty_sellable_counts()
 var _intro_acknowledged := false
 var _tutorial_progress: Dictionary = ContentRules.initial_tutorial_progress()
 var _owned_tools: Array[StringName] = []
@@ -76,15 +81,16 @@ func state() -> Dictionary:
         "money": _money,
         "bag": _bag.duplicate(),
         "warehouse": _warehouse.duplicate(),
-        "pending_shipment": _counts_snapshot(_pending_shipment_counts),
+        "warehouse_level": _warehouse_level,
+        "pending_shipment": _pending_shipment.duplicate(),
         "farm": _farm_snapshot(),
         "spots": _spots.duplicate(true),
         "pending_morning_summary": _pending_morning_summary,
         "relationships": _relationships_state(),
         "intro_acknowledged": _intro_acknowledged,
         "tutorial": _tutorial_progress.duplicate(true),
-        "shipped": _counts_snapshot(_shipped_counts),
-        "month_shipped": _counts_snapshot(_month_shipped_counts),
+        "shipped": _shipped.duplicate(),
+        "month_shipped": _month_shipped.duplicate(),
         "owned_tools": _owned_tools.duplicate(),
         "parcel": _parcel.duplicate(),
     }.duplicate(true)
@@ -102,6 +108,7 @@ func snapshot() -> Dictionary:
         "money": state_result["money"],
         "bag": state_result["bag"],
         "warehouse": state_result["warehouse"],
+        "warehouse_level": state_result["warehouse_level"],
         # Crop key -> count views of the bag for the seed card, shop,
         # shipping and gift lists; the bag map stays the one source.
         "seeds": ItemRules.crop_counts(_bag, ItemRules.ItemType.SEED),
@@ -143,16 +150,10 @@ func restore_state(candidate: Dictionary) -> bool:
             push_error(String(field["error"]))
             return false
         tutorial_progress[id] = bool(field["value"])
-    var pending_shipment_counts: Variant = _counts_array(candidate["pending_shipment"])
-    var shipped_counts: Variant = _counts_array(candidate["shipped"])
-    var month_shipped_counts: Variant = _counts_array(candidate["month_shipped"])
     var farm: Variant = _farm_array(candidate["farm"])
     var spots := _spots_array(candidate["spots"])
     var relationships: Variant = _relationship_array(candidate["relationships"])
-    if (
-        pending_shipment_counts == null or shipped_counts == null
-        or month_shipped_counts == null or farm == null or relationships == null
-    ):
+    if farm == null or relationships == null:
         return false
     var pending_morning_summary: Variant = null
     if candidate["pending_morning_summary"] != null:
@@ -164,15 +165,16 @@ func restore_state(candidate: Dictionary) -> bool:
         var shipments: Array = summary["shipments"]
         for line_value in shipments:
             var line: Dictionary = line_value
-            var crop := StringName(line["crop"])
-            line["crop"] = GameRules.CROP_KEYS[GameRules.CROP_KEYS.find(crop)]
+            line["item"] = StringName(line["item"])
+            line["quantity"] = int(line["quantity"])
+            line["amount"] = int(line["amount"])
         for line_value in summary["delivered"]:
             var line: Dictionary = line_value
             line["item"] = StringName(line["item"])
             line["quantity"] = int(line["quantity"])
             line["warehoused"] = int(line["warehoused"])
         if summary["month_shipped"] != null:
-            summary["month_shipped"] = _counts_snapshot(_counts_array(summary["month_shipped"]))
+            summary["month_shipped"] = _sellable_counts(summary["month_shipped"])
         pending_morning_summary = summary
 
     _day = int(candidate["day"])
@@ -184,11 +186,12 @@ func restore_state(candidate: Dictionary) -> bool:
     _money = int(candidate["money"])
     _bag = ItemRules.canonical(candidate["bag"])
     _warehouse = ItemRules.canonical(candidate["warehouse"])
-    _pending_shipment_counts = pending_shipment_counts
+    _warehouse_level = int(candidate["warehouse_level"])
+    _pending_shipment = _sellable_counts(candidate["pending_shipment"])
     _intro_acknowledged = bool(candidate["intro_acknowledged"])
     _tutorial_progress = tutorial_progress
-    _shipped_counts = shipped_counts
-    _month_shipped_counts = month_shipped_counts
+    _shipped = _sellable_counts(candidate["shipped"])
+    _month_shipped = _sellable_counts(candidate["month_shipped"])
     _owned_tools = CatalogRules.canonical_tools(candidate["owned_tools"])
     _parcel = CatalogRules.canonical_parcel(candidate["parcel"])
     _farm = farm
@@ -636,11 +639,9 @@ func order_online(item_id: StringName, quantity: int) -> GameRules.CommandCode:
     _parcel = CatalogRules.canonical_parcel(parcel)
     return _commit(GameRules.CommandCode.ORDER_PLACED)
 
-func deposit_crop(
-    kind: GameRules.CropKind,
-    quantity: int,
-    target_cell: Variant,
-) -> GameRules.CommandCode:
+## Puts sellable items from the bag in the shipping bin, at the bin on the
+## farm: crops and the workbench goods alike. They pay out overnight.
+func ship_item(item_id: StringName, quantity: int, target_cell: Variant) -> GameRules.CommandCode:
     var active_failure := _active_day_failure()
     if active_failure != -1:
         return active_failure
@@ -650,15 +651,16 @@ func deposit_crop(
         or target_cell != WorldContract.SHIPPING_CELL
     ):
         return GameRules.CommandCode.NOT_AT_SHIPPING_BIN
+    if not ItemRules.has_item(item_id) or not ItemRules.is_sellable(item_id):
+        return GameRules.CommandCode.NOT_SOLD_HERE
     if quantity <= 0:
         return GameRules.CommandCode.INVALID_QUANTITY
-    var crop_id := ItemRules.crop_item(kind)
-    if _bag_count(crop_id) < quantity:
-        return GameRules.CommandCode.INSUFFICIENT_CROPS
+    if _bag_count(item_id) < quantity:
+        return GameRules.CommandCode.INSUFFICIENT_ITEMS
 
-    _bag = ItemRules.removed(_bag, crop_id, quantity)
-    _pending_shipment_counts[kind] += quantity
-    return _commit(GameRules.CommandCode.CROP_DEPOSITED)
+    _bag = ItemRules.removed(_bag, item_id, quantity)
+    _pending_shipment[item_id] = int(_pending_shipment[item_id]) + quantity
+    return _commit(GameRules.CommandCode.ITEMS_SHIPPED)
 
 ## Sends items from the bag to the warehouse: any map, any hour, no clock
 ## cost. Items top up a stack of their kind before opening a new one.
@@ -666,7 +668,7 @@ func send_to_warehouse(item_id: StringName, quantity: int) -> GameRules.CommandC
     var failure := _transfer_failure(item_id, quantity, _bag)
     if failure != -1:
         return failure
-    if not ItemRules.fits(_warehouse, item_id, quantity, ItemRules.WAREHOUSE_STACKS):
+    if not ItemRules.fits(_warehouse, item_id, quantity, _warehouse_limit()):
         return GameRules.CommandCode.WAREHOUSE_FULL
     _bag = ItemRules.removed(_bag, item_id, quantity)
     _warehouse = ItemRules.added(_warehouse, item_id, quantity)
@@ -703,6 +705,85 @@ func _bag_count(item_id: StringName) -> int:
 
 func _bag_fits(item_id: StringName, quantity: int) -> bool:
     return ItemRules.fits(_bag, item_id, quantity, ItemRules.BAG_STACKS)
+
+func _warehouse_limit() -> int:
+    return ItemRules.warehouse_stacks(_warehouse_level)
+
+## Makes `quantity` of a workbench recipe, at the workbench on the farm
+## (HPA-1274). It counts materials in the bag and the warehouse together and
+## takes them from the bag first; the upgrade also takes money. It costs
+## the recipe's minutes per craft and no stamina, and is refused when that
+## would run past the 22:00 cutoff. Goods go to the bag, the rest to the
+## warehouse when the bag is full, and the craft is refused with nothing
+## changed when neither has room. A tool joins `owned_tools`; the upgrade
+## grows the warehouse one size. Tools and the upgrade make one at a time.
+func craft(recipe_id: StringName, quantity: int, target_cell: Variant) -> GameRules.CommandCode:
+    var failure := _craft_failure(recipe_id, quantity, target_cell)
+    if failure != -1:
+        return failure
+    var taken := CraftRules.take_materials(recipe_id, quantity, _bag, _warehouse, _warehouse_level)
+    var output := _craft_output(recipe_id, quantity, taken["bag"], taken["warehouse"])
+    _bag = output["bag"]
+    _warehouse = output["warehouse"]
+    _money -= CraftRules.money(recipe_id, _warehouse_level)
+    match CraftRules.kind(recipe_id):
+        CraftRules.Kind.TOOL:
+            _owned_tools = CatalogRules.canonical_tools(_owned_tools + [recipe_id])
+        CraftRules.Kind.UPGRADE:
+            _warehouse_level += 1
+    _time_minutes += CraftRules.minutes(recipe_id) * quantity
+    return _commit(GameRules.CommandCode.ITEM_CRAFTED)
+
+func _craft_failure(recipe_id: StringName, quantity: int, target_cell: Variant) -> int:
+    var active_failure := _active_day_failure()
+    if active_failure != -1:
+        return active_failure
+    if (
+        _location != GameRules.MapId.FARM
+        or not (target_cell is Vector2i)
+        or target_cell != WorldContract.WORKBENCH_CELL
+    ):
+        return GameRules.CommandCode.NOT_AT_WORKBENCH
+    if not CraftRules.has_recipe(recipe_id):
+        return GameRules.CommandCode.NOT_SOLD_HERE
+    if quantity <= 0 or (not CraftRules.takes_quantity(recipe_id) and quantity != 1):
+        return GameRules.CommandCode.INVALID_QUANTITY
+    match CraftRules.kind(recipe_id):
+        CraftRules.Kind.TOOL:
+            if _owned_tools.has(recipe_id):
+                return GameRules.CommandCode.TOOL_ALREADY_OWNED
+        CraftRules.Kind.UPGRADE:
+            if _warehouse_level >= ItemRules.max_warehouse_level():
+                return GameRules.CommandCode.WAREHOUSE_AT_FULL_SIZE
+    var materials := CraftRules.needs(recipe_id, _warehouse_level)
+    for item_id in materials:
+        if CraftRules.held(_bag, _warehouse, item_id) < int(materials[item_id]) * quantity:
+            return GameRules.CommandCode.MISSING_MATERIALS
+    if _money < CraftRules.money(recipe_id, _warehouse_level):
+        return GameRules.CommandCode.INSUFFICIENT_FUNDS
+    if _time_minutes + CraftRules.minutes(recipe_id) * quantity > GameRules.ACTION_CUTOFF_MINUTES:
+        return GameRules.CommandCode.ACTION_TOO_LATE
+    var taken := CraftRules.take_materials(recipe_id, quantity, _bag, _warehouse, _warehouse_level)
+    if _craft_output(recipe_id, quantity, taken["bag"], taken["warehouse"]).is_empty():
+        return GameRules.CommandCode.STORAGE_FULL
+    return -1
+
+## The bag and warehouse once `quantity` goods are put away: the bag first,
+## the rest in the warehouse. Empty when they do not all fit. Tools and the
+## upgrade put nothing away.
+func _craft_output(
+    recipe_id: StringName, quantity: int, bag: Dictionary, warehouse: Dictionary
+) -> Dictionary:
+    if CraftRules.kind(recipe_id) != CraftRules.Kind.GOODS:
+        return {"bag": bag, "warehouse": warehouse}
+    var to_bag := mini(quantity, ItemRules.room_for(bag, recipe_id, ItemRules.BAG_STACKS))
+    var to_warehouse := quantity - to_bag
+    if to_warehouse > ItemRules.room_for(warehouse, recipe_id, _warehouse_limit()):
+        return {}
+    return {
+        "bag": ItemRules.added(bag, recipe_id, to_bag),
+        "warehouse": ItemRules.added(warehouse, recipe_id, to_warehouse),
+    }
 
 func _social_failure(code: GameRules.CommandCode) -> Dictionary:
     return {"code": code, "lines": [], "points_gained": 0, "gift_reaction": &"", "close_friend_sequence": false}
@@ -751,11 +832,7 @@ func talk_to(
         )
 
     var is_rainy := _weather == GameRules.Weather.RAINY
-    var has_settled_shipment := false
-    for count in _shipped_counts:
-        if count > 0:
-            has_settled_shipment = true
-            break
+    var has_settled_shipment := ItemRules.total_count(_shipped) > 0
     var lines: Array[String] = [
         VillagerRules.ordinary_dialogue_line(villager_id, level, _day, is_rainy, has_settled_shipment)
     ]
@@ -889,8 +966,8 @@ func _end_day() -> void:
     var delivered := _deliver_parcel()
     var month_shipped: Variant = null
     if CalendarRules.is_market_day(completed_day):
-        month_shipped = _counts_snapshot(_month_shipped_counts)
-        _month_shipped_counts = GameRules.empty_crop_counts()
+        month_shipped = _month_shipped.duplicate()
+        _month_shipped = ItemRules.empty_sellable_counts()
         _weather_history = []
     _day += 1
     _time_minutes = GameRules.DAY_START_MINUTES
@@ -916,12 +993,12 @@ func _end_day() -> void:
         relationship["gifted_today"] = false
 
 func _settle_pending_shipment() -> Dictionary:
-    var payout := GameRules.shipment_payout(_counts_snapshot(_pending_shipment_counts))
-    for kind in range(GameRules.CropKind.size()):
-        _shipped_counts[kind] += _pending_shipment_counts[kind]
-        _month_shipped_counts[kind] += _pending_shipment_counts[kind]
+    var payout := ItemRules.shipment_payout(_pending_shipment)
+    for item_id in _pending_shipment:
+        _shipped[item_id] = int(_shipped[item_id]) + int(_pending_shipment[item_id])
+        _month_shipped[item_id] = int(_month_shipped[item_id]) + int(_pending_shipment[item_id])
     _money += int(payout["total"])
-    _pending_shipment_counts = GameRules.empty_crop_counts()
+    _pending_shipment = ItemRules.empty_sellable_counts()
     return payout
 
 ## Opens today's parcel overnight: seeds go to the bag, tools start working.
@@ -1062,15 +1139,11 @@ func _commit_budget(budget: Dictionary) -> void:
     _time_minutes = int(budget["time_minutes"])
     _stamina = int(budget["stamina"])
 
-static func _counts_array(value: Dictionary) -> Variant:
-    var result: Array[int] = []
-    for kind in range(GameRules.CropKind.size()):
-        var key := GameRules.crop_key(kind)
-        var count_field := SessionStateValidator.named_dictionary_value(value, key, "crop count %s" % key)
-        if not bool(count_field["ok"]):
-            push_error(String(count_field["error"]))
-            return null
-        result.append(int(count_field["value"]))
+## A validated shipping tally with StringName keys in table order.
+static func _sellable_counts(value: Dictionary) -> Dictionary:
+    var result := ItemRules.empty_sellable_counts()
+    for id in result:
+        result[id] = ItemRules.count_in(value, id)
     return result
 
 static func _farm_array(value: Array) -> Variant:
@@ -1122,12 +1195,6 @@ static func _relationship_array(value: Dictionary) -> Variant:
             "gifted_today": source["gifted_today"],
             "close_friend_dialogue_seen": source["close_friend_dialogue_seen"],
         })
-    return result
-
-func _counts_snapshot(counts: Array[int]) -> Dictionary:
-    var result: Dictionary = {}
-    for kind in range(GameRules.CropKind.size()):
-        result[GameRules.crop_key(kind)] = counts[kind]
     return result
 
 func _relationships_state() -> Dictionary:

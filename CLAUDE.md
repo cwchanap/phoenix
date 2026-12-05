@@ -8,8 +8,9 @@ statically typed GDScript. Open the repository in Godot and run
 automatically tills, plants, waters, or harvests the faced farm cell (in the
 hills it chops, mines, cuts or digs the faced gathering spot), and E
 interacts — physical near-contact first, exact raw cell only as the
-fixture/legacy fallback — with the bed, shipping bin, the three trucks, town
-Seed Shop, Harvest Market, or faced villager. E at any truck opens the
+fixture/legacy fallback — with the bed, shipping bin, farm workbench, the
+three trucks, town Seed Shop, Harvest Market, or faced villager. E at any
+truck opens the
 `TruckPanel` destination card (HPA-1273): W/S pick one of the other two
 places, Enter drives (30 game minutes), Esc stays. A new run opens on the
 skippable six-scene prologue: Enter, Space or a click finishes a line still
@@ -35,10 +36,15 @@ There is no JavaScript or Tauri runtime in the current checkout.
   today, the month-end Harvest Market, known weather and one readiness
   icon per day (plus "+N"), a twelve-month strip, and a Coming Up list.
   Q and E turn the page through the year and W/S scroll Coming Up.
+- E at the farm workbench (HPA-1274) opens the `WorkbenchPanel` crafting
+  card: W/S pick a recipe, A/D and M set how many goods (tools and the
+  warehouse shelves make one), Enter (never Space) crafts and the card
+  stays open, Esc leaves. A row that cannot be made now is dimmed, and
+  Enter on it lets the session's refusal toast say why.
 - Every `2` press (and a seed-card click) moves to the next seed the Bag
   holds, via `GameRules.next_held_seed()`, and stays put when no other seed
-  is held; M chooses the maximum quantity in the Seed Shop, Shipping, a
-  Kumo Mart seed sheet, or the Bag send sheet; O opens Settings
+  is held; M chooses the maximum quantity in the Seed Shop, Shipping, the
+  Workbench, a Kumo Mart seed sheet, or the Bag send sheet; O opens Settings
   from Pause only; Tab dismisses the visible contextual tip (it stays visible
   over Pause/Settings/Bag/Almanac/Calendar/Kumo Mart and is masked by the
   other modals).
@@ -141,7 +147,7 @@ There is no JavaScript or Tauri runtime in the current checkout.
   and `TownContract.interact_regions()` pair each canonical interactable
   cell with its collision footprint (the bed region is the reachable
   house-door slice), and `WorldShell._resolve_interactable()` is the single
-  resolver for E hints, `interact()`, and all five modal submit handlers. It
+  resolver for E hints, `interact()`, and every modal submit handler. It
   picks the nearest footprint contact within the inclusive
   `WorldContract.INTERACT_REACH_PIXELS` (14 px) with a strictly positive
   screen facing dot (contract order breaks ties), refuses when an in-reach
@@ -176,15 +182,21 @@ There is no JavaScript or Tauri runtime in the current checkout.
   at that one seam, never at call sites. `_cost_for()` reads
   `CatalogRules.effective_action_cost()` with the persisted `owned_tools`
   list: the 200G Efficient Can (town, `buy_tool()` at the Seed Shop cell)
-  waters for 1 stamina, the Kumo Mart Light Hoe tills for 2, and the Harvest
-  Basket harvests in 10 minutes.
+  waters for 1 stamina, the Kumo Mart Light Hoe tills for 2, the Harvest
+  Basket harvests in 10 minutes, and the workbench's Sharp axe and Sturdy
+  pickaxe (HPA-1274) chop and mine for 1.
 - `scripts/game/item_rules.gd` (`ItemRules`, HPA-1270) is the one stateless
   table of everything holdable (seeds keep their `CatalogRules` ids, crops
   their crop keys; later tickets add rows here). A store is a map of item id
   to count; stacks are derived at `STACK_SIZE` (99) apiece, never stored.
   `room_for()` is the one limit check: the bag holds `BAG_STACKS` (40), the
-  warehouse `WAREHOUSE_STACKS` (100), and a store already over its limit may
-  top up a stack it holds but never open one. It also owns `sorted_stacks()`
+  warehouse `warehouse_stacks(level)` from `WAREHOUSE_SIZES` (100, then 150,
+  200 and 300 after each HPA-1274 shelf upgrade; the session's one saved
+  `warehouse_level` number), and a store already over its limit may
+  top up a stack it holds but never open one. Every sellable row (the twelve
+  crops and HPA-1274's three `GOODS`) is a shipping-bin item:
+  `sellable_ids()` keys the `pending_shipment`/`shipped`/`month_shipped`
+  tallies and `shipment_payout()` itemizes them in table order. It also owns `sorted_stacks()`
   for the four `SortOrder`s (unsellable items last by Value; Name sorts by
   the shown, translated name the view passes in).
 - `GameSession` keeps one `bag` and one `warehouse` map in `state()` (they
@@ -199,9 +211,22 @@ There is no JavaScript or Tauri runtime in the current checkout.
   past its limit; each `delivered` line records its `warehoused` count and
   the morning card says how many went home. The HUD's orange Bag pill shows
   stacks used and turns red at 40.
+- `scripts/game/craft_rules.gd` (`CraftRules`, HPA-1274) is the one
+  stateless recipe table: three goods (Bamboo basket, Charcoal, Clay pot)
+  that sell at the bin, two tools, and the three-step Warehouse shelves
+  upgrade whose later steps cost more of the same wood, stone and money.
+  `GameSession.craft(recipe, quantity, target)` works only at
+  `WorldContract.WORKBENCH_CELL` on the farm: it counts the bag and the
+  warehouse together and takes from the bag first, costs the recipe's
+  minutes per craft and no stamina (refused past the 22:00 cutoff), puts
+  goods in the bag and the rest in the warehouse, and refuses with
+  `STORAGE_FULL` and nothing changed when neither has room. Tools join
+  `owned_tools`; the upgrade raises `warehouse_level`. The Bag app's
+  Warehouse tab shows the next size and its cost in an upgrade card.
 - `scripts/game/catalog_rules.gd` (`CatalogRules`, HPA-1337) is the one
-  stateless buyable-item table. Every item is sold by exactly one store
-  (`Store.SEED_SHOP` or `Store.KUMO_MART`); the town Seed Shop rows come
+  stateless tool-and-seed table. Every item has exactly one source
+  (`Store.SEED_SHOP`, `Store.KUMO_MART`, or HPA-1274's `Store.WORKBENCH`,
+  whose two tools carry no price and are crafted, never sold); the town Seed Shop rows come
   from it (the town seeds and the Efficient Can) and Kumo Mart sells only
   what town never stocks: the specialty seeds (Komatsuna, Strawberry,
   Eggplant, Melon) and the two tools. It owns prices, icons, tool effects
@@ -262,8 +287,10 @@ There is no JavaScript or Tauri runtime in the current checkout.
   and HPA-1271's `month_shipped` are copied through `state()` and
   `snapshot()`; old saves missing them are intentionally incompatible.
 - `_settle_pending_shipment()` pays the pending bin once and records both
-  the lifetime `shipped` and this month's `month_shipped` counts; crops
-  carried in the bag are never auto-shipped.
+  the lifetime `shipped` and this month's `month_shipped` counts; items
+  carried in the bag are never auto-shipped. `ship_item(item, quantity,
+  target)` (`ITEMS_SHIPPED`) takes any sellable bag item; materials refuse
+  with `NOT_SOLD_HERE`.
 - HPA-1271 endless year: `scripts/game/calendar_rules.gd` (`CalendarRules`)
   turns the session's one running `day` counter into the date — 365 days of
   the 12 real months, no leap day, Day 1 = Monday 1 March, Year 1, the year
@@ -454,9 +481,11 @@ There is no JavaScript or Tauri runtime in the current checkout.
 - scripts/app/app_root.gd owns title/load/launch lifecycle and one concrete SaveRepository.
 - There is no result screen or completed run (HPA-1271): Continue always
   enters the world, and a report morning reopens the month report in game.
-- scripts/persistence/save_file.gd owns schema-v9 JSON transport only; older
+- scripts/persistence/save_file.gd owns schema-v10 JSON transport only; older
   schema versions are intentionally incompatible and there is no migration.
-  HPA-1273 moved to schema 9 for the hills `spots` list. HPA-1272 earlier
+  HPA-1274 moved to schema 10 for `warehouse_level` and the shipping
+  tallies keyed by every sellable item. HPA-1273 earlier moved to schema 9
+  for the hills `spots` list. HPA-1272 earlier
   moved to schema 8 for the twelve crops (six-crop saves fail
   validation). HPA-1271 earlier moved to schema 7 for `month_shipped` and the month-local
   `weather_history` (dropping `finale_triggered`).
@@ -522,7 +551,8 @@ draws its stone base/doorway 28 world px right of frame centre, so
 `House/Sprite2D.offset` is `(-56,-192)` in texture pixels. Farm
 interactable cells are the bed `(23,10)` with contact slice
 `(23,9.75,1,0.25)`, the shipping bin `(22,19)` with the full-cell footprint
-`(22,19,1,1)`, and the truck `(33,12)` with footprint `(33,12,1,1)` and
+`(22,19,1,1)`, the workbench `(27,10)` with footprint `(27,10,1,1)`
+(HPA-1274), and the truck `(33,12)` with footprint `(33,12,1,1)` and
 arrival `(32,13)`; the world-shell smoke pins cells, footprints, anchors,
 collisions, sprite frames, and detour coverage. Blocking props are
 `WorldContract.blocking_props()`, the 12 fence runs / 85 blocking fence

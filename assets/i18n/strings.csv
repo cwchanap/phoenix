@@ -116,7 +116,7 @@ Premium and slow: nine nights from seed to harvest.,高價但長得慢：從播�
 %d harvested and ready for the shipping bin.,已收成 %d 個，可以放進出貨箱。,%d 個収穫済み。出荷箱に入れられる。
 Payout is collected tomorrow morning.,貨款在明天早上入帳。,代金は明日の朝に受け取る。
 Pays out tomorrow morning,明早入帳,明朝に入金
-%d crops in the bin,出貨箱內 %d 個作物,出荷箱に %d 個の作物
+%d items in the bin,出貨箱內 %d 件物品,出荷箱に %d 個の品物
 The bin is empty,出貨箱是空的,出荷箱は空です
 %d seeds · %d crops,種子 %d · 作物 %d,種 %d · 作物 %d
 %d of %d,%d / %d,%d / %d
@@ -226,7 +226,7 @@ Start %s,開始 %s,%sを始める
 Diary · %s,日記 · %s,日記 · %s
 Progress saved,進度已儲存,セーブしました
 SAVE ERROR,存檔錯誤,セーブエラー
-No crops shipped.,沒有出貨任何作物。,出荷した作物はない。
+Nothing shipped.,沒有出貨任何東西。,出荷した物はない。
 KENJI,健司,ケンジ
 Former software engineer,前軟體工程師,元ソフトウェアエンジニア
 No stand-up. No sprint. Just an enormous field and me.,沒有站會。沒有衝刺週。只有一大片田和我。,朝会もない。スプリントもない。あるのは広い畑と俺だけ。
@@ -252,7 +252,7 @@ Switch seed,切換種子,種を切り替え
 Back to the game,回到遊戲,ゲームに戻る
 Paused,暫停中,一時停止中
 Settings,設定,設定
-Crops shipped in %s,%s出貨作物,%sに出荷した作物
+Items shipped in %s,%s出貨的品項,%sに出荷した品物
 %s earnings,%s收入,%sの売上
 Title,標題畫面,タイトル
 Shipped: %d crops · %dG,出貨：%d 個作物 · %dG,出荷：作物 %d 個 · %dG
@@ -528,7 +528,7 @@ now in season,當季上市,今が旬
 {count} {season} CROPS WITHERED,{count} 株{season}作物枯萎了,{season}の作物が {count} 株枯れた
 {season} stock,{season}貨品,{season}の品ぞろえ
 Too late to harvest,來不及收成,収穫に間に合わない
-No crops in the bag.,背包裡沒有作物。,かばんに作物がない。
+Nothing to ship in the bag.,背包裡沒有可出貨的東西。,かばんに出荷できる物がない。
 Farm,農場,農場
 Town,小鎮,町
 Hills,山丘,里山
@@ -571,3 +571,33 @@ Used up. Back tomorrow.,已經採完了。明天會恢復。,取り尽くした�
 Used up. Back in %d nights.,已經採完了。%d 晚後會恢復。,取り尽くした。%d晩で戻る。
 That is used up for now.,這裡暫時採完了。,今は取り尽くしている。
 Nothing to gather here.,這裡沒有東西可以採集。,ここには採れるものがない。
+Goods,加工品,加工品
+Tool,工具,道具
+Upgrade,升級,アップグレード
+Bamboo basket,竹籃,竹かご
+Charcoal,木炭,炭
+Clay pot,陶罐,素焼きの壺
+Sharp axe,鋒利的斧頭,よく切れる斧
+Sturdy pickaxe,堅固的十字鎬,頑丈なつるはし
+Warehouse shelves,倉庫貨架,倉庫の棚
+Woven at the workbench from bamboo. Sells at the shipping bin.,在工作台用竹子編成，可以放進出貨箱賣掉。,作業台で竹から編んだ。出荷箱で売れる。
+Burned at the workbench from wood. Sells at the shipping bin.,在工作台用木材燒成，可以放進出貨箱賣掉。,作業台で木材から焼いた。出荷箱で売れる。
+Shaped at the workbench from clay. Sells at the shipping bin.,在工作台用黏土捏成，可以放進出貨箱賣掉。,作業台で粘土からこねた。出荷箱で売れる。
+Chop %d → %d stamina,砍伐 %d → %d 體力,伐採 %d → %d スタミナ
+Mine %d → %d stamina,採礦 %d → %d 體力,採掘 %d → %d スタミナ
+Workbench,工作台,作業台
+Uses materials from your bag and warehouse,使用背包和倉庫裡的材料,かばんと倉庫の素材を使う
+TIME,時間,時間
+recipe,配方,レシピ
+max %d,最多 %d,最大 %d
+Craft %d · %d min,製作 %d · %d 分鐘,つくる %d · %d分
+Sells for %dG,售價 %dG,売値 %dG
+Need %d more %s,還差 %d 個%s,あと %d 個の%sが必要
+Warehouse %d → %d stacks,倉庫 %d → %d 格,倉庫 %d → %d 枠
+Warehouse %d stacks,倉庫 %d 格,倉庫 %d 枠
+NEXT SIZE · BUILD AT THE WORKBENCH,下一個大小 · 在工作台製作,次のサイズ · 作業台でつくる
+FULL SIZE,已是最大,最大サイズ
+Stand at the workbench.,請站到工作台前。,作業台の前に立とう。
+Not enough materials.,材料不夠。,素材が足りない。
+The bag and the warehouse are full.,背包和倉庫都滿了。,かばんも倉庫もいっぱい。
+The warehouse is already at full size.,倉庫已經是最大了。,倉庫はもう最大サイズ。

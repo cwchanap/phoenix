@@ -3,8 +3,9 @@ extends GutTest
 ## for the bag and warehouse limits, and the four sort orders.
 
 func test_table_holds_one_seed_and_one_crop_row_per_crop() -> void:
-    # Plus the six hills materials (HPA-1273).
-    assert_eq(ItemRules.ITEMS.size(), 2 * GameRules.CropKind.size() + GatherRules.SpotKind.size())
+    # Plus the six hills materials (HPA-1273) and the three workbench goods
+    # (HPA-1274).
+    assert_eq(ItemRules.ITEMS.size(), 2 * GameRules.CropKind.size() + GatherRules.SpotKind.size() + 3)
     for kind in range(GameRules.CropKind.size()):
         var seed_id := ItemRules.seed_item(kind)
         var crop_id := ItemRules.crop_item(kind)
@@ -30,7 +31,7 @@ func test_only_crops_sell_and_seeds_have_no_value() -> void:
 func test_stacks_are_derived_at_ninety_nine_apiece() -> void:
     assert_eq(ItemRules.STACK_SIZE, 99)
     assert_eq(ItemRules.BAG_STACKS, 40)
-    assert_eq(ItemRules.WAREHOUSE_STACKS, 100)
+    assert_eq(ItemRules.WAREHOUSE_SIZES, [100, 150, 200, 300] as Array[int])
     assert_eq(ItemRules.stacks_for(0), 0)
     assert_eq(ItemRules.stacks_for(1), 1)
     assert_eq(ItemRules.stacks_for(99), 1)

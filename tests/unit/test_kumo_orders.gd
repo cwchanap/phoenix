@@ -231,8 +231,8 @@ func test_komatsuna_ordered_today_is_planted_tomorrow_and_ships_for_its_sale_val
     var money_before := int(session.snapshot()["money"])
     assert_eq(session.harvest(cell), GameRules.CommandCode.CROP_HARVESTED)
     assert_eq(
-        session.deposit_crop(GameRules.CropKind.KOMATSUNA, 1, WorldContract.SHIPPING_CELL),
-        GameRules.CommandCode.CROP_DEPOSITED,
+        session.ship_item(&"komatsuna", 1, WorldContract.SHIPPING_CELL),
+        GameRules.CommandCode.ITEMS_SHIPPED,
     )
     _sleep_and_wake(session)  # Day 5
     var paid := session.snapshot()
