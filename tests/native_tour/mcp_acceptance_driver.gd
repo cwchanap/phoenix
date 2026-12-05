@@ -242,6 +242,9 @@ func _contact_pose(footprint: Rect2, side: int, label: String, cell: Vector2i) -
 # The face of a hills spot (or the truck) nearest the player whose standoff
 # cell is open ground: the spot walks pick their side themselves.
 func _spot_pose(cell: Vector2i, footprint: Rect2, label: String) -> Dictionary:
+	# No game yet: any pose will do, since _walk_to logs "no world" for it.
+	if _world() == null:
+		return _contact_pose(footprint, 2, label, cell)
 	var blockers := _footprints()
 	var best := {}
 	var best_distance := INF
