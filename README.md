@@ -4,7 +4,8 @@ Phoenix is a Godot-only isometric farming game. HPA-590 provides the
 authored world, movement, collision, targeting, camera, and depth-ordering
 foundation; HPA-589 ports the gameplay authority — the complete farming and
 economy loop — on top of it; HPA-686 adds the authored town map and the
-truck that carries the run between the two maps.
+truck that carries the run between the maps; HPA-1273 adds the hills, where
+wood, stone, iron ore, bamboo, reed and clay are gathered.
 
 ## Prerequisite
 
@@ -24,14 +25,15 @@ godot --path .
 ## Player contract
 
 Phoenix opens on a title screen. New Game starts a fresh run without deleting
-the current slot. Continue is enabled only for a schema-8 save accepted by
+the current slot. Continue is enabled only for a schema-9 save accepted by
 current GameSession rules at user://phoenix-save.json. Successful sleep
 advances gameplay first, then synchronously writes the completed next-morning
 state and pending morning summary. Continue restores gameplay at the authored
 farm spawn `(23.5,11.5)`. Invalid/incompatible loads and save failures never
 block New Game or roll back an already completed day.
 
-Farm saves use schema 8 (HPA-1272: twelve seasonal crops; HPA-1271: the
+Farm saves use schema 9 (HPA-1273: the hills gathering spots; HPA-1272:
+twelve seasonal crops; HPA-1271: the
 running day counter of the endless year, month-local weather history, and
 the month's shipped counts) and have no migration path; older schema
 versions are rejected.
@@ -56,7 +58,7 @@ February rolls into 1 March of the next year.
 | --- | --- |
 | WASD | Move; facing selects the adjacent target cell |
 | `2` | Cycle to the next seed the Bag holds (in crop order, wrapping) |
-| Space | Automatically till, plant, water, or harvest the faced farm cell |
+| Space | Automatically till, plant, water, or harvest the faced farm cell; in the hills, chop, mine, cut or dig the faced spot |
 | E | Interact from near contact with the faced bed, shipping, truck, shop, market, or villager |
 | Esc | Close the open modal |
 | Tab | Dismiss the visible contextual tip |
@@ -94,10 +96,10 @@ missing translation, a placeholder mismatch, or an untranslated rules string.
 
 The target diamond is hidden when the faced cell is outside the map.
 Standing in near contact with the farm bed cell `(23,10)`, shipping cell
-`(22,19)`, or truck cell `(33,12)`, or the town shop cell `(7,4)`, market
-cell `(13,7)`, truck cell `(2,9)`, or a villager, and facing it shows a
-contextual interaction hint (for example `[E] Seed Shop` or
-`[E] Drive to town`). When an interactable is within reach but not faced,
+`(22,19)`, or truck cell `(33,12)`, the town shop cell `(7,4)`, market
+cell `(13,7)`, truck cell `(2,9)`, or a villager, or the hills truck cell
+`(16,21)`, and facing it shows a contextual interaction hint (for example
+`[E] Seed Shop` or `[E] Kei truck`). When an interactable is within reach but not faced,
 E refuses with "Nothing to interact with." instead of falling back to a
 distant cell; the exact faced cell still answers only when nothing is
 nearby.
@@ -137,10 +139,12 @@ renders when a town resident is the E target.
    one. Watering costs 2 stamina, or 1 with the Efficient Can. Rain
    waters every crop for
    free, so the watering can is unneeded on rainy days.
-3. **Drive to town.** Face the farm truck cell `(33,12)` and press E: the
-   thirty-minute drive swaps the farm for the authored `16x12` town map and
-   drops the player at its west truck arrival; the town truck `(2,9)` drives
-   home for the same cost. The Seed Shop `(7,4)` sells the season's two town
+3. **Drive to town.** Face the farm truck cell `(33,12)` and press E: a card
+   lists the other two places (town and the hills); W/S pick one, Enter
+   drives and Esc stays. Every drive takes thirty minutes. Town is the
+   authored `16x12` map with its truck at `(2,9)`; the hills are a `34x28`
+   map with their truck at `(16,21)`. Any truck drives to either of the
+   other two places. The Seed Shop `(7,4)` sells the season's two town
    seeds (Turnip and Potato in spring, Tomato and Corn in summer, Sweet
    potato and Pumpkin in autumn, Daikon and Napa cabbage in winter) plus the
    200G Efficient Can upgrade on the last row, which makes every watering
@@ -166,9 +170,18 @@ renders when a town resident is the E target.
    closes, market day included. Like town
    shopping, an order is kept by that night's save: quit before bed and the
    day's orders are undone along with their payment.
-5. **Ship.** Face the farm shipping cell and press E to open the bin: deposit
+5. **Gather in the hills.** Face a cedar, boulder, ore vein, bamboo clump,
+   reed bed or clay bank and press Space; holding Space keeps working it.
+   Every hit takes 20 minutes and stamina like farming (2 for wood, stone
+   and ore, 1 for bamboo, reeds and clay). Cedars, boulders and ore veins take
+   three hits for one piece each; bamboo, reeds and clay give two pieces in
+   one hit. A used-up spot shows its cut or dug look and grows back after a
+   few nights (cedar 5, boulder 4, ore vein 6, bamboo and reed 2, clay 3).
+   The materials go into the Bag (a full Bag refuses the hit) and cannot be
+   shipped; crafting comes later.
+6. **Ship.** Face the farm shipping cell and press E to open the bin: deposit
    harvested crops into the pending shipment.
-6. **Sleep.** Face the farm bed cell and press E to open a sleep confirmation.
+7. **Sleep.** Face the farm bed cell and press E to open a sleep confirmation.
    Sleeping pays out the pending shipment and grows watered crops. An
    immature crop withers after two consecutive nights without watering or
    rain; mature crops stay harvestable. Sleep restores stamina, rolls
@@ -254,6 +267,7 @@ accessories through `app_header_accessory()`, add footer controls through
 | --- | --- |
 | Farm map | `48x40` logical cells |
 | Town map | `16x12` logical cells |
+| Hills map | `34x28` logical cells |
 | Ground diamond | `64x32` |
 | Projection origin | `(768, 0)` |
 | Player spawn | `(23.5, 11.5)` logical on the farm |
@@ -267,6 +281,7 @@ accessories through `app_header_accessory()`, add footer controls through
 | Farm shipping bin | cell `(22,19)`, full-cell footprint `(22,19,1,1)` |
 | Farm truck | cell `(33,12)`, arrival `(32,13)` |
 | Town truck | cell `(2,9)`, arrival `(3,8)` |
+| Hills truck | cell `(16,21)`, arrival `(17,22)` |
 | Camera padding | `96` projected pixels above the map |
 | Farm camera bounds | `Rect2(-512, -96, 2816, 1504)` |
 | Town camera bounds | `Rect2(384, -96, 896, 544)` |
