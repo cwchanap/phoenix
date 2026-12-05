@@ -31,9 +31,11 @@ const HEART_ICON := preload("res://assets/ui/icons/heart-filled.png")
 const STOREHOUSE_ART := preload("res://assets/sprites/world-v2/cutouts/storehouse.png")
 const STOREHOUSE_REGION := Rect2(96, 102, 448, 410)
 ## Tile fill and legend dot per ItemRules.ItemType.
-const TYPE_FILLS: Array[Color] = [UiStyle.ACCENT_SOFT, UiStyle.MINT]
-const TYPE_DOTS: Array[Color] = [Color("ff8fb4"), Color("5fd49a")]
-const TYPE_LEGEND: Array[String] = ["Seeds", "Crops"]
+const TYPE_FILLS: Array[Color] = [UiStyle.ACCENT_SOFT, UiStyle.MINT, Color("f8ead2")]
+const TYPE_DOTS: Array[Color] = [Color("ff8fb4"), Color("5fd49a"), Color("d39a52")]
+const TYPE_LEGEND: Array[String] = ["Seeds", "Crops", "Materials"]
+## The detail card's type caption colour per ItemRules.ItemType.
+const TYPE_INKS: Array[Color] = [UiStyle.ACCENT_DEEP, UiStyle.LEAF_DEEP, UiStyle.WARN_INK]
 const GLOW := Color(1.0, 0.24, 0.5, 0.38)
 const SCRIM := Color(UiStyle.INK, 0.46)
 const LIMITS: Array[int] = [ItemRules.BAG_STACKS, ItemRules.WAREHOUSE_STACKS]
@@ -370,6 +372,8 @@ func _transfer_state(item_id: StringName) -> Dictionary:
 
 ## The shown name of an item, translated; NAME sorting uses it too.
 func _item_name(item_id: StringName) -> String:
+	if ItemRules.type_of(item_id) == ItemRules.ItemType.MATERIAL:
+		return tr(ItemRules.display_name(item_id))
 	var crop_name := tr(GameRules.crop_display_name(ItemRules.crop_for(item_id)))
 	if ItemRules.type_of(item_id) == ItemRules.ItemType.SEED:
 		return tr("%s seeds") % crop_name
@@ -900,7 +904,7 @@ func _fill_chips(flow: HFlowContainer, item_id: StringName, with_economy: bool) 
 	flow.add_child(_chip(
 		_storehouse_icon, tr("Stored %d") % ItemRules.count_in(_store(Tab.WAREHOUSE), item_id)
 	))
-	if not with_economy:
+	if not with_economy or ItemRules.type_of(item_id) == ItemRules.ItemType.MATERIAL:
 		return
 	if ItemRules.is_sellable(item_id):
 		flow.add_child(_chip(COIN_ICON, tr("Sells %dG") % ItemRules.sale_value(item_id), UiStyle.WARN))
@@ -1047,22 +1051,22 @@ func _update_detail() -> void:
 	var type := ItemRules.type_of(item_id)
 	_detail_title.text = _item_name(item_id)
 	_detail_type.text = ItemRules.TYPE_NAMES[type]
-	_detail_type.add_theme_color_override(
-		"font_color", UiStyle.ACCENT_DEEP if type == ItemRules.ItemType.SEED else UiStyle.LEAF_DEEP
-	)
+	_detail_type.add_theme_color_override("font_color", TYPE_INKS[type])
 	_detail_type_chip.add_theme_stylebox_override(
 		"panel", UiStyle.card(TYPE_FILLS[type], UiStyle.PILL_RADIUS, [10, 3, 10, 3], false)
 	)
 	_detail_description.text = ItemRules.note(item_id)
-	# A crop shows its fan, or where to reorder it when nobody favours it.
+	# A crop shows its fan, or where to reorder it when nobody favours it;
+	# a hills material shows neither.
 	var kind := ItemRules.crop_for(item_id)
-	var favourite := VillagerRules.favourite_villager_for_crop(kind)
+	var favourite := VillagerRules.favourite_villager_for_crop(kind) if kind >= 0 else -1
 	_detail_favourite_chip.visible = favourite >= 0
 	_detail_favourite.text = (
 		tr("%s's favourite") % tr(VillagerRules.display_name(favourite)) if favourite >= 0 else ""
 	)
-	_detail_store_chip.visible = favourite < 0
-	UiStyle.set_store_tag(_detail_store_chip, CatalogRules.store_for(CatalogRules.seed_item(kind)))
+	_detail_store_chip.visible = kind >= 0 and favourite < 0
+	if kind >= 0:
+		UiStyle.set_store_tag(_detail_store_chip, CatalogRules.store_for(CatalogRules.seed_item(kind)))
 	_fill_chips(_detail_chips, item_id, true)
 	var transfer := _transfer_state(item_id)
 	UiStyle.set_primary_action(_action_button, String(transfer["text"]), bool(transfer["enabled"]))

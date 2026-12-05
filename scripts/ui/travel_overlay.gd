@@ -3,6 +3,8 @@ extends Control
 
 signal finished
 
+## Per GameRules.MapId: where the truck is heading.
+const TITLES: Array[String] = ["Driving home", "Driving to town", "Driving to the hills"]
 const TRUCK_SHEET := preload("res://assets/sprites/kei-truck.png")
 const CLOCK_ICON := preload("res://assets/ui/icons/clock.png")
 const SCRIM_COLOR := Color(0.04, 0.03, 0.08, 0.8)
@@ -35,8 +37,7 @@ func play(
 		_tween.kill()
 		_tween = null
 	_run_pending_swap()
-	var to_town := destination == GameRules.MapId.TOWN
-	_title.text = tr("Driving to town") if to_town else tr("Driving home")
+	_title.text = tr(TITLES[destination])
 	_departure.text = GameRules.format_time(departure_minutes)
 	_arrival.text = GameRules.format_time(arrival_minutes)
 	_duration.text = tr("+%d min") % maxi(0, arrival_minutes - departure_minutes)

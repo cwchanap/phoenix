@@ -67,7 +67,7 @@ func test_seed_shop_refuses_seeds_that_do_not_fit_and_keeps_the_money() -> void:
         "money": 500,
         "bag": {&"turnip_seeds": 98, &"potato": FULL_BAG_POTATOES},
     })
-    assert_eq(session.travel(WorldContract.TRUCK_CELL), GameRules.CommandCode.TRAVELLED)
+    assert_eq(session.travel(WorldContract.TRUCK_CELL, GameRules.MapId.TOWN), GameRules.CommandCode.TRAVELLED)
     var before := session.snapshot()
     assert_eq(
         session.buy_seeds(GameRules.CropKind.POTATO, 1, TownContract.SHOP_CELL),
@@ -94,7 +94,7 @@ func test_send_works_on_both_maps_without_spending_time() -> void:
     assert_eq(after["time_minutes"], before["time_minutes"])
     assert_eq(after["stamina"], before["stamina"])
 
-    assert_eq(session.travel(WorldContract.TRUCK_CELL), GameRules.CommandCode.TRAVELLED)
+    assert_eq(session.travel(WorldContract.TRUCK_CELL, GameRules.MapId.TOWN), GameRules.CommandCode.TRAVELLED)
     var in_town := session.snapshot()
     assert_eq(session.send_to_warehouse(&"turnip_seeds", 3), GameRules.CommandCode.ITEMS_STORED)
     assert_eq(session.snapshot()["bag"], {&"turnip": 3})
@@ -103,12 +103,12 @@ func test_send_works_on_both_maps_without_spending_time() -> void:
 
 func test_take_works_only_at_home() -> void:
     var session := _session_with({"warehouse": {&"melon": 4}})
-    assert_eq(session.travel(WorldContract.TRUCK_CELL), GameRules.CommandCode.TRAVELLED)
+    assert_eq(session.travel(WorldContract.TRUCK_CELL, GameRules.MapId.TOWN), GameRules.CommandCode.TRAVELLED)
     var in_town := session.snapshot()
     assert_eq(session.take_from_warehouse(&"melon", 1), GameRules.CommandCode.NOT_AT_HOME)
     assert_eq(session.snapshot(), in_town)
 
-    assert_eq(session.travel(TownContract.TRUCK_CELL), GameRules.CommandCode.TRAVELLED)
+    assert_eq(session.travel(TownContract.TRUCK_CELL, GameRules.MapId.FARM), GameRules.CommandCode.TRAVELLED)
     var home := session.snapshot()
     assert_eq(session.take_from_warehouse(&"melon", 3), GameRules.CommandCode.ITEMS_TAKEN)
     assert_eq(session.snapshot()["bag"], {&"turnip_seeds": 3, &"melon": 3})

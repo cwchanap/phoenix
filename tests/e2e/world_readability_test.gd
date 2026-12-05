@@ -212,9 +212,15 @@ func test_near_contact_e_opens_five_interactables_and_wrong_facing_refuses() -> 
 	# must clear it.
 	await _stand_at_contact(game, truck_footprint, 3, RIGHT)
 	assert_str(await game.call_method(GAME_HUD, "prompt_text")).is_equal(
-		"[E] Drive to town"
+		"[E] Kei truck"
 	)
 	await _tap_key(game, KEY_E)
+	# HPA-1273: E opens the truck card with Town first; a real Enter drives.
+	assert_bool(
+		await game.wait_for_property(HUD + "/TruckPanel", "visible", true, 5.0)
+	).is_true()
+	assert_bool(await game.input_key(KEY_ENTER, true, false)).is_true()
+	assert_bool(await game.input_key(KEY_ENTER, false, false)).is_true()
 	assert_bool(await game.wait_for_node(WORLD + "/TownMap", 5.0)).is_true()
 	await _wait_travel_release(game)
 	assert_str(await game.call_method(GAME_HUD, "toast_text")).is_equal("")

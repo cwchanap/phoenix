@@ -67,6 +67,11 @@ func test_market_day_cancel_then_confirm_shows_the_report_and_wakes_on_april_fir
 
 	await _stand_at_target(game, WorldContract.TRUCK_CELL, RIGHT)
 	await _tap_key(game, KEY_E)
+	# HPA-1273: E opens the truck card with Town first; a real Enter drives.
+	assert_bool(
+		await game.wait_for_property(HUD + "/TruckPanel", "visible", true, 5.0)
+	).is_true()
+	await _tap_key(game, KEY_ENTER, false)
 	assert_bool(await game.wait_for_node(WORLD + "/TownMap", 5.0)).is_true()
 	var deadline_msec := Time.get_ticks_msec() + 10000
 	while bool(await game.call_method(GAME_HUD, "has_blocking_modal")):

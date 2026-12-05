@@ -1439,17 +1439,30 @@ func _finish_travel(hud: GameHud) -> void:
         overlay._tween.custom_step(0.5)
         steps += 1
 
+## HPA-1273: E at a truck opens the destination card; picking a row and
+## pressing Enter drives there.
+func _drive_from_card(world: WorldShell, destination: GameRules.MapId) -> void:
+    _start_drive(world, destination)
+    _finish_travel(world.hud)
+
+## E at the faced truck, then the card's row for `destination` and Enter: the
+## travel overlay starts its beat.
+func _start_drive(world: WorldShell, destination: GameRules.MapId) -> void:
+    world.interact()
+    var card := _panel(world.hud, "TruckPanel") as TruckPanel
+    assert_true(card.visible, "E at the truck opens the destination card")
+    card.select(card.destinations().find(destination))
+    card._drive_selected()
+
 func _drive_to_town(world: WorldShell) -> void:
     await _place_target(world, WorldContract.TRUCK_CELL, WorldMath.Facing.RIGHT)
-    world.interact()
-    _finish_travel(world.hud)
+    _drive_from_card(world, GameRules.MapId.TOWN)
     assert_eq(world._session.snapshot()["location"], GameRules.MapId.TOWN)
     assert_not_null(world.get_node_or_null("TownMap"))
 
 func _drive_home(world: WorldShell) -> void:
     await _place_target(world, TownContract.TRUCK_CELL, WorldMath.Facing.LEFT)
-    world.interact()
-    _finish_travel(world.hud)
+    _drive_from_card(world, GameRules.MapId.FARM)
     assert_eq(world._session.snapshot()["location"], GameRules.MapId.FARM)
     assert_not_null(world.get_node_or_null("FarmMap"))
 
@@ -1831,7 +1844,7 @@ func test_inventory_modal_keys_are_exclusive_same_key_closes_and_gate_input() ->
     var hud := _hud(world)
     if hud == null:
         return
-    assert_eq(hud._primary_modals.size(), 14)
+    assert_eq(hud._primary_modals.size(), 15)
     for entry in [
         {"action": &"toggle_bag", "panel": "BagPanel"},
         {"action": &"toggle_almanac", "panel": "AlmanacPanel"},
@@ -2357,12 +2370,13 @@ func test_primary_modal_registry_keeps_surfaces_exclusive() -> void:
     var hud := _hud(world)
     if hud == null:
         return
-    assert_eq(hud._primary_modals.size(), 14)
+    assert_eq(hud._primary_modals.size(), 15)
     for entry in [
         {"name": "ShopPanel", "open": Callable(hud, "open_shop"), "close": Callable(hud, "close_shop")},
         {"name": "ShippingPanel", "open": Callable(hud, "open_shipping"), "close": Callable(hud, "close_shipping")},
         {"name": "SleepPanel", "open": Callable(hud, "open_sleep_confirmation"), "close": Callable(hud, "close_sleep_confirmation")},
         {"name": "MarketConfirmPanel", "open": Callable(hud, "open_market_confirmation"), "close": Callable(hud, "close_market_confirmation")},
+        {"name": "TruckPanel", "open": Callable(hud, "open_truck"), "close": Callable(hud, "close_truck")},
         {"name": "KumoMartPanel", "open": Callable(hud, "open_kumo_mart"), "close": Callable(hud, "close_kumo_mart")},
         {"name": "DialoguePanel", "open": Callable(hud, "open_dialogue").bind(
             VillagerRules.VillagerId.RESIDENT,
@@ -5184,7 +5198,7 @@ func test_passive_clock_ticks_pauses_and_keeps_late_day_interactive() -> void:
     assert_true(world._world_input_enabled)
 
     await _place_target(world, WorldContract.TRUCK_CELL, WorldMath.Facing.RIGHT)
-    world.interact()
+    _start_drive(world, GameRules.MapId.TOWN)
     var travel_overlay := _travel_overlay(hud)
     assert_true(travel_overlay.visible)
     assert_true(hud.has_blocking_modal())
@@ -5625,7 +5639,7 @@ func test_truck_round_trip_swaps_maps_preserving_player_session_and_hud() -> voi
 
     await _place_target(world, WorldContract.TRUCK_CELL, WorldMath.Facing.RIGHT)
     world._process(0.0)
-    assert_eq(hud.prompt_text(), "[E] Drive to town")
+    assert_eq(hud.prompt_text(), "[E] Kei truck")
     var before_minutes: int = session.snapshot()["time_minutes"]
 
     player._update_visuals(0.125, true)
@@ -5636,8 +5650,7 @@ func test_truck_round_trip_swaps_maps_preserving_player_session_and_hud() -> voi
         "the drive begins mid-stride on the RIGHT row",
     )
 
-    world.interact()
-    _finish_travel(world.hud)
+    _drive_from_card(world, GameRules.MapId.TOWN)
 
     assert_eq(session.snapshot()["location"], GameRules.MapId.TOWN)
     assert_eq(
@@ -5729,7 +5742,7 @@ func test_truck_round_trip_swaps_maps_preserving_player_session_and_hud() -> voi
 
     await _place_target(world, TownContract.TRUCK_CELL, WorldMath.Facing.LEFT)
     world._process(0.0)
-    assert_eq(hud.prompt_text(), "[E] Drive home")
+    assert_eq(hud.prompt_text(), "[E] Kei truck")
 
     player._update_visuals(0.125, true)
     player._update_visuals(0.125, true)
@@ -5739,8 +5752,7 @@ func test_truck_round_trip_swaps_maps_preserving_player_session_and_hud() -> voi
         "the return drive begins mid-stride on the LEFT row",
     )
 
-    world.interact()
-    _finish_travel(world.hud)
+    _drive_from_card(world, GameRules.MapId.FARM)
 
     assert_eq(session.snapshot()["location"], GameRules.MapId.FARM)
     assert_eq(
@@ -5800,7 +5812,7 @@ func test_farm_shop_and_bed_dispatch_survive_truck_round_trip() -> void:
     var session := world._session
 
     await _place_target(world, WorldContract.TRUCK_CELL, WorldMath.Facing.RIGHT)
-    world.interact()
+    _start_drive(world, GameRules.MapId.TOWN)
     _finish_travel(world.hud)
     assert_not_null(world.get_node_or_null("TownMap"))
 
@@ -5826,7 +5838,7 @@ func test_farm_shop_and_bed_dispatch_survive_truck_round_trip() -> void:
     assert_false(hud.has_blocking_modal())
 
     await _place_target(world, TownContract.TRUCK_CELL, WorldMath.Facing.LEFT)
-    world.interact()
+    _start_drive(world, GameRules.MapId.FARM)
     _finish_travel(world.hud)
     assert_not_null(world.get_node_or_null("FarmMap"))
 
@@ -5854,11 +5866,11 @@ func test_farm_market_dispatch_survives_truck_round_trip_on_market_day() -> void
     world._refresh_from_session()
 
     await _place_target(world, WorldContract.TRUCK_CELL, WorldMath.Facing.RIGHT)
-    world.interact()
+    _start_drive(world, GameRules.MapId.TOWN)
     _finish_travel(world.hud)
     assert_not_null(world.get_node_or_null("TownMap"))
     await _place_target(world, TownContract.TRUCK_CELL, WorldMath.Facing.LEFT)
-    world.interact()
+    _start_drive(world, GameRules.MapId.FARM)
     _finish_travel(world.hud)
     assert_not_null(world.get_node_or_null("FarmMap"))
     assert_eq(int(session.snapshot()["day"]), MARKET_DAY)
@@ -5923,7 +5935,7 @@ func test_travel_refusal_shows_no_overlay_swap_or_clock_change() -> void:
     var farm_map := world.get_node("FarmMap")
     var before := session.snapshot()
 
-    world._attempt_travel(Vector2i(3, 3))
+    world._attempt_travel(Vector2i(3, 3), GameRules.MapId.TOWN)
 
     assert_false(overlay.visible)
     assert_false(hud.has_blocking_modal())
@@ -5942,19 +5954,19 @@ func test_travel_beat_fires_one_swap_one_signal_and_lands_on_the_destination_map
     var covers: Array[float] = []
     var finishes: Array[bool] = []
     overlay.finished.connect(func() -> void: finishes.append(true))
-    var preview := session.preview_travel(WorldContract.TRUCK_CELL)
+    var preview := session.preview_travel(WorldContract.TRUCK_CELL, GameRules.MapId.TOWN)
     assert_eq(preview["code"], GameRules.CommandCode.TRAVELLED)
-    var swap := func(target: Vector2i) -> void:
+    var swap := func(target: Vector2i, destination: GameRules.MapId) -> void:
         swaps.append(true)
         covers.append(_overlay_cover(overlay))
-        assert_eq(session.travel(target), GameRules.CommandCode.TRAVELLED)
+        assert_eq(session.travel(target, destination), GameRules.CommandCode.TRAVELLED)
         world.load_map(true)
 
     hud.play_travel(
         preview["destination"],
         preview["departure_minutes"],
         preview["arrival_minutes"],
-        swap.bind(WorldContract.TRUCK_CELL),
+        swap.bind(WorldContract.TRUCK_CELL, GameRules.MapId.TOWN),
     )
     assert_true(overlay.is_active())
     assert_true(hud.has_blocking_modal())
@@ -5976,13 +5988,13 @@ func test_travel_beat_fires_one_swap_one_signal_and_lands_on_the_destination_map
     assert_null(world.get_node_or_null("FarmMap"))
     assert_not_null(world.get_node_or_null("TownMap"))
 
-    var home_preview := session.preview_travel(TownContract.TRUCK_CELL)
+    var home_preview := session.preview_travel(TownContract.TRUCK_CELL, GameRules.MapId.FARM)
     assert_eq(home_preview["code"], GameRules.CommandCode.TRAVELLED)
     hud.play_travel(
         home_preview["destination"],
         home_preview["departure_minutes"],
         home_preview["arrival_minutes"],
-        swap.bind(TownContract.TRUCK_CELL),
+        swap.bind(TownContract.TRUCK_CELL, GameRules.MapId.FARM),
     )
     _finish_travel(hud)
     assert_eq(swaps.size(), 2, "the return swap callback fired once more")
@@ -6003,7 +6015,7 @@ func test_second_travel_beat_flushes_pending_swap_before_starting_next_beat() ->
     var overlay := _travel_overlay(hud)
     var swap_order: Array[String] = []
 
-    var outbound := session.preview_travel(WorldContract.TRUCK_CELL)
+    var outbound := session.preview_travel(WorldContract.TRUCK_CELL, GameRules.MapId.TOWN)
     hud.play_travel(
         outbound["destination"],
         outbound["departure_minutes"],
@@ -6011,7 +6023,7 @@ func test_second_travel_beat_flushes_pending_swap_before_starting_next_beat() ->
         func() -> void:
             swap_order.append("outbound")
             assert_eq(
-                session.travel(WorldContract.TRUCK_CELL),
+                session.travel(WorldContract.TRUCK_CELL, GameRules.MapId.TOWN),
                 GameRules.CommandCode.TRAVELLED,
             )
             world.load_map(true),
@@ -6030,7 +6042,7 @@ func test_second_travel_beat_flushes_pending_swap_before_starting_next_beat() ->
         func() -> void:
             swap_order.append("return")
             assert_eq(
-                session.travel(TownContract.TRUCK_CELL),
+                session.travel(TownContract.TRUCK_CELL, GameRules.MapId.FARM),
                 GameRules.CommandCode.TRAVELLED,
             )
             world.load_map(true),
@@ -6060,7 +6072,7 @@ func test_travel_overlay_hides_chrome_and_tutorial_and_blocks_other_modals() -> 
     assert_true(tutorial.visible)
 
     await _place_target(world, WorldContract.TRUCK_CELL, WorldMath.Facing.RIGHT)
-    world.interact()
+    _start_drive(world, GameRules.MapId.TOWN)
 
     assert_true(overlay.visible)
     assert_false(chrome.visible, "HUD chrome hides during a drive")
@@ -6087,7 +6099,7 @@ func test_travel_overlay_hides_chrome_and_tutorial_and_blocks_other_modals() -> 
     assert_true(chrome.visible, "HUD chrome restores after the drive")
 
     await _place_target(world, TownContract.TRUCK_CELL, WorldMath.Facing.LEFT)
-    world.interact()
+    _start_drive(world, GameRules.MapId.FARM)
     assert_true(overlay.visible)
     assert_false(chrome.visible, "HUD chrome hides during the return drive")
     assert_false(tutorial.visible, "tutorial card stays hidden during the return drive")
@@ -6172,7 +6184,7 @@ func test_travel_overlay_gates_input_clock_esc_and_mouse_until_the_beat_finishes
     if overlay == null:
         return
     assert_false(overlay.visible, "overlay starts hidden")
-    assert_eq(hud._primary_modals.size(), 14, "overlay is registered in primary modals")
+    assert_eq(hud._primary_modals.size(), 15, "overlay is registered in primary modals")
     assert_true(hud._primary_modals.has(overlay))
     var hud_root := hud.get_node("HudRoot")
     assert_eq(
@@ -6186,7 +6198,7 @@ func test_travel_overlay_gates_input_clock_esc_and_mouse_until_the_beat_finishes
     await _place_target(world, WorldContract.TRUCK_CELL, WorldMath.Facing.RIGHT)
     var before_minutes: int = session.snapshot()["time_minutes"]
     var snapshot_before_swap := session.snapshot()
-    world.interact()
+    _start_drive(world, GameRules.MapId.TOWN)
 
     assert_eq(
         session.snapshot()["location"],
@@ -6373,7 +6385,7 @@ func test_travel_overlay_card_shows_direction_and_exact_source_arrival_times() -
     world._refresh_from_session()
 
     await _place_target(world, WorldContract.TRUCK_CELL, WorldMath.Facing.RIGHT)
-    world.interact()
+    _start_drive(world, GameRules.MapId.TOWN)
     var title := overlay.get_node("Center/Column/Title") as Label
     var departure := overlay.get_node("Center/Column/TimePill/Row/Departure") as Label
     var arrival := overlay.get_node("Center/Column/TimePill/Row/Arrival") as Label
@@ -6392,7 +6404,7 @@ func test_travel_overlay_card_shows_direction_and_exact_source_arrival_times() -
     _finish_travel(hud)
 
     await _place_target(world, TownContract.TRUCK_CELL, WorldMath.Facing.LEFT)
-    world.interact()
+    _start_drive(world, GameRules.MapId.FARM)
     assert_eq(title.text, "Driving home")
     assert_eq(departure.text, "12:35")
     assert_eq(arrival.text, "13:05")
@@ -6411,7 +6423,7 @@ func test_travel_overlay_clamps_a_late_trip_at_the_cutoff() -> void:
     world._refresh_from_session()
 
     await _place_target(world, WorldContract.TRUCK_CELL, WorldMath.Facing.RIGHT)
-    world.interact()
+    _start_drive(world, GameRules.MapId.TOWN)
     assert_eq(int(session.snapshot()["time_minutes"]), 21 * 60 + 45)
     var departure := overlay.get_node("Center/Column/TimePill/Row/Departure") as Label
     var arrival := overlay.get_node("Center/Column/TimePill/Row/Arrival") as Label
@@ -6424,7 +6436,7 @@ func test_travel_overlay_clamps_a_late_trip_at_the_cutoff() -> void:
     assert_not_null(world.get_node_or_null("TownMap"))
 
     await _place_target(world, TownContract.TRUCK_CELL, WorldMath.Facing.LEFT)
-    world.interact()
+    _start_drive(world, GameRules.MapId.FARM)
     assert_eq(departure.text, "22:00")
     assert_eq(arrival.text, "22:00")
     assert_eq(duration.text, "+0 min")
@@ -7616,10 +7628,10 @@ func test_farm_truck_contact_e_drives_to_town() -> void:
     world.player.velocity = Vector2.ZERO
     world.player.refresh_target()
     world._process(0.0)
-    assert_eq(world.hud.prompt_text(), "[E] Drive to town")
+    assert_eq(world.hud.prompt_text(), "[E] Kei truck")
     var minutes_before: int = world._session.snapshot()["time_minutes"]
-    world.interact()
-    assert_true(_travel_overlay(world.hud).visible, "E at the truck contact opens the travel overlay")
+    _start_drive(world, GameRules.MapId.TOWN)
+    assert_true(_travel_overlay(world.hud).visible, "Enter on the truck card opens the travel overlay")
     _finish_travel(world.hud)
     assert_eq(world._session.snapshot()["location"], GameRules.MapId.TOWN)
     assert_eq(
@@ -8562,7 +8574,7 @@ func test_bag_warehouse_brings_items_back_only_at_home() -> void:
     var state := world._session.state()
     state["warehouse"] = {&"melon": 2}
     assert_true(world._session.restore_state(state))
-    assert_eq(world._session.travel(WorldContract.TRUCK_CELL), GameRules.CommandCode.TRAVELLED)
+    assert_eq(world._session.travel(WorldContract.TRUCK_CELL, GameRules.MapId.TOWN), GameRules.CommandCode.TRAVELLED)
     world.load_map(true)
     world._refresh_from_session()
 
