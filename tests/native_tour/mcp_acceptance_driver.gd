@@ -86,6 +86,7 @@ func _build_ui() -> void:
 	box.add_child(status)
 	for action_name in [
 		"EnglishUI", "SkipIntro", "DismissTutorial", "ClockOff", "ToggleUI", "Cancel", "Enter", "Calendar", "Interact", "Action",
+		"Up", "Down", "Seed",
 		"WalkFrontDoor", "WalkStorehouse", "WalkField", "WalkBin", "WalkBed", "WalkFarmTruck",
 		"WalkShop", "WalkMarket", "WalkInert", "WalkTownTruck", "WalkSouthWest",
 		"WalkNorthEast", "WalkTownWest", "WalkTownEast", "WalkTownCentre",
@@ -137,6 +138,13 @@ func _on_button(action_name: String) -> void:
 			_tap(&"interact")
 		"Action":
 			_tap(&"use_action")
+		# W/S move a shop or shipping row; 2 cycles the held seed (HPA-1272).
+		"Up":
+			_tap(&"move_up")
+		"Down":
+			_tap(&"move_down")
+		"Seed":
+			_tap(&"select_seeds")
 		"WalkField":
 			_goto_interact(_farm_pose(Vector2i(15, 24), WorldContract.FARM_PATCH, 2, "field"))
 		"WalkFrontDoor":
