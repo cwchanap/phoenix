@@ -155,28 +155,47 @@ func test_every_spot_kind_works_until_used_up_and_gives_its_pieces() -> void:
         assert_eq(session.apply_target_action(cell), GameRules.CommandCode.SPOT_USED_UP)
         assert_eq(session.snapshot(), used, "a used-up spot costs nothing")
 
-func test_a_used_up_spot_returns_after_its_nights_across_save_and_continue() -> void:
-    var session := _session()
-    _drive(session, GameRules.MapId.HILLS)
-    var index := _first_spot(GatherRules.SpotKind.CLAY_BANK)
-    var cell := HillsContract.spot_cell(index)
-    assert_eq(session.gather(cell), GameRules.CommandCode.MATERIAL_GATHERED)
-    _drive(session, GameRules.MapId.FARM)
-    var nights := GatherRules.regrow_nights(GatherRules.SpotKind.CLAY_BANK)
-    for night in nights:
-        assert_eq(int(session.snapshot()["spots"][index]["regrow_nights"]), nights - night)
-        _sleep_and_wake(session)
-        # Each morning goes through the save file and back, like Continue.
-        var decoded := SaveFileCodec.decode(SaveFileCodec.encode(session.state()))
-        assert_true(decoded["ok"])
-        assert_eq(SessionStateValidator.state_error(decoded["state"]), "")
-        session = _session()
-        assert_true(session.restore_state(decoded["state"]))
-    var spot: Dictionary = session.snapshot()["spots"][index]
-    assert_eq(int(spot["hits_left"]), GatherRules.hits(GatherRules.SpotKind.CLAY_BANK))
-    assert_eq(int(spot["regrow_nights"]), 0)
-    _drive(session, GameRules.MapId.HILLS)
-    assert_eq(session.gather(cell), GameRules.CommandCode.MATERIAL_GATHERED)
+## Every kind, worked until used up, stays at zero hits through each night
+## and comes back whole on its exact morning, with each morning going through
+## the save file and back like Continue. The material survives every restore.
+func test_every_used_up_spot_kind_returns_on_its_exact_morning_across_save_and_continue() -> void:
+    for kind in ALL_KINDS:
+        var session := _session()
+        _drive(session, GameRules.MapId.HILLS)
+        var index := _first_spot(kind)
+        var cell := HillsContract.spot_cell(index)
+        var item := GatherRules.item(kind)
+        var hits := GatherRules.hits(kind)
+        for hit in hits:
+            assert_eq(
+                session.gather(cell), GameRules.CommandCode.MATERIAL_GATHERED,
+                "%s hit %d" % [item, hit + 1],
+            )
+        var gathered := hits * GatherRules.pieces(kind)
+        _drive(session, GameRules.MapId.FARM)
+        var nights := GatherRules.regrow_nights(kind)
+        for night in nights:
+            var spot: Dictionary = session.snapshot()["spots"][index]
+            assert_eq(int(spot["hits_left"]), 0, "%s used up before night %d" % [item, night + 1])
+            assert_eq(int(spot["regrow_nights"]), nights - night, "%s countdown" % item)
+            _sleep_and_wake(session)
+            var decoded := SaveFileCodec.decode(SaveFileCodec.encode(session.state()))
+            assert_true(decoded["ok"])
+            assert_eq(SessionStateValidator.state_error(decoded["state"]), "")
+            session = _session()
+            assert_true(session.restore_state(decoded["state"]))
+            assert_eq(
+                int(session.snapshot()["bag"].get(item, 0)), gathered,
+                "%s survives the save" % item,
+            )
+        var back: Dictionary = session.snapshot()["spots"][index]
+        assert_eq(int(back["hits_left"]), hits, "%s is back on its morning" % item)
+        assert_eq(int(back["regrow_nights"]), 0)
+        _drive(session, GameRules.MapId.HILLS)
+        assert_eq(session.gather(cell), GameRules.CommandCode.MATERIAL_GATHERED)
+        var after := session.snapshot()
+        assert_eq(int(after["spots"][index]["hits_left"]), hits - 1)
+        assert_eq(int(after["bag"][item]), gathered + GatherRules.pieces(kind))
 
 func test_gathering_into_a_full_bag_is_refused_and_changes_nothing() -> void:
     var session := _session()
