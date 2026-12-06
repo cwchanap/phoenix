@@ -90,9 +90,11 @@ func _rules_strings() -> Array[String]:
         if entry.has("fact"):
             result.append(String(entry["fact"]))
     for item_id in ItemRules.ids():
-        if ItemRules.type_of(item_id) == ItemRules.ItemType.MATERIAL:
+        if ItemRules.type_of(item_id) in [ItemRules.ItemType.MATERIAL, ItemRules.ItemType.GOODS]:
             result.append(ItemRules.display_name(item_id))
             result.append(ItemRules.note(item_id))
+    for recipe_id in CraftRules.ids():
+        result.append(CraftRules.display_name(recipe_id))
     for kind in GatherRules.SpotKind.size():
         result.append(GatherRules.verb(kind))
     for list in [
@@ -104,6 +106,7 @@ func _rules_strings() -> Array[String]:
         TruckPanel.HERE,
         TruckPanel.DRIVE,
         TravelOverlay.TITLES,
+        CraftRules.KIND_NAMES,
         CalendarRules.MONTH_NAMES,
         CalendarRules.MONTH_SHORT_NAMES,
         CalendarRules.WEEKDAY_NAMES,
@@ -135,18 +138,18 @@ func test_translations_load_for_each_locale() -> void:
 func test_truck_prompt_strings_translate_in_both_locales() -> void:
     for locale in TRANSLATED_LOCALES:
         TranslationServer.set_locale(locale)
-        for text in ["Kei truck", "Seed Shop", "Go to bed", "Talk, shop, bin, bed, truck"]:
+        for text in ["Kei truck", "Seed Shop", "Go to bed", "Talk, shop, bin, bed, truck, workbench"]:
             assert_ne(tr(text), text, "%s has no %s translation" % [text, locale])
     TranslationServer.set_locale("zh_TW")
     assert_eq(tr("Kei truck"), "小貨車")
     assert_eq(tr("Seed Shop"), "種子行")
     assert_eq(tr("Go to bed"), "去睡覺")
-    assert_eq(tr("Talk, shop, bin, bed, truck"), "對話、商店、出貨箱、床、貨車")
+    assert_eq(tr("Talk, shop, bin, bed, truck, workbench"), "對話、商店、出貨箱、床、貨車、工作台")
     TranslationServer.set_locale("ja")
     assert_eq(tr("Kei truck"), "軽トラ")
     assert_eq(tr("Seed Shop"), "種屋")
     assert_eq(tr("Go to bed"), "寝る")
-    assert_eq(tr("Talk, shop, bin, bed, truck"), "話す・店・出荷箱・ベッド・トラック")
+    assert_eq(tr("Talk, shop, bin, bed, truck, workbench"), "話す・店・出荷箱・ベッド・トラック・作業台")
 
 func test_market_confirmation_card_strings_translate_for_each_locale() -> void:
     var panel := MarketConfirmPanel.new()
