@@ -152,6 +152,10 @@ func test_max_crafts_stops_at_materials_money_time_and_finished_recipes() -> voi
     var top := ItemRules.max_warehouse_level()
     assert_true(CraftRules.is_finished(&"warehouse_shelves", top, []))
     assert_eq(CraftRules.max_crafts(&"warehouse_shelves", bag, warehouse, 9999, top, [], 600), 0)
+    assert_eq(
+        CraftRules.affordable(&"warehouse_shelves", bag, warehouse, 9999, top), 0,
+        "no step is left to pay for at full size",
+    )
 
 func test_goods_overflow_into_the_warehouse_and_are_refused_when_both_are_full() -> void:
     # 39 stone stacks and a pot stack one short: the bag is at its 40 stacks.
