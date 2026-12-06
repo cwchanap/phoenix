@@ -385,7 +385,7 @@ func _footer() -> PanelContainer:
 	bar_box.border_color = UiStyle.LINE
 	bar_box.border_width_top = 2
 	bar.add_theme_stylebox_override("panel", bar_box)
-	var footer := UiStyle.commerce_footer("all")
+	var footer := UiStyle.commerce_footer("all", "choose item")
 	bar.add_child(footer)
 	(footer.get_node("CloseButton") as Button).pressed.connect(
 		func() -> void: close_requested.emit()
