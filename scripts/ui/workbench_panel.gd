@@ -15,6 +15,7 @@ signal close_requested
 const DIMMED := Color(1.0, 1.0, 1.0, 0.45)
 const HEADER_ICON := preload("res://assets/ui/icons/axe.png")
 const COIN_ICON := preload("res://assets/ui/icons/coin.png")
+const CLOCK_ICON := preload("res://assets/ui/icons/clock.png")
 const HEADER_GRADIENT: Array[Color] = [UiStyle.ORANGE, Color("ffa62b"), UiStyle.SUN]
 ## The kind chip's fill and ink per CraftRules.Kind: goods blue, tools gold,
 ## the upgrade pink.
@@ -26,6 +27,7 @@ var _snapshot: Dictionary = {}
 var _selected_row := 0
 var _quantity := 1
 var _money: Label
+var _clock: Label
 var _action: Label
 var _action_button: Button
 var _rows: Array[Dictionary] = []
@@ -65,6 +67,9 @@ func action_enabled() -> bool:
 
 func money_text() -> String:
 	return _money.text
+
+func clock_text() -> String:
+	return _clock.text
 
 ## One row as shown: name, kind chip, need chips, the line under them, the
 ## time, and whether it is dimmed.
@@ -142,26 +147,20 @@ func _clamped_quantity(quantity: int) -> int:
 func _warehouse_level() -> int:
 	return int(_snapshot.get("warehouse_level", 0))
 
-## The most of a recipe the workbench can make now: what the materials and
-## money pay for, within the minutes left before the cutoff. Zero for an
-## owned tool or a full-size warehouse.
+## The most of a recipe the workbench can make now (CraftRules.max_crafts).
 func _max_quantity(recipe_id: StringName) -> int:
-	match CraftRules.kind(recipe_id):
-		CraftRules.Kind.TOOL:
-			if _owned(recipe_id):
-				return 0
-		CraftRules.Kind.UPGRADE:
-			if _warehouse_level() >= ItemRules.max_warehouse_level():
-				return 0
-	var time := int(_snapshot.get("time_minutes", GameRules.DAY_START_MINUTES))
-	var by_time := (GameRules.ACTION_CUTOFF_MINUTES - time) / CraftRules.minutes(recipe_id)
-	return mini(by_time, CraftRules.affordable(
+	return CraftRules.max_crafts(
 		recipe_id,
 		_snapshot.get("bag", {}),
 		_snapshot.get("warehouse", {}),
 		int(_snapshot.get("money", 0)),
 		_warehouse_level(),
-	))
+		_snapshot.get("owned_tools", []),
+		GameRules.ACTION_CUTOFF_MINUTES - _time_minutes(),
+	)
+
+func _time_minutes() -> int:
+	return int(_snapshot.get("time_minutes", GameRules.DAY_START_MINUTES))
 
 func _owned(recipe_id: StringName) -> bool:
 	return CatalogRules.canonical_tools(_snapshot.get("owned_tools", [])).has(recipe_id)
@@ -253,6 +252,25 @@ func _header() -> PanelContainer:
 	_money = UiStyle.label("0G", 28, UiStyle.CARD, 900)
 	_money.name = "Value"
 	money_row.add_child(_money)
+	# Modals hide the HUD clock, and every craft costs time, so the card
+	# shows the clock itself, like the truck card.
+	var clock_chip := PanelContainer.new()
+	clock_chip.name = "ClockPill"
+	clock_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	clock_chip.add_theme_stylebox_override(
+		"panel",
+		UiStyle.card(Color(1.0, 1.0, 1.0, 0.25), UiStyle.PILL_RADIUS, [8, 7, 18, 7], false)
+	)
+	clock_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(clock_chip)
+	var clock_row := UiStyle.hbox(8)
+	clock_chip.add_child(clock_row)
+	var clock_icon := UiStyle.icon(CLOCK_ICON, 32)
+	clock_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	clock_row.add_child(clock_icon)
+	_clock = UiStyle.label("06:00", 28, UiStyle.CARD, 900)
+	_clock.name = "Clock"
+	clock_row.add_child(_clock)
 	return band
 
 func _row(index: int) -> PanelContainer:
@@ -408,6 +426,7 @@ func _update_rows() -> void:
 	if _rows.is_empty():
 		return
 	_money.text = "%dG" % int(_snapshot.get("money", 0))
+	_clock.text = GameRules.format_time(_time_minutes())
 	var bag: Dictionary = _snapshot.get("bag", {})
 	var warehouse: Dictionary = _snapshot.get("warehouse", {})
 	var money := int(_snapshot.get("money", 0))
