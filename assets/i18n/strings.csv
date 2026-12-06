@@ -276,7 +276,7 @@ row,切換列,行を移動
 change,調整,変更
 done,完成,完了
 Shipping bin,出貨箱,出荷箱
-Harvest Market day. Only crops shipped here count in this month's report; crops left in the bag do not.,今天是豐收市集日。只有放進這裡的作物才會計入本月報告，留在背包裡的不算。,今日は収穫市の日。ここに入れた作物だけが今月のレポートに数えられ、かばんに残ったものは数えられない。
+Harvest Market day. Only items shipped here count in this month's report; items left in the bag do not.,今天是豐收市集日。只有放進這裡的物品才會計入本月報告，留在背包裡的不算。,今日は収穫市の日。ここに入れた品だけが今月のレポートに数えられ、かばんに残ったものは数えられない。
 %d in bag · %dG each,背包內 %d 個 · 每個 %dG,所持 %d 個 · 1個 %dG
 M ALL,M 全部,M 全部
 VALUE,價值,金額
@@ -445,8 +445,6 @@ Crops,作物,作物
 Crop,作物,作物
 Your bag is empty.,背包是空的。,かばんは空っぽ。
 Nothing stored yet. Send items here from the Bag tab.,倉庫還沒有東西。從背包分頁把東西送過來。,まだ何もない。かばんタブから送ろう。
-Stored at home,存放在家裡,家に保管中
-Items come back out only on the farm.,東西只能在農場取回。,取り出せるのは農場だけ。
 Harvests and seeds land here.,收成和種子都會放進這裡。,収穫物と種はここに入る。
 Send items here from the Bag tab.,從背包分頁把東西送過來。,かばんタブから送ろう。
 Send to warehouse,送到倉庫,倉庫へ送る
@@ -595,7 +593,7 @@ Sells for %dG,售價 %dG,売値 %dG
 Need %d more %s,還差 %d 個%s,あと %d 個の%sが必要
 Warehouse %d → %d stacks,倉庫 %d → %d 格,倉庫 %d → %d 枠
 Warehouse %d stacks,倉庫 %d 格,倉庫 %d 枠
-NEXT SIZE · BUILD AT THE WORKBENCH,下一個大小 · 在工作台製作,次のサイズ · 作業台でつくる
+NEXT SIZE · BUILD AT THE WORKBENCH,下一級容量 · 在工作台製作,次のサイズ · 作業台でつくる
 FULL SIZE,已是最大,最大サイズ
 Stand at the workbench.,請站到工作台前。,作業台の前に立とう。
 Not enough materials.,材料不夠。,素材が足りない。

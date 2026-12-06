@@ -2939,7 +2939,7 @@ func test_market_day_copy_is_explicit_about_shipped_only() -> void:
     hud.open_shipping()
     var shipping := _panel(hud, "ShippingPanel") as ShippingPanel
     assert_true(shipping.market_warning_visible())
-    assert_true(shipping.market_warning_text().contains("Only crops shipped here count"))
+    assert_true(shipping.market_warning_text().contains("Only items shipped here count"))
     hud.close_shipping()
 
     hud.open_sleep_confirmation()

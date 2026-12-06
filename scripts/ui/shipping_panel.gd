@@ -399,7 +399,7 @@ func _update_rows() -> void:
 	var day := int(_snapshot.get("day", 1))
 	_warning.visible = CalendarRules.is_market_day(day)
 	_warning_text.text = (
-		"Harvest Market day. Only crops shipped here count in this month's report; crops left in the bag do not."
+		"Harvest Market day. Only items shipped here count in this month's report; items left in the bag do not."
 		if _warning.visible
 		else ""
 	)

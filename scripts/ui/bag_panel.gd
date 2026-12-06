@@ -56,7 +56,6 @@ var _grid: GridContainer
 var _tiles: Array[Dictionary] = []
 var _grid_empty: Label
 var _legend: HBoxContainer
-var _info_icon: TextureRect
 var _info_title: Label
 var _info_note: Label
 var _info_value: Label
@@ -599,10 +598,10 @@ func _build_info_row() -> PanelContainer:
 	var row := UiStyle.hbox(14)
 	row.name = "Row"
 	card.add_child(row)
-	_info_icon = UiStyle.icon(SHIPPING_ICON, 28)
-	_info_icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	_info_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(_info_icon)
+	var info_icon := UiStyle.icon(SHIPPING_ICON, 28)
+	info_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	info_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(info_icon)
 	var text := UiStyle.vbox(0)
 	text.name = "Text"
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1080,8 +1079,6 @@ func _update_info() -> void:
 	if _tab == Tab.WAREHOUSE:
 		_update_upgrade_card()
 	if _tab == Tab.BAG:
-		_info_icon.texture = SHIPPING_ICON
-		_info_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		var pending: Dictionary = _snapshot.get("pending_shipment", {})
 		var count := ItemRules.total_count(pending)
 		var payout := int(ItemRules.shipment_payout(pending)["total"]) if count > 0 else 0
@@ -1089,12 +1086,6 @@ func _update_info() -> void:
 		_info_note.text = "Pays out tomorrow morning"
 		_info_value.visible = count > 0
 		_info_value.text = "+%dG" % payout
-	else:
-		_info_icon.texture = _storehouse_icon
-		_info_icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-		_info_title.text = "Stored at home"
-		_info_note.text = "Items come back out only on the farm."
-		_info_value.visible = false
 
 func _update_upgrade_card() -> void:
 	var level := _warehouse_level()

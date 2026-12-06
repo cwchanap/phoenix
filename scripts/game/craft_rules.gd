@@ -100,6 +100,35 @@ static func affordable(
         result = mini(result, wallet / cash)
     return result
 
+## Whether a recipe has nothing left to make: a tool already owned, or the
+## warehouse at full size.
+static func is_finished(id: StringName, warehouse_level: int, owned_tools: Array) -> bool:
+    match kind(id):
+        Kind.TOOL:
+            return CatalogRules.canonical_tools(owned_tools).has(id)
+        Kind.UPGRADE:
+            return warehouse_level >= ItemRules.max_warehouse_level()
+    return false
+
+## The most crafts the workbench can make now: what the materials and money
+## pay for within `minutes_left` before the cutoff, and none once the recipe
+## is finished. The session's guards refuse anything past it.
+static func max_crafts(
+    id: StringName,
+    bag: Dictionary,
+    warehouse: Dictionary,
+    wallet: int,
+    warehouse_level: int,
+    owned_tools: Array,
+    minutes_left: int,
+) -> int:
+    if is_finished(id, warehouse_level, owned_tools):
+        return 0
+    return mini(
+        maxi(0, minutes_left) / minutes(id),
+        affordable(id, bag, warehouse, wallet, warehouse_level),
+    )
+
 ## The bag and warehouse after `times` crafts' materials are taken, bag
 ## first; the caller has checked there are enough.
 static func take_materials(

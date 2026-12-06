@@ -251,9 +251,9 @@ There is no JavaScript or Tauri runtime in the current checkout.
   and the Almanac shows one `UiStyle.season_chip()` per growing season. Twelve crops fit by layout:
   the Bag grid is six 68 px stack tiles a row, gift chips wrap three a row
   (number keys 1-9 only; later crops are picked with A/D), the shipping bin
-  lists only held crops and scrolls six rows at a time, the morning's
-  shipment lines span the Bank card's full width and more than six turn
-  into four-column count chips (as tall as six named rows), a Calendar
+  lists only held sellable items and scrolls six rows at a time, the
+  morning's shipment lines span the Bank card's full width and more than
+  six turn into five-column count chips (as tall as six named rows), a Calendar
   day shows its first crop and counts the rest, and the Kumo parcel bar
   fits all five kinds.
 - `GameSession.order_online()` places a Kumo Mart order: pay at once (the
@@ -372,8 +372,8 @@ There is no JavaScript or Tauri runtime in the current checkout.
   sheet); panels configure header content and accessories, add footer
   controls, and build body rows in the mount.
   Shop, shipping, dialogue, `MarketConfirmPanel`, `MonthReportPanel`,
-  `TruckPanel`, `TravelOverlay`, title, and the intro overlay are native
-  without the frame. `GameHud`
+  `TruckPanel`, `WorkbenchPanel`, `TravelOverlay`, title, and the intro
+  overlay are native without the frame. `GameHud`
   remains the modal owner — no navigation framework or second session holder.
 - DialoguePanel owns transient line/focus/gift-choice presentation only.
 - OnboardingOverlay is code-built under `GameHud` (like DialoguePanel) and
