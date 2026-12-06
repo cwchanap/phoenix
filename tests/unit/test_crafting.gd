@@ -309,6 +309,30 @@ func test_warehouse_level_validates() -> void:
     missing.erase("warehouse_level")
     assert_ne(SessionStateValidator.state_error(missing), "")
 
+## The owner's balance call (2026-12-06): stamina, not craft minutes, is what
+## a player runs out of, so no good may earn more than 15G per stamina spent
+## gathering its materials without tools (basket 25G for 2 stamina, pot 20G
+## for 1.5). That keeps crafting ahead of crops but not far ahead. Counted in
+## half-stamina so the cross-product stays integer.
+func test_goods_earn_at_most_15g_per_gathering_stamina() -> void:
+    for recipe_id in CraftRules.ids():
+        if CraftRules.kind(recipe_id) != CraftRules.Kind.GOODS:
+            continue
+        var half_stamina := 0
+        var needs := CraftRules.needs(recipe_id, 0)
+        for kind in GatherRules.SpotKind.values():
+            var material := GatherRules.item(kind)
+            if needs.has(material):
+                half_stamina += (
+                    2 * int(needs[material]) * GameRules.ACTION_STAMINA[GatherRules.action(kind)]
+                    / GatherRules.pieces(kind)
+                )
+        assert_gt(half_stamina, 0, "%s comes from the hills" % recipe_id)
+        assert_true(
+            2 * ItemRules.sale_value(recipe_id) <= 15 * half_stamina,
+            "%s must not earn more than 15G per gathering stamina" % recipe_id,
+        )
+
 func test_shipped_goods_pay_overnight_and_count_in_the_month_report() -> void:
     var session := _session()
     var market_day := 31
