@@ -248,7 +248,7 @@ CONTROLS,操作說明,操作方法
 Walk; you face the tile you'll work,走路；你面向的格子就是要施作的格子,歩く。向いているマスが作業対象
 "Till, plant, water, harvest or gather. Hold to keep going.",翻土、種植、澆水、收成或採集。長按可以連續工作。,耕す・植える・水やり・収穫・採集。長押しで続けて作業。
 Switch seed,切換種子,種を切り替え
-"Talk, shop, bin, bed, truck",對話、商店、出貨箱、床、貨車,話す・店・出荷箱・ベッド・トラック
+"Talk, shop, bin, bed, truck, workbench",對話、商店、出貨箱、床、貨車、工作台,話す・店・出荷箱・ベッド・トラック・作業台
 Back to the game,回到遊戲,ゲームに戻る
 Paused,暫停中,一時停止中
 Settings,設定,設定
