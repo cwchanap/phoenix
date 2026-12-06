@@ -87,10 +87,12 @@ static func held(bag: Dictionary, warehouse: Dictionary, item_id: StringName) ->
     return ItemRules.count_in(bag, item_id) + ItemRules.count_in(warehouse, item_id)
 
 ## The most crafts the held materials and money pay for. Tools and the
-## upgrade make one at a time.
+## upgrade make one at a time, and a full-size warehouse has no step left.
 static func affordable(
     id: StringName, bag: Dictionary, warehouse: Dictionary, wallet: int, warehouse_level: int
 ) -> int:
+    if kind(id) == Kind.UPGRADE and upgrade_step(warehouse_level).is_empty():
+        return 0
     var result := 1 if not takes_quantity(id) else ItemRules.STACK_SIZE * ItemRules.BAG_STACKS
     var materials := needs(id, warehouse_level)
     for item_id in materials:

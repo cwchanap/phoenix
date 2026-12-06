@@ -725,7 +725,7 @@ func craft(recipe_id: StringName, quantity: int, target_cell: Variant) -> GameRu
     var output := _craft_output(recipe_id, quantity, taken["bag"], taken["warehouse"])
     _bag = output["bag"]
     _warehouse = output["warehouse"]
-    _money -= CraftRules.money(recipe_id, _warehouse_level)
+    _money -= CraftRules.money(recipe_id, _warehouse_level) * quantity
     match CraftRules.kind(recipe_id):
         CraftRules.Kind.TOOL:
             _owned_tools = CatalogRules.canonical_tools(_owned_tools + [recipe_id])
@@ -756,7 +756,7 @@ func _craft_failure(recipe_id: StringName, quantity: int, target_cell: Variant) 
     for item_id in materials:
         if CraftRules.held(_bag, _warehouse, item_id) < int(materials[item_id]) * quantity:
             return GameRules.CommandCode.MISSING_MATERIALS
-    if _money < CraftRules.money(recipe_id, _warehouse_level):
+    if _money < CraftRules.money(recipe_id, _warehouse_level) * quantity:
         return GameRules.CommandCode.INSUFFICIENT_FUNDS
     if _time_minutes + CraftRules.minutes(recipe_id) * quantity > GameRules.ACTION_CUTOFF_MINUTES:
         return GameRules.CommandCode.ACTION_TOO_LATE
