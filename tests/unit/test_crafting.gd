@@ -333,7 +333,11 @@ func test_goods_earn_at_most_15g_per_gathering_stamina() -> void:
             "%s must not earn more than 15G per gathering stamina" % recipe_id,
         )
 
-func test_shipped_goods_pay_overnight_and_count_in_the_month_report() -> void:
+## The schema-10 shipping contract end to end (owner's review, 2026-12-06):
+## a crop and crafted goods shipped together on a market day pay overnight,
+## survive the save and a fresh Continue, and fill the month report, and the
+## next month's counts start over.
+func test_mixed_shipment_survives_month_end_save_and_report() -> void:
     var session := _session()
     var market_day := 31
     var weather: Array[StringName] = []
@@ -342,13 +346,13 @@ func test_shipped_goods_pay_overnight_and_count_in_the_month_report() -> void:
     _restore_with(session, {
         "day": market_day,
         "weather_history": weather,
-        "bag": {&"bamboo": 4, &"wood": 6, &"clay": 3},
+        "bag": {&"bamboo": 4, &"wood": 6, &"clay": 3, &"turnip": 2},
     })
     assert_true(CalendarRules.is_market_day(market_day))
     assert_eq(session.craft(&"bamboo_basket", 1, BENCH), GameRules.CommandCode.ITEM_CRAFTED)
     assert_eq(session.craft(&"charcoal", 2, BENCH), GameRules.CommandCode.ITEM_CRAFTED)
     assert_eq(session.craft(&"clay_pot", 1, BENCH), GameRules.CommandCode.ITEM_CRAFTED)
-    for id in [&"bamboo_basket", &"charcoal", &"clay_pot"]:
+    for id in [&"turnip", &"bamboo_basket", &"charcoal", &"clay_pot"]:
         var count := ItemRules.count_in(session.snapshot()["bag"], id)
         assert_eq(session.ship_item(id, count, WorldContract.SHIPPING_CELL), GameRules.CommandCode.ITEMS_SHIPPED)
     assert_eq(
@@ -356,25 +360,48 @@ func test_shipped_goods_pay_overnight_and_count_in_the_month_report() -> void:
         GameRules.CommandCode.NOT_SOLD_HERE,
         "materials do not sell",
     )
-    var goods_total := (
-        ItemRules.sale_value(&"bamboo_basket")
-        + 2 * ItemRules.sale_value(&"charcoal")
-        + ItemRules.sale_value(&"clay_pot")
-    )
-    var money := int(session.snapshot()["money"])
-    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
-    var snapshot := session.snapshot()
-    var summary: Dictionary = snapshot["pending_morning_summary"]
-    assert_eq(summary["shipping_income"], goods_total)
-    assert_eq(summary["shipments"], [
+    var lines := [
+        {"item": &"turnip", "quantity": 2, "amount": 2 * ItemRules.sale_value(&"turnip")},
         {"item": &"bamboo_basket", "quantity": 1, "amount": ItemRules.sale_value(&"bamboo_basket")},
         {"item": &"charcoal", "quantity": 2, "amount": 2 * ItemRules.sale_value(&"charcoal")},
         {"item": &"clay_pot", "quantity": 1, "amount": ItemRules.sale_value(&"clay_pot")},
-    ])
-    assert_eq(int(snapshot["money"]), money + goods_total)
-    assert_eq(int(snapshot["shipped"][&"charcoal"]), 2)
-    assert_eq(int(summary["month_shipped"][&"clay_pot"]), 1)
+    ]
+    var total := 0
+    for line in lines:
+        total += int(line["amount"])
+    var shipped := ItemRules.empty_sellable_counts()
+    for line in lines:
+        shipped[line["item"]] = line["quantity"]
+    var money := int(session.snapshot()["money"])
+    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+
+    # The overnight save, then Continue into a fresh session.
+    var decoded := SaveFileCodec.decode(SaveFileCodec.encode(session.state()))
+    assert_true(decoded["ok"])
+    assert_eq(SessionStateValidator.state_error(decoded["state"]), "")
+    session = _session()
+    assert_true(session.restore_state(decoded["state"]))
+
+    var snapshot := session.snapshot()
+    var summary: Dictionary = snapshot["pending_morning_summary"]
+    assert_eq(summary["shipping_income"], total)
+    assert_eq(summary["shipments"], lines, "one line per item, crop first, in table order")
+    assert_eq(int(snapshot["money"]), money + total)
+    assert_eq(snapshot["shipped"], shipped, "lifetime counts keep the crop and the goods")
+    assert_eq(summary["month_shipped"], shipped, "the report gets the closed month's counts")
+    assert_eq(
+        session.state()["month_shipped"], ItemRules.empty_sellable_counts(),
+        "the new month's counts start over",
+    )
 
     var report := ContentRules.build_month_report(snapshot)
-    assert_eq(report["shipped_count"], 4, "goods count as items shipped in the month")
-    assert_eq(report["shipped_value"], goods_total)
+    assert_eq(report["shipped_count"], 6, "the crop and the goods count as items shipped")
+    assert_eq(report["shipped_value"], total)
+    assert_eq(
+        session.acknowledge_morning_summary(),
+        GameRules.CommandCode.DAY_SUMMARY_PENDING,
+        "the report comes first",
+    )
+    assert_eq(session.acknowledge_month_report(), GameRules.CommandCode.MONTH_REPORT_CLOSED)
+    assert_eq(session.acknowledge_morning_summary(), GameRules.CommandCode.DAY_STARTED)
+    assert_eq(int(session.snapshot()["day"]), market_day + 1)
