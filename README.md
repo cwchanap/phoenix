@@ -25,7 +25,7 @@ godot --path .
 ## Player contract
 
 Phoenix opens on a title screen. New Game starts a fresh run without deleting
-the current slot. Continue is enabled only for a schema-9 save accepted by
+the current slot. Continue is enabled only for a schema-10 save accepted by
 current GameSession rules at user://phoenix-save.json. Successful sleep
 advances gameplay first, then synchronously writes the completed next-morning
 state and pending morning summary. Continue restores gameplay at the authored
@@ -233,12 +233,12 @@ the Harvest Market opens; a Bin pill shows tomorrow's payout while the
 shipping bin is loaded. On that day, pressing E at the town Harvest Market
 ends the day there, and sleeping through it at home does the same. Either way
 the bin pays out, the next morning (the 1st of the next month) is saved, and
-an in-game month report opens before the morning summary: crops shipped that
-month, the month's earnings, the balance, the three residents, and one of
+an in-game month report opens before the morning summary: crops and crafted
+goods shipped that month, the month's earnings, the balance, the three residents, and one of
 three titles — New Beginning, Promising Farmer, or Heart of the Harvest —
 from that month's shipped value and friendships (150G reaches Promising
 Farmer; 300G plus at least one Close Friend reaches Heart of the Harvest).
-Only crops deposited in the shipping bin count — crops carried in the bag do
+Only items deposited in the shipping bin count — items carried in the bag do
 not. The Calendar app (C) shows one month page at a time, and Q/E turn the
 page through the year. The exhaustive crop
 economy, action-budget, and command-code tables are frozen in
