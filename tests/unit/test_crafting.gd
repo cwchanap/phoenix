@@ -108,6 +108,51 @@ func test_crafting_counts_bag_and_warehouse_together_and_takes_from_the_bag_firs
     assert_eq(ItemRules.count_in(after["warehouse"], &"wood"), 0)
     assert_eq(ItemRules.count_in(after["bag"], &"charcoal"), 1)
 
+func test_every_recipe_crafts_from_materials_split_between_bag_and_warehouse() -> void:
+    for recipe_id in CraftRules.ids():
+        var needs := CraftRules.needs(recipe_id, 0)
+        var bag := {}
+        var warehouse := {}
+        for item_id in needs:
+            # One in the bag, the rest in the warehouse.
+            bag[item_id] = 1
+            warehouse[item_id] = int(needs[item_id]) - 1
+        var session := _session()
+        _restore_with(session, {"bag": bag, "warehouse": warehouse, "money": 9999})
+        assert_eq(
+            session.craft(recipe_id, 1, BENCH), GameRules.CommandCode.ITEM_CRAFTED, String(recipe_id)
+        )
+        var after := session.snapshot()
+        for item_id in needs:
+            assert_eq(ItemRules.count_in(after["bag"], item_id), 0, "%s takes the bag's %s" % [recipe_id, item_id])
+            assert_eq(
+                ItemRules.count_in(after["warehouse"], item_id), 0,
+                "%s takes the warehouse's %s" % [recipe_id, item_id],
+            )
+        match CraftRules.kind(recipe_id):
+            CraftRules.Kind.GOODS:
+                assert_eq(ItemRules.count_in(after["bag"], recipe_id), 1)
+            CraftRules.Kind.TOOL:
+                assert_true((after["owned_tools"] as Array).has(recipe_id))
+            CraftRules.Kind.UPGRADE:
+                assert_eq(int(after["warehouse_level"]), 1)
+                assert_eq(int(after["money"]), 9999 - 200)
+
+func test_max_crafts_stops_at_materials_money_time_and_finished_recipes() -> void:
+    var bag := {&"wood": 9, &"iron_ore": 8, &"stone": 40}
+    var warehouse := {&"wood": 30}
+    assert_eq(CraftRules.max_crafts(&"charcoal", bag, warehouse, 0, 0, [], 600), 13, "39 wood")
+    assert_eq(CraftRules.max_crafts(&"charcoal", bag, warehouse, 0, 0, [], 90), 3, "90 minutes")
+    assert_eq(CraftRules.max_crafts(&"charcoal", bag, warehouse, 0, 0, [], 29), 0)
+    assert_eq(CraftRules.max_crafts(&"charcoal", bag, warehouse, 0, 0, [], -10), 0)
+    assert_eq(CraftRules.max_crafts(&"sharp_axe", bag, warehouse, 0, 0, [], 600), 1, "tools make one")
+    assert_eq(CraftRules.max_crafts(&"sharp_axe", bag, warehouse, 0, 0, [&"sharp_axe"], 600), 0)
+    assert_eq(CraftRules.max_crafts(&"warehouse_shelves", bag, warehouse, 199, 0, [], 600), 0, "200G")
+    assert_eq(CraftRules.max_crafts(&"warehouse_shelves", bag, warehouse, 200, 0, [], 600), 1)
+    var top := ItemRules.max_warehouse_level()
+    assert_true(CraftRules.is_finished(&"warehouse_shelves", top, []))
+    assert_eq(CraftRules.max_crafts(&"warehouse_shelves", bag, warehouse, 9999, top, [], 600), 0)
+
 func test_goods_overflow_into_the_warehouse_and_are_refused_when_both_are_full() -> void:
     # 39 stone stacks and a pot stack one short: the bag is at its 40 stacks.
     var full_bag := {&"stone": ItemRules.STACK_SIZE * 39, &"clay_pot": ItemRules.STACK_SIZE - 1}

@@ -748,13 +748,10 @@ func _craft_failure(recipe_id: StringName, quantity: int, target_cell: Variant) 
         return GameRules.CommandCode.NOT_SOLD_HERE
     if quantity <= 0 or (not CraftRules.takes_quantity(recipe_id) and quantity != 1):
         return GameRules.CommandCode.INVALID_QUANTITY
-    match CraftRules.kind(recipe_id):
-        CraftRules.Kind.TOOL:
-            if _owned_tools.has(recipe_id):
-                return GameRules.CommandCode.TOOL_ALREADY_OWNED
-        CraftRules.Kind.UPGRADE:
-            if _warehouse_level >= ItemRules.max_warehouse_level():
-                return GameRules.CommandCode.WAREHOUSE_AT_FULL_SIZE
+    if CraftRules.is_finished(recipe_id, _warehouse_level, _owned_tools):
+        if CraftRules.kind(recipe_id) == CraftRules.Kind.TOOL:
+            return GameRules.CommandCode.TOOL_ALREADY_OWNED
+        return GameRules.CommandCode.WAREHOUSE_AT_FULL_SIZE
     var materials := CraftRules.needs(recipe_id, _warehouse_level)
     for item_id in materials:
         if CraftRules.held(_bag, _warehouse, item_id) < int(materials[item_id]) * quantity:

@@ -140,6 +140,9 @@ func test_the_late_clock_caps_how_many_goods_fit_before_the_cutoff() -> void:
     panel.select_recipe(&"clay_pot")
     await _press("panel_max")
     assert_eq(panel.selected_quantity(), 2, "70 minutes left fit two 30-minute pots")
+    assert_eq(
+        panel.clock_text(), "20:50", "the card shows the clock the HUD hides under a modal"
+    )
 
 func test_a_full_size_warehouse_reads_as_done() -> void:
     var panel := _spawn(WORKBENCH_SCENE) as WorkbenchPanel
