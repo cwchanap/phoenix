@@ -86,6 +86,7 @@ func row_state(recipe_id: StringName) -> Dictionary:
 		"name": (row["name"] as Label).text,
 		"kind": (row["kind"] as Label).text,
 		"chips": chips,
+		"chips_shown": (row["chips"] as Control).visible,
 		"sub": (row["sub"] as Label).text,
 		"time": (row["meta_value"] as Label).text,
 		"dimmed": (row["panel"] as Control).modulate == DIMMED,
@@ -440,8 +441,11 @@ func _update_rows() -> void:
 		for child in chips.get_children():
 			chips.remove_child(child)
 			child.queue_free()
-		# A finished recipe (an owned tool, a full-size warehouse) needs nothing.
-		if not CraftRules.is_finished(recipe_id, level, _snapshot.get("owned_tools", [])):
+		# A finished recipe (an owned tool, a full-size warehouse) needs nothing,
+		# and hides the empty box so its note sits flush under the name.
+		var finished := CraftRules.is_finished(recipe_id, level, _snapshot.get("owned_tools", []))
+		chips.visible = not finished
+		if not finished:
 			for chip in UiStyle.need_chips(recipe_id, bag, warehouse, money, level):
 				chips.add_child(chip)
 		(row["sub"] as Label).text = _sub_text(recipe_id)

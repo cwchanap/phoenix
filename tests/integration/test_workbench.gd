@@ -61,6 +61,7 @@ func test_rows_show_needs_held_counts_and_what_each_recipe_does() -> void:
         "name": "Bamboo basket",
         "kind": "Goods",
         "chips": ["3 / 4"],
+        "chips_shown": true,
         "sub": "Need 1 more bamboo",
         "time": "30 min",
         "dimmed": false,
@@ -125,6 +126,10 @@ func test_keys_pick_a_recipe_and_amount_and_enter_crafts() -> void:
     await _press("move_down")
     assert_eq(panel.row_state(&"sturdy_pickaxe")["sub"], "Owned")
     assert_eq(panel.row_state(&"sturdy_pickaxe")["chips"], [], "an owned tool needs nothing")
+    assert_false(
+        panel.row_state(&"sturdy_pickaxe")["chips_shown"],
+        "its empty chip box hides, so Owned sits flush under the name",
+    )
     assert_false(panel.action_enabled())
     await _press("move_down")
     assert_true(panel.row_state(&"sturdy_pickaxe")["dimmed"], "an owned tool dims once unselected")
