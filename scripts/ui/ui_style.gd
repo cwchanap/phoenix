@@ -360,14 +360,19 @@ static func need_chips(
 	var cash := CraftRules.money(recipe_id, warehouse_level)
 	if cash > 0:
 		result.append(need_chip(
-			preload("res://assets/ui/icons/coin.png"), "%dG" % cash, money >= cash, text_size
+			preload("res://assets/ui/icons/coin.png"),
+			"%dG" % cash,
+			money >= cash,
+			text_size,
+			false,
 		))
 	return result
 
 ## A pill with an icon and a caption named "Label": mint and green when the
-## need is met, pink and red when it is short.
+## need is met, pink and red when it is short. `smooth` is for the 64 px
+## painted item icons; 1x UI icons such as the coin stay nearest-filtered.
 static func need_chip(
-	texture: Texture2D, text_value: String, met: bool, text_size: int = 17
+	texture: Texture2D, text_value: String, met: bool, text_size: int = 17, smooth: bool = true
 ) -> PanelContainer:
 	var chip := PanelContainer.new()
 	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -379,8 +384,8 @@ static func need_chip(
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	chip.add_child(row)
 	var picture := icon(texture, text_size + 5)
-	# The item icons are 64 px paintings: shrink them smoothly.
-	picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	if smooth:
+		picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	picture.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(picture)
 	var caption := label(text_value, text_size, LEAF_DEEP if met else BAD, 900)
