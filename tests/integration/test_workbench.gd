@@ -124,6 +124,7 @@ func test_keys_pick_a_recipe_and_amount_and_enter_crafts() -> void:
     assert_eq(panel.selected_action_text(), "Craft 1 · 60 min")
     await _press("move_down")
     assert_eq(panel.row_state(&"sturdy_pickaxe")["sub"], "Owned")
+    assert_eq(panel.row_state(&"sturdy_pickaxe")["chips"], [], "an owned tool needs nothing")
     assert_false(panel.action_enabled())
     await _press("move_down")
     assert_true(panel.row_state(&"sturdy_pickaxe")["dimmed"], "an owned tool dims once unselected")

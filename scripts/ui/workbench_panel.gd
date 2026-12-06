@@ -440,8 +440,10 @@ func _update_rows() -> void:
 		for child in chips.get_children():
 			chips.remove_child(child)
 			child.queue_free()
-		for chip in UiStyle.need_chips(recipe_id, bag, warehouse, money, level):
-			chips.add_child(chip)
+		# A finished recipe (an owned tool, a full-size warehouse) needs nothing.
+		if not CraftRules.is_finished(recipe_id, level, _snapshot.get("owned_tools", [])):
+			for chip in UiStyle.need_chips(recipe_id, bag, warehouse, money, level):
+				chips.add_child(chip)
 		(row["sub"] as Label).text = _sub_text(recipe_id)
 		var shown_quantity := _quantity if selected else 1
 		(row["meta_value"] as Label).text = tr("%d min") % (
