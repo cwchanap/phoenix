@@ -80,7 +80,7 @@ const ITEMS: Array[Dictionary] = [
     },
     {
         "id": &"bamboo_basket", "type": ItemType.GOODS, "name": "Bamboo basket",
-        "icon": "bamboo-basket", "value": 40,
+        "icon": "bamboo-basket", "value": 25,
         "note": "Woven at the workbench from bamboo. Sells at the shipping bin.",
     },
     {
@@ -90,7 +90,7 @@ const ITEMS: Array[Dictionary] = [
     },
     {
         "id": &"clay_pot", "type": ItemType.GOODS, "name": "Clay pot",
-        "icon": "clay-pot", "value": 35,
+        "icon": "clay-pot", "value": 20,
         "note": "Shaped at the workbench from clay. Sells at the shipping bin.",
     },
 ]
