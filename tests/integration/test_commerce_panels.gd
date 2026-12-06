@@ -629,18 +629,30 @@ func test_shop_stocks_only_the_seasons_seeds() -> void:
 			"%s: the can row stays on the card" % row[0],
 		)
 
-## Twelve crops in the bag: six rows show at a time and W/S scrolls the
-## selected one into view, inside the 1080p screen (HPA-1272).
-func test_shipping_with_every_crop_scrolls_six_rows_at_a_time() -> void:
+## Every sellable item in the bag, the twelve crops and the three crafted
+## goods: six rows show at a time and W/S scrolls the selected one into view,
+## inside the 1080p screen (HPA-1272, HPA-1274). The last row, the clay pot,
+## ships the shown quantity at its own price.
+func test_shipping_with_every_sellable_item_scrolls_six_rows_at_a_time() -> void:
 	var shipping := _spawn_panel(SHIPPING_SCENE) as ShippingPanel
 	if shipping == null:
 		return
-	var every := {}
-	for kind in GameRules.CropKind.size():
-		every[GameRules.crop_key(kind)] = kind + 1
-	shipping.open_panel(_shipping_snapshot(every, CalendarRules.next_month_start(1) - 1))
+	var sellable := ItemRules.sellable_ids()
+	assert_eq(sellable.size(), 15, "twelve crops and three goods")
+	var session := GameSession.new()
+	var state := session.state()
+	state["day"] = CalendarRules.next_month_start(1) - 1
+	state["weather_history"] = []
+	for _index in CalendarRules.day_of_month(state["day"]):
+		state["weather_history"].append(&"sunny")
+	var bag := {}
+	for index in sellable.size():
+		bag[sellable[index]] = index + 1
+	state["bag"] = bag
+	assert_true(session.restore_state(state))
+	shipping.open_panel(session.snapshot())
 	await _settle()
-	assert_eq(shipping.shown_items().size(), GameRules.CropKind.size())
+	assert_eq(shipping.shown_items(), sellable)
 	assert_true(shipping.market_warning_visible(), "the market-day warning shows too")
 	var card := _card(shipping)
 	assert_true(
@@ -654,15 +666,30 @@ func test_shipping_with_every_crop_scrolls_six_rows_at_a_time() -> void:
 		float(ShippingPanel.VISIBLE_ROWS * ShippingPanel.ROW_HEIGHT + (ShippingPanel.VISIBLE_ROWS - 1) * ShippingPanel.ROW_GAP),
 		1.0,
 	)
-	for _step in GameRules.CropKind.size() - 1:
+	for _step in sellable.size() - 1:
 		await _press("move_down")
 	await _settle()
-	assert_eq(shipping.selected_item(), &"napa_cabbage")
-	var last := _row(shipping, GameRules.CropKind.NAPA_CABBAGE)
+	assert_eq(shipping.selected_item(), &"clay_pot")
+	var last := _row(shipping, sellable.size() - 1)
 	assert_true(
 		scroll.get_global_rect().grow(0.5).encloses(last.get_global_rect()),
-		"the last crop scrolled into view",
+		"the clay pot scrolled fully into view",
 	)
+	await _press("panel_max")
+	await _settle()
+	var held := int(bag[&"clay_pot"])
+	assert_eq(shipping.selected_quantity(), held)
+	var value := _meta_value(last)
+	assert_not_null(value)
+	if value != null:
+		assert_eq(value.text, "%dG" % (held * ItemRules.sale_value(&"clay_pot")))
+	var action := _action_button(shipping)
+	if action == null:
+		return
+	watch_signals(shipping)
+	await _click(action)
+	assert_signal_emitted_with_parameters(shipping, "ship_requested", [&"clay_pot", held])
+	assert_signal_emit_count(shipping, "ship_requested", 1)
 
 func test_shop_upgrade_row_matches_reference() -> void:
 	var shop := _spawn_panel(SHOP_SCENE) as ShopPanel
