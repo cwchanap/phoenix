@@ -5,7 +5,8 @@ authored world, movement, collision, targeting, camera, and depth-ordering
 foundation; HPA-589 ports the gameplay authority — the complete farming and
 economy loop — on top of it; HPA-686 adds the authored town map and the
 truck that carries the run between the maps; HPA-1273 adds the hills, where
-wood, stone, iron ore, bamboo, reed and clay are gathered.
+wood, stone, iron ore, bamboo, reed and clay are gathered; HPA-1275 adds the
+farmhouse interior, where the bed now is and where furniture is placed.
 
 ## Prerequisite
 
@@ -25,14 +26,15 @@ godot --path .
 ## Player contract
 
 Phoenix opens on a title screen. New Game starts a fresh run without deleting
-the current slot. Continue is enabled only for a schema-10 save accepted by
+the current slot. Continue is enabled only for a schema-11 save accepted by
 current GameSession rules at user://phoenix-save.json. Successful sleep
 advances gameplay first, then synchronously writes the completed next-morning
 state and pending morning summary. Continue restores gameplay at the authored
 farm spawn `(23.5,11.5)`. Invalid/incompatible loads and save failures never
 block New Game or roll back an already completed day.
 
-Farm saves use schema 10 (HPA-1274: the warehouse size and shipped counts
+Farm saves use schema 11 (HPA-1275: the farmhouse's furniture layout;
+HPA-1274: the warehouse size and shipped counts
 for crafted goods; HPA-1273: the hills gathering spots; HPA-1272:
 twelve seasonal crops; HPA-1271: the
 running day counter of the endless year, month-local weather history, and
@@ -60,7 +62,7 @@ February rolls into 1 March of the next year.
 | WASD | Move; facing selects the adjacent target cell |
 | `2` | Cycle to the next seed the Bag holds (in crop order, wrapping) |
 | Space | Automatically till, plant, water, or harvest the faced farm cell; in the hills, chop, mine, cut or dig the faced spot |
-| E | Interact from near contact with the faced bed, shipping, truck, shop, market, or villager |
+| E | Interact from near contact with the faced door, bed, shipping, truck, shop, market, or villager |
 | Esc | Close the open modal |
 | Tab | Dismiss the visible contextual tip |
 | `I` / `B` / `C` / `K` | Open or close Bag / Almanac / Calendar / Kumo Mart when the world is available |
@@ -96,7 +98,7 @@ translations in the same commit; `tests/unit/test_localisation.gd` fails on a
 missing translation, a placeholder mismatch, or an untranslated rules string.
 
 The target diamond is hidden when the faced cell is outside the map.
-Standing in near contact with the farm bed cell `(23,10)`, shipping cell
+Standing in near contact with the farm house door cell `(23,10)`, shipping cell
 `(22,19)`, or truck cell `(33,12)`, the town shop cell `(7,4)`, market
 cell `(13,7)`, truck cell `(2,9)`, or a villager, or the hills truck cell
 `(16,21)`, and facing it shows a contextual interaction hint (for example
@@ -185,11 +187,15 @@ renders when a town resident is the E target.
    and the warehouse together and takes game time but no stamina. Bamboo
    baskets, charcoal and clay pots sell at the bin; the Sharp axe and Sturdy
    pickaxe cut chopping and mining to 1 stamina; Warehouse shelves grow the
-   warehouse from 100 to 150, 200 and then 300 stacks.
+   warehouse from 100 to 150, 200 and then 300 stacks. Eight furniture
+   recipes (tatami mat, low table, floor cushion, bamboo shelf, paper lantern,
+   folding screen, stone lantern, clay brazier) make pieces for the farmhouse
+   that cannot be sold; the card lists 14 rows and scrolls.
 7. **Ship.** Face the farm shipping cell and press E to open the bin: deposit
    harvested crops and crafted goods into the pending shipment.
-8. **Sleep.** Face the farm bed cell and press E to open a sleep confirmation.
-   Sleeping pays out the pending shipment and grows watered crops. An
+8. **Sleep.** Face the farm house door and press E to go inside (no game
+   time passes), then face the futon and press E to open a sleep confirmation;
+   E at the house's own door comes out again. Sleeping pays out the pending shipment and grows watered crops. An
    immature crop withers after two consecutive nights without watering or
    rain; mature crops stay harvestable. Sleep restores stamina, rolls
    tomorrow's weather, and advances the day — then a morning summary with
@@ -284,7 +290,8 @@ accessories through `app_header_accessory()`, add footer controls through
 | Farm patch | `Rect2i(15, 19, 6, 5)` (`x=15..20`, `y=19..23`, 30 cells) |
 | House footprint | `x=22`, `y=7`, `w=3`, `h=3` logical |
 | House bottom-center anchor | `(1248, 560)` projected world |
-| Farm bed | cell `(23,10)`, contact slice `(23,9.75,1,0.25)` |
+| Farm house door | cell `(23,10)`, contact slice `(23,9.75,1,0.25)` |
+| Farmhouse | `10x8` logical cells; door bay `(6,0)`/`(7,0)`, futon `Rect2i(3,0,2,1)` |
 | Farm shipping bin | cell `(22,19)`, full-cell footprint `(22,19,1,1)` |
 | Farm workbench | cell `(27,10)`, full-cell footprint `(27,10,1,1)` |
 | Farm truck | cell `(33,12)`, arrival `(32,13)` |
