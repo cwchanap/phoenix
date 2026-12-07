@@ -8,9 +8,11 @@ statically typed GDScript. Open the repository in Godot and run
 automatically tills, plants, waters, or harvests the faced farm cell (in the
 hills it chops, mines, cuts or digs the faced gathering spot), and E
 interacts — physical near-contact first, exact raw cell only as the
-fixture/legacy fallback — with the bed, shipping bin, farm workbench, the
-three trucks, town Seed Shop, Harvest Market, or faced villager. E at any
-truck opens the
+fixture/legacy fallback — with the farmhouse door, the shipping bin, farm
+workbench, the three trucks, town Seed Shop, Harvest Market, or faced
+villager. E at the farm door goes inside (HPA-1275, no game time), E at the
+futon in the house opens the sleep card (the only place to sleep), and E at
+the house's own door comes out again. E at any truck opens the
 `TruckPanel` destination card (HPA-1273): W/S pick one of the other two
 places, Enter drives (30 game minutes), Esc stays. A new run opens on the
 skippable six-scene prologue: Enter, Space or a click finishes a line still
@@ -30,8 +32,9 @@ There is no JavaScript or Tauri runtime in the current checkout.
   them, WASD moves over the stack grid, R cycles the sort (Type, Count,
   Value, Name), and Enter (never Space) opens the send sheet for the
   selected stack, where A/D step the amount, M takes all that fits, Enter
-  moves it and Esc backs out. Sending to the warehouse works on either map
-  with no clock cost; bringing items back works only at home on the farm.
+  moves it and Esc backs out. Sending to the warehouse works on any map
+  with no clock cost; bringing items back works only at home (the farm or
+  the farmhouse).
 - The Calendar app (HPA-1271) is one month page: a Mon-first 6x7 grid with
   today, the month-end Harvest Market, known weather and one readiness
   icon per day (plus "+N"), a twelve-month strip, and a Coming Up list.
@@ -119,7 +122,45 @@ There is no JavaScript or Tauri runtime in the current checkout.
   `TownContract.TRUCK_CELL`/`TRUCK_ARRIVAL`. `TownContract` is the single
   source for the town map size, truck/shop/market cells, villager cells and
   footprints, and town camera bounds — parallel constants stay banned.
-- `WorldShell.load_map()` is the only map load/replace path, and it reads
+- HPA-1275 farmhouse: `scripts/world/house_contract.gd` (`HouseContract`)
+  is the single source for the 10x8 room (cell (0,0) is its north corner,
+  the same projection as every map), the two-cell door bay `DOOR_CELLS`
+  `(6,0)`/`(7,0)` in the right-hand wall with `DOOR_ARRIVAL` just inside,
+  the fixed futon `BED_RECT` `Rect2i(3,0,2,1)` with `BED_CELL` `(3,0)`,
+  the camera bounds (centred on the room, never smaller than one view),
+  its two E regions (bed, then door) and the one furniture placement rule
+  `can_place(layout, item, cell, flipped, standing_cells)`: the piece must
+  lie wholly on the floor and never touch the futon or a door cell; a flat
+  piece (only the tatami mat) may not overlap another flat piece and a
+  standing piece may not overlap another standing piece, but a standing
+  piece may sit on a mat (and a mat may go under one); a standing piece
+  may not cover the cells under the farmer's feet (`standing_cells()`),
+  a mat may. `footprint()` swaps width and height when flipped, so a 2x1
+  lies 1x2 and the 2x2 mat stays 2x2. `GameSession` and
+  `SessionStateValidator` both ask `can_place()` (the validator through
+  `layout_is_valid()`), so a layout the game refuses is a layout a save
+  refuses; `piece_at()` is the pick-up order (the standing piece over a
+  cell first, then the mat under it). `scenes/world/house_map.tscn` +
+  `scripts/world/house_map.gd` (`HouseMap`) build the plank floor
+  (`house_tileset.tres`, four phases by cell parity), the two walls, the
+  door bay, the futon and the perimeter collisions from it at `_ready()`
+  inside a dark void, and draw the placed furniture from
+  `snapshot["furniture"]` in `refresh()`: standing pieces are `Furniture<n>`
+  `Entities` children with a footprint collision in `FurnitureCollision`,
+  the tatami mat lies in the below-actor `FlatPieces` (z 5) with no
+  collision or shadow, and every standing piece wider than one cell gets a
+  `<Name>SortProxy` and an entry in `multi_cell_occluders()`. `refresh()`
+  runs every game minute and rebuilds only when the list changed, and
+  `WorldShell._refresh_from_session()` re-reads `multi_cell_occluders()`
+  after every refresh because placing or picking up changes them at
+  runtime. The shared prop helper (`_prop()`, `_art_sprite()`, the shadow)
+  lives on `GameMap`. The house shows no rain streaks (`RainLayer` hides
+  while `location == HOUSE`), no weather or season tint, and plays the farm
+  music. `scripts/game/game_rules.gd` gives `MapId` a fourth value `HOUSE`
+  that no truck lists (`TRUCK_MAPS` are the three truck maps and
+  `travel_destinations()` is empty for the house) and `is_home()` (farm or
+  house), which opens the warehouse for taking items out.
+- `WorldShell.load_map(arrival)` is the only map load/replace path, and it reads
   the destination exclusively from `GameSession.snapshot()["location"]`
   (no independent map ID): the shell binds `player.target_highlight`
   once before the first call, then each swap cancels the held gesture,
@@ -127,33 +168,40 @@ There is no JavaScript or Tauri runtime in the current checkout.
   while preserving the morning summary and opening overlay, clears the
   target tint, detaches the persistent `Player`, frees the old map,
   instances the new one from `MAP_SCENES[location]` as the first `World`
-  child (runtime order `FarmMap`/`TownMap`/`HillsMap`, `RainLayer`,
+  child (runtime order `FarmMap`/`TownMap`/`HillsMap`/`HouseMap`, `RainLayer`,
   `TargetHighlight`, `GameHud`; the same
   shell-owned `RainLayer` instance persists across swaps), reparents the same
   `Player` under the active `Entities` root at index 0 with `owner`
   restored so `World/%Player` keeps resolving, and places it via
-  `player.enter_map()` at the authored farm spawn or the arrived-by-truck
-  `TRUCK_ARRIVAL`. The swap is presentation-only — `GameSession`, the
+  `player.enter_map()` at the map's `spawn_position(arrival)`, where
+  `GameMap.Arrival` is `SPAWN` (a new run, a Continue, the Harvest Market's
+  night), `TRUCK` (the parked truck's `TRUCK_ARRIVAL`) or `DOOR` (inside:
+  `DOOR_ARRIVAL`; outside: the farm door's step `HOUSE_DOOR_CELL`, facing
+  away from the house). The swap is presentation-only — `GameSession`, the
   `Camera2D`, `GameHud`, and its signal connections survive untouched.
   E at the active truck (`GameMap.truck_cell()`) opens the `TruckPanel`
   card listing `GameRules.travel_destinations()`; its Enter previews the
   chosen trip with `GameSession.preview_travel()`, opens `TravelOverlay` via
   `GameHud.play_travel()` (a registered blocking modal), and defers both
-  `GameSession.travel()` and `load_map(true)` to the mid-beat opaque-scrim
-  swap so session, map, and clock agree throughout; farm-only
-  `FarmView`/effects/ambience calls are gated behind an active `FarmMap`
-  cast.
-- HPA-743 E resolution is contact-first: `WorldContract.interact_regions()`
-  and `TownContract.interact_regions()` pair each canonical interactable
-  cell with its collision footprint (the bed region is the reachable
-  house-door slice), and `WorldShell._resolve_interactable()` is the single
+  `GameSession.travel()` and `load_map(GameMap.Arrival.TRUCK)` to the
+  mid-beat opaque-scrim swap so session, map, and clock agree throughout;
+  farm-only `FarmView`/effects/ambience calls are gated behind an active
+  `FarmMap` cast. The doors have no overlay: E at the farm door or the
+  house door calls `GameSession.use_door()` (`DOOR_USED`, no clock cost, any
+  hour, legal over a pending morning summary, `NOT_AT_DOOR` anywhere else)
+  and then `load_map(GameMap.Arrival.DOOR)`.
+- HPA-743 E resolution is contact-first: `WorldContract.interact_regions()`,
+  `TownContract.interact_regions()` and `HouseContract.interact_regions()`
+  pair each canonical interactable cell with its collision footprint (the
+  farm door region is the reachable house-door slice), and
+  `WorldShell._resolve_interactable()` is the single
   resolver for E hints, `interact()`, and every modal submit handler. It
   picks the nearest footprint contact within the inclusive
   `WorldContract.INTERACT_REACH_PIXELS` (14 px) with a strictly positive
   screen facing dot (contract order breaks ties), refuses when an in-reach
   region is unfaced, and only falls back to the exact raw target cell when
   no region is nearby and that cell's own contact is faced (the target can
-  be the walkable bed step under the feet) — Space/hold farming stays
+  be the walkable door step under the feet) — Space/hold farming stays
   tile-exact. Static props
   opted into the `player_occluder` group fade their own
   `Sprite2D.self_modulate.a` toward `FADE_ALPHA` (0.45) through
@@ -193,7 +241,10 @@ There is no JavaScript or Tauri runtime in the current checkout.
   warehouse `warehouse_stacks(level)` from `WAREHOUSE_SIZES` (100, then 150,
   200 and 300 after each HPA-1274 shelf upgrade; the session's one saved
   `warehouse_level` number), and a store already over its limit may
-  top up a stack it holds but never open one. Every sellable row (the twelve
+  top up a stack it holds but never open one. HPA-1275's eight
+  `ItemType.FURNITURE` rows carry a `size` (floor cells, x by y, unflipped),
+  a `flat` flag (only the tatami mat) and the world `art` they are drawn
+  with, and cannot be sold. Every sellable row (the twelve
   crops and HPA-1274's three `GOODS`) is a shipping-bin item:
   `sellable_ids()` keys the `pending_shipment`/`shipped`/`month_shipped`
   tallies and `shipment_payout()` itemizes them in table order. It also owns `sorted_stacks()`
@@ -205,24 +256,43 @@ There is no JavaScript or Tauri runtime in the current checkout.
   panels. Everything that adds to the bag checks room first and refuses with
   `BAG_FULL` and nothing changed: harvest (also in the preview, so the
   blocked prompt says so), the Seed Shop, and taking from the warehouse.
-  `send_to_warehouse()` works on any map, `take_from_warehouse()` only on
-  the farm (`NOT_AT_HOME`); neither costs clock or stamina. The parcel
+  `send_to_warehouse()` works on any map, `take_from_warehouse()` only at
+  home (the farm or the farmhouse, `GameRules.is_home()`; `NOT_AT_HOME`
+  elsewhere); neither costs clock or stamina. The parcel
   fills the bag first and overflows into the warehouse, which may then go
   past its limit; each `delivered` line records its `warehoused` count and
   the morning card says how many went home. The HUD's orange Bag pill shows
   stacks used and turns red at 40.
 - `scripts/game/craft_rules.gd` (`CraftRules`, HPA-1274) is the one
   stateless recipe table: three goods (Bamboo basket, Charcoal, Clay pot)
-  that sell at the bin, two tools, and the three-step Warehouse shelves
-  upgrade whose later steps cost more of the same wood, stone and money.
+  that sell at the bin, two tools, the three-step Warehouse shelves
+  upgrade whose later steps cost more of the same wood, stone and money,
+  and (HPA-1275) eight furniture recipes at 30 minutes each that make
+  `ItemType.FURNITURE` items, which are unsellable (`NOT_SOLD_HERE` at the
+  bin or Kumo Mart) and are placed in the farmhouse. The workbench panel
+  therefore lists 14 rows, six at a time, scrolling to keep the selected
+  one in view.
   `GameSession.craft(recipe, quantity, target)` works only at
   `WorldContract.WORKBENCH_CELL` on the farm: it counts the bag and the
   warehouse together and takes from the bag first, costs the recipe's
   minutes per craft and no stamina (refused past the 22:00 cutoff), puts
-  goods in the bag and the rest in the warehouse, and refuses with
+  goods and furniture in the bag and the rest in the warehouse, and refuses with
   `STORAGE_FULL` and nothing changed when neither has room. Tools join
   `owned_tools`; the upgrade raises `warehouse_level`. The Bag app's
   Warehouse tab shows the next size and its cost in an upgrade card.
+- HPA-1275 farmhouse commands on `GameSession`: `use_door(target)` (above),
+  `sleep(target)` works only at `HouseContract.BED_CELL` while
+  `location == HOUSE` (`NOT_AT_BED` anywhere else; the farmer wakes where
+  he lay down, so the map never changes — only the Harvest Market's night
+  wakes him on the farm), `place_furniture(item, cell, flipped,
+  standing_cells)` (`FURNITURE_PLACED`; `NOT_IN_HOUSE`, `NOT_FURNITURE`,
+  `INSUFFICIENT_ITEMS` for a piece not in the bag, `CANNOT_PLACE_THERE`
+  from the placement rule, `DAY_SUMMARY_PENDING`),
+  `pick_up_furniture(cell)` (`FURNITURE_PICKED_UP`, `NO_FURNITURE_THERE`,
+  `BAG_FULL` with nothing changed) and the side-effect-free
+  `preview_place()` that answers what `place_furniture()` would. None of
+  them costs clock or stamina. The layout is `furniture` in `state()` and
+  `snapshot()`: an ordered list of `{item, cell, flipped}`.
 - `scripts/game/catalog_rules.gd` (`CatalogRules`, HPA-1337) is the one
   stateless tool-and-seed table. Every item has exactly one source
   (`Store.SEED_SHOP`, `Store.KUMO_MART`, or HPA-1274's `Store.WORKBENCH`,
@@ -269,9 +339,10 @@ There is no JavaScript or Tauri runtime in the current checkout.
   (a deliberate choice, 2026-11-28; no save-on-order checkpoint): that save
   runs after delivery, so normal play only ever writes `parcel` empty, and
   quitting before bed rolls the day back, payment and order together.
-- Map-owned commands enforce the active `location`: farming/bed/shipping
+- Map-owned commands enforce the active `location`: farming/shipping
   commands refuse off the farm (`_farm_index` returns -1 while
-  `location != FARM`), `buy_seeds`/`buy_tool` and
+  `location != FARM`), sleeping and the furniture commands refuse off the
+  house (`location != HOUSE`), `buy_seeds`/`buy_tool` and
   `visit_harvest_market` require the town shop/market cells, and
   `talk_to`/`gift_crop` require `location == TOWN` while `WorldShell`
   resolves which villager is faced from town interactables, and `gather()`
@@ -481,9 +552,12 @@ There is no JavaScript or Tauri runtime in the current checkout.
 - scripts/app/app_root.gd owns title/load/launch lifecycle and one concrete SaveRepository.
 - There is no result screen or completed run (HPA-1271): Continue always
   enters the world, and a report morning reopens the month report in game.
-- scripts/persistence/save_file.gd owns schema-v10 JSON transport only; older
+- scripts/persistence/save_file.gd owns schema-v11 JSON transport only; older
   schema versions are intentionally incompatible and there is no migration.
-  HPA-1274 moved to schema 10 for `warehouse_level` and the shipping
+  HPA-1275 moved to schema 11 for the farmhouse's `furniture` layout
+  (`{item, cell, flipped}` per piece, validated against
+  `HouseContract.layout_is_valid()`). HPA-1274 earlier moved to schema 10
+  for `warehouse_level` and the shipping
   tallies keyed by every sellable item. HPA-1273 earlier moved to schema 9
   for the hills `spots` list. HPA-1272 earlier
   moved to schema 8 for the twelve crops (six-crop saves fail
@@ -520,7 +594,8 @@ There is no JavaScript or Tauri runtime in the current checkout.
 - `location` is deliberately transient: `snapshot()` carries it so views
   and `load_map()` track the live map, but `state()` never persists it, so
   every save/Continue restores to the authored farm spawn `(23.5,11.5)`
-  regardless of where the session last stood.
+  regardless of where the session last stood (a night's sleep saved indoors
+  continues in the yard).
 - WorldShell remains the only live production session holder and synchronously writes once after successful overnight advancement.
 - Player position/facing/camera/UI state remain transient/authored.
 - HPA-599 delivered the release closeout: truthful farm preview/target tint
@@ -549,7 +624,8 @@ The house footprint is `(22,7,3,3)` with derived bottom-center ground anchor
 `(1248,560)`; the `448x384` farmhouse cutout (2x art, drawn at half scale)
 draws its stone base/doorway 28 world px right of frame centre, so
 `House/Sprite2D.offset` is `(-56,-192)` in texture pixels. Farm
-interactable cells are the bed `(23,10)` with contact slice
+interactable cells are the farmhouse door `(23,10)` (HPA-1275; it was the
+bed before the bed moved indoors) with contact slice
 `(23,9.75,1,0.25)`, the shipping bin `(22,19)` with the full-cell footprint
 `(22,19,1,1)`, the workbench `(27,10)` with footprint `(27,10,1,1)`
 (HPA-1274), and the truck `(33,12)` with footprint `(33,12,1,1)` and
@@ -602,8 +678,8 @@ target highlight, camera follow, collision, perimeter clamping, reachability,
 and front/behind depth ordering. HPA-589 is done: farming, the crop economy,
 the daily clock/stamina rhythm, weather, shipping, and the morning-summary
 gate all exist as Godot gameplay, with `GameRules`/`GameSession` as the
-authority and bed `(23,10)` / shipping `(22,19)` / truck `(33,12)` cells wired
-into the shell. HPA-1271 made the year endless: the Harvest Market opens on
+authority and house door `(23,10)` / shipping `(22,19)` / truck `(33,12)`
+cells wired into the shell. HPA-1271 made the year endless: the Harvest Market opens on
 the last day of every month and nothing ends. HPA-594 provides the social rules domain —
 identities, relationship policy, dialogue and finale lines in
 `VillagerRules` plus mutable relationship state in `GameSession` — and
@@ -612,7 +688,10 @@ cells, E opens the dialogue panel for the daily talk plus one crop gift,
 the Seed Shop and Harvest Market live on the town map, and the trucks drive
 between the maps for `GameRules.TRAVEL_MINUTES` each way. Map ownership is
 enforced at the session: farm commands refuse in town and town
-commerce/social/market commands refuse on the farm. HPA-860 moved rain
+commerce/social/market commands refuse on the farm. HPA-1275 added the
+farmhouse as a fourth location behind the farm door: the bed lives there,
+sleeping works only there, and placed furniture decorates it (the decorate
+mode itself is a later phase). HPA-860 moved rain
 streaks into the shell-owned `RainLayer`, so rainy weather renders over the
 town too; the river ripples stay farm-only in `HomesteadAmbience`, and town
 weather still reads through the HUD rainy tint plus the existing rain/river
@@ -798,7 +877,7 @@ Audio generation convention
   option, so each take is cut on a whole bar at 30 s with the next bar
   crossfaded into the opening (recipe in `assets/audio/README.md`).
   `GameHud.music_for()` picks farm day/night (18:00) or town from the
-  snapshot; `AppRoot` plays the title loop on the title screen;
+  snapshot (the hills and the farmhouse borrow the farm loops); `AppRoot` plays the title loop on the title screen;
   `GameHud` plays `music-prologue.wav` under the opening prologue.
   The committed WAV is the artifact of record; record the prompt,
   model id, plan tier/license terms, and any loop post-processing in
