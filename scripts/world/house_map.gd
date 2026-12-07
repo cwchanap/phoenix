@@ -22,6 +22,9 @@ const VOID_MARGIN := HouseContract.DECORATE_CAMERA_LIFT + 64.0
 ## The decorate ghost's opacity, and the z_index (relative to Entities, so
 ## 6 in all) that lets a flat ghost lie over the floor but under the room.
 const GHOST_ALPHA := 0.65
+## A ghost that does not fit blushes red, so the answer still shows when a
+## taller piece, the futon or the farmer hides the footprint under it.
+const GHOST_BLOCKED := Color(1.0, 0.5, 0.5, GHOST_ALPHA)
 const FLAT_GHOST_Z := -14
 
 ## The last furniture list drawn: refresh() runs every game minute, and the
@@ -92,7 +95,7 @@ func show_decorate_cursor(item_id: StringName, cell: Vector2i, flipped: bool, va
     # The ghost stands in the Y-sorted room like a placed piece, so it sorts
     # with the farmer and the furniture around it.
     _ghost = _prop("DecorateGhost", Rect2(footprint), _texture(item_id), false, false)
-    _ghost.modulate.a = GHOST_ALPHA
+    _ghost.modulate = Color(1.0, 1.0, 1.0, GHOST_ALPHA) if valid else GHOST_BLOCKED
     (_ghost.get_node("Sprite2D") as Sprite2D).flip_h = flipped
     if ItemRules.is_flat(item_id):
         _ghost.z_index = FLAT_GHOST_Z
