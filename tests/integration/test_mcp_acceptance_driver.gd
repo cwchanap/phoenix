@@ -297,3 +297,94 @@ func test_driver_walks_through_the_house_door_to_the_bed_and_back() -> void:
     driver._on_button("Interact")
     await _wait_frames(3)
     assert_eq(driver._map_name(), "farm", "E at the inside door walks back out")
+
+
+## HPA-1275: every decorate-mode step is a button, and the action log names
+## the location, the furniture layout and the open decorate mode.
+func test_driver_buttons_decorate_the_farmhouse_and_the_log_names_it() -> void:
+    var started := await _start_driver()
+    if started == null:
+        return
+    var world: WorldShell = driver._world()
+    for button in ["Decorate", "Flip", "PickUp", "TabLeft", "TabRight", "Enter", "Up", "Down", "Left", "Right"]:
+        assert_not_null(driver.get_node_or_null("DriverLayer/DriverPanel/Rows/%s" % button), "%s is a button" % button)
+    var state := world._session.state()
+    state["bag"] = {&"low_table": 1, &"floor_cushion": 1}
+    assert_true(world._session.restore_state(state))
+    world._refresh_from_session()
+
+    await driver._goto_interact(driver._farm_pose(
+        WorldContract.HOUSE_DOOR_CELL,
+        WorldContract.house_door_contact_footprint(),
+        2,
+        "house_door",
+    ))
+    driver._on_button("Decorate")
+    await _wait_frames(4)
+    assert_false(world.hud.is_decorating(), "F does nothing on the farm")
+    driver._on_button("Interact")
+    await _wait_frames(4)
+    assert_eq(driver._map_name(), "house")
+    var panel := world.hud.find_child("DecoratePanel", true, false) as DecoratePanel
+    driver._on_button("Decorate")
+    await _wait_frames(4)
+    assert_true(world.hud.is_decorating(), "F opens decorate mode inside")
+
+    # The cursor starts on the faced cell; D, S, A and W each move it one cell.
+    var start := panel.cursor_cell()
+    for step in [["Right", Vector2i(1, 0)], ["Down", Vector2i(0, 1)], ["Left", Vector2i(-1, 0)], ["Up", Vector2i(0, -1)]]:
+        driver._on_button(step[0])
+        await _wait_frames(4)
+        start += step[1]
+        assert_eq(panel.cursor_cell(), start, "%s moves the cursor" % step[0])
+    assert_eq(panel.selected_item(), &"low_table")
+    driver._on_button("TabRight")
+    await _wait_frames(4)
+    assert_eq(panel.selected_item(), &"floor_cushion", "E picks the next piece")
+    driver._on_button("TabLeft")
+    await _wait_frames(4)
+    assert_eq(panel.selected_item(), &"low_table", "Q goes back")
+    driver._on_button("Flip")
+    await _wait_frames(4)
+    assert_true(panel.is_flipped(), "R flips it")
+    driver._on_button("Enter")
+    await _wait_frames(4)
+    var layout: Array = world._session.snapshot()["furniture"]
+    assert_eq(layout.size(), 1, "Enter placed the table")
+    assert_eq(layout[0]["item"], &"low_table")
+    assert_true(layout[0]["flipped"])
+    assert_eq(layout[0]["cell"], panel.cursor_cell())
+    driver._on_button("PickUp")
+    await _wait_frames(4)
+    assert_eq(world._session.snapshot()["furniture"], [], "X picked it up again")
+    driver._on_button("Decorate")
+    await _wait_frames(4)
+    assert_false(world.hud.is_decorating(), "F leaves")
+
+    var logged := _log_states()
+    var placed: Dictionary = {}
+    for entry in logged:
+        if not (entry["furniture"] as Array).is_empty():
+            placed = entry
+    assert_false(placed.is_empty(), "an action line shows the placed piece")
+    assert_eq(int(placed["location"]), GameRules.MapId.HOUSE)
+    assert_eq(placed["furniture"][0]["item"], "low_table")
+    # The table was the last of its kind, so the tray moved on to the cushion.
+    assert_eq(placed["decorate"]["item"], "floor_cushion", "and the open decorate mode")
+    assert_true(placed["decorate"]["flipped"])
+    assert_null(logged[-1]["decorate"], "a closed decorate mode logs null")
+
+
+## The `state` of every action line written so far.
+func _log_states() -> Array[Dictionary]:
+    driver.log_file.flush()
+    var states: Array[Dictionary] = []
+    var reader := FileAccess.open(TEST_LOG_PATH, FileAccess.READ)
+    while reader != null and not reader.eof_reached():
+        var line := reader.get_line()
+        if line.is_empty():
+            continue
+        var entry: Dictionary = JSON.parse_string(line)
+        if entry.has("state"):
+            states.append(entry["state"])
+    return states
