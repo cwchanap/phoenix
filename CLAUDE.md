@@ -314,10 +314,11 @@ There is no JavaScript or Tauri runtime in the current checkout.
   `HouseMap.show_decorate_cursor()` whether the piece fits, while place and
   pick-up requests become `place_furniture()`/`pick_up_furniture()` through
   `_finish_command()` (refusals toast, successes are silent) and the map
-  redraws. The room draws the cursor (`DecorateCursor`: grid lines, the
-  footprint green or red, a dashed one-cell outline on the cell X picks up
-  from (the footprint's north corner; alone when nothing is chosen),
-  and a translucent ghost of the piece, mirrored when flipped); closing
+  redraws. The room draws the cursor (`DecorateCursor`: grid lines and the
+  footprint filled green or red under the room, the footprint's outline over
+  it at absolute z 30 so the futon or a piece never hides it, a dashed
+  one-cell outline on the cell X picks up from (the footprint's north
+  corner; alone when nothing is chosen), and a translucent ghost of the piece, mirrored when flipped); closing
   the mode or swapping the map hides it. While it is open the farmer's own
   target highlight (`PlayerController.highlight_enabled`) and prompts are
   hidden and the camera limits drop by `DecoratePanel.COVERED_HEIGHT` (the
