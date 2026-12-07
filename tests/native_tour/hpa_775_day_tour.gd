@@ -223,13 +223,28 @@ func _run() -> void:
 		false
 	)
 	await _stand_at(
-		_stand_facing(WorldContract.BED_CELL, WorldMath.Facing.UP, Vector2(0.5, 0.5)),
+		_stand_facing(WorldContract.HOUSE_DOOR_CELL, WorldMath.Facing.UP, Vector2(0.5, 0.5)),
 		"move_up",
 		WorldMath.Facing.UP
 	)
-	if _world.player.current_target_cell() != WorldContract.BED_CELL:
+	if _world.player.current_target_cell() != WorldContract.HOUSE_DOOR_CELL:
 		_failures.append(
-			"bed: not facing the bed (target %s)"
+			"door: not facing the house door (target %s)"
+			% str(_world.player.current_target_cell())
+		)
+		_finish("tour=hpa-775-day")
+		return
+	_mark("door-side")
+	await _interact()
+	await _wait_map_location(false)
+	# Round the futon's foot, then face it from the floor below its south edge.
+	await _walk_to_grid(Vector2(6.5, 1.5))
+	await _stand_at(
+		Vector2(HouseContract.BED_CELL) + Vector2(0.5, 1.3), "move_up", WorldMath.Facing.UP
+	)
+	if _world.player.current_target_cell() != HouseContract.BED_CELL:
+		_failures.append(
+			"bed: not facing the futon (target %s)"
 			% str(_world.player.current_target_cell())
 		)
 		_finish("tour=hpa-775-day")

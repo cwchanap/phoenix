@@ -345,8 +345,6 @@ static func _parcel_state_error(value: Dictionary, owned_tools: Array) -> String
             return "parcel %s must be one tool not yet owned" % item_id
     return ""
 
-## One entry per HillsContract spot in its order: hits left within the
-## kind's hits, and nights to regrow set exactly while it is used up.
 ## The farmhouse layout: `{item, cell, flipped}` per piece, each a known
 ## furniture item on a cell, and the whole layout following the placement
 ## rule (HouseContract.can_place()).
@@ -383,6 +381,8 @@ static func _furniture_state_error(value: Array) -> String:
         return "furniture does not follow the placement rule"
     return ""
 
+## One entry per HillsContract spot in its order: hits left within the
+## kind's hits, and nights to regrow set exactly while it is used up.
 static func _spots_state_error(value: Array) -> String:
     if value.size() != HillsContract.spot_count():
         return "spots must contain exactly the authored hills spots"

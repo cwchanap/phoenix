@@ -220,9 +220,9 @@ func _teleport(position: Vector2, facing: int) -> void:
 func _phase_farm() -> void:
 	# Near-contact E prompts: the gold diamond, prompt and command agree.
 	await _goto_contact(
-		_region_footprint(true, WorldContract.BED_CELL), 2, WorldMath.Facing.UP
+		_region_footprint(true, WorldContract.HOUSE_DOOR_CELL), 2, WorldMath.Facing.UP
 	)
-	await _check_prompt("10-farm-bed-contact", "Go to bed")
+	await _check_prompt("10-farm-door-contact", "Go inside")
 	await _goto_contact(
 		_region_footprint(true, WorldContract.SHIPPING_CELL), 3, WorldMath.Facing.DOWN
 	)
