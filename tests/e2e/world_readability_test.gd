@@ -1,6 +1,7 @@
 # HPA-743 real-input e2e smoke: one live new game drives near-contact E on
-# the five interactables the plan names — farm bed, shipping bin, farm truck,
-# town Seed Shop, one villager — plus an isolated wrong-facing E refusal.
+# the interactables the plan names — the farm door, the farmhouse futon and
+# its door, shipping bin, farm truck, town Seed Shop, one villager — plus an
+# isolated wrong-facing E refusal.
 # Every pose is derived from the contract interact regions (a footprint edge
 # midpoint pushed a few pixels out along its outward screen normal, inside
 # the near-contact reach) so the HPA-743 contact resolver, not the exact
@@ -76,15 +77,12 @@ func _stand_at_contact(game, footprint: Rect2, side: int, facing: int, faced := 
 	assert_bool(await game.set_property(PLAYER, "facing", facing)).is_true()
 
 
-# Canonical cell -> collision footprint from the active map's contract table.
-func _region_footprint(farm: bool, cell: Vector2i) -> Rect2:
-	var regions: Array = (
-		WorldContract.interact_regions() if farm else TownContract.interact_regions()
-	)
+# Canonical cell -> collision footprint from a map contract's region table.
+func _region_footprint(regions: Array, cell: Vector2i) -> Rect2:
 	for region in regions:
 		if region["cell"] == cell:
 			return region["footprint"]
-	fail("no interact region for cell %s (farm=%s)" % [cell, farm])
+	fail("no interact region for cell %s" % cell)
 	return Rect2()
 
 
@@ -154,9 +152,29 @@ func test_near_contact_e_opens_five_interactables_and_wrong_facing_refuses() -> 
 	if game == null or is_failure():
 		return
 
-	# Farm bed: a south-lawn near-contact opens the sleep confirmation, and
-	# the prompt, gold E diamond and command agree on the canonical cell.
-	var bed_footprint := _region_footprint(true, WorldContract.BED_CELL)
+	# Farm house door: a south-lawn near-contact prompts "Go inside" and a
+	# real E walks in, the prompt, gold E diamond and command agreeing on the
+	# canonical cell.
+	var door_footprint := _region_footprint(
+		WorldContract.interact_regions(), WorldContract.HOUSE_DOOR_CELL
+	)
+	await _stand_at_contact(game, door_footprint, 2, UP)
+	assert_str(await game.call_method(GAME_HUD, "prompt_text")).is_equal(
+		"[E] Go inside"
+	)
+	assert_bool(
+		await game.get_property(TARGET_HIGHLIGHT, "visible")
+	).is_true()
+	await _tap_key(game, KEY_E)
+	if is_failure():
+		return
+	assert_bool(await game.wait_for_node(WORLD + "/HouseMap", 5.0)).is_true()
+
+	# The futon: the farmer arrives inside, and a near-contact at its south
+	# face opens the sleep confirmation.
+	var bed_footprint := _region_footprint(
+		HouseContract.interact_regions(), HouseContract.BED_CELL
+	)
 	await _stand_at_contact(game, bed_footprint, 2, UP)
 	assert_str(await game.call_method(GAME_HUD, "prompt_text")).is_equal(
 		"[E] Go to bed"
@@ -175,9 +193,22 @@ func test_near_contact_e_opens_five_interactables_and_wrong_facing_refuses() -> 
 		await game.wait_for_property(HUD + "/SleepPanel", "visible", false, 5.0)
 	).is_true()
 
+	# The house door: a real E walks back out onto the farm.
+	var inside_door_footprint := _region_footprint(
+		HouseContract.interact_regions(), HouseContract.DOOR_CELL
+	)
+	await _stand_at_contact(game, inside_door_footprint, 2, UP)
+	assert_str(await game.call_method(GAME_HUD, "prompt_text")).is_equal(
+		"[E] Go outside"
+	)
+	await _tap_key(game, KEY_E)
+	if is_failure():
+		return
+	assert_bool(await game.wait_for_node(WORLD + "/FarmMap", 5.0)).is_true()
+
 	# Shipping bin: the approved field fence seals the west face, so a north
 	# near-contact (faced down-screen) opens the shipping panel.
-	var bin_footprint := _region_footprint(true, WorldContract.SHIPPING_CELL)
+	var bin_footprint := _region_footprint(WorldContract.interact_regions(), WorldContract.SHIPPING_CELL)
 	await _stand_at_contact(game, bin_footprint, 0, DOWN)
 	assert_str(await game.call_method(GAME_HUD, "prompt_text")).is_equal(
 		"[E] Shipping"
@@ -196,7 +227,7 @@ func test_near_contact_e_opens_five_interactables_and_wrong_facing_refuses() -> 
 	# Farm truck, wrong facing: the pose is in near-contact reach (so the
 	# raw-cell fallback cannot rescue it) but nothing is faced — E refuses
 	# with the red toast and shows no prompt.
-	var truck_footprint := _region_footprint(true, WorldContract.TRUCK_CELL)
+	var truck_footprint := _region_footprint(WorldContract.interact_regions(), WorldContract.TRUCK_CELL)
 	await _stand_at_contact(game, truck_footprint, 3, LEFT, false)
 	assert_str(await game.call_method(GAME_HUD, "prompt_text")).is_equal("")
 	await _tap_key(game, KEY_E)
@@ -226,7 +257,7 @@ func test_near_contact_e_opens_five_interactables_and_wrong_facing_refuses() -> 
 	assert_str(await game.call_method(GAME_HUD, "toast_text")).is_equal("")
 
 	# Town Seed Shop: a south near-contact opens the shop.
-	var shop_footprint := _region_footprint(false, TownContract.SHOP_CELL)
+	var shop_footprint := _region_footprint(TownContract.interact_regions(), TownContract.SHOP_CELL)
 	await _stand_at_contact(game, shop_footprint, 2, UP)
 	assert_str(await game.call_method(GAME_HUD, "prompt_text")).is_equal(
 		"[E] Seed Shop"
@@ -245,7 +276,7 @@ func test_near_contact_e_opens_five_interactables_and_wrong_facing_refuses() -> 
 	# One villager: a west near-contact prompts the resident's display name
 	# and a real E opens their dialogue.
 	var sato_cell: Vector2i = TownContract.VILLAGER_CELLS[VillagerRules.VillagerId.SHOPKEEPER]
-	var sato_footprint := _region_footprint(false, sato_cell)
+	var sato_footprint := _region_footprint(TownContract.interact_regions(), sato_cell)
 	await _stand_at_contact(game, sato_footprint, 3, RIGHT)
 	assert_str(await game.call_method(GAME_HUD, "prompt_text")).is_equal(
 		"[E] %s" % VillagerRules.display_name(VillagerRules.VillagerId.SHOPKEEPER)

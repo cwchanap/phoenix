@@ -3,7 +3,6 @@
 class_name GameSessionFlowsGdUnitTest
 extends GdUnitTestSuite
 
-const BED := WorldContract.BED_CELL
 const SHOP := TownContract.SHOP_CELL
 const SHIPPING := WorldContract.SHIPPING_CELL
 
@@ -25,7 +24,7 @@ func _count(counts: Dictionary, kind: GameRules.CropKind) -> int:
 
 
 func _sleep(session: GameSession) -> GameRules.CommandCode:
-	return session.sleep(BED)
+	return HouseFixture.sleep(session)
 
 
 func _drive_to_town(session: GameSession) -> void:

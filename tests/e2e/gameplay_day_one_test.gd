@@ -96,6 +96,26 @@ func _stand_at_target(game, target: Vector2i, facing: int) -> void:
 	assert_that(await game.call_method(PLAYER, "current_target_cell")).is_equal(target)
 
 
+# HPA-1275: E at the farm door walks into the farmhouse; E at its door walks
+# back out. Both stands are physical contacts at the wall's foot, and the
+# futon's stand is the cell below its south edge, facing it.
+func _go_inside(game) -> void:
+	await _stand_at_target(game, WorldContract.HOUSE_DOOR_CELL, UP)
+	await _tap_key(game, KEY_E)
+	assert_bool(await game.wait_for_node(WORLD + "/HouseMap", 5.0)).is_true()
+
+
+func _go_outside(game) -> void:
+	await _stand(game, Vector2(HouseContract.DOOR_CELL) + Vector2(0.5, 0.3), UP)
+	await _tap_key(game, KEY_E)
+	assert_bool(await game.wait_for_node(WORLD + "/FarmMap", 5.0)).is_true()
+
+
+func _stand_at_futon(game) -> void:
+	await _stand(game, Vector2(HouseContract.BED_CELL) + Vector2(0.5, 1.3), UP)
+	assert_that(await game.call_method(PLAYER, "current_target_cell")).is_equal(HouseContract.BED_CELL)
+
+
 func _soil_path(cell: Vector2i) -> String:
 	return WORLD + "/FarmMap/FarmSoil/Soil_%d_%d" % [cell.x, cell.y]
 
@@ -242,8 +262,10 @@ func test_day_one_town_trip_farming_loop_and_sleep() -> void:
 		await game.wait_for_property(clock_path, "text", expected_clock, 5.0)
 	).is_true()
 
-	# Walk-free trip to the contract bed cell: interact, confirm, acknowledge.
-	await _stand_at_target(game, WorldContract.BED_CELL, UP)
+	# Walk-free trip through the farm door to the futon: interact, confirm,
+	# acknowledge.
+	await _go_inside(game)
+	await _stand_at_futon(game)
 	await _tap_key(game, KEY_E)
 	if is_failure():
 		return
@@ -598,9 +620,11 @@ func _capture(game, beat: String) -> void:
 		await game.send_command("screenshot", {"save_path": directory.path_join(beat + ".png")})
 
 
-# Bed -> Sleep confirm -> the next morning's summary, left open for the caller.
+# Farm door -> futon -> Sleep confirm -> the next morning's summary, left open
+# for the caller (the farmer wakes indoors; `_go_outside()` walks him out).
 func _sleep_to_morning(game, next_day: int) -> void:
-	await _stand_at_target(game, WorldContract.BED_CELL, UP)
+	await _go_inside(game)
+	await _stand_at_futon(game)
 	await _tap_key(game, KEY_E)
 	assert_bool(
 		await game.wait_for_property(HUD + "/SleepPanel", "visible", true, 5.0)
@@ -733,10 +757,12 @@ func test_kumo_komatsuna_order_survives_continue_and_ships_for_26g() -> void:
 	# Komatsuna grows in two watered nights: Day 2 -> 3 -> ready on Day 4.
 	await _sleep_to_morning(game, 3)
 	await _start_the_day(game)
+	await _go_outside(game)
 	for cell in cells:
 		await _water_unless_raining(game, cell)
 	await _sleep_to_morning(game, 4)
 	await _start_the_day(game)
+	await _go_outside(game)
 	for cell in cells:
 		await _stand_at_target(game, cell, UP)
 		assert_str(await _prompt_after_stand(game)).starts_with("[Space] Harvest Komatsuna")

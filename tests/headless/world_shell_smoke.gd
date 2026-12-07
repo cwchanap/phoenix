@@ -1700,6 +1700,112 @@ func _run() -> void:
     ):
         return
 
+    # HPA-1275: E at the farm door walks into the farmhouse and E at its door
+    # walks back out; the Player, camera and HUD survive both swaps.
+    _place_player(player, Vector2(WorldContract.HOUSE_DOOR_CELL) + Vector2(0.5, 0.3))
+    player.facing = WorldMath.Facing.UP
+    await physics_frame
+    world._process(0.0)
+    if not _expect(world.hud.prompt_text() == "[E] Go inside", "farm door prompt"):
+        return
+    world.interact()
+    if not _expect(
+        world._session.snapshot()["location"] == GameRules.MapId.HOUSE,
+        "E at the farm door goes inside",
+    ):
+        return
+    var house_names := ["HouseMap", "RainLayer", "TargetHighlight", "GameHud"]
+    if not _expect_names(world, house_names, "World inside the house"):
+        return
+    if not _expect_child_order(world, house_names, "World scene-tree order inside the house"):
+        return
+    var house_map := world.get_node("HouseMap") as HouseMap
+    if not _expect(house_map != null, "World must contain a HouseMap"):
+        return
+    var house_map_names := [
+        "Void", "Ground", "Walls", "FlatPieces", "StaticCollision", "FurnitureCollision", "Entities",
+    ]
+    if not _expect_child_order(house_map, house_map_names, "HouseMap scene-tree order"):
+        return
+    var house_ground := house_map.get_node("Ground") as TileMapLayer
+    if not _expect(
+        house_ground.get_used_cells().size()
+        == HouseContract.MAP_SIZE.x * HouseContract.MAP_SIZE.y,
+        "the house floor paints every cell",
+    ):
+        return
+    if not _expect_names(
+        house_map.get_node("Walls"), ["WallRight", "WallLeft", "Door"], "house walls"
+    ):
+        return
+    var house_entities := house_map.get_node("Entities") as Node2D
+    if not _expect(
+        player.get_parent() == house_entities and house_entities.get_child(0) == player,
+        "Player is the first child of HouseMap/Entities",
+    ):
+        return
+    if not _expect(world.get_node("%Player") == player, "%Player must resolve indoors"):
+        return
+    if not _expect_vec2(
+        player.global_position,
+        WorldMath.grid_to_world(HouseContract.DOOR_ARRIVAL),
+        "house door arrival position",
+    ):
+        return
+    var futon_proxy := house_entities.get_node_or_null("FutonSortProxy") as Node2D
+    if not _expect(futon_proxy != null, "the futon sits under a sort proxy"):
+        return
+    if not _expect_vec2(
+        futon_proxy.position,
+        WorldMath.footprint_ground_anchor(HouseContract.bed_footprint()),
+        "futon anchor",
+    ):
+        return
+    var house_camera_bounds := Rect2(
+        camera.limit_left,
+        camera.limit_top,
+        camera.limit_right - camera.limit_left,
+        camera.limit_bottom - camera.limit_top,
+    )
+    if not _expect(
+        house_camera_bounds.is_equal_approx(HouseContract.camera_bounds().abs()),
+        "house camera bounds",
+    ):
+        return
+    if not _expect(world.farm_view == null, "farm view is null indoors"):
+        return
+    _place_player(player, Vector2(HouseContract.BED_CELL) + Vector2(0.5, 1.3))
+    player.facing = WorldMath.Facing.UP
+    await physics_frame
+    world._process(0.0)
+    if not _expect(world.hud.prompt_text() == "[E] Go to bed", "house bed prompt"):
+        return
+    _place_player(player, Vector2(HouseContract.DOOR_CELL) + Vector2(0.5, 0.3))
+    player.facing = WorldMath.Facing.UP
+    await physics_frame
+    world._process(0.0)
+    if not _expect(world.hud.prompt_text() == "[E] Go outside", "house door prompt"):
+        return
+    world.interact()
+    if not _expect(
+        world._session.snapshot()["location"] == GameRules.MapId.FARM,
+        "E at the house door goes outside",
+    ):
+        return
+    if not _expect_names(world, return_names, "World after going back outside"):
+        return
+    var outside_farm := world.get_node("FarmMap") as FarmMap
+    if not _expect(
+        player.get_parent() == outside_farm.get_node("Entities"), "player rejoins the farm"
+    ):
+        return
+    if not _expect_vec2(
+        player.global_position,
+        WorldMath.grid_to_world(Vector2(WorldContract.HOUSE_DOOR_CELL) + Vector2(0.5, 0.5)),
+        "farm door step position",
+    ):
+        return
+
     for entry in _expected_assets():
         var texture := load(entry.path) as Texture2D
         if not _expect(texture != null, "%s must import" % entry.path):
@@ -1737,7 +1843,7 @@ func _run() -> void:
     world.hud._sfx_player.stop()
     await create_timer(0.2).timeout
 
-    print("world shell smoke passed: 48x40 stamped ground/backdrop, 47 props, 85 fences, 8 passable decor, 18 bamboo clumps, a 3-plank below-actor pier deck, collisions, player, camera, assets")
+    print("world shell smoke passed: 48x40 stamped ground/backdrop, 47 props, 85 fences, 8 passable decor, 18 bamboo clumps, a 3-plank below-actor pier deck, collisions, player, camera, the farmhouse door swap, assets")
     quit(0)
 
 func _init() -> void:
