@@ -41,7 +41,7 @@ func _command_driven_pre_save_state() -> Dictionary:
     for _night in GameRules.growth_nights(GameRules.CropKind.TURNIP):
         assert_eq(session.water(first), GameRules.CommandCode.CROP_WATERED)
         assert_eq(session.water(second), GameRules.CommandCode.CROP_WATERED)
-        assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+        assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
         assert_eq(
             session.acknowledge_morning_summary(),
             GameRules.CommandCode.DAY_STARTED,
@@ -79,14 +79,16 @@ func _command_driven_pre_save_state() -> Dictionary:
     return session.state()
 
 func _target_bed(world: WorldShell) -> void:
-    # Face UP from the cell diagonally south-east of the bed so the target
-    # resolves to the authored bed cell and the stand stays clear of the house.
-    var offset: Vector2i = WorldMath.TARGET_OFFSETS[WorldMath.Facing.UP]
-    world.player.global_position = WorldMath.grid_to_world(
-        Vector2(WorldContract.BED_CELL - offset) + Vector2(0.5, 0.5)
-    )
+    # HPA-1275: sleeping is indoors. The farm door walks in (the map swaps at
+    # once; the shell's own door handler, as E at the door calls it), then the
+    # farmer stands at the futon's foot facing it.
+    if world._session.snapshot()["location"] == GameRules.MapId.FARM:
+        world._use_door(WorldContract.HOUSE_DOOR_CELL)
+    assert_eq(world._session.snapshot()["location"], GameRules.MapId.HOUSE)
+    world.player.global_position = WorldMath.grid_to_world(Vector2(3.5, 1.3))
     world.player.facing = WorldMath.Facing.UP
-    assert_eq(world.player.current_target_cell(), WorldContract.BED_CELL)
+    world.player.velocity = Vector2.ZERO
+    world.player.refresh_target()
 
 func _target_market(world: WorldShell) -> void:
     # Facing DOWN offsets the target by (+1, +1): stand one cell north-west of
@@ -165,7 +167,7 @@ func _seed_slot(state: Dictionary) -> void:
 
 func test_save_load_preserves_ordered_weather_history() -> void:
     var session := GameSession.new(func() -> float: return 0.0)
-    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
     assert_eq(session.state()["weather_history"], [&"sunny", &"rainy"])
 
     var repository := SaveRepository.new(TEST_PATH)
@@ -479,7 +481,7 @@ func _day_two_morning_slot(money: int) -> Dictionary:
     seeded["money"] = money
     seeded["intro_acknowledged"] = true
     assert_true(session.restore_state(seeded))
-    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
     var morning := session.state()
     assert_eq(SessionStateValidator.state_error(morning), "")
     _seed_slot(morning)

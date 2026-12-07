@@ -29,8 +29,12 @@ func _ready() -> void:
         ))
     set_process(false)
 
+## Rain never falls inside the farmhouse (HPA-1275).
 func render(snapshot: Dictionary) -> void:
-    _rain_falling = snapshot["weather"] == GameRules.weather_key(GameRules.Weather.RAINY)
+    _rain_falling = (
+        snapshot["weather"] == GameRules.weather_key(GameRules.Weather.RAINY)
+        and snapshot.get("location", GameRules.MapId.FARM) != GameRules.MapId.HOUSE
+    )
     set_process(_rain_falling)
     queue_redraw()
 

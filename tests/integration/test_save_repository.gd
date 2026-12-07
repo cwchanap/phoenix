@@ -23,7 +23,7 @@ func test_missing_then_save_replace_load_and_restore() -> void:
     assert_eq(SessionStateValidator.state_error(first_loaded["state"]), "")
 
     var second_session := GameSession.new(func() -> float: return 0.9)
-    assert_eq(second_session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(second_session), GameRules.CommandCode.DAY_ADVANCED)
     var second := second_session.state()
     assert_eq(repository.save(second), OK)
     var second_loaded := repository.load()

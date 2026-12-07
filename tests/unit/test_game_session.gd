@@ -42,7 +42,7 @@ func _grow_and_harvest_turnip(session: GameSession, cell := FARM_CELL) -> void:
     assert_eq(session.plant(cell), GameRules.CommandCode.CROP_PLANTED)
     for _night in 3:
         assert_eq(session.water(cell), GameRules.CommandCode.CROP_WATERED)
-        assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+        assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
         assert_eq(
             session.acknowledge_morning_summary(),
             GameRules.CommandCode.DAY_STARTED,
@@ -53,7 +53,7 @@ func _mature_turnip(session: GameSession, cell: Vector2i = FARM_CELL) -> void:
     _plant_turnip(session, cell)
     for _night in GameRules.growth_nights(GameRules.CropKind.TURNIP):
         assert_eq(session.water(cell), GameRules.CommandCode.CROP_WATERED)
-        assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+        assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
         assert_eq(
             session.acknowledge_morning_summary(),
             GameRules.CommandCode.DAY_STARTED,
@@ -67,7 +67,7 @@ func _sleep_and_ack_from_summary(session: GameSession) -> void:
     _sleep_and_ack(session)
 
 func _sleep_and_ack(session: GameSession) -> void:
-    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
     assert_eq(
         session.acknowledge_morning_summary(),
         GameRules.CommandCode.DAY_STARTED,
@@ -127,7 +127,7 @@ func _water_target_session(stamina: int, upgraded: bool, weather: StringName = &
 func test_new_session_has_exact_starter_state() -> void:
     var session := GameSession.new(func() -> float: return 0.9)
     var snapshot := session.snapshot()
-    assert_eq(snapshot.size(), 25)
+    assert_eq(snapshot.size(), 26)
     assert_eq(snapshot.keys(), [
         "day",
         "time_minutes",
@@ -145,6 +145,7 @@ func test_new_session_has_exact_starter_state() -> void:
         "pending_shipment",
         "farm",
         "spots",
+        "furniture",
         "pending_morning_summary",
         "relationships",
         "intro_acknowledged",
@@ -283,7 +284,7 @@ func test_state_is_deeply_isolated_and_excludes_derived_fields() -> void:
 func test_weather_history_starts_day_one_and_appends_on_sleep() -> void:
     var session := GameSession.new(func() -> float: return 0.0)
     assert_eq(session.snapshot()["weather_history"], [&"sunny"])
-    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
     assert_eq(session.snapshot()["weather_history"], [&"sunny", &"rainy"])
 
 func test_command_driven_state_restores_farm_and_does_not_alias_candidate() -> void:
@@ -292,7 +293,7 @@ func test_command_driven_state_restores_farm_and_does_not_alias_candidate() -> v
     assert_eq(original.hoe(cell), GameRules.CommandCode.SOIL_TILLED)
     assert_eq(original.plant(cell), GameRules.CommandCode.CROP_PLANTED)
     assert_eq(original.water(cell), GameRules.CommandCode.CROP_WATERED)
-    assert_eq(original.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(original), GameRules.CommandCode.DAY_ADVANCED)
 
     var saved := original.state()
     var saved_before_command := saved.duplicate(true)
@@ -330,7 +331,7 @@ func test_restore_rejects_malformed_dry_nights_and_wither_count_atomically() -> 
 
     var with_summary := GameSession.new(func() -> float: return 0.9)
     _plant_turnip(with_summary)
-    assert_eq(with_summary.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(with_summary), GameRules.CommandCode.DAY_ADVANCED)
     var invalid_summary := with_summary.state()
     invalid_summary["pending_morning_summary"]["crops_withered"] = WorldContract.farm_cells().size() + 1
     assert_eq(
@@ -388,14 +389,14 @@ func test_farm_cell_outside_the_old_footprint_commits_and_restores() -> void:
     var restored := GameSession.new(func() -> float: return 0.9)
     assert_true(restored.restore_state(session.state()))
     assert_eq(restored.water(DEEP_FARM_CELL), GameRules.CommandCode.ALREADY_WATERED)
-    assert_eq(restored.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(restored), GameRules.CommandCode.DAY_ADVANCED)
     assert_eq(
         restored.acknowledge_morning_summary(),
         GameRules.CommandCode.DAY_STARTED,
     )
     for _night in GameRules.growth_nights(GameRules.CropKind.TURNIP) - 1:
         assert_eq(restored.water(DEEP_FARM_CELL), GameRules.CommandCode.CROP_WATERED)
-        assert_eq(restored.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+        assert_eq(HouseFixture.sleep(restored), GameRules.CommandCode.DAY_ADVANCED)
         assert_eq(
             restored.acknowledge_morning_summary(),
             GameRules.CommandCode.DAY_STARTED,
@@ -430,7 +431,7 @@ func test_tutorials_complete_only_on_authoritative_successes() -> void:
 
     assert_eq(session.sleep(Vector2i(0, 0)), GameRules.CommandCode.NOT_AT_BED)
     assert_false(session.state()["tutorial"][&"sleep"])
-    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
     assert_true(session.state()["tutorial"][&"sleep"])
     assert_eq(
         session.acknowledge_morning_summary(),
@@ -476,7 +477,7 @@ func test_tutorials_complete_only_on_authoritative_successes() -> void:
     for _night in 2:
         assert_eq(session.water(cell), GameRules.CommandCode.CROP_WATERED)
         assert_eq(session.water(second), GameRules.CommandCode.CROP_WATERED)
-        assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+        assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
         assert_eq(
             session.acknowledge_morning_summary(),
             GameRules.CommandCode.DAY_STARTED,
@@ -523,7 +524,7 @@ func test_normal_sleep_accumulates_lifetime_shipped_counts() -> void:
         session.ship_item(&"turnip", 1, WorldContract.SHIPPING_CELL),
         GameRules.CommandCode.ITEMS_SHIPPED,
     )
-    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
 
     var first := session.snapshot()
     assert_eq(first["money"], GameRules.STARTING_MONEY + 35)
@@ -541,7 +542,7 @@ func test_normal_sleep_accumulates_lifetime_shipped_counts() -> void:
         session.ship_item(&"turnip", 1, WorldContract.SHIPPING_CELL),
         GameRules.CommandCode.ITEMS_SHIPPED,
     )
-    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
 
     var second := session.snapshot()
     assert_eq(second["shipped"], {&"turnip": 2, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0, &"bamboo_basket": 0, &"charcoal": 0, &"clay_pot": 0})
@@ -551,7 +552,7 @@ func test_normal_sleep_accumulates_lifetime_shipped_counts() -> void:
     assert_eq(session.acknowledge_morning_summary(), GameRules.CommandCode.DAY_STARTED)
 
     _grow_and_harvest_turnip(session, WorldContract.farm_cells()[2])
-    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
 
     var third := session.snapshot()
     assert_eq(third["harvested"][&"turnip"], 1)
@@ -714,7 +715,7 @@ func test_talking_does_not_consume_weather_rng() -> void:
     assert_eq(result["code"], GameRules.CommandCode.VILLAGER_TALKED)
     assert_eq(calls[0], 0)
     _drive_home(session)
-    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
     assert_eq(calls[0], 1)
 
 func test_equivalent_restored_state_repeats_the_same_literal() -> void:
@@ -732,7 +733,7 @@ func test_equivalent_restored_state_repeats_the_same_literal() -> void:
 func test_social_guards_preserve_complete_snapshot_in_order() -> void:
     var pending := GameSession.new(func() -> float: return 0.9)
     var pending_id := VillagerRules.VillagerId.RESIDENT
-    assert_eq(pending.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(pending), GameRules.CommandCode.DAY_ADVANCED)
     var pending_before := pending.snapshot()
     assert_eq(
         pending.talk_to(pending_id)["code"],
@@ -795,7 +796,7 @@ func test_june_reaches_close_friend_and_special_sequence_once() -> void:
         assert_eq(session.gift_crop(june, GameRules.CropKind.TURNIP)["points_gained"], 5)
         assert_eq(session.snapshot()["relationships"][&"resident"]["points"], expected_points)
         _drive_home(session)
-        assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+        assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
         assert_false(session.snapshot()["relationships"][&"resident"]["talked_today"])
         assert_false(session.snapshot()["relationships"][&"resident"]["gifted_today"])
         assert_eq(session.acknowledge_morning_summary(), GameRules.CommandCode.DAY_STARTED)
@@ -860,7 +861,7 @@ func test_target_action_routes_all_four_closed_actions() -> void:
     for _night in 3:
         if _night > 0:
             assert_eq(session.water(FARM_CELL), GameRules.CommandCode.CROP_WATERED)
-        assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+        assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
         assert_eq(
             session.acknowledge_morning_summary(),
             GameRules.CommandCode.DAY_STARTED,
@@ -881,7 +882,7 @@ func test_target_action_resolves_four_tile_states_and_matches_preview() -> void:
             for night in 3:
                 if night > 0:
                     assert_eq(session.water(FARM_CELL), GameRules.CommandCode.CROP_WATERED)
-                assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+                assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
                 assert_eq(session.acknowledge_morning_summary(), GameRules.CommandCode.DAY_STARTED)
         var expected: Dictionary = cases[index]
         var preview: Dictionary = session.preview_target_action(FARM_CELL)
@@ -986,7 +987,7 @@ func test_water_guards_and_rain_are_atomic() -> void:
 
     var rainy := GameSession.new(func() -> float: return 0.1)
     _plant_turnip(rainy)
-    assert_eq(rainy.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(rainy), GameRules.CommandCode.DAY_ADVANCED)
     assert_eq(rainy.acknowledge_morning_summary(), GameRules.CommandCode.DAY_STARTED)
     var before_rain := rainy.snapshot()
     assert_eq(rainy.water(FARM_CELL), GameRules.CommandCode.RAIN_WATERS_CROPS)
@@ -1253,7 +1254,7 @@ func test_map_only_guards_reject_their_own_cells_on_the_wrong_map() -> void:
         GameRules.CommandCode.NOT_AT_SHIPPING_BIN,
     )
     assert_eq(
-        visitor.sleep(WorldContract.BED_CELL),
+        HouseFixture.sleep(visitor),
         GameRules.CommandCode.NOT_AT_BED,
     )
     _assert_unchanged(visitor, visitor_before)
@@ -1269,7 +1270,7 @@ func test_map_only_guards_reject_their_own_cells_on_the_wrong_map() -> void:
     _drive_to_town(market_day)
     var market_day_before := market_day.snapshot()
     assert_eq(
-        market_day.sleep(WorldContract.BED_CELL),
+        HouseFixture.sleep(market_day),
         GameRules.CommandCode.NOT_AT_BED,
     )
     assert_eq(rolls[0], 0)
@@ -1381,7 +1382,7 @@ func test_watered_sunny_crop_advances_once_and_resets_watered_flag() -> void:
     var session := GameSession.new(func() -> float: return 0.9)
     _plant_turnip(session)
     assert_eq(session.water(FARM_CELL), GameRules.CommandCode.CROP_WATERED)
-    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
 
     var snapshot := session.snapshot()
     assert_eq(snapshot["day"], 2)
@@ -1395,7 +1396,7 @@ func test_watered_sunny_crop_advances_once_and_resets_watered_flag() -> void:
 func test_two_unwatered_sunny_nights_wither_crop_but_keep_soil() -> void:
     var session := GameSession.new(func() -> float: return 0.9)
     _plant_turnip(session)
-    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
 
     var snapshot := session.snapshot()
     assert_eq(snapshot["day"], 2)
@@ -1406,7 +1407,7 @@ func test_two_unwatered_sunny_nights_wither_crop_but_keep_soil() -> void:
     assert_eq(snapshot["pending_morning_summary"].get("crops_withered", -1), 0)
 
     assert_eq(session.acknowledge_morning_summary(), GameRules.CommandCode.DAY_STARTED)
-    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
 
     snapshot = session.snapshot()
     assert_true(snapshot["farm"][0]["tilled"])
@@ -1443,7 +1444,7 @@ func test_a_new_season_withers_the_crops_that_do_not_grow_in_it() -> void:
                 session.water(cells[kind])
                 in [GameRules.CommandCode.CROP_WATERED, GameRules.CommandCode.CROP_MATURE],
             )
-        assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+        assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
         if night < 5:
             var autumn_summary: Dictionary = session.snapshot()["pending_morning_summary"]
             assert_eq(autumn_summary["season_withered"], 0, "no season change on night %d" % night)
@@ -1473,14 +1474,14 @@ func test_successful_water_resets_dry_streak_before_growth_resumes() -> void:
 
     assert_eq(session.water(FARM_CELL), GameRules.CommandCode.CROP_WATERED)
     assert_eq(session.snapshot()["farm"][0]["crop"].get("dry_nights", -1), 0)
-    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
     var watered := session.snapshot()
     assert_eq(watered["farm"][0]["crop"]["growth"], 1)
     assert_eq(watered["farm"][0]["crop"].get("dry_nights", -1), 0)
     assert_eq(watered["pending_morning_summary"].get("crops_withered", -1), 0)
 
     assert_eq(session.acknowledge_morning_summary(), GameRules.CommandCode.DAY_STARTED)
-    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
     var missed_again := session.snapshot()
     assert_not_null(missed_again["farm"][0]["crop"])
     assert_eq(missed_again["farm"][0]["crop"].get("dry_nights", -1), 1)
@@ -1497,7 +1498,7 @@ func test_rain_resets_dry_streak_and_following_sunny_night_is_first_warning() ->
     )
     _plant_turnip(session, FARM_CELL)
     _plant_turnip(session, SECOND_FARM_CELL)
-    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
     var first_dry_night := session.snapshot()
     assert_eq(first_dry_night["weather"], &"rainy")
     for crop_index in 2:
@@ -1508,7 +1509,7 @@ func test_rain_resets_dry_streak_and_following_sunny_night_is_first_warning() ->
     var before_rain_water := session.snapshot()
     assert_eq(session.water(FARM_CELL), GameRules.CommandCode.RAIN_WATERS_CROPS)
     _assert_unchanged(session, before_rain_water)
-    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
 
     var snapshot := session.snapshot()
     assert_eq(snapshot["weather"], &"sunny")
@@ -1523,7 +1524,7 @@ func test_rain_resets_dry_streak_and_following_sunny_night_is_first_warning() ->
     assert_eq(snapshot["pending_morning_summary"]["next_weather"], &"sunny")
 
     assert_eq(session.acknowledge_morning_summary(), GameRules.CommandCode.DAY_STARTED)
-    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
     snapshot = session.snapshot()
     assert_eq(snapshot["farm"][0]["crop"].get("dry_nights", -1), 1)
     assert_eq(snapshot["farm"][1]["crop"].get("dry_nights", -1), 1)
@@ -1535,7 +1536,7 @@ func test_mature_crop_survives_two_sunny_dry_nights_and_stays_harvestable() -> v
     _mature_turnip(session)
 
     for _night in 2:
-        assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+        assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
         var snapshot := session.snapshot()
         assert_eq(snapshot["farm"][0]["crop"]["growth"], GameRules.growth_nights(GameRules.CropKind.TURNIP))
         assert_eq(snapshot["farm"][0]["crop"].get("dry_nights", -1), 0)
@@ -1571,7 +1572,7 @@ func test_two_crops_wither_in_one_transition_and_count_separately_from_growth() 
     _plant_turnip(session, SECOND_FARM_CELL)
     _sleep_and_ack(session)
 
-    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
     var snapshot := session.snapshot()
     for crop_index in 2:
         assert_true(snapshot["farm"][crop_index]["tilled"])
@@ -1592,7 +1593,7 @@ func test_sleep_wrong_target_preserves_snapshot_and_does_not_consume_weather() -
 
 func test_invalid_sleep_weather_roll_is_an_invariant_error() -> void:
     var session := GameSession.new(func() -> float: return 1.0)
-    session.sleep(WorldContract.BED_CELL)
+    HouseFixture.sleep(session)
     assert_engine_error_count(1)
 
 func test_next_weather_uses_rain_thresholds_and_consumes_one_roll_per_sleep() -> void:
@@ -1603,10 +1604,10 @@ func test_next_weather_uses_rain_thresholds_and_consumes_one_roll_per_sleep() ->
         roll_index[0] += 1
         return roll
     )
-    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
     assert_eq(session.snapshot()["weather"], &"rainy")
     assert_eq(session.acknowledge_morning_summary(), GameRules.CommandCode.DAY_STARTED)
-    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
     assert_eq(session.snapshot()["weather"], &"sunny")
     assert_eq(roll_index[0], 2)
 
@@ -1617,7 +1618,7 @@ func test_sleep_settles_shipping_once_and_stores_itemized_summary() -> void:
         session.ship_item(&"turnip", 1, WorldContract.SHIPPING_CELL),
         GameRules.CommandCode.ITEMS_SHIPPED,
     )
-    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
 
     var snapshot := session.snapshot()
     assert_eq(snapshot["money"], GameRules.STARTING_MONEY + 35)
@@ -1631,7 +1632,7 @@ func test_sleep_settles_shipping_once_and_stores_itemized_summary() -> void:
 
     var before_duplicate_sleep := snapshot
     assert_eq(
-        session.sleep(WorldContract.BED_CELL),
+        HouseFixture.sleep(session),
         GameRules.CommandCode.DAY_SUMMARY_PENDING,
     )
     _assert_unchanged(session, before_duplicate_sleep)
@@ -1641,7 +1642,7 @@ func test_sleep_settles_shipping_once_and_stores_itemized_summary() -> void:
 func test_pending_morning_summary_blocks_active_commands_without_mutation() -> void:
     var session := GameSession.new(func() -> float: return 0.9)
     _plant_turnip(session)
-    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
     var before := session.snapshot()
 
     assert_eq(
@@ -1686,7 +1687,7 @@ func test_pending_morning_summary_blocks_active_commands_without_mutation() -> v
         GameRules.CommandCode.DAY_SUMMARY_PENDING,
     )
     _assert_unchanged(session, before)
-    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_SUMMARY_PENDING)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_SUMMARY_PENDING)
     _assert_unchanged(session, before)
     assert_false(session.advance_clock(1))
     _assert_unchanged(session, before)
@@ -1852,7 +1853,7 @@ func test_market_and_bed_routes_reach_the_same_next_morning() -> void:
         GameRules.CommandCode.MARKET_HELD,
     )
     var bed := _market_day_session_from(_market_day_state())
-    assert_eq(bed.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(bed), GameRules.CommandCode.DAY_ADVANCED)
     # Only the bed teaches the sleep tip; everything else matches.
     var market_state := market.state()
     var bed_state := bed.state()
@@ -1889,7 +1890,7 @@ func test_sleeping_through_the_market_day_runs_the_normal_overnight_step() -> vo
     seeded["relationships"][&"resident"]["gifted_today"] = true
     assert_true(session.restore_state(seeded))
 
-    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
 
     var after := session.snapshot()
     assert_eq(after["day"], MARKET_DAY + 1)
@@ -1924,7 +1925,7 @@ func test_the_month_report_then_the_morning_summary_gate_the_next_day() -> void:
         GameRules.CommandCode.DAY_SUMMARY_PENDING,
     )
     assert_eq(
-        session.sleep(WorldContract.BED_CELL),
+        HouseFixture.sleep(session),
         GameRules.CommandCode.DAY_SUMMARY_PENDING,
     )
     assert_eq(
@@ -1955,7 +1956,7 @@ func test_the_month_report_then_the_morning_summary_gate_the_next_day() -> void:
 
 func test_an_ordinary_morning_has_no_month_report() -> void:
     var session := GameSession.new(func() -> float: return 0.9)
-    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
     assert_eq(session.snapshot()["pending_morning_summary"]["month_shipped"], null)
     var before := session.snapshot()
     assert_eq(session.acknowledge_month_report(), GameRules.CommandCode.NO_DAY_SUMMARY)
@@ -1973,7 +1974,7 @@ func test_the_year_wraps_from_28_february_to_1_march() -> void:
     assert_eq(SessionStateValidator.state_error(seeded), "")
     assert_true(session.restore_state(seeded))
     assert_true(CalendarRules.is_market_day(CalendarRules.DAYS_PER_YEAR))
-    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
     var snapshot := session.snapshot()
     assert_eq(snapshot["day"], CalendarRules.DAYS_PER_YEAR + 1)
     var date := CalendarRules.date(snapshot["day"])
@@ -2007,7 +2008,7 @@ func test_public_all_crop_lifecycles_are_successful() -> void:
                 "%s: the seed and the delivery fee are paid at once" % crop_key,
             )
             assert_eq(session.snapshot()["seeds"][crop_key], held, "%s: nothing arrives before morning" % crop_key)
-            assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+            assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
             assert_eq(
                 session.snapshot()["pending_morning_summary"]["delivered"],
                 [{"item": seed_id, "quantity": 1, "warehoused": 0}],
@@ -2033,7 +2034,7 @@ func test_public_all_crop_lifecycles_are_successful() -> void:
             GameRules.CommandCode.ITEMS_SHIPPED,
         )
         var money_before := int(session.snapshot()["money"])
-        assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+        assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
         var summary: Dictionary = session.snapshot()["pending_morning_summary"]
         var sale := GameRules.sale_value(kind)
         assert_eq(
@@ -2062,7 +2063,7 @@ func test_public_potato_loop_reinvests_shipping_income() -> void:
     assert_eq(session.plant(FARM_CELL), GameRules.CommandCode.CROP_PLANTED)
     for _night in 5:
         assert_eq(session.water(FARM_CELL), GameRules.CommandCode.CROP_WATERED)
-        assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+        assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
         assert_eq(
             session.acknowledge_morning_summary(),
             GameRules.CommandCode.DAY_STARTED,
@@ -2072,7 +2073,7 @@ func test_public_potato_loop_reinvests_shipping_income() -> void:
         session.ship_item(&"potato", 1, WorldContract.SHIPPING_CELL),
         GameRules.CommandCode.ITEMS_SHIPPED,
     )
-    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
     assert_eq(session.acknowledge_morning_summary(), GameRules.CommandCode.DAY_STARTED)
 
     var after_shipping := session.snapshot()
@@ -2205,7 +2206,7 @@ func test_representative_reinvestment_route_reaches_promising() -> void:
     while int(session.snapshot()["day"]) < april_end:
         _sleep_and_ack(session)
     assert_eq(session.snapshot()["weather_history"].size(), CalendarRules.month_length(4))
-    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
     var may := session.snapshot()
     assert_eq([CalendarRules.date(may["day"])["month"], CalendarRules.date(may["day"])["day"]], [5, 1])
     var may_report := ContentRules.build_month_report(may)
@@ -2301,7 +2302,7 @@ func test_upgrade_purchase_keeps_reinvestment_route_intact() -> void:
         _sleep_and_ack(session)
 
     # The bed route: sleeping through 31 March reaches the same report.
-    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
     var final := session.snapshot()
     var result := ContentRules.build_month_report(final)
     assert_eq(result["shipped_count"], 5)
@@ -2560,7 +2561,7 @@ func _run_benchmark_route(session: GameSession, crop_count: int) -> void:
     var first_crop_stand := 1
     for index in crop_count:
         stands.append(_benchmark_stand(cells[index]))
-    stands.append(_stand_for(WorldContract.BED_CELL, WorldMath.Facing.UP))
+    stands.append(_stand_for(WorldContract.HOUSE_DOOR_CELL, WorldMath.Facing.UP))
     var travel_seconds := 0.0
     var total_travel_seconds := 0.0
     var travel_minutes := 0
@@ -2623,7 +2624,7 @@ func _run_benchmark_route(session: GameSession, crop_count: int) -> void:
         ),
         GameRules.CommandCode.ITEMS_SHIPPED,
     )
-    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
     assert_eq(int(session.snapshot()["day"]), SeasonFixture.AUTUMN_START + 8)
 
 func test_passive_clock_rate_models_the_uat_reference_day() -> void:
@@ -2756,7 +2757,7 @@ func test_travel_still_succeeds_at_the_cutoff() -> void:
 
 func test_travel_is_gated_by_a_pending_summary_or_month_report() -> void:
     var pending := GameSession.new(func() -> float: return 0.9)
-    assert_eq(pending.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(pending), GameRules.CommandCode.DAY_ADVANCED)
     var pending_before := pending.snapshot()
     assert_eq(
         pending.travel(WorldContract.TRUCK_CELL, GameRules.MapId.TOWN),

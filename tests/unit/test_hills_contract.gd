@@ -127,7 +127,7 @@ func test_the_map_builds_every_spot_prop_and_collision_from_the_contract() -> vo
             spot_collisions += 1
     assert_eq(spot_collisions, HillsContract.spot_count())
     assert_eq(map.truck_cell(), HillsContract.TRUCK_CELL)
-    assert_eq(map.spawn_position(true), Vector2(HillsContract.TRUCK_ARRIVAL) + Vector2(0.5, 0.5))
+    assert_eq(map.spawn_position(GameMap.Arrival.TRUCK), Vector2(HillsContract.TRUCK_ARRIVAL) + Vector2(0.5, 0.5))
 
 func test_used_up_spots_show_their_used_up_art_from_the_snapshot() -> void:
     var map := HILLS_MAP_SCENE.instantiate() as HillsMap

@@ -4,8 +4,11 @@ extends Node2D
 const FARM_MAP_SCENE := preload("res://scenes/world/farm_map.tscn")
 const TOWN_MAP_SCENE := preload("res://scenes/world/town_map.tscn")
 const HILLS_MAP_SCENE := preload("res://scenes/world/hills_map.tscn")
+const HOUSE_MAP_SCENE := preload("res://scenes/world/house_map.tscn")
 ## Per GameRules.MapId.
-const MAP_SCENES: Array[PackedScene] = [FARM_MAP_SCENE, TOWN_MAP_SCENE, HILLS_MAP_SCENE]
+const MAP_SCENES: Array[PackedScene] = [
+    FARM_MAP_SCENE, TOWN_MAP_SCENE, HILLS_MAP_SCENE, HOUSE_MAP_SCENE,
+]
 ## Every Space success: the four farming results and a hills gathering hit.
 const FARM_ACTION_SUCCESS_CODES := [
     GameRules.CommandCode.SOIL_TILLED,
@@ -111,7 +114,9 @@ func _ready() -> void:
 
     load_map()
 
-func load_map(arrived_by_truck: bool = false) -> void:
+## The one map load/replace path: it shows whatever map the session's
+## `location` names, with the farmer arriving as `arrival` says.
+func load_map(arrival: GameMap.Arrival = GameMap.Arrival.SPAWN) -> void:
     var snapshot := _session.snapshot()
     var location: int = snapshot["location"]
     var scene := MAP_SCENES[location]
@@ -140,7 +145,7 @@ func load_map(arrived_by_truck: bool = false) -> void:
     player.reparent(entities)
     entities.move_child(player, 0)
     player.owner = self
-    player.enter_map(map.spawn_position(arrived_by_truck), map.camera_bounds(), map.map_size())
+    player.enter_map(map.spawn_position(arrival), map.camera_bounds(), map.map_size())
     var farm := _map as FarmMap
     if farm != null:
         farm.bind_player(player)
@@ -275,12 +280,18 @@ func _interactable(target: Variant) -> Dictionary:
         return {"label": "Kei truck", "action": func() -> void: _open_truck(target)}
     if _map is FarmMap:
         match target:
-            WorldContract.BED_CELL:
-                return {"label": "Go to bed", "action": hud.open_sleep_confirmation}
+            WorldContract.HOUSE_DOOR_CELL:
+                return {"label": "Go inside", "action": func() -> void: _use_door(target)}
             WorldContract.SHIPPING_CELL:
                 return {"label": "Shipping", "action": hud.open_shipping}
             WorldContract.WORKBENCH_CELL:
                 return {"label": "Workbench", "action": hud.open_workbench}
+    elif _map is HouseMap:
+        match target:
+            HouseContract.BED_CELL:
+                return {"label": "Go to bed", "action": hud.open_sleep_confirmation}
+            HouseContract.DOOR_CELL:
+                return {"label": "Go outside", "action": func() -> void: _use_door(target)}
     elif _map is TownMap:
         var villager_id := TownContract.villager_at(target)
         if villager_id >= 0:
@@ -415,6 +426,8 @@ func _refresh_from_session(snapshot: Dictionary = {}) -> void:
         snapshot = _session.snapshot()
     rain_layer.render(snapshot)
     _map.refresh(snapshot)
+    # Placed furniture changes the farmhouse's multi-cell occluders at runtime.
+    _multi_cell_occluders = _map.multi_cell_occluders()
     hud.render(snapshot)
     _refresh_world_input_gate()
 
@@ -510,6 +523,16 @@ func interact() -> void:
     if not hud.has_blocking_modal():
         _interact_target = null
 
+## E at a farmhouse door walks through it: no time passes and no overlay
+## plays, the map just swaps and the farmer arrives on the other side.
+func _use_door(target: Variant) -> void:
+    var code := _session.use_door(target)
+    if code != GameRules.CommandCode.DOOR_USED:
+        _finish_command(code)
+        return
+    hud.show_feedback(code)
+    load_map(GameMap.Arrival.DOOR)
+
 ## E at a truck opens its destination card, unless the session would refuse
 ## any drive from here (a pending morning summary), which toasts instead.
 func _open_truck(target: Variant) -> void:
@@ -540,7 +563,7 @@ func _attempt_travel(target: Variant, destination: GameRules.MapId) -> void:
         preview["arrival_minutes"],
         func() -> void:
             if _session.travel(target, destination) == GameRules.CommandCode.TRAVELLED:
-                load_map(true),
+                load_map(GameMap.Arrival.TRUCK),
     )
 
 func _attempt_market(target: Variant) -> void:

@@ -22,7 +22,7 @@ func _restore_with(session: GameSession, fields: Dictionary) -> void:
     assert_true(session.restore_state(state))
 
 func _sleep_and_wake(session: GameSession) -> void:
-    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
     assert_eq(session.acknowledge_morning_summary(), GameRules.CommandCode.DAY_STARTED)
 
 func _mature_turnip(session: GameSession) -> void:
@@ -144,7 +144,7 @@ func test_a_parcel_that_does_not_fit_overflows_into_the_warehouse() -> void:
     assert_eq(session.order_online(&"strawberry_seeds", 5), GameRules.CommandCode.ORDER_PLACED)
     assert_eq(session.order_online(&"komatsuna_seeds", 3), GameRules.CommandCode.ORDER_PLACED)
     assert_eq(session.order_online(&"light_hoe", 1), GameRules.CommandCode.ORDER_PLACED)
-    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
     var morning := session.snapshot()
     assert_eq(morning["bag"], {&"strawberry_seeds": 99, &"potato": FULL_BAG_POTATOES})
     assert_eq(morning["warehouse"], {&"komatsuna_seeds": 3, &"strawberry_seeds": 3})

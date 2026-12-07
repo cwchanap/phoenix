@@ -8,7 +8,9 @@ const PLAYER_SPAWN := Vector2(23.5, 11.5)
 const PLAYER_HALF_EXTENT := 0.18
 const MOVE_SPEED := 96.0
 const HOUSE_FOOTPRINT := Rect2(22.0, 7.0, 3.0, 3.0)
-const BED_CELL := Vector2i(23, 10)
+## The farmhouse door (HPA-1275): E on this walkable step goes inside. The
+## bed moved indoors (HouseContract).
+const HOUSE_DOOR_CELL := Vector2i(23, 10)
 const SHIPPING_CELL := Vector2i(22, 19)
 const SHIPPING_FOOTPRINT := Rect2(22.0, 19.0, 1.0, 1.0)
 const TRUCK_CELL := Vector2i(33, 12)
@@ -199,19 +201,19 @@ const RIVER_RIPPLE_CELLS: Array[Vector2i] = [
     Vector2i(5, 32),
 ]
 
-## The bed's reachable contact is the narrow southern slice of the house
-## footprint: the 3x3 house ends exactly where the door cell begins, so the old
+## The door's reachable contact is the narrow southern slice of the house
+## footprint: the 3x3 house ends exactly where the door cell begins, so the
 ## footprint/cell intersection is an empty Rect2 at the origin.
-static func bed_contact_footprint() -> Rect2:
-    return Rect2(BED_CELL.x, HOUSE_FOOTPRINT.end.y - 0.25, 1.0, 0.25)
+static func house_door_contact_footprint() -> Rect2:
+    return Rect2(HOUSE_DOOR_CELL.x, HOUSE_FOOTPRINT.end.y - 0.25, 1.0, 0.25)
 
 ## Canonical E-interact regions in contract order: shipping, truck and the
-## workbench use their collision footprints, while the bed uses the synthetic
-## bed_contact_footprint() door slice inside HOUSE_FOOTPRINT rather than a
-## separate collider.
+## workbench use their collision footprints, while the house door uses the
+## synthetic house_door_contact_footprint() slice inside HOUSE_FOOTPRINT
+## rather than a separate collider.
 static func interact_regions() -> Array:
     return [
-        {"cell": BED_CELL, "footprint": bed_contact_footprint()},
+        {"cell": HOUSE_DOOR_CELL, "footprint": house_door_contact_footprint()},
         {"cell": SHIPPING_CELL, "footprint": SHIPPING_FOOTPRINT},
         {"cell": TRUCK_CELL, "footprint": TRUCK_FOOTPRINT},
         {"cell": WORKBENCH_CELL, "footprint": WORKBENCH_FOOTPRINT},

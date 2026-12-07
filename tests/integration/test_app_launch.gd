@@ -236,7 +236,7 @@ func test_settings_environment_path_is_loaded_without_using_save_override() -> v
 func test_continue_restores_state_and_uses_authored_spawn() -> void:
     var repository := SaveRepository.new(TEST_PATH)
     var saved_session := GameSession.new(func() -> float: return 0.9)
-    assert_eq(saved_session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(saved_session), GameRules.CommandCode.DAY_ADVANCED)
     var saved_state := saved_session.state()
     assert_eq(repository.save(saved_state), OK)
 
@@ -327,17 +327,17 @@ func test_continue_restores_one_dry_night_and_wither_summary() -> void:
     var cells := WorldContract.farm_cells()
     assert_eq(session.hoe(cells[0]), GameRules.CommandCode.SOIL_TILLED)
     assert_eq(session.plant(cells[0]), GameRules.CommandCode.CROP_PLANTED)
-    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
     assert_eq(session.acknowledge_morning_summary(), GameRules.CommandCode.DAY_STARTED)
     assert_eq(session.hoe(cells[1]), GameRules.CommandCode.SOIL_TILLED)
     assert_eq(session.plant(cells[1]), GameRules.CommandCode.CROP_PLANTED)
-    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
 
     var saved_state := session.state()
     assert_null(saved_state["farm"][0]["crop"])
     assert_eq(saved_state["farm"][1]["crop"]["dry_nights"], 1)
     assert_eq(saved_state["pending_morning_summary"]["crops_withered"], 1)
-    assert_eq(SaveFileCodec.SCHEMA_VERSION, 10)
+    assert_eq(SaveFileCodec.SCHEMA_VERSION, 11)
     assert_eq(repository.save(saved_state), OK)
     var save_file := FileAccess.open(TEST_PATH, FileAccess.READ)
     assert_not_null(save_file)
@@ -345,7 +345,7 @@ func test_continue_restores_one_dry_night_and_wither_summary() -> void:
         return
     var encoded_save := JSON.parse_string(save_file.get_as_text()) as Dictionary
     save_file.close()
-    assert_eq(encoded_save["schema_version"], 10.0)
+    assert_eq(encoded_save["schema_version"], 11.0)
     var loaded := repository.load()
     assert_eq(loaded["status"], &"loaded")
     assert_eq(loaded["state"]["pending_morning_summary"]["crops_withered"], 1)
@@ -391,7 +391,7 @@ func test_continue_on_a_report_morning_shows_the_month_report_in_game() -> void:
     seeded["relationships"][&"shopkeeper"]["points"] = VillagerRules.FRIEND_POINTS
     seeded["relationships"][&"resident"]["points"] = VillagerRules.CLOSE_FRIEND_POINTS
     assert_true(session.restore_state(seeded))
-    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
     var report_morning := session.state()
     assert_eq(SessionStateValidator.state_error(report_morning), "")
     var expected := ContentRules.build_month_report(session.snapshot())
@@ -623,7 +623,7 @@ func test_save_warning_label_fills_its_row_and_stays_contained() -> void:
 func test_title_enter_keycap_marks_only_the_selected_action() -> void:
     var repository := SaveRepository.new(TEST_PATH)
     var saved_session := GameSession.new(func() -> float: return 0.9)
-    assert_eq(saved_session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(saved_session), GameRules.CommandCode.DAY_ADVANCED)
     assert_eq(repository.save(saved_session.state()), OK)
 
     var app := _spawn_app(repository)
@@ -813,7 +813,7 @@ func test_malformed_file_disables_continue_and_refuses_launch() -> void:
 func test_new_game_keeps_valid_existing_slot_unchanged() -> void:
     var repository := SaveRepository.new(TEST_PATH)
     var saved_session := GameSession.new(func() -> float: return 0.9)
-    assert_eq(saved_session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(saved_session), GameRules.CommandCode.DAY_ADVANCED)
     var saved_state := saved_session.state()
     assert_eq(repository.save(saved_state), OK)
     var existing_before: Dictionary = repository.load()["state"]

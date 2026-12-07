@@ -92,7 +92,8 @@ func _build_ui() -> void:
 		"Left", "Right", "Max", "SpaceKey", "TabRight", "WalkWorkbench",
 		"WalkHillsTruck", "WalkCedar", "WalkBoulder", "WalkOreVein", "WalkBambooSpot",
 		"WalkReed", "WalkClay", "WalkQuarryWall", "WalkWestCorner", "PushRight",
-		"WalkFrontDoor", "WalkStorehouse", "WalkField", "WalkBin", "WalkBed", "WalkFarmTruck",
+		"WalkFrontDoor", "WalkStorehouse", "WalkField", "WalkBin", "WalkHouseDoor", "WalkBed",
+		"WalkHouseExit", "WalkFarmTruck",
 		"WalkShop", "WalkMarket", "WalkInert", "WalkTownTruck", "WalkSouthWest",
 		"WalkNorthEast", "WalkTownWest", "WalkTownEast", "WalkTownCentre",
 		"WalkBambooA", "WalkBambooB",
@@ -205,8 +206,14 @@ func _on_button(action_name: String) -> void:
 			_goto_interact(_farm_pose(Vector2i(14, 12), WorldContract.prop_footprint("Storehouse"), 2, "storehouse"))
 		"WalkBin":
 			_goto_interact(_farm_pose(WorldContract.SHIPPING_CELL, WorldContract.SHIPPING_FOOTPRINT, 0, "bin"))
+		# HPA-1275: E at the farm door goes in; the futon and the inside door
+		# are walked from within the house map.
+		"WalkHouseDoor":
+			_goto_interact(_farm_pose(WorldContract.HOUSE_DOOR_CELL, WorldContract.house_door_contact_footprint(), 2, "house_door"))
 		"WalkBed":
-			_goto_interact(_farm_pose(WorldContract.BED_CELL, WorldContract.bed_contact_footprint(), 2, "bed"))
+			_goto_interact(_contact_pose(HouseContract.bed_footprint(), 2, "bed", HouseContract.BED_CELL))
+		"WalkHouseExit":
+			_goto_interact(_contact_pose(HouseContract.DOOR_FOOTPRINT, 2, "house_exit", HouseContract.DOOR_CELL))
 		"WalkFarmTruck":
 			_goto_interact(_farm_pose(WorldContract.TRUCK_CELL, WorldContract.TRUCK_FOOTPRINT, 3, "farm_truck"))
 		"WalkShop":
@@ -470,6 +477,8 @@ func _map_name() -> String:
 		return "town"
 	if world.get_node_or_null("HillsMap") != null:
 		return "hills"
+	if world.get_node_or_null("HouseMap") != null:
+		return "house"
 	return "farm"
 
 
@@ -479,6 +488,8 @@ func _map_size() -> Vector2i:
 			return TownContract.MAP_SIZE
 		"hills":
 			return HillsContract.MAP_SIZE
+		"house":
+			return HouseContract.MAP_SIZE
 	return WorldContract.MAP_SIZE
 
 
@@ -495,6 +506,13 @@ func _footprints() -> Array[Rect2]:
 			footprints.append(entry["footprint"])
 		for index in HillsContract.spot_count():
 			footprints.append(HillsContract.spot_footprint(index))
+	elif _map_name() == "house":
+		for entry in HouseContract.blocking_props():
+			footprints.append(entry["footprint"])
+		# Standing furniture blocks the farmer; a flat mat does not.
+		for piece in _world()._session.snapshot()["furniture"]:
+			if not ItemRules.is_flat(piece["item"]):
+				footprints.append(Rect2(HouseContract.footprint(piece["item"], piece["cell"], piece["flipped"])))
 	elif _map_name() == "town":
 		footprints.append(TownContract.STATION_FOOTPRINT)
 		footprints.append(TownContract.SHOP_FOOTPRINT)

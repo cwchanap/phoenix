@@ -21,7 +21,7 @@ func _ready() -> void:
         )
     _fill_perimeters(static_collision, MAP_SIZE)
 
-func spawn_position(_arrived_by_truck: bool = false) -> Vector2:
+func spawn_position(_arrival: Arrival = Arrival.SPAWN) -> Vector2:
     return SPAWN
 
 func interact_regions() -> Array:

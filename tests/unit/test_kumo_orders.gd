@@ -12,7 +12,7 @@ func _session_with(fields: Dictionary) -> GameSession:
     return session
 
 func _sleep_and_wake(session: GameSession) -> void:
-    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
     # A month's last night leaves its report to read before the summary.
     if session.snapshot()["pending_morning_summary"]["month_shipped"] != null:
         assert_eq(session.acknowledge_month_report(), GameRules.CommandCode.MONTH_REPORT_CLOSED)
@@ -105,7 +105,7 @@ func test_a_market_day_parcel_arrives_on_the_first_of_the_next_month() -> void:
     _sleep_to(session, 31)
     assert_true(CalendarRules.is_market_day(31))
     assert_eq(session.order_online(&"harvest_basket", 1), GameRules.CommandCode.ORDER_PLACED)
-    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
     var april := session.snapshot()
     assert_eq(april["day"], 32)
     assert_eq(CalendarRules.date(32)["month"], 4)
@@ -120,7 +120,7 @@ func test_a_market_day_parcel_arrives_on_the_first_of_the_next_month() -> void:
 
 func test_a_pending_morning_blocks_orders() -> void:
     var session := _session_with({"money": 1000})
-    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
     var before := session.snapshot()
     assert_eq(session.order_online(&"light_hoe", 1), GameRules.CommandCode.DAY_SUMMARY_PENDING)
     assert_eq(session.snapshot(), before)
@@ -131,7 +131,7 @@ func test_sleep_delivers_the_parcel_and_tools_work_the_next_morning() -> void:
     assert_eq(session.order_online(&"harvest_basket", 1), GameRules.CommandCode.ORDER_PLACED)
     var money_after_orders := int(session.snapshot()["money"])
 
-    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
     var morning := session.snapshot()
     assert_eq(morning["parcel"], {})
     assert_eq(morning["owned_tools"], [&"light_hoe", &"harvest_basket"])
@@ -153,7 +153,7 @@ func test_sleep_delivers_the_parcel_and_tools_work_the_next_morning() -> void:
 
 func test_mornings_without_a_parcel_deliver_nothing() -> void:
     var session := _session_with({"money": 1000})
-    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
     assert_eq(session.snapshot()["pending_morning_summary"]["delivered"], [])
 
 func test_a_parcel_and_its_delivery_round_trip_through_the_save_codec() -> void:
@@ -168,7 +168,7 @@ func test_a_parcel_and_its_delivery_round_trip_through_the_save_codec() -> void:
     assert_eq(restored.state(), ordered)
     assert_true(restored.state()["parcel"].keys()[0] is StringName)
 
-    assert_eq(restored.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(restored), GameRules.CommandCode.DAY_ADVANCED)
     var delivered := restored.state()
     var decoded_morning := SaveFileCodec.decode(SaveFileCodec.encode(delivered))
     assert_true(decoded_morning["ok"])
@@ -210,7 +210,7 @@ func test_komatsuna_ordered_today_is_planted_tomorrow_and_ships_for_its_sale_val
     assert_eq(session.order_online(&"komatsuna_seeds", 1), GameRules.CommandCode.ORDER_PLACED)
     assert_eq(session.snapshot()["seeds"][&"komatsuna"], 0, "nothing arrives before bed")
 
-    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
     var morning := session.snapshot()
     assert_eq(morning["day"], 2)
     assert_eq(morning["seeds"][&"komatsuna"], 1)
@@ -275,7 +275,7 @@ func test_kumo_mart_sells_only_the_seasons_seeds_and_late_seeds_still_sell() -> 
     assert_true(last_day.restore_state(seeded))
     assert_true(CatalogRules.too_late_to_harvest(&"strawberry_seeds", 92))
     assert_eq(last_day.order_online(&"strawberry_seeds", 2), GameRules.CommandCode.ORDER_PLACED)
-    assert_eq(last_day.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(last_day), GameRules.CommandCode.DAY_ADVANCED)
     assert_eq(last_day.acknowledge_month_report(), GameRules.CommandCode.MONTH_REPORT_CLOSED)
     assert_eq(last_day.acknowledge_morning_summary(), GameRules.CommandCode.DAY_STARTED)
     var june := last_day.snapshot()
