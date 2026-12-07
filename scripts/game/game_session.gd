@@ -889,9 +889,11 @@ func sleep(target_cell: Variant) -> GameRules.CommandCode:
     return _commit(GameRules.CommandCode.DAY_ADVANCED)
 
 ## Walks through the farmhouse door from the active map's door cell: the farm
-## door goes in, the house door comes out. It costs no time, works at any
-## hour and is allowed over a pending morning summary (the HUD's modal
-## already blocks the farmer, and nothing about the day changes).
+## door goes in, the house door comes out. It costs no time and works at any
+## hour. Unlike every other command it is legal while a morning summary is
+## pending: in the game the summary is a blocking modal, so the door cannot be
+## reached then, and the test fixtures rely on this to walk back out onto the
+## farm after sleeping.
 func use_door(target_cell: Variant) -> GameRules.CommandCode:
     if not (target_cell is Vector2i):
         return GameRules.CommandCode.NOT_AT_DOOR

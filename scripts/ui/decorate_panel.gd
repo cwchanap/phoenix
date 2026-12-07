@@ -22,6 +22,15 @@ signal closed
 const VISIBLE_TILES := 6
 const TILE_SIZE := Vector2(220, 120)
 const TRAY_HEIGHT := 144
+const HINTS_HEIGHT := 46
+## The dock (tray over key hints) floats this far above the screen's foot,
+## with this gap between its two rows.
+const DOCK_BOTTOM_MARGIN := 10
+const DOCK_GAP := 6
+## Screen pixels the tray and the key hints cover from the bottom edge. The
+## world rises by this much (over the camera zoom) and the refusal toast sits
+## above it, so neither reads layout numbers of their own.
+const COVERED_HEIGHT := DOCK_BOTTOM_MARGIN + TRAY_HEIGHT + DOCK_GAP + HINTS_HEIGHT
 const TAG_GRADIENT: Array[Color] = [UiStyle.VIOLET, UiStyle.ACCENT]
 const TILE_FILL := Color("f6f0fb")
 const TILE_FILL_SELECTED := Color("ffe9f0")
@@ -269,7 +278,7 @@ func _tile(item_id: StringName) -> PanelContainer:
 
 func _build() -> void:
 	_build_tag()
-	var dock := UiStyle.vbox(6)
+	var dock := UiStyle.vbox(DOCK_GAP)
 	dock.name = "Dock"
 	dock.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dock.anchor_left = 0.0
@@ -278,8 +287,8 @@ func _build() -> void:
 	dock.anchor_bottom = 1.0
 	dock.offset_left = 210.0
 	dock.offset_right = -210.0
-	dock.offset_bottom = -10.0
-	dock.offset_top = -10.0
+	dock.offset_bottom = -DOCK_BOTTOM_MARGIN
+	dock.offset_top = -DOCK_BOTTOM_MARGIN
 	dock.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	add_child(dock)
 	dock.add_child(_build_tray())
@@ -346,7 +355,7 @@ func _build_hints() -> HBoxContainer:
 	var row := UiStyle.hbox(8)
 	row.name = "Hints"
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.custom_minimum_size = Vector2(0, 46)
+	row.custom_minimum_size = Vector2(0, HINTS_HEIGHT)
 	var groups := [
 		[["W", "A", "S", "D"], "move"],
 		[["Q", "E"], "piece"],

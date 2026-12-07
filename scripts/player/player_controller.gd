@@ -10,6 +10,12 @@ const WALK_CYCLE := [1, 2, 3, 2]
 const WALK_GRACE_SECONDS := 1.0 / WALK_FPS
 
 var facing: WorldMath.Facing = WorldMath.Facing.DOWN
+## False keeps the farmer's own target diamond hidden: refresh_target() is its
+## one writer, so the decorate mode's cursor is the only highlight while open.
+var highlight_enabled := true:
+    set(value):
+        highlight_enabled = value
+        refresh_target()
 var _input_enabled := true
 var _map_size := Vector2i.ZERO
 var _camera_bounds := Rect2()
@@ -55,7 +61,8 @@ func enter_map(spawn: Vector2, camera_bounds: Rect2, map_size: Vector2i) -> void
 
 ## Slides the camera's limits down by `lift` world pixels, so the map rises
 ## on screen (the decorate mode lifts the room clear of its tray); 0 puts the
-## map's own limits back. The camera glides there with its smoothing.
+## map's own limits back. The camera's limit smoothing is off (player.tscn), so
+## the view snaps to the new limits instead of gliding there.
 func set_camera_lift(lift: float) -> void:
     camera.limit_top = int(_camera_bounds.position.y + lift)
     camera.limit_bottom = int(_camera_bounds.end.y + lift)
@@ -117,7 +124,7 @@ func refresh_target() -> void:
     if target_highlight == null:
         return
 
-    var target_cell: Variant = current_target_cell()
+    var target_cell: Variant = current_target_cell() if highlight_enabled else null
     if target_cell == null:
         target_highlight.points = PackedVector2Array()
         target_highlight.visible = false

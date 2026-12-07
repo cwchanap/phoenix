@@ -16,9 +16,9 @@ const WALL_RIGHT := preload("res://assets/sprites/world-v2/house/wall-right.png"
 const WALL_LEFT := preload("res://assets/sprites/world-v2/house/wall-left.png")
 const DOOR_RIGHT := preload("res://assets/sprites/world-v2/house/door-right.png")
 const FUTON := preload("res://assets/sprites/world-v2/house/futon.png")
-## The void reaches this far past the camera's bounds, so no seam shows at its
-## edge, not even when decorate mode lifts the view.
-const VOID_MARGIN := HouseContract.DECORATE_CAMERA_LIFT + 64.0
+## World pixels the void reaches past the camera's bounds, so no seam shows at
+## its edge, not even when decorate mode lifts the view.
+const VOID_MARGIN := 192.0
 ## The decorate ghost's opacity, and the z_index (relative to Entities, so
 ## 6 in all) that lets a flat ghost lie over the floor but under the room.
 const GHOST_ALPHA := 0.65
@@ -33,6 +33,9 @@ var _layout: Array = []
 ## Multi-cell props whose sort yields to the farmer: the futon, then each
 ## placed standing piece wider than one cell, keyed by Entities child name.
 var _occluders: Dictionary = HouseContract.multi_cell_occluders()
+## The `_entities` children that hold the placed standing pieces (a wide
+## piece's sort proxy, else the piece itself), cleared on every rebuild.
+var _standing_pieces: Array[Node2D] = []
 var _textures: Dictionary = {}
 ## The decorate cursor and the selected piece's ghost; both null while hidden.
 var _cursor: DecorateCursor = null
@@ -165,13 +168,14 @@ func _rebuild_furniture() -> void:
         child.queue_free()
     # Standing pieces leave the tree at once so their names are free again;
     # the futon (and its sort proxy) is not furniture.
-    for child in _entities.get_children():
-        if String(child.name).begins_with("Furniture"):
-            _entities.remove_child(child)
-            child.queue_free()
+    for holder in _standing_pieces:
+        _entities.remove_child(holder)
+        holder.queue_free()
+    _standing_pieces.clear()
     _occluders = HouseContract.multi_cell_occluders()
 
     var standing_rects: Array[Rect2] = []
+    var standing_roots: Array[Node2D] = []
     for index in _layout.size():
         var piece: Dictionary = _layout[index]
         var item_id: StringName = piece["item"]
@@ -185,10 +189,14 @@ func _rebuild_furniture() -> void:
             _flat_pieces.add_child(root)
             continue
         _entities.add_child(root)
+        standing_roots.append(root)
         standing_rects.append(footprint)
         if footprint.size.x > 1.0 or footprint.size.y > 1.0:
-            _occluders[String(root.name)] = HouseContract.front_sort(footprint)
+            _occluders[String(root.name)] = WorldMath.front_sort(footprint)
     _install_sort_proxies(_entities, _occluders)
+    for root in standing_roots:
+        var proxy := root.get_parent() as Node2D
+        _standing_pieces.append(root if proxy == _entities else proxy)
     _add_collisions(_furniture_collision, standing_rects, "FurnitureCollision")
 
 ## Each piece's art is loaded once.

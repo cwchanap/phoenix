@@ -44,10 +44,7 @@ static func multi_cell_occluders() -> Dictionary:
     for entry in blocking_props():
         var footprint: Rect2 = entry["footprint"]
         if footprint.size.x > 1.0 or footprint.size.y > 1.0:
-            result[entry["node"]] = {
-                "footprint": footprint,
-                "anchor": WorldMath.footprint_ground_anchor(footprint),
-            }
+            result[entry["node"]] = WorldMath.front_sort(footprint)
     return result
 
 ## HPA-743 canonical E-interact regions in contract order (this order breaks

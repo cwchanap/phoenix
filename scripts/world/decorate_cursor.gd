@@ -4,8 +4,10 @@ extends Node2D
 ## floor and under everything that stands on it: thin grid lines over the
 ## whole room and the cursor's footprint, filled and outlined green where the
 ## piece fits and red where it does not. With no piece selected the cursor
-## is a dashed white one-cell outline, the pick-up cursor. Presentation only:
-## WorldShell asks the session whether the piece fits and passes the answer.
+## is a dashed white one-cell outline, the pick-up cursor; with a piece
+## selected the same dashed outline still marks the footprint's north-corner
+## cell, the one X picks up from. Presentation only: WorldShell asks the
+## session whether the piece fits and passes the answer.
 
 enum Look { PICK_UP, FITS, BLOCKED }
 
@@ -39,16 +41,26 @@ func footprint() -> Rect2i:
 func look() -> Look:
     return _look
 
+## The one cell X picks up from: the footprint's north corner, whatever the
+## selected piece's size.
+func pick_up_cell() -> Vector2i:
+    return _footprint.position
+
 func _draw() -> void:
     _draw_grid()
     var color := _outline_color()
     var corners := WorldMath.footprint_to_polygon(Rect2(_footprint))
-    var fill_alpha := PICK_UP_FILL_ALPHA if _look == Look.PICK_UP else FILL_ALPHA
-    draw_colored_polygon(corners, Color(color, fill_alpha))
+    var pick_up := _look == Look.PICK_UP
+    draw_colored_polygon(corners, Color(color, PICK_UP_FILL_ALPHA if pick_up else FILL_ALPHA))
+    _draw_outline(corners, color, pick_up)
+    if not pick_up:
+        _draw_outline(WorldMath.cell_diamond(pick_up_cell()), PICK_UP_COLOR, true)
+
+func _draw_outline(corners: PackedVector2Array, color: Color, dashed: bool) -> void:
     for index in corners.size():
         var from := corners[index]
         var to := corners[(index + 1) % corners.size()]
-        if _look == Look.PICK_UP:
+        if dashed:
             draw_dashed_line(from, to, color, OUTLINE_WIDTH, DASH_LENGTH)
         else:
             draw_line(from, to, color, OUTLINE_WIDTH, true)
