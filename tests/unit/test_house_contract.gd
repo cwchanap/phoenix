@@ -33,12 +33,33 @@ func test_the_room_door_and_futon_are_the_authored_ones() -> void:
     assert_eq(HouseContract.blocking_props().size(), 1, "only the futon is a fixed prop")
     assert_true(HouseContract.multi_cell_occluders().has("Futon"))
 
+func test_the_door_and_bed_constants_follow_their_cells() -> void:
+    assert_eq(HouseContract.BED_CELL, HouseContract.BED_RECT.position)
+    assert_eq(HouseContract.DOOR_CELL, HouseContract.DOOR_CELLS[0])
+    var door_span := Rect2i(HouseContract.DOOR_CELLS[0], Vector2i(HouseContract.DOOR_CELLS.size(), 1))
+    var contact := HouseContract.DOOR_FOOTPRINT
+    assert_eq(contact.position.x, float(door_span.position.x), "the contact starts at the first door cell")
+    assert_eq(contact.size.x, float(door_span.size.x), "and spans every door cell")
+    assert_eq(contact.end.y, float(door_span.position.y), "it sits just beyond the wall, against the bay")
+    assert_eq(
+        Vector2i(HouseContract.DOOR_ARRIVAL), HouseContract.DOOR_CELLS[1],
+        "the farmer arrives on the second door cell, facing in",
+    )
+    assert_eq(HouseContract.DOOR_ARRIVAL.x, float(door_span.get_center().x), "on the seam between the two")
+
+func test_the_world_view_is_the_project_canvas_over_the_camera_zoom() -> void:
+    var canvas := Vector2(
+        float(ProjectSettings.get_setting("display/window/size/viewport_width")),
+        float(ProjectSettings.get_setting("display/window/size/viewport_height")),
+    )
+    assert_eq(WorldContract.VIEW_SIZE, canvas / WorldContract.CAMERA_ZOOM)
+
 func test_the_camera_frames_a_whole_view_centred_on_the_room() -> void:
     var bounds := HouseContract.camera_bounds()
     var room := HouseContract.room_bounds()
     assert_true(bounds.encloses(room))
-    assert_gte(bounds.size.x, HouseContract.VIEW_SIZE.x)
-    assert_gte(bounds.size.y, HouseContract.VIEW_SIZE.y)
+    assert_gte(bounds.size.x, WorldContract.VIEW_SIZE.x)
+    assert_gte(bounds.size.y, WorldContract.VIEW_SIZE.y)
     assert_true(bounds.get_center().is_equal_approx(room.get_center()))
 
 func test_eight_furniture_rows_with_the_ticket_sizes_and_only_the_mat_flat() -> void:

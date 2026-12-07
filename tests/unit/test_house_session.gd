@@ -465,8 +465,14 @@ func test_the_validator_rejects_a_bad_layout() -> void:
         "a mat on the futon": [_piece(TATAMI, Vector2i(4, 0))],
         "a piece in the door bay": [_piece(CUSHION, HOUSE_DOOR)],
         "a piece off the floor": [_piece(CUSHION, Vector2i(10, 2))],
-        "a flipped piece off the floor": [_piece(TABLE, Vector2i(9, 7), true)],
+        "a flipped piece off the floor": [_piece(TABLE, Vector2i(8, 7), true)],
     }
+    var unflipped := base.duplicate(true)
+    unflipped["furniture"] = [_piece(TABLE, Vector2i(8, 7))]
+    assert_eq(
+        SessionStateValidator.state_error(unflipped), "",
+        "the same table unflipped fits at (8,7), so only the flip runs it off the floor",
+    )
     for label in bad_pieces:
         var candidate := base.duplicate(true)
         candidate["furniture"] = bad_pieces[label]

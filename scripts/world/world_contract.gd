@@ -20,8 +20,9 @@ const TRUCK_FOOTPRINT := Rect2(33.0, 12.0, 1.0, 1.0)
 const WORKBENCH_CELL := Vector2i(27, 10)
 const WORKBENCH_FOOTPRINT := Rect2(27.0, 10.0, 1.0, 1.0)
 # One world (art) pixel draws as CAMERA_ZOOM screen pixels on the 1920x1080
-# canvas, so the camera still frames a 640x360 world view.
+# canvas, so the camera still frames a 640x360 world view (VIEW_SIZE).
 const CAMERA_ZOOM := 3.0
+const VIEW_SIZE := Vector2(1920.0, 1080.0) / CAMERA_ZOOM
 # World prop cutouts, crop frames and the player and villager frames are
 # authored at twice the world pixel density (a 192x192 frame for a 96x96 cell,
 # a 64x96 frame for a 32x48 character) and drawn at this scale with a
@@ -143,10 +144,7 @@ static func multi_cell_occluders() -> Dictionary:
     for entry in blocking_props():
         var footprint: Rect2 = entry["footprint"]
         if footprint.size.x > 1.0 or footprint.size.y > 1.0:
-            result[entry["node"]] = {
-                "footprint": footprint,
-                "anchor": WorldMath.footprint_ground_anchor(footprint),
-            }
+            result[entry["node"]] = WorldMath.front_sort(footprint)
     return result
 
 ## All cells inside the approved bamboo terrain groves, in row-major order per

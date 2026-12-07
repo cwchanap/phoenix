@@ -31,16 +31,16 @@ const SEED_COLORS: Array[Color] = [
 	Color("e64980"), Color("d9412b"), Color("e0a91a"),
 	Color("a14a7f"), Color("4fa3c7"), Color("4c8f2f"),
 ]
+## The key pills along the bottom right. `house_only` ones (HPA-1275's
+## Decorate) show only inside the farmhouse.
 const KEY_PILLS := [
-	["I", "Bag", UiStyle.ACCENT],
-	["B", "Almanac", UiStyle.BLUE],
-	["C", "Calendar", UiStyle.VIOLET],
-	["K", "Kumo Mart", UiStyle.SKY],
-	["F", "Decorate", UiStyle.LEAF],
-	["Esc", "Phone", UiStyle.ORANGE],
+	{"key": "I", "caption": "Bag", "color": UiStyle.ACCENT},
+	{"key": "B", "caption": "Almanac", "color": UiStyle.BLUE},
+	{"key": "C", "caption": "Calendar", "color": UiStyle.VIOLET},
+	{"key": "K", "caption": "Kumo Mart", "color": UiStyle.SKY},
+	{"key": "F", "caption": "Decorate", "color": UiStyle.LEAF, "house_only": true},
+	{"key": "Esc", "caption": "Phone", "color": UiStyle.ORANGE},
 ]
-## The one key pill only the farmhouse shows (HPA-1275).
-const HOUSE_PILL := "Decorate"
 const SUNNY_CHIP := [UiStyle.WARN, UiStyle.WARN_INK]
 const RAINY_CHIP := [Color("dff4ff"), UiStyle.BLUE]
 const BIN_AMOUNT := Color("fff36b")
@@ -97,8 +97,8 @@ var _bag_limit: Label
 var _bin: Control
 var _bin_amount: Label
 var _bin_when: Label
-## The "F Decorate" pill, shown only while the farmer is in the farmhouse.
-var _decorate_pill: Control
+## The `house_only` key pills, shown only while the farmer is in the farmhouse.
+var _house_pills: Array[Control] = []
 var _seed_box: StyleBoxFlat
 var _seed_tile_box: StyleBoxFlat
 var _seed_dot_on: StyleBoxFlat
@@ -154,7 +154,8 @@ func render(snapshot: Dictionary) -> void:
 	_stamina_value.text = "%d" % stamina
 	_stamina_value.add_theme_color_override("font_color", UiStyle.BAD if low else UiStyle.LEAF_DEEP)
 
-	_decorate_pill.visible = snapshot["location"] == GameRules.MapId.HOUSE
+	for pill in _house_pills:
+		pill.visible = snapshot["location"] == GameRules.MapId.HOUSE
 	_money.text = "%dG" % int(snapshot["money"])
 	var bag_used := ItemRules.stacks_used(ItemRules.canonical(snapshot.get("bag", {})))
 	_bag_used.text = "%d" % bag_used
@@ -465,14 +466,14 @@ func _build_keys() -> void:
 	UiStyle.pin(keys, CORNER_BOTTOM_RIGHT, Vector2(MARGIN, TOP))
 	add_child(keys)
 	for entry in KEY_PILLS:
-		var pill := _pill(entry[1], [6, 6, 14, 6], 8, true)
+		var pill := _pill(entry["caption"], [6, 6, 14, 6], 8, true)
 		keys.add_child(pill)
-		pill.get_node("Row").add_child(UiStyle.keycap(entry[0], true, false, entry[2]))
-		var caption := UiStyle.label(entry[1], 16, UiStyle.INK, 800)
+		pill.get_node("Row").add_child(UiStyle.keycap(entry["key"], true, false, entry["color"]))
+		var caption := UiStyle.label(entry["caption"], 16, UiStyle.INK, 800)
 		caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		pill.get_node("Row").add_child(caption)
-		if entry[1] == HOUSE_PILL:
-			_decorate_pill = pill
+		if entry.get("house_only", false):
+			_house_pills.append(pill)
 			pill.visible = false
 
 func _build_prompt() -> void:

@@ -176,9 +176,6 @@ func _process(delta: float) -> void:
     var view := farm_view
     if not _world_input_enabled:
         player.set_target_tint(PlayerController.TargetTint.NEUTRAL)
-        # The decorate cursor is the only highlight while decorating.
-        if hud.is_decorating():
-            player.target_highlight.visible = false
         if view != null:
             view.set_target_cell(null)
         hud.hide_prompt()
@@ -590,7 +587,10 @@ func open_decorate() -> void:
     if target == null:
         target = Vector2i(WorldMath.world_to_grid(player.global_position).floor())
     hud.open_decorate(target)
-    player.set_camera_lift(HouseContract.DECORATE_CAMERA_LIFT)
+    if hud.is_decorating():
+        # The room rises clear of the tray, and the cursor is the only highlight.
+        player.set_camera_lift(DecoratePanel.COVERED_HEIGHT / WorldContract.CAMERA_ZOOM)
+        player.highlight_enabled = false
 
 ## The floor cells under the farmer's feet: a standing piece may not go there.
 func _standing_cells() -> Array[Vector2i]:
@@ -617,6 +617,7 @@ func _on_decorate_pick_up_requested(cell: Vector2i) -> void:
 
 func _on_decorate_closed() -> void:
     player.set_camera_lift(0.0)
+    player.highlight_enabled = true
     var house := _map as HouseMap
     if house != null:
         house.hide_decorate_cursor()

@@ -732,8 +732,8 @@ func _init() -> void:
     var house_bounds := HouseContract.camera_bounds()
     if not _expect(
         house_bounds.encloses(HouseContract.room_bounds())
-        and house_bounds.size.x >= HouseContract.VIEW_SIZE.x
-        and house_bounds.size.y >= HouseContract.VIEW_SIZE.y
+        and house_bounds.size.x >= WorldContract.VIEW_SIZE.x
+        and house_bounds.size.y >= WorldContract.VIEW_SIZE.y
         and house_bounds.get_center().is_equal_approx(HouseContract.room_bounds().get_center()),
         "house camera bounds frame a whole view centred on the room",
     ):

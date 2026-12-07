@@ -17,23 +17,17 @@ const MAP_SIZE := Vector2i(10, 8)
 const DOOR_CELL := Vector2i(6, 0)
 const DOOR_CELLS: Array[Vector2i] = [DOOR_CELL, DOOR_CELL + Vector2i.RIGHT]
 ## The door's E contact: a thin slice just beyond the wall, in the perimeter
-## band, so the farmer standing at the wall's foot touches it.
-const DOOR_FOOTPRINT := Rect2(6.0, -0.25, 2.0, 0.25)
-## Just inside the door, on its two cells, facing into the room.
-const DOOR_ARRIVAL := Vector2(7.0, 0.5)
+## band, so the farmer standing at the wall's foot touches it. It spans both
+## door cells (`test_house_contract` pins the width to `DOOR_CELLS`).
+const DOOR_FOOTPRINT := Rect2(Vector2(DOOR_CELL) - Vector2(0.0, 0.25), Vector2(2.0, 0.25))
+## Just inside the door, on the seam between its two cells, facing into the room.
+const DOOR_ARRIVAL := Vector2(DOOR_CELL) + Vector2(1.0, 0.5)
 ## The bed is a fixed futon against the right-hand wall, one free cell short
 ## of the door. Furniture may never cover it.
 const BED_RECT := Rect2i(3, 0, 2, 1)
-const BED_CELL := Vector2i(3, 0)
-## World pixels from the wall's foot line to the top of its face, and the
-## 1920x1080 canvas over the camera zoom: what the camera frames.
+const BED_CELL := BED_RECT.position
+## World pixels from the wall's foot line to the top of its face.
 const WALL_HEIGHT := 72.0
-## World pixels the decorate mode slides the camera down: its furniture tray
-## and key hints cover the screen's bottom 206 px (69 world px at zoom 3), so
-## the room rises until the floor's south corner clears the tray. The void
-## behind the room reaches past the view by at least this much.
-const DECORATE_CAMERA_LIFT := 70.0
-const VIEW_SIZE := Vector2(1920.0, 1080.0) / WorldContract.CAMERA_ZOOM
 
 static func floor_rect() -> Rect2i:
     return Rect2i(Vector2i.ZERO, MAP_SIZE)
@@ -54,7 +48,7 @@ static func room_bounds() -> Rect2:
 ## pins to the top-left corner instead.
 static func camera_bounds() -> Rect2:
     var room := room_bounds()
-    var size := room.size.max(VIEW_SIZE)
+    var size := room.size.max(WorldContract.VIEW_SIZE)
     return Rect2(room.get_center() - size * 0.5, size)
 
 ## E-interact regions in contract order: the bed, then the door.
@@ -72,10 +66,7 @@ static func blocking_props() -> Array:
 ## Multi-cell props whose sort must yield to the farmer standing in front of
 ## either southern face, keyed by Entities child name.
 static func multi_cell_occluders() -> Dictionary:
-    return {"Futon": front_sort(bed_footprint())}
-
-static func front_sort(footprint: Rect2) -> Dictionary:
-    return {"footprint": footprint, "anchor": WorldMath.footprint_ground_anchor(footprint)}
+    return {"Futon": WorldMath.front_sort(bed_footprint())}
 
 ## The floor cells a placed piece covers: its size, with width and height
 ## swapped when flipped (a flipped piece is turned a quarter, so a 2 x 1
