@@ -142,6 +142,51 @@ func test_keys_pick_a_recipe_and_amount_and_enter_crafts() -> void:
     await _press("move_up")
     assert_eq(panel.selected_recipe(), &"clay_brazier", "and wraps back to the last row")
 
+func test_six_rows_show_and_the_list_scrolls_to_keep_the_selected_row_in_view() -> void:
+    var panel := _spawn(WORKBENCH_SCENE) as WorkbenchPanel
+    panel.open_panel(_snapshot({}))
+    await _settle()
+    await _settle()
+    var scroll := panel.find_child("Scroll", true, false) as ScrollContainer
+    assert_not_null(scroll)
+    var view := scroll.get_global_rect()
+    assert_eq(panel.recipes().size(), 14)
+    assert_eq(
+        scroll.custom_minimum_size.y,
+        float(
+            WorkbenchPanel.VISIBLE_ROWS * WorkbenchPanel.ROW_HEIGHT
+            + (WorkbenchPanel.VISIBLE_ROWS - 1) * WorkbenchPanel.ROW_GAP
+        ),
+        "six rows fit the viewport",
+    )
+    assert_eq(scroll.scroll_vertical, 0)
+    assert_true(view.encloses(_row(panel, &"bamboo_basket").get_global_rect()), "the first row shows")
+    assert_false(view.encloses(_row(panel, &"clay_brazier").get_global_rect()), "the last is below the fold")
+
+    panel.select_recipe(&"clay_brazier")
+    await _settle()
+    await _settle()
+    assert_gt(scroll.scroll_vertical, 0, "the list scrolled")
+    assert_true(view.encloses(_row(panel, &"clay_brazier").get_global_rect()), "to the furniture rows")
+    assert_false(view.encloses(_row(panel, &"bamboo_basket").get_global_rect()))
+
+    # Walking back up to the first row brings it back into view.
+    panel.select_recipe(&"bamboo_basket")
+    await _settle()
+    await _settle()
+    assert_eq(scroll.scroll_vertical, 0)
+    assert_true(view.encloses(_row(panel, &"bamboo_basket").get_global_rect()))
+
+    # A middle furniture row is in view after each step down the list.
+    for recipe_id in panel.recipes():
+        panel.select_recipe(recipe_id)
+        await _settle()
+        await _settle()
+        assert_true(view.encloses(_row(panel, recipe_id).get_global_rect()), "%s is in view" % recipe_id)
+
+func _row(panel: WorkbenchPanel, recipe_id: StringName) -> Control:
+    return panel.find_child("Row_%s" % recipe_id, true, false) as Control
+
 func test_the_late_clock_caps_how_many_goods_fit_before_the_cutoff() -> void:
     var panel := _spawn(WORKBENCH_SCENE) as WorkbenchPanel
     panel.open_panel(_snapshot({
