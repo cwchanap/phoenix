@@ -9,11 +9,11 @@ wood, stone, iron ore, bamboo, reed and clay are gathered.
 
 ## Prerequisite
 
-- Godot 4.7.1, standard non-.NET edition
+- Godot 4.7.2, standard non-.NET edition
 
 ## Open and run
 
-Open this repository as a project in Godot 4.7.1. The main scene is
+Open this repository as a project in Godot 4.7.2. The main scene is
 `scenes/app/app.tscn`; press **Play** to run it. From a terminal, the same
 project can be opened or run with:
 
