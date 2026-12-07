@@ -68,6 +68,7 @@ February rolls into 1 March of the next year.
 | `I` / `B` / `C` / `K` | Open or close Bag / Almanac / Calendar / Kumo Mart when the world is available |
 | `M` | Select the maximum quantity in Seed Shop, Shipping, a Kumo Mart seed, or the Bag send sheet |
 | `O` | Open Settings from Pause |
+| `F` | Switch decorate mode on or off, inside the farmhouse only |
 
 Every `2` press advances the selected seed, including the first press.
 In the Bag app, Q and E switch between the Bag (40 stacks) and the
@@ -81,6 +82,12 @@ Tab dismisses the visible contextual tip, including while Pause, Settings,
 Bag, Almanac, Calendar, or Kumo Mart is open; story, travel, dialogue, shop, shipping,
 sleep, market confirmation, and the morning summary mask the tip and keep Tab
 for their own focus.
+In decorate mode the farmer stops, the clock pauses and a cursor moves over
+the farmhouse floor: WASD step it one cell, Q and E pick a piece from the
+furniture in the Bag, R flips it, Enter (never Space) places it, X picks up
+the piece under the cursor, and F or Esc leaves. Green means the piece fits;
+red means it overlaps, leaves the floor, or covers the futon, a door cell or
+the farmer's feet.
 Settings edits Music and Sound from `0..10`, Window at `1080p` or `FULL`,
 Tutorial Cards `ON` or `OFF`, and Language (English, 繁體中文,
 日本語); `O` is handled only by Pause.
