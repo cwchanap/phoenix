@@ -6,11 +6,11 @@ func _state_with_pending_summary() -> Dictionary:
     assert_eq(session.hoe(cell), GameRules.CommandCode.SOIL_TILLED)
     assert_eq(session.plant(cell), GameRules.CommandCode.CROP_PLANTED)
     assert_eq(session.water(cell), GameRules.CommandCode.CROP_WATERED)
-    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
     return session.state()
 
 func test_codec_round_trip_restores_canonical_state() -> void:
-    assert_eq(SaveFileCodec.SCHEMA_VERSION, 10)
+    assert_eq(SaveFileCodec.SCHEMA_VERSION, 11)
     var original := _state_with_pending_summary()
     var decoded := SaveFileCodec.decode(SaveFileCodec.encode(original))
     assert_true(decoded["ok"])
@@ -36,13 +36,13 @@ func test_codec_round_trip_preserves_dry_streak_and_wither_summary() -> void:
     var cells := WorldContract.farm_cells()
     assert_eq(session.hoe(cells[0]), GameRules.CommandCode.SOIL_TILLED)
     assert_eq(session.plant(cells[0]), GameRules.CommandCode.CROP_PLANTED)
-    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
     assert_eq(session.acknowledge_morning_summary(), GameRules.CommandCode.DAY_STARTED)
 
     # Plant a second crop after the first missed night so only the older crop withers.
     assert_eq(session.hoe(cells[1]), GameRules.CommandCode.SOIL_TILLED)
     assert_eq(session.plant(cells[1]), GameRules.CommandCode.CROP_PLANTED)
-    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
 
     var original := session.state()
     assert_null(original["farm"][0]["crop"])

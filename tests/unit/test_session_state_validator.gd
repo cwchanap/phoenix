@@ -10,7 +10,7 @@ func _session_with_morning_summary() -> GameSession:
     var session := GameSession.new(func() -> float: return 0.9)
     _plant_turnip(session)
     assert_eq(session.water(FARM_CELL), GameRules.CommandCode.CROP_WATERED)
-    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
     return session
 
 func test_state_error_returns_messages_for_missing_and_wrong_typed_fields() -> void:
@@ -291,7 +291,7 @@ func test_state_error_holds_season_withered_to_a_seasons_first_morning() -> void
 
     # 31 May into 1 June: summer's first morning may count withered crops.
     var summer := SeasonFixture.session_on(SeasonFixture.SUMMER_START - 1)
-    assert_eq(summer.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(summer), GameRules.CommandCode.DAY_ADVANCED)
     var season_morning := summer.state()
     season_morning["pending_morning_summary"]["season_withered"] = WorldContract.farm_cells().size()
     assert_eq(SessionStateValidator.state_error(season_morning), "")
@@ -362,9 +362,9 @@ func test_state_error_rejects_invalid_onboarding_and_month_shapes() -> void:
     # morning; only a month's last night may carry one.
     var month_session := GameSession.new(func() -> float: return 0.9)
     while int(month_session.snapshot()["day"]) < 31:
-        assert_eq(month_session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+        assert_eq(HouseFixture.sleep(month_session), GameRules.CommandCode.DAY_ADVANCED)
         assert_eq(month_session.acknowledge_morning_summary(), GameRules.CommandCode.DAY_STARTED)
-    assert_eq(month_session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(month_session), GameRules.CommandCode.DAY_ADVANCED)
     var april_morning := month_session.state()
     assert_eq(SessionStateValidator.state_error(april_morning), "")
     assert_not_null(april_morning["pending_morning_summary"]["month_shipped"])
@@ -451,7 +451,7 @@ func test_restored_state_remains_valid_after_pending_shipment_payout() -> void:
 
     var session := GameSession.new(func() -> float: return 0.9)
     assert_true(session.restore_state(restored))
-    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
 
     var after := session.state()
     assert_eq(int(after["money"]), 1000000034)

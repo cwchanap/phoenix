@@ -143,6 +143,13 @@ static func state_error(candidate: Variant) -> String:
     if spots_error != "":
         return spots_error
 
+    var furniture_result := _array_field(state, "furniture", "furniture")
+    if not bool(furniture_result["ok"]):
+        return String(furniture_result["error"])
+    var furniture_error := _furniture_state_error(furniture_result["value"])
+    if furniture_error != "":
+        return furniture_error
+
     var relationships_result := _dict_field(state, "relationships", "relationships")
     if not bool(relationships_result["ok"]):
         return String(relationships_result["error"])
@@ -340,6 +347,42 @@ static func _parcel_state_error(value: Dictionary, owned_tools: Array) -> String
 
 ## One entry per HillsContract spot in its order: hits left within the
 ## kind's hits, and nights to regrow set exactly while it is used up.
+## The farmhouse layout: `{item, cell, flipped}` per piece, each a known
+## furniture item on a cell, and the whole layout following the placement
+## rule (HouseContract.can_place()).
+static func _furniture_state_error(value: Array) -> String:
+    var layout: Array = []
+    for index in value.size():
+        var label := "furniture[%d]" % index
+        var piece_result := _dictionary(value[index], label)
+        if not bool(piece_result["ok"]):
+            return String(piece_result["error"])
+        var piece: Dictionary = piece_result["value"]
+        if piece.size() != 3:
+            return "%s has an invalid shape" % label
+        var item_result := _field(piece, "item", label + ".item")
+        if not bool(item_result["ok"]):
+            return String(item_result["error"])
+        var named_item := _named(item_result["value"], ItemRules.furniture_ids(), label + ".item")
+        if not bool(named_item["ok"]):
+            return String(named_item["error"])
+        var cell_result := _field(piece, "cell", label + ".cell")
+        if not bool(cell_result["ok"]):
+            return String(cell_result["error"])
+        if not (cell_result["value"] is Vector2i):
+            return "%s.cell must be a cell" % label
+        var flipped_result := _bool_field(piece, "flipped", label + ".flipped")
+        if not bool(flipped_result["ok"]):
+            return String(flipped_result["error"])
+        layout.append({
+            "item": named_item["value"],
+            "cell": cell_result["value"],
+            "flipped": flipped_result["value"],
+        })
+    if not HouseContract.layout_is_valid(layout):
+        return "furniture does not follow the placement rule"
+    return ""
+
 static func _spots_state_error(value: Array) -> String:
     if value.size() != HillsContract.spot_count():
         return "spots must contain exactly the authored hills spots"

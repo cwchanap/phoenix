@@ -4,11 +4,13 @@ extends RefCounted
 ## the workbench lists them. A recipe makes goods (into the bag, or the
 ## warehouse when the bag is full), a tool (into `owned_tools`, where it
 ## lowers a hills action's cost at `CatalogRules.effective_action_cost()`),
-## or the next warehouse size. The workbench counts materials in the bag and
-## the warehouse together and takes them from the bag first. Crafting costs
-## game time and no stamina. Every number is a first guess. Stateless.
+## or the next warehouse size. Furniture (HPA-1275) is made like goods but
+## cannot be sold: it is placed in the farmhouse. The workbench counts
+## materials in the bag and the warehouse together and takes them from the
+## bag first. Crafting costs game time and no stamina. Every number is a
+## first guess. Stateless.
 
-enum Kind { GOODS, TOOL, UPGRADE }
+enum Kind { GOODS, TOOL, UPGRADE, FURNITURE }
 
 ## `id` is the item or tool it makes (ItemRules goods, CatalogRules tools);
 ## the upgrade's `steps` hold one cost per size it grows to, in
@@ -34,9 +36,29 @@ const RECIPES: Array[Dictionary] = [
             {"needs": {&"wood": 45, &"stone": 35}, "money": 800},
         ],
     },
+    {"id": &"tatami_mat", "kind": Kind.FURNITURE, "minutes": 30, "needs": {&"reed": 6}},
+    {"id": &"low_table", "kind": Kind.FURNITURE, "minutes": 30, "needs": {&"wood": 6}},
+    {"id": &"floor_cushion", "kind": Kind.FURNITURE, "minutes": 30, "needs": {&"reed": 3}},
+    {
+        "id": &"bamboo_shelf", "kind": Kind.FURNITURE, "minutes": 30,
+        "needs": {&"bamboo": 6, &"wood": 2},
+    },
+    {
+        "id": &"paper_lantern", "kind": Kind.FURNITURE, "minutes": 30,
+        "needs": {&"wood": 2, &"bamboo": 2},
+    },
+    {
+        "id": &"folding_screen", "kind": Kind.FURNITURE, "minutes": 30,
+        "needs": {&"wood": 4, &"bamboo": 2},
+    },
+    {"id": &"stone_lantern", "kind": Kind.FURNITURE, "minutes": 30, "needs": {&"stone": 8}},
+    {
+        "id": &"clay_brazier", "kind": Kind.FURNITURE, "minutes": 30,
+        "needs": {&"clay": 4, &"stone": 2},
+    },
 ]
 ## Caption per Kind; English source text, views translate it.
-const KIND_NAMES: Array[String] = ["Goods", "Tool", "Upgrade"]
+const KIND_NAMES: Array[String] = ["Goods", "Tool", "Upgrade", "Furniture"]
 
 static func ids() -> Array[StringName]:
     var result: Array[StringName] = []
@@ -59,9 +81,14 @@ static func kind(id: StringName) -> Kind:
 static func minutes(id: StringName) -> int:
     return int(recipe(id)["minutes"])
 
-## Whether one confirm may make several: only goods take a quantity.
+## Whether a recipe makes items for the bag (goods and furniture) rather than
+## a tool or the upgrade.
+static func makes_items(id: StringName) -> bool:
+    return kind(id) == Kind.GOODS or kind(id) == Kind.FURNITURE
+
+## Whether one confirm may make several: only recipes that make items do.
 static func takes_quantity(id: StringName) -> bool:
-    return kind(id) == Kind.GOODS
+    return makes_items(id)
 
 ## The upgrade's step from shelf `level` to the next, or {} at full size.
 static func upgrade_step(level: int) -> Dictionary:
@@ -150,16 +177,16 @@ static func take_materials(
 static func display_name(id: StringName) -> String:
     var entry := recipe(id)
     match entry["kind"]:
-        Kind.GOODS:
+        Kind.GOODS, Kind.FURNITURE:
             return ItemRules.display_name(id)
         Kind.TOOL:
             return CatalogRules.display_name(id)
     return String(entry["name"])
 
-## The icon for a goods or tool recipe; the upgrade draws the storehouse.
+## The icon for an item or tool recipe; the upgrade draws the storehouse.
 static func icon_path(id: StringName) -> String:
     match kind(id):
-        Kind.GOODS:
+        Kind.GOODS, Kind.FURNITURE:
             return ItemRules.icon_path(id)
         Kind.TOOL:
             return CatalogRules.icon_path(id)

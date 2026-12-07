@@ -3,6 +3,8 @@ extends GameMap
 
 const SPAWN := WorldContract.PLAYER_SPAWN
 const TRUCK_SPAWN := Vector2(WorldContract.TRUCK_ARRIVAL) + Vector2(0.5, 0.5)
+## Coming out of the farmhouse: on the door step, facing away from the house.
+const DOOR_SPAWN := Vector2(WorldContract.HOUSE_DOOR_CELL) + Vector2(0.5, 0.5)
 const MAP_SIZE := WorldContract.MAP_SIZE
 # The three props with authored named CollisionPolygon2D nodes; skipped when
 # generating generic PropCollision polygons from WorldContract.blocking_props().
@@ -62,8 +64,13 @@ static func _terrain_collision_rects() -> Array[Rect2]:
 func bind_player(player: PlayerController) -> void:
     effects.setup(player, entities)
 
-func spawn_position(arrived_by_truck: bool = false) -> Vector2:
-    return TRUCK_SPAWN if arrived_by_truck else SPAWN
+func spawn_position(arrival: Arrival = Arrival.SPAWN) -> Vector2:
+    match arrival:
+        Arrival.TRUCK:
+            return TRUCK_SPAWN
+        Arrival.DOOR:
+            return DOOR_SPAWN
+    return SPAWN
 
 func interact_regions() -> Array:
     return WorldContract.interact_regions()

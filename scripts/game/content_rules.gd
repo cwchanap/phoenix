@@ -483,7 +483,7 @@ const TUTORIALS: Array[Dictionary] = [
     {
         "id": &"sleep",
         "title": "End the day",
-        "body": "When today's work is done, face the bed, press E, and sleep.",
+        "body": "When today's work is done, go inside the house, face the bed, press E, and sleep.",
         "completed_by": GameRules.CommandCode.DAY_ADVANCED,
     },
     {
@@ -555,6 +555,7 @@ static func next_tutorial_prompt(
 
 static func _tutorial_relevant(id: StringName, snapshot: Dictionary) -> bool:
     var on_farm: bool = snapshot.get("location") == GameRules.MapId.FARM
+    var at_home: bool = GameRules.is_home(snapshot.get("location", GameRules.MapId.FARM))
     var in_town: bool = snapshot.get("location") == GameRules.MapId.TOWN
     match id:
         &"farm_basics":
@@ -572,7 +573,7 @@ static func _tutorial_relevant(id: StringName, snapshot: Dictionary) -> bool:
                 and _has_immature_unwatered_crop(snapshot["farm"])
             )
         &"sleep":
-            if not on_farm:
+            if not at_home:
                 return false
             if _has_watered_crop(snapshot["farm"]):
                 return true

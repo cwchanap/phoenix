@@ -24,7 +24,7 @@ Face tilled soil and press Space to plant the selected seed. Press 2 to change s
 Water the crop,幫作物澆水,作物に水をやろう
 "On sunny days, press Space on a growing crop to water it. Two dry nights in a row and it withers.",晴天時，對著生長中的作物按空白鍵澆水。連續兩晚沒澆水，作物就會枯萎。,晴れの日は、育っている作物の前でスペースキーを押して水をやる。2晩続けて乾くと枯れてしまう。
 End the day,結束這一天,一日を終えよう
-"When today's work is done, face the bed, press E, and sleep.",今天的工作做完後，面向床鋪按 E 睡覺。,今日の作業が終わったら、ベッドの方を向いて E キーで眠る。
+"When today's work is done, go inside the house, face the bed, press E, and sleep.",今天的工作做完後，走進屋子，面向床鋪按 E 睡覺。,今日の作業が終わったら、家の中に入り、ベッドの方を向いて E キーで眠る。
 Meet the village,認識村裡的人,村の人に会おう
 "Face Sato-san, Gen-san, or Hana and press E to talk.",面向佐藤先生、阿源伯或小花，按 E 聊天。,佐藤さん、源さん、ハナの方を向いて E キーで話しかける。
 Reinvest,再投資,再投資しよう
@@ -248,7 +248,7 @@ CONTROLS,操作說明,操作方法
 Walk; you face the tile you'll work,走路；你面向的格子就是要施作的格子,歩く。向いているマスが作業対象
 "Till, plant, water, harvest or gather. Hold to keep going.",翻土、種植、澆水、收成或採集。長按可以連續工作。,耕す・植える・水やり・収穫・採集。長押しで続けて作業。
 Switch seed,切換種子,種を切り替え
-"Talk, shop, bin, bed, truck, workbench",對話、商店、出貨箱、床、貨車、工作台,話す・店・出荷箱・ベッド・トラック・作業台
+"Talk, shop, bin, door, bed, truck, workbench",對話、商店、出貨箱、門、床、貨車、工作台,話す・店・出荷箱・ドア・ベッド・トラック・作業台
 Back to the game,回到遊戲,ゲームに戻る
 Paused,暫停中,一時停止中
 Settings,設定,設定
@@ -432,7 +432,7 @@ Sells %dG,售價 %dG,売値 %dG
 Bag full. Send items home with I.,背包滿了。按 I 把東西送回家。,かばんがいっぱい。I で家に送ろう。
 "Bag full. Close the shop, then send items home with I.",背包滿了。先關掉商店，再按 I 把東西送回家。,かばんがいっぱい。店を閉じてから I で家に送ろう。
 The warehouse is full.,倉庫滿了。,倉庫がいっぱい。
-Items come out only at home on the farm.,東西只能在家裡的農場取出。,取り出せるのは家の農場だけ。
+Items come out only at home.,東西只能在家裡取出。,取り出せるのは家だけ。
 Not enough of that item.,這樣東西不夠。,その品物が足りない。
 Warehouse,倉庫,倉庫
 SORT,排序,並べ替え
@@ -531,7 +531,7 @@ Nothing to ship in the bag.,背包裡沒有可出貨的東西。,かばんに出
 Farm,農場,農場
 Town,小鎮,町
 Hills,山丘,里山
-"Your fields, the shipping bin and your bed",你的田地、出貨箱和床,畑と出荷箱とベッド
+"Your house, fields and the shipping bin",你的房子、田地和出貨箱,家と畑と出荷箱
 "Seed Shop, Harvest Market and your neighbours",種子行、豐收市集和你的鄰居,種屋と収穫市とご近所さん
 "Wood, stone, iron ore, bamboo, reed and clay",木材、石頭、鐵礦、竹子、蘆葦和黏土,木材・石・鉄鉱石・竹・葦・粘土
 Where to? You are on the farm.,要去哪裡？你在農場。,どこへ行く？いまは農場にいる。
@@ -600,3 +600,28 @@ Stand at the workbench.,請站到工作台前。,作業台の前に立とう。
 Not enough materials.,材料不夠。,素材が足りない。
 The bag and the warehouse are full.,背包和倉庫都滿了。,かばんも倉庫もいっぱい。
 The warehouse is already at full size.,倉庫已經是最大了。,倉庫はもう最大サイズ。
+Go inside,進屋,中に入る
+Go outside,出門,外に出る
+Stand at the door.,請站到門前。,ドアの前に立とう。
+Furniture goes inside the house.,家具要放在屋子裡。,家具は家の中に置こう。
+That isn't furniture.,那不是家具。,それは家具じゃない。
+That won't fit there.,那裡放不下。,そこには置けない。
+There is nothing to pick up there.,那裡沒有東西可以收起來。,そこには片付けられるものがない。
+Furniture,家具,家具
+Takes %d × %d floor cells,佔地 %d × %d 格,%d × %d マスの広さ
+Tatami mat,榻榻米墊,畳
+Low table,矮桌,座卓
+Floor cushion,坐墊,座布団
+Bamboo shelf,竹架,竹の棚
+Paper lantern,紙燈籠,行灯
+Folding screen,屏風,屏風
+Stone lantern,石燈籠,石灯籠
+Clay brazier,陶火盆,火鉢
+"A woven reed mat. It lies flat, so you can walk across it.",用蘆葦編成的墊子。平鋪在地上，可以直接走過去。,葦で編んだ敷物。平らに敷くので、上を歩ける。
+A low wooden table for sitting round. It looks best on a tatami mat.,圍著坐的矮木桌，擺在榻榻米墊上最好看。,囲んで座る低い木のテーブル。畳の上に置くのがいちばん似合う。
+A soft cushion for sitting on the floor.,軟綿綿的坐墊，席地而坐用的。,床に座るための柔らかいざぶとん。
+A tall bamboo shelf for pots and books.,高高的竹架，可以放盆栽和書。,鉢植えや本を置ける背の高い竹の棚。
+A standing lantern that gives the room a warm glow.,立在地上的紙燈籠，讓房間透出暖暖的光。,置き型の行灯。部屋をあたたかく照らす。
+A painted folding screen showing a pine and a distant mountain.,畫著松樹和遠山的屏風。,松と遠い山が描かれた屏風。
+"A small stone lantern, just like the ones in the yard.",小小的石燈籠，和院子裡的那兩座一樣。,庭にあるのと同じ小さな石灯籠。
+A clay pot of warm coals to keep the room cosy.,裝著熱炭的陶火盆，讓房間暖呼呼的。,熱い炭を入れた土の火鉢。部屋があたたまる。

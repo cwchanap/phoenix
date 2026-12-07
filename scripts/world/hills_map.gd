@@ -10,7 +10,6 @@ extends GameMap
 const SPAWN := Vector2(HillsContract.TRUCK_ARRIVAL) + Vector2(0.5, 0.5)
 const MAP_SIZE := HillsContract.MAP_SIZE
 const CUTOUT_DIR := "res://assets/sprites/world-v2/cutouts/"
-const SHADOW_TEXTURE := preload("res://assets/sprites/proof-shadow.png")
 const TRUCK_TEXTURE := preload("res://assets/sprites/kei-truck.png")
 const CLIFF_LEFT := preload("res://assets/sprites/world-v2/cutouts/cliff-left.png")
 const CLIFF_MID := preload("res://assets/sprites/world-v2/cutouts/cliff-mid.png")
@@ -20,8 +19,6 @@ const MINE_MOUTH := preload("res://assets/sprites/world-v2/cutouts/mine-mouth.pn
 ## the top of the mine mouth to its left post's foot (world-v2/README.md).
 const CLIFF_BASE_TEXELS := 112.0
 const MINE_MOUTH_FOOT_TEXELS := 96.0
-## Shadow scale for a two-cell prop, as on the farm.
-const WIDE_SHADOW_SCALE := 9.0
 
 ## One Sprite2D per spot, in HillsContract.SPOTS order.
 var _spot_sprites: Array[Sprite2D] = []
@@ -37,7 +34,7 @@ func _ready() -> void:
     _install_sort_proxies(entities, HillsContract.multi_cell_occluders())
     _build_collisions($StaticCollision as StaticBody2D)
 
-func spawn_position(_arrived_by_truck: bool = false) -> Vector2:
+func spawn_position(_arrival: Arrival = Arrival.SPAWN) -> Vector2:
     return SPAWN
 
 func camera_bounds() -> Rect2:
@@ -154,40 +151,6 @@ func _build_truck(entities: Node2D) -> void:
     sprite.flip_h = true
     root.add_child(sprite)
     entities.add_child(root)
-
-## A 2x prop on its footprint's ground anchor, like the farm's authored ones:
-## a ground shadow, then the sprite offset up by half its frame.
-func _prop(
-    node_name: String,
-    footprint: Rect2,
-    texture: Texture2D,
-    occluder: bool,
-    shadow := true,
-) -> Node2D:
-    var root := Node2D.new()
-    root.name = node_name
-    if occluder:
-        root.add_to_group("player_occluder")
-    root.position = WorldMath.footprint_ground_anchor(footprint)
-    if shadow:
-        var shade := Sprite2D.new()
-        shade.name = "Shadow"
-        shade.texture = SHADOW_TEXTURE
-        if footprint.size.x > 1.0:
-            shade.scale = Vector2(WIDE_SHADOW_SCALE, WIDE_SHADOW_SCALE)
-        root.add_child(shade)
-    var sprite := _art_sprite(texture)
-    sprite.name = "Sprite2D"
-    sprite.offset = Vector2(0.0, -texture.get_height() / 2.0)
-    root.add_child(sprite)
-    return root
-
-static func _art_sprite(texture: Texture2D) -> Sprite2D:
-    var sprite := Sprite2D.new()
-    sprite.texture = texture
-    sprite.scale = Vector2(WorldContract.PROP_ART_SCALE, WorldContract.PROP_ART_SCALE)
-    sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-    return sprite
 
 func _build_collisions(body: StaticBody2D) -> void:
     _add_collisions(body, WorldContract.perimeter_footprints(MAP_SIZE), "PerimeterCollision")

@@ -10,7 +10,9 @@ enum CropKind {
 ## change gathering costs at the same `CatalogRules.effective_action_cost()`.
 enum FarmingAction { HOE, SEEDS, WATERING_CAN, HANDS, CHOP, MINE, CUT, DIG }
 enum Weather { SUNNY, RAINY }
-enum MapId { FARM, TOWN, HILLS }
+## The kei trucks drive between the first three; HOUSE (HPA-1275) is the
+## farmhouse interior, reached only through its door.
+enum MapId { FARM, TOWN, HILLS, HOUSE }
 enum CommandCode {
     SEED_SELECTED,
     SOIL_TILLED,
@@ -72,6 +74,14 @@ enum CommandCode {
     MISSING_MATERIALS,
     STORAGE_FULL,
     WAREHOUSE_AT_FULL_SIZE,
+    DOOR_USED,
+    NOT_AT_DOOR,
+    FURNITURE_PLACED,
+    FURNITURE_PICKED_UP,
+    NOT_FURNITURE,
+    CANNOT_PLACE_THERE,
+    NO_FURNITURE_THERE,
+    NOT_IN_HOUSE,
 }
 
 const DAY_START_MINUTES := 360
@@ -83,6 +93,8 @@ const RAIN_CHANCES: Array[float] = [0.25, 0.35, 0.3, 0.15]
 const DRY_NIGHTS_TO_WITHER := 2
 const STARTING_MONEY := 150
 const TRAVEL_MINUTES := 30
+## The maps with a parked kei truck, in MapId order.
+const TRUCK_MAPS: Array[MapId] = [MapId.FARM, MapId.TOWN, MapId.HILLS]
 
 # Crop tables, indexed by CropKind. Which store sells a seed is
 # CatalogRules' business, not the crop table's; which seasons a crop grows in
@@ -264,14 +276,20 @@ static func weather_from_roll(roll: float, season: CalendarRules.Season) -> Weat
     assert(roll >= 0.0 and roll < 1.0)
     return Weather.RAINY if roll < rain_chance(season) else Weather.SUNNY
 
-## Where the truck parked on `location` can drive: the other maps, in
-## MapId order.
+## Where the truck parked on `location` can drive: the other truck maps, in
+## MapId order. The house has no truck and is never a destination.
 static func travel_destinations(location: MapId) -> Array[MapId]:
     var result: Array[MapId] = []
-    for map_id in MapId.size():
+    if not TRUCK_MAPS.has(location):
+        return result
+    for map_id in TRUCK_MAPS:
         if map_id != location:
-            result.append(map_id as MapId)
+            result.append(map_id)
     return result
+
+## Home is the farm and the farmhouse: the warehouse opens in both.
+static func is_home(location: MapId) -> bool:
+    return location == MapId.FARM or location == MapId.HOUSE
 
 static func format_time(minutes: int) -> String:
     assert(minutes >= 0 and minutes < 1440)

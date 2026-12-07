@@ -90,7 +90,7 @@ func _rules_strings() -> Array[String]:
         if entry.has("fact"):
             result.append(String(entry["fact"]))
     for item_id in ItemRules.ids():
-        if ItemRules.type_of(item_id) in [ItemRules.ItemType.MATERIAL, ItemRules.ItemType.GOODS]:
+        if ItemRules.type_of(item_id) not in [ItemRules.ItemType.SEED, ItemRules.ItemType.CROP]:
             result.append(ItemRules.display_name(item_id))
             result.append(ItemRules.note(item_id))
     for recipe_id in CraftRules.ids():
@@ -138,18 +138,22 @@ func test_translations_load_for_each_locale() -> void:
 func test_truck_prompt_strings_translate_in_both_locales() -> void:
     for locale in TRANSLATED_LOCALES:
         TranslationServer.set_locale(locale)
-        for text in ["Kei truck", "Seed Shop", "Go to bed", "Talk, shop, bin, bed, truck, workbench"]:
+        for text in ["Kei truck", "Seed Shop", "Go to bed", "Go inside", "Go outside", "Talk, shop, bin, door, bed, truck, workbench"]:
             assert_ne(tr(text), text, "%s has no %s translation" % [text, locale])
     TranslationServer.set_locale("zh_TW")
     assert_eq(tr("Kei truck"), "小貨車")
     assert_eq(tr("Seed Shop"), "種子行")
     assert_eq(tr("Go to bed"), "去睡覺")
-    assert_eq(tr("Talk, shop, bin, bed, truck, workbench"), "對話、商店、出貨箱、床、貨車、工作台")
+    assert_eq(tr("Go inside"), "進屋")
+    assert_eq(tr("Go outside"), "出門")
+    assert_eq(tr("Talk, shop, bin, door, bed, truck, workbench"), "對話、商店、出貨箱、門、床、貨車、工作台")
     TranslationServer.set_locale("ja")
     assert_eq(tr("Kei truck"), "軽トラ")
     assert_eq(tr("Seed Shop"), "種屋")
     assert_eq(tr("Go to bed"), "寝る")
-    assert_eq(tr("Talk, shop, bin, bed, truck, workbench"), "話す・店・出荷箱・ベッド・トラック・作業台")
+    assert_eq(tr("Go inside"), "中に入る")
+    assert_eq(tr("Go outside"), "外に出る")
+    assert_eq(tr("Talk, shop, bin, door, bed, truck, workbench"), "話す・店・出荷箱・ドア・ベッド・トラック・作業台")
 
 func test_market_confirmation_card_strings_translate_for_each_locale() -> void:
     var panel := MarketConfirmPanel.new()

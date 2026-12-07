@@ -1,0 +1,17 @@
+[gd_resource type="TileSet" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/sprites/world-v2/house/floor-phases.png" id="t0"]
+
+[sub_resource type="TileSetAtlasSource" id="phase_floor"]
+texture = ExtResource("t0")
+texture_region_size = Vector2i(64, 32)
+0:0/0 = 0
+1:0/0 = 0
+2:0/0 = 0
+3:0/0 = 0
+
+[resource]
+tile_shape = 1
+tile_layout = 5
+tile_size = Vector2i(64, 32)
+sources/0 = SubResource("phase_floor")

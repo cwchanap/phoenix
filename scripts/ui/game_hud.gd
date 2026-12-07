@@ -253,8 +253,13 @@ func render(snapshot: Dictionary) -> void:
         _workbench_panel.present(snapshot)
     _onboarding_overlay.render(snapshot)
     var rainy: bool = snapshot["weather"] == GameRules.weather_key(GameRules.Weather.RAINY)
-    _weather_tint.color = RAINY_TINT if rainy else SUNNY_TINT
-    _season_tint.color = SEASON_TINTS[CalendarRules.season_of_day(int(snapshot["day"]))]
+    # Indoors the weather and the season stay outside: no world tint.
+    var indoors: bool = snapshot["location"] == GameRules.MapId.HOUSE
+    _weather_tint.color = Color.TRANSPARENT if indoors else (RAINY_TINT if rainy else SUNNY_TINT)
+    _season_tint.color = (
+        Color.TRANSPARENT if indoors
+        else SEASON_TINTS[CalendarRules.season_of_day(int(snapshot["day"]))]
+    )
     if rainy:
         # A detached World can still render (result teardown); playing
         # off-tree only logs errors, so Rain starts only inside the tree.
@@ -520,14 +525,17 @@ func feedback_text(code: GameRules.CommandCode) -> String:
         GameRules.CommandCode.ITEMS_STORED, \
         GameRules.CommandCode.ITEMS_TAKEN, \
         GameRules.CommandCode.MATERIAL_GATHERED, \
-        GameRules.CommandCode.ITEM_CRAFTED:
+        GameRules.CommandCode.ITEM_CRAFTED, \
+        GameRules.CommandCode.DOOR_USED, \
+        GameRules.CommandCode.FURNITURE_PLACED, \
+        GameRules.CommandCode.FURNITURE_PICKED_UP:
             return ""
         GameRules.CommandCode.BAG_FULL:
             return "Bag full. Send items home with I."
         GameRules.CommandCode.WAREHOUSE_FULL:
             return "The warehouse is full."
         GameRules.CommandCode.NOT_AT_HOME:
-            return "Items come out only at home on the farm."
+            return "Items come out only at home."
         GameRules.CommandCode.INSUFFICIENT_ITEMS:
             return "Not enough of that item."
         GameRules.CommandCode.TOOL_ALREADY_OWNED:
@@ -598,6 +606,16 @@ func feedback_text(code: GameRules.CommandCode) -> String:
             return "The bag and the warehouse are full."
         GameRules.CommandCode.WAREHOUSE_AT_FULL_SIZE:
             return "The warehouse is already at full size."
+        GameRules.CommandCode.NOT_AT_DOOR:
+            return "Stand at the door."
+        GameRules.CommandCode.NOT_IN_HOUSE:
+            return "Furniture goes inside the house."
+        GameRules.CommandCode.NOT_FURNITURE:
+            return "That isn't furniture."
+        GameRules.CommandCode.CANNOT_PLACE_THERE:
+            return "That won't fit there."
+        GameRules.CommandCode.NO_FURNITURE_THERE:
+            return "There is nothing to pick up there."
         _:
             assert(false, "unmapped command feedback: %s" % code)
             return ""
@@ -634,7 +652,10 @@ func _sfx_for_code(code: GameRules.CommandCode) -> AudioStream:
         GameRules.CommandCode.SEED_SELECTED, \
         GameRules.CommandCode.TRAVELLED, \
         GameRules.CommandCode.ITEMS_STORED, \
-        GameRules.CommandCode.ITEMS_TAKEN:
+        GameRules.CommandCode.ITEMS_TAKEN, \
+        GameRules.CommandCode.DOOR_USED, \
+        GameRules.CommandCode.FURNITURE_PLACED, \
+        GameRules.CommandCode.FURNITURE_PICKED_UP:
             return ACTION_SFX
         # Gathering and crafting borrow the hoe thud until HPA-1281 adds
         # their own sounds.
@@ -677,8 +698,8 @@ func _build_audio() -> void:
     _river_ambience_player = _add_audio_player(&"RiverAmbience", RIVER_AMBIENCE, -80.0, true)
     _rain_ambience_player = _add_audio_player(&"RainAmbience", RAIN_AMBIENCE, -80.0)
 
-## The background loop for the live map and time of day. The hills borrow
-## the farm loops until HPA-1281 adds their own.
+## The background loop for the live map and time of day. The hills and the
+## farmhouse borrow the farm loops until HPA-1281 adds their own.
 static func music_for(snapshot: Dictionary) -> AudioStream:
     if snapshot["location"] == GameRules.MapId.TOWN:
         return MUSIC_TOWN

@@ -145,16 +145,16 @@ func test_interact_goto_holds_busy_until_marker() -> void:
     if started == null:
         return
     var goal: Dictionary = driver._farm_pose(
-        WorldContract.BED_CELL,
-        WorldContract.bed_contact_footprint(),
+        WorldContract.HOUSE_DOOR_CELL,
+        WorldContract.house_door_contact_footprint(),
         2,
-        "bed",
+        "house_door",
     )
     driver._goto_interact(goal)
     var unlocked_before_marker := false
     var frames := 0
     while (
-        driver.state.get_node_or_null("At_bed") == null
+        driver.state.get_node_or_null("At_house_door") == null
         and driver.state.get_node_or_null("Error") == null
         and frames < 600
     ):
@@ -167,7 +167,7 @@ func test_interact_goto_holds_busy_until_marker() -> void:
         unlocked_before_marker,
         "an interact goto must hold its busy lock through the final marker",
     )
-    assert_not_null(driver.state.get_node_or_null("At_bed"))
+    assert_not_null(driver.state.get_node_or_null("At_house_door"))
     assert_false(driver._busy, "a completed interact goto releases the busy lock")
 
 
@@ -237,17 +237,63 @@ func test_interact_goto_establishes_facing_through_input() -> void:
     if started == null:
         return
     var goal: Dictionary = driver._farm_pose(
-        WorldContract.BED_CELL,
-        WorldContract.bed_contact_footprint(),
+        WorldContract.HOUSE_DOOR_CELL,
+        WorldContract.house_door_contact_footprint(),
         2,
-        "bed",
+        "house_door",
     )
     await driver._goto_interact(goal)
     assert_not_null(
-        driver.state.get_node_or_null("At_bed"),
+        driver.state.get_node_or_null("At_house_door"),
         "a successful interact goto publishes its goal marker",
     )
     assert_null(driver.state.get_node_or_null("Error"))
     assert_eq(driver.player().facing, WorldMath.Facing.UP)
     for action in MOVE_ACTIONS:
         assert_false(Input.is_action_pressed(action), "%s must be released" % action)
+
+
+## HPA-1275: the driver walks the farm to the house door, E goes inside, and
+## the same real-input walker then reaches the futon and the inside door on
+## the house map (its own footprints, size and path grid).
+func test_driver_walks_through_the_house_door_to_the_bed_and_back() -> void:
+    var started := await _start_driver()
+    if started == null:
+        return
+    var goal: Dictionary = driver._farm_pose(
+        WorldContract.HOUSE_DOOR_CELL,
+        WorldContract.house_door_contact_footprint(),
+        2,
+        "house_door",
+    )
+    await driver._goto_interact(goal)
+    assert_not_null(driver.state.get_node_or_null("At_house_door"))
+    assert_eq(driver._map_name(), "farm")
+    driver._on_button("Interact")
+    await _wait_frames(3)
+    assert_eq(driver._map_name(), "house", "E at the farm door walks inside")
+    assert_eq(driver._map_size(), HouseContract.MAP_SIZE)
+    driver._on_button("WalkBed")
+    var frames := 0
+    while (
+        driver.state.get_node_or_null("At_bed") == null
+        and driver.state.get_node_or_null("Error") == null
+        and frames < 900
+    ):
+        await get_tree().physics_frame
+        frames += 1
+    assert_not_null(driver.state.get_node_or_null("At_bed"), "the walker reaches the futon")
+    assert_null(driver.state.get_node_or_null("Error"))
+    driver._on_button("WalkHouseExit")
+    frames = 0
+    while (
+        driver.state.get_node_or_null("At_house_exit") == null
+        and driver.state.get_node_or_null("Error") == null
+        and frames < 900
+    ):
+        await get_tree().physics_frame
+        frames += 1
+    assert_not_null(driver.state.get_node_or_null("At_house_exit"), "and the inside door")
+    driver._on_button("Interact")
+    await _wait_frames(3)
+    assert_eq(driver._map_name(), "farm", "E at the inside door walks back out")
