@@ -2,7 +2,7 @@
 
 ## Runtime
 
-Phoenix is a Godot 4.7.1 project using the standard non-.NET editor and
+Phoenix is a Godot 4.7.2 project using the standard non-.NET editor and
 statically typed GDScript. Open the repository in Godot and run
 `scenes/app/app.tscn`; WASD moves, `2` cycles the selected seed, Space
 automatically tills, plants, waters, or harvests the faced farm cell (in the
