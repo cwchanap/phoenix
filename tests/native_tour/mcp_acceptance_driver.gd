@@ -3,7 +3,7 @@
 # (HPA-1271 added WalkMarket, Enter and Calendar; HPA-1273 added the hills
 # truck and spot walks, HoldAction and Bag; HPA-1274 added WalkWorkbench,
 # Left, Right, Max, SpaceKey and TabRight; HPA-1275 added the farmhouse walks and
-# Decorate, TabLeft, KeyR and KeyX for decorate mode):
+# TabLeft, Decorate, Flip and PickUp for decorate mode):
 # every movement and interaction below still travels through Input actions and
 # the live WorldShell/collision path — nothing teleports or edits the session.
 # Remaining fixture controls are presentation-only: `ClockOff` pauses the
@@ -90,7 +90,7 @@ func _build_ui() -> void:
 	for action_name in [
 		"EnglishUI", "SkipIntro", "DismissTutorial", "ClockOff", "ToggleUI", "Cancel", "Enter", "Calendar", "Interact", "Action",
 		"Up", "Down", "Seed", "HoldAction", "Bag",
-		"Left", "Right", "Max", "SpaceKey", "TabLeft", "TabRight", "Decorate", "KeyR", "KeyX", "WalkWorkbench",
+		"Left", "Right", "Max", "SpaceKey", "TabLeft", "TabRight", "Decorate", "Flip", "PickUp", "WalkWorkbench",
 		"WalkHillsTruck", "WalkCedar", "WalkBoulder", "WalkOreVein", "WalkBambooSpot",
 		"WalkReed", "WalkClay", "WalkQuarryWall", "WalkWestCorner", "PushRight",
 		"WalkFrontDoor", "WalkStorehouse", "WalkField", "WalkBin", "WalkHouseDoor", "WalkBed",
@@ -168,15 +168,16 @@ func _on_button(action_name: String) -> void:
 			_tap(&"panel_tab_left")
 		"TabRight":
 			_tap(&"panel_tab_right")
-		# HPA-1275 decorate mode: F toggles it in the house, R flips the piece
-		# and X picks one up, as real key events; Q/E pick a piece and W/A/S/D
-		# (Up, Left, Down, Right) move the cursor.
+		# HPA-1275 decorate mode, inside the farmhouse: F opens and closes it,
+		# R flips the piece and X picks one up; TabLeft/TabRight (Q/E) choose
+		# the piece, Up/Left/Down/Right (W/A/S/D) move the cursor, Enter places
+		# it and Cancel (Esc) leaves.
 		"Decorate":
 			_tap(&"toggle_decorate")
-		"KeyR":
-			_tap_key(KEY_R)
-		"KeyX":
-			_tap_key(KEY_X)
+		"Flip":
+			_tap(&"panel_sort")
+		"PickUp":
+			_tap(&"decorate_pick_up")
 		"WalkWorkbench":
 			_goto_interact(_spot_pose(WorldContract.WORKBENCH_CELL, WorldContract.WORKBENCH_FOOTPRINT, "workbench"))
 		# HPA-1273: Space held for a second works a hills spot hit after hit.
@@ -650,6 +651,7 @@ func _log(event_name: String, data: Dictionary) -> void:
 			"toast": world.hud.toast_text(),
 			"location": snapshot["location"],
 			"furniture": snapshot["furniture"],
+			"decorate": _decorate_state(world),
 			"bag": snapshot["bag"],
 			"warehouse": snapshot["warehouse"],
 			"warehouse_level": snapshot["warehouse_level"],
@@ -658,6 +660,18 @@ func _log(event_name: String, data: Dictionary) -> void:
 		}
 	log_file.store_line(JSON.stringify(entry))
 	log_file.flush()
+
+
+## The decorate mode's cursor cell, chosen piece and flip while it is open.
+func _decorate_state(world: WorldShell) -> Variant:
+	var decorate := world.hud.find_child("DecoratePanel", true, false) as DecoratePanel
+	if decorate == null or not decorate.visible:
+		return null
+	return {
+		"cell": decorate.cursor_cell(),
+		"item": decorate.selected_item(),
+		"flipped": decorate.is_flipped(),
+	}
 
 
 func _set_state(name: String) -> void:
