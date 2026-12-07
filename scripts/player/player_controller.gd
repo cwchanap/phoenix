@@ -10,8 +10,9 @@ const WALK_CYCLE := [1, 2, 3, 2]
 const WALK_GRACE_SECONDS := 1.0 / WALK_FPS
 
 var facing: WorldMath.Facing = WorldMath.Facing.DOWN
-## False keeps the farmer's own target diamond hidden: refresh_target() is its
-## one writer, so the decorate mode's cursor is the only highlight while open.
+## False keeps the farmer's own target diamond hidden (refresh_target() and
+## WorldShell's contact-spot repaint both check it), so the decorate mode's
+## cursor is the only highlight while it is open.
 var highlight_enabled := true:
     set(value):
         highlight_enabled = value
