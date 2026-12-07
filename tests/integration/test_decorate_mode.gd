@@ -341,6 +341,15 @@ func test_the_cursor_starts_on_the_faced_cell() -> void:
     var panel := _decorate(world)
     assert_eq(panel.cursor_cell(), faced)
 
+func test_the_cursor_starts_under_the_farmer_when_he_faces_the_wall() -> void:
+    var world := _world()
+    _inside(world, {TABLE: 1})
+    world.player.global_position = WorldMath.grid_to_world(Vector2(5.5, 0.5))
+    world.player.facing = WorldMath.Facing.UP
+    assert_null(world.player.current_target_cell(), "there is no cell beyond the wall")
+    var panel := _decorate(world)
+    assert_eq(panel.cursor_cell(), Vector2i(5, 0))
+
 func test_wasd_move_one_cell_along_the_grid_axes_and_stop_at_the_floor() -> void:
     var world := _world()
     var house := _inside(world, {CUSHION: 1})
@@ -414,6 +423,16 @@ func test_the_ghost_stands_in_the_room_and_a_mat_lies_under_it() -> void:
     assert_eq(house.get_node("Entities").get_children().filter(
         func(child: Node) -> bool: return child.name == &"DecorateGhost"
     ).size(), 1, "only the one ghost")
+
+func test_a_ghost_that_does_not_fit_blushes_red() -> void:
+    var world := _world()
+    var house := _inside(world, {TABLE: 1})
+    var panel := _decorate(world)
+    _move_to(world, panel, Vector2i(0, 4))
+    assert_eq(house.decorate_ghost().modulate.g, 1.0, "a fitting ghost keeps the piece's own colours")
+    _move_to(world, panel, Vector2i(3, 0))
+    assert_lt(house.decorate_ghost().modulate.g, 1.0, "a ghost over the futon turns red")
+    assert_lt(house.decorate_ghost().modulate.a, 1.0, "and stays translucent")
 
 func test_the_cursor_colour_follows_the_placement_rule() -> void:
     var world := _world()
