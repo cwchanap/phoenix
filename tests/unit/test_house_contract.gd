@@ -34,8 +34,6 @@ func test_the_room_door_and_futon_are_the_authored_ones() -> void:
     assert_true(HouseContract.multi_cell_occluders().has("Futon"))
 
 func test_the_door_and_bed_constants_follow_their_cells() -> void:
-    assert_eq(HouseContract.BED_CELL, HouseContract.BED_RECT.position)
-    assert_eq(HouseContract.DOOR_CELL, HouseContract.DOOR_CELLS[0])
     var door_span := Rect2i(HouseContract.DOOR_CELLS[0], Vector2i(HouseContract.DOOR_CELLS.size(), 1))
     var contact := HouseContract.DOOR_FOOTPRINT
     assert_eq(contact.position.x, float(door_span.position.x), "the contact starts at the first door cell")

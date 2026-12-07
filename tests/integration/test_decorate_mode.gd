@@ -205,11 +205,17 @@ func test_decorate_lifts_the_room_clear_of_the_tray_and_puts_it_back() -> void:
     var world := _world()
     _inside(world, {TABLE: 1})
     var bounds := HouseContract.camera_bounds()
-    var lift := DecoratePanel.COVERED_HEIGHT / WorldContract.CAMERA_ZOOM
+    var covered := DecoratePanel.COVERED_HEIGHT / WorldContract.CAMERA_ZOOM
+    var lift := ceilf(covered)
     var camera := world.player.get_node("Camera2D") as Camera2D
     _decorate(world)
     assert_eq(camera.limit_top, int(bounds.position.y + lift))
     assert_eq(camera.limit_bottom, int(bounds.end.y + lift))
+    assert_lte(
+        HouseContract.room_bounds().end.y,
+        camera.limit_top + WorldContract.VIEW_SIZE.y - covered,
+        "the floor's south corner sits above the tray",
+    )
     var void_rect := world.get_node("HouseMap/Void") as ColorRect
     assert_gte(
         void_rect.position.y + void_rect.size.y,

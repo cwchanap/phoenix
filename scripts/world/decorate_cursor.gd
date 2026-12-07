@@ -53,7 +53,9 @@ func _draw() -> void:
     var pick_up := _look == Look.PICK_UP
     draw_colored_polygon(corners, Color(color, PICK_UP_FILL_ALPHA if pick_up else FILL_ALPHA))
     _draw_outline(corners, color, pick_up)
-    if not pick_up:
+    # A wider piece also marks the one cell X picks up from; a one-cell
+    # footprint already is that cell.
+    if not pick_up and _footprint.size != Vector2i.ONE:
         _draw_outline(WorldMath.cell_diamond(pick_up_cell()), PICK_UP_COLOR, true)
 
 func _draw_outline(corners: PackedVector2Array, color: Color, dashed: bool) -> void:
