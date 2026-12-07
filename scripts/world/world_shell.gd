@@ -106,6 +106,10 @@ func _ready() -> void:
     hud.sleep_requested.connect(_on_sleep_requested)
     hud.market_confirmed.connect(_on_market_confirmed)
     hud.travel_requested.connect(_on_travel_requested)
+    hud.decorate_cursor_changed.connect(_on_decorate_cursor_changed)
+    hud.decorate_place_requested.connect(_on_decorate_place_requested)
+    hud.decorate_pick_up_requested.connect(_on_decorate_pick_up_requested)
+    hud.decorate_closed.connect(_on_decorate_closed)
     hud.gift_requested.connect(_on_gift_requested)
     hud.morning_summary_acknowledged.connect(_on_morning_summary_acknowledged)
     hud.month_report_acknowledged.connect(_on_month_report_acknowledged)
@@ -172,6 +176,9 @@ func _process(delta: float) -> void:
     var view := farm_view
     if not _world_input_enabled:
         player.set_target_tint(PlayerController.TargetTint.NEUTRAL)
+        # The decorate cursor is the only highlight while decorating.
+        if hud.is_decorating():
+            player.target_highlight.visible = false
         if view != null:
             view.set_target_cell(null)
         hud.hide_prompt()
@@ -572,9 +579,53 @@ func _attempt_market(target: Variant) -> void:
         return
     _finish_command(_session.visit_harvest_market(target))
 
+## F inside the farmhouse opens decorate mode, the cursor on the cell the
+## farmer faces (or the one he stands on when he faces the wall); anywhere
+## else, or over another modal, it does nothing.
+func open_decorate() -> void:
+    if not _world_input_enabled or not _map is HouseMap:
+        return
+    _cancel_action_hold()
+    var target: Variant = player.current_target_cell()
+    if target == null:
+        target = Vector2i(WorldMath.world_to_grid(player.global_position).floor())
+    hud.open_decorate(target)
+    player.set_camera_lift(HouseContract.DECORATE_CAMERA_LIFT)
+
+## The floor cells under the farmer's feet: a standing piece may not go there.
+func _standing_cells() -> Array[Vector2i]:
+    return HouseContract.standing_cells(WorldMath.world_to_grid(player.global_position))
+
+## The cursor moved, the piece changed or the layout did: ask the session
+## whether the piece fits there and let the room draw the answer.
+func _on_decorate_cursor_changed(item_id: StringName, cell: Vector2i, flipped: bool) -> void:
+    var house := _map as HouseMap
+    if house == null:
+        return
+    var fits := (
+        item_id != &""
+        and _session.preview_place(item_id, cell, flipped, _standing_cells())
+        == GameRules.CommandCode.FURNITURE_PLACED
+    )
+    house.show_decorate_cursor(item_id, cell, flipped, fits)
+
+func _on_decorate_place_requested(item_id: StringName, cell: Vector2i, flipped: bool) -> void:
+    _finish_command(_session.place_furniture(item_id, cell, flipped, _standing_cells()))
+
+func _on_decorate_pick_up_requested(cell: Vector2i) -> void:
+    _finish_command(_session.pick_up_furniture(cell))
+
+func _on_decorate_closed() -> void:
+    player.set_camera_lift(0.0)
+    var house := _map as HouseMap
+    if house != null:
+        house.hide_decorate_cursor()
+
 func _unhandled_input(event: InputEvent) -> void:
     if event.is_action_pressed("select_seeds"):
         cycle_seed()
+    elif event.is_action_pressed("toggle_decorate"):
+        open_decorate()
     elif event.is_action_pressed("use_action"):
         # Hold-to-work start: return before touching hold state while gated;
         # otherwise reset and dispatch exactly once on the fresh press.

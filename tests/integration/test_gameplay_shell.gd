@@ -1881,7 +1881,7 @@ func test_inventory_modal_keys_are_exclusive_same_key_closes_and_gate_input() ->
     var hud := _hud(world)
     if hud == null:
         return
-    assert_eq(hud._primary_modals.size(), 16)
+    assert_eq(hud._primary_modals.size(), 17)
     for entry in [
         {"action": &"toggle_bag", "panel": "BagPanel"},
         {"action": &"toggle_almanac", "panel": "AlmanacPanel"},
@@ -2407,13 +2407,14 @@ func test_primary_modal_registry_keeps_surfaces_exclusive() -> void:
     var hud := _hud(world)
     if hud == null:
         return
-    assert_eq(hud._primary_modals.size(), 16)
+    assert_eq(hud._primary_modals.size(), 17)
     for entry in [
         {"name": "ShopPanel", "open": Callable(hud, "open_shop"), "close": Callable(hud, "close_shop")},
         {"name": "ShippingPanel", "open": Callable(hud, "open_shipping"), "close": Callable(hud, "close_shipping")},
         {"name": "SleepPanel", "open": Callable(hud, "open_sleep_confirmation"), "close": Callable(hud, "close_sleep_confirmation")},
         {"name": "MarketConfirmPanel", "open": Callable(hud, "open_market_confirmation"), "close": Callable(hud, "close_market_confirmation")},
         {"name": "TruckPanel", "open": Callable(hud, "open_truck"), "close": Callable(hud, "close_truck")},
+        {"name": "DecoratePanel", "open": Callable(hud, "open_decorate").bind(Vector2i(2, 2)), "close": Callable(hud, "close_decorate")},
         {"name": "KumoMartPanel", "open": Callable(hud, "open_kumo_mart"), "close": Callable(hud, "close_kumo_mart")},
         {"name": "DialoguePanel", "open": Callable(hud, "open_dialogue").bind(
             VillagerRules.VillagerId.RESIDENT,
@@ -6226,7 +6227,7 @@ func test_travel_overlay_gates_input_clock_esc_and_mouse_until_the_beat_finishes
     if overlay == null:
         return
     assert_false(overlay.visible, "overlay starts hidden")
-    assert_eq(hud._primary_modals.size(), 16, "overlay is registered in primary modals")
+    assert_eq(hud._primary_modals.size(), 17, "overlay is registered in primary modals")
     assert_true(hud._primary_modals.has(overlay))
     var hud_root := hud.get_node("HudRoot")
     assert_eq(

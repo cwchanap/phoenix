@@ -6,7 +6,9 @@ extends GameMap
 ## the perimeter collisions, all inside a dark void. Placed furniture is drawn
 ## from `snapshot["furniture"]` by `refresh()`: standing pieces are Y-sorted
 ## Entities children with a footprint collision, and the flat tatami mat lies
-## in the below-actor layer with none. The map owns no gameplay state.
+## in the below-actor layer with none. The decorate mode's cursor (a grid, the
+## footprint and a ghost of the selected piece) is drawn on request by
+## `show_decorate_cursor()`. The map owns no gameplay state.
 
 const MAP_SIZE := HouseContract.MAP_SIZE
 const VOID_COLOR := Color("0b0f1a")
@@ -14,8 +16,13 @@ const WALL_RIGHT := preload("res://assets/sprites/world-v2/house/wall-right.png"
 const WALL_LEFT := preload("res://assets/sprites/world-v2/house/wall-left.png")
 const DOOR_RIGHT := preload("res://assets/sprites/world-v2/house/door-right.png")
 const FUTON := preload("res://assets/sprites/world-v2/house/futon.png")
-## The void reaches this far past the camera, so no seam shows at its edge.
-const VOID_MARGIN := 64.0
+## The void reaches this far past the camera's bounds, so no seam shows at its
+## edge, not even when decorate mode lifts the view.
+const VOID_MARGIN := HouseContract.DECORATE_CAMERA_LIFT + 64.0
+## The decorate ghost's opacity, and the z_index (relative to Entities, so
+## 6 in all) that lets a flat ghost lie over the floor but under the room.
+const GHOST_ALPHA := 0.65
+const FLAT_GHOST_Z := -14
 
 ## The last furniture list drawn: refresh() runs every game minute, and the
 ## sprites and collisions are rebuilt only when this changes.
@@ -24,6 +31,9 @@ var _layout: Array = []
 ## placed standing piece wider than one cell, keyed by Entities child name.
 var _occluders: Dictionary = HouseContract.multi_cell_occluders()
 var _textures: Dictionary = {}
+## The decorate cursor and the selected piece's ghost; both null while hidden.
+var _cursor: DecorateCursor = null
+var _ghost: Node2D = null
 
 @onready var _entities := $Entities as Node2D
 @onready var _flat_pieces := $FlatPieces as Node2D
@@ -64,6 +74,49 @@ func refresh(snapshot: Dictionary) -> void:
         return
     _layout = layout.duplicate(true)
     _rebuild_furniture()
+
+## Shows the decorate cursor over the floor: the footprint of `item_id` with
+## its north corner on `cell`, green when `valid` and red when not, with a
+## translucent ghost of the piece on it. With no piece (`&""`) it is the
+## one-cell pick-up cursor, and `valid` does not matter.
+func show_decorate_cursor(item_id: StringName, cell: Vector2i, flipped: bool, valid: bool) -> void:
+    if _cursor == null:
+        _cursor = DecorateCursor.new()
+        add_child(_cursor)
+    _clear_ghost()
+    if item_id == &"":
+        _cursor.show_footprint(Rect2i(cell, Vector2i.ONE), DecorateCursor.Look.PICK_UP)
+        return
+    var footprint := HouseContract.footprint(item_id, cell, flipped)
+    _cursor.show_footprint(footprint, DecorateCursor.Look.FITS if valid else DecorateCursor.Look.BLOCKED)
+    # The ghost stands in the Y-sorted room like a placed piece, so it sorts
+    # with the farmer and the furniture around it.
+    _ghost = _prop("DecorateGhost", Rect2(footprint), _texture(item_id), false, false)
+    _ghost.modulate.a = GHOST_ALPHA
+    (_ghost.get_node("Sprite2D") as Sprite2D).flip_h = flipped
+    if ItemRules.is_flat(item_id):
+        _ghost.z_index = FLAT_GHOST_Z
+    _entities.add_child(_ghost)
+
+func hide_decorate_cursor() -> void:
+    _clear_ghost()
+    if _cursor != null:
+        remove_child(_cursor)
+        _cursor.queue_free()
+        _cursor = null
+
+## The cursor node and ghost as drawn, for tests.
+func decorate_cursor() -> DecorateCursor:
+    return _cursor
+
+func decorate_ghost() -> Node2D:
+    return _ghost
+
+func _clear_ghost() -> void:
+    if _ghost != null:
+        _entities.remove_child(_ghost)
+        _ghost.queue_free()
+        _ghost = null
 
 func _build_void() -> void:
     var void_rect := $Void as ColorRect

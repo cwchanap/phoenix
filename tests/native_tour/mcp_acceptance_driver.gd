@@ -2,7 +2,8 @@
 # only press BaseButtons, so this scene exposes one button per real-input step
 # (HPA-1271 added WalkMarket, Enter and Calendar; HPA-1273 added the hills
 # truck and spot walks, HoldAction and Bag; HPA-1274 added WalkWorkbench,
-# Left, Right, Max, SpaceKey and TabRight):
+# Left, Right, Max, SpaceKey and TabRight; HPA-1275 added the farmhouse walks and
+# Decorate, TabLeft, KeyR and KeyX for decorate mode):
 # every movement and interaction below still travels through Input actions and
 # the live WorldShell/collision path — nothing teleports or edits the session.
 # Remaining fixture controls are presentation-only: `ClockOff` pauses the
@@ -89,7 +90,7 @@ func _build_ui() -> void:
 	for action_name in [
 		"EnglishUI", "SkipIntro", "DismissTutorial", "ClockOff", "ToggleUI", "Cancel", "Enter", "Calendar", "Interact", "Action",
 		"Up", "Down", "Seed", "HoldAction", "Bag",
-		"Left", "Right", "Max", "SpaceKey", "TabRight", "WalkWorkbench",
+		"Left", "Right", "Max", "SpaceKey", "TabLeft", "TabRight", "Decorate", "KeyR", "KeyX", "WalkWorkbench",
 		"WalkHillsTruck", "WalkCedar", "WalkBoulder", "WalkOreVein", "WalkBambooSpot",
 		"WalkReed", "WalkClay", "WalkQuarryWall", "WalkWestCorner", "PushRight",
 		"WalkFrontDoor", "WalkStorehouse", "WalkField", "WalkBin", "WalkHouseDoor", "WalkBed",
@@ -163,8 +164,19 @@ func _on_button(action_name: String) -> void:
 			_tap(&"panel_max")
 		"SpaceKey":
 			_tap_key(KEY_SPACE)
+		"TabLeft":
+			_tap(&"panel_tab_left")
 		"TabRight":
 			_tap(&"panel_tab_right")
+		# HPA-1275 decorate mode: F toggles it in the house, R flips the piece
+		# and X picks one up, as real key events; Q/E pick a piece and W/A/S/D
+		# (Up, Left, Down, Right) move the cursor.
+		"Decorate":
+			_tap(&"toggle_decorate")
+		"KeyR":
+			_tap_key(KEY_R)
+		"KeyX":
+			_tap_key(KEY_X)
 		"WalkWorkbench":
 			_goto_interact(_spot_pose(WorldContract.WORKBENCH_CELL, WorldContract.WORKBENCH_FOOTPRINT, "workbench"))
 		# HPA-1273: Space held for a second works a hills spot hit after hit.
@@ -636,6 +648,8 @@ func _log(event_name: String, data: Dictionary) -> void:
 			"modal": world.hud.has_blocking_modal(),
 			"prompt": world.hud.prompt_text(),
 			"toast": world.hud.toast_text(),
+			"location": snapshot["location"],
+			"furniture": snapshot["furniture"],
 			"bag": snapshot["bag"],
 			"warehouse": snapshot["warehouse"],
 			"warehouse_level": snapshot["warehouse_level"],

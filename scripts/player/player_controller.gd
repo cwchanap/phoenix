@@ -12,6 +12,7 @@ const WALK_GRACE_SECONDS := 1.0 / WALK_FPS
 var facing: WorldMath.Facing = WorldMath.Facing.DOWN
 var _input_enabled := true
 var _map_size := Vector2i.ZERO
+var _camera_bounds := Rect2()
 var _walk_seconds := 0.0
 var _rest_seconds := WALK_GRACE_SECONDS
 
@@ -31,6 +32,7 @@ func _ready() -> void:
 
 func enter_map(spawn: Vector2, camera_bounds: Rect2, map_size: Vector2i) -> void:
     _map_size = map_size
+    _camera_bounds = camera_bounds
     global_position = WorldMath.grid_to_world(spawn)
     velocity = Vector2.ZERO
     facing = WorldMath.Facing.DOWN
@@ -50,6 +52,13 @@ func enter_map(spawn: Vector2, camera_bounds: Rect2, map_size: Vector2i) -> void
     camera.reset_smoothing()
     reset_physics_interpolation()
     refresh_target()
+
+## Slides the camera's limits down by `lift` world pixels, so the map rises
+## on screen (the decorate mode lifts the room clear of its tray); 0 puts the
+## map's own limits back. The camera glides there with its smoothing.
+func set_camera_lift(lift: float) -> void:
+    camera.limit_top = int(_camera_bounds.position.y + lift)
+    camera.limit_bottom = int(_camera_bounds.end.y + lift)
 
 func set_input_enabled(enabled: bool) -> void:
     _input_enabled = enabled
