@@ -157,6 +157,16 @@ func _wait_for_call_value(game, path: String, method: String, expected: Variant,
 	return value
 
 
+# Polls until a node leaves the tree (a picked-up piece is freed on rebuild).
+func _wait_for_node_gone(game, path: String, timeout := 5.0) -> bool:
+	var deadline_msec := Time.get_ticks_msec() + int(timeout * 1000.0)
+	while Time.get_ticks_msec() < deadline_msec:
+		if not await game.node_exists(path):
+			return true
+		await game.wait_seconds(0.1)
+	return false
+
+
 func _wait_travel_release(game) -> void:
 	assert_bool(
 		await _wait_for_call_value(game, GAME_HUD, "has_blocking_modal", false, 10.0)
@@ -1314,6 +1324,131 @@ func test_travel_overlay_blocks_input_and_resumes_the_clock() -> void:
 		game, TownContract.TRUCK_CELL, LEFT, "FarmMap", WorldContract.TRUCK_ARRIVAL
 	)
 	assert_bool(await game.node_exists(WORLD + "/TownMap")).is_false()
+
+
+# HPA-1275 with real keys: F does nothing on the farm and opens decorate mode
+# in the farmhouse; D moves the cursor, Enter places a low table, W, R and
+# Enter a flipped one, X picks that one up again, a flipped folding screen
+# goes down in its place, F leaves, and the futon's sleep writes the one save.
+# Continue brings the layout back, drawn and still in the tray's count.
+func test_decorate_the_farmhouse_and_the_layout_survives_continue() -> void:
+	var game = await _continue_seeded_game({}, {"low_table": 2, "folding_screen": 1})
+	if game == null or is_failure():
+		return
+	assert_bool(await game.set_property(WORLD, "clock_running", false)).is_true()
+	var panel := HUD + "/DecoratePanel"
+	var house := WORLD + "/HouseMap"
+	var table_a := house + "/Entities/Furniture0SortProxy/Furniture0"
+	var table_b := house + "/Entities/Furniture1SortProxy/Furniture1"
+
+	# Outside, F is not a key.
+	await _tap_key(game, KEY_F)
+	assert_bool(await game.get_property(panel, "visible")).is_false()
+	assert_bool(await game.call_method(GAME_HUD, "has_blocking_modal")).is_false()
+
+	# Inside, it opens the mode with the cursor on the faced cell, the first
+	# held piece chosen and the clock and the farmer stopped.
+	await _go_inside(game)
+	await _stand_at_target(game, Vector2i(6, 5), DOWN)
+	await _tap_key(game, KEY_F)
+	assert_bool(await game.wait_for_property(panel, "visible", true, 5.0)).is_true()
+	assert_bool(await game.call_method(GAME_HUD, "has_blocking_modal")).is_true()
+	assert_bool(await game.get_property(WORLD, "_world_input_enabled")).is_false()
+	assert_str(await game.call_method(panel, "count_text")).is_equal("3 pieces to place")
+	assert_str(str(await game.call_method(panel, "selected_item"))).is_equal("low_table")
+	assert_that(await game.call_method(panel, "cursor_cell")).is_equal(Vector2i(6, 5))
+	assert_bool(await game.node_exists(house + "/DecorateCursor")).is_true()
+	await _capture(game, "decorate-01-open")
+
+	# D moves the cursor one cell along x; Enter places the table there.
+	await _tap_key(game, KEY_D)
+	assert_that(await game.call_method(panel, "cursor_cell")).is_equal(Vector2i(7, 5))
+	await _tap_key(game, KEY_ENTER)
+	assert_bool(await game.wait_for_node(table_a, 5.0)).is_true()
+	assert_str(
+		await _wait_for_call_value(game, panel, "count_text", "2 pieces to place")
+	).is_equal("2 pieces to place")
+	assert_bool(await game.get_property(table_a + "/Sprite2D", "flip_h")).is_false()
+	assert_str(await game.call_method(GAME_HUD, "toast_text")).is_equal("")
+
+	# W x3, R and Enter place the second table flipped, on its side.
+	for _step in 3:
+		await _tap_key(game, KEY_W)
+	await _tap_key(game, KEY_R)
+	assert_bool(await game.call_method(panel, "is_flipped")).is_true()
+	await _capture(game, "decorate-02-flipped-ghost")
+	await _tap_key(game, KEY_ENTER)
+	assert_bool(await game.wait_for_node(table_b, 5.0)).is_true()
+	assert_bool(await game.get_property(table_b + "/Sprite2D", "flip_h")).is_true()
+	assert_str(
+		await _wait_for_call_value(game, panel, "count_text", "1 piece to place")
+	).is_equal("1 piece to place")
+	assert_str(str(await game.call_method(panel, "selected_item"))).is_equal("folding_screen")
+
+	# X picks the flipped table up from under the cursor; it is back in the tray.
+	await _tap_key(game, KEY_X)
+	assert_bool(await _wait_for_node_gone(game, table_b)).is_true()
+	assert_str(
+		await _wait_for_call_value(game, panel, "count_text", "2 pieces to place")
+	).is_equal("2 pieces to place")
+	assert_bool(await game.node_exists(table_a)).is_true()
+
+	# The flip stays on, so A x3 and Enter put the folding screen down flipped.
+	for _step in 3:
+		await _tap_key(game, KEY_A)
+	await _tap_key(game, KEY_ENTER)
+	assert_bool(await game.wait_for_node(table_b, 5.0)).is_true()
+	assert_bool(await game.get_property(table_b + "/Sprite2D", "flip_h")).is_true()
+	assert_str(
+		await _wait_for_call_value(game, panel, "count_text", "1 piece to place")
+	).is_equal("1 piece to place")
+	await _capture(game, "decorate-03-placed")
+
+	# F leaves: the cursor is gone and the farmer walks again.
+	await _tap_key(game, KEY_F)
+	assert_bool(await game.wait_for_property(panel, "visible", false, 5.0)).is_true()
+	assert_bool(await game.call_method(GAME_HUD, "has_blocking_modal")).is_false()
+	assert_bool(await game.node_exists(house + "/DecorateCursor")).is_false()
+
+	# The futon's sleep is the one save.
+	await _stand_at_futon(game)
+	await _tap_key(game, KEY_E)
+	assert_bool(await game.wait_for_property(HUD + "/SleepPanel", "visible", true, 5.0)).is_true()
+	assert_bool(await game.click_node(SLEEP_CONFIRM)).is_true()
+	assert_bool(await game.wait_for_property(DAY, "text", _date_text(2), 10.0)).is_true()
+	assert_bool(await game.wait_for_property(MORNING, "visible", true, 5.0)).is_true()
+	assert_str(await game.call_method(MORNING, "save_status_text")).is_equal("Progress saved")
+	await close_game(game)
+	var loaded := SaveRepository.new(_save_path).load()
+	assert_str(str(loaded.get("status", ""))).is_equal("loaded")
+	var saved: Dictionary = loaded.get("state", {})
+	var layout: Array = saved.get("furniture", [])
+	assert_int(layout.size()).is_equal(2)
+	assert_str(str(layout[0]["item"])).is_equal("low_table")
+	assert_that(layout[0]["cell"]).is_equal(Vector2i(7, 5))
+	assert_bool(layout[0]["flipped"]).is_false()
+	assert_str(str(layout[1]["item"])).is_equal("folding_screen")
+	assert_that(layout[1]["cell"]).is_equal(Vector2i(4, 2))
+	assert_bool(layout[1]["flipped"]).is_true()
+	assert_dict(_saved_store(saved, "bag")).contains_key_value("low_table", 1)
+
+	# Continue: both pieces are drawn where they were left, and the one table
+	# still in the Bag is waiting in the tray.
+	game = await _continue_save(2)
+	if game == null or is_failure():
+		return
+	assert_bool(await game.set_property(WORLD, "clock_running", false)).is_true()
+	await _start_the_day(game)
+	await _go_inside(game)
+	assert_bool(await game.wait_for_node(table_a, 5.0)).is_true()
+	assert_bool(await game.get_property(table_a + "/Sprite2D", "flip_h")).is_false()
+	assert_bool(await game.wait_for_node(table_b, 5.0)).is_true()
+	assert_bool(await game.get_property(table_b + "/Sprite2D", "flip_h")).is_true()
+	await _tap_key(game, KEY_F)
+	assert_bool(await game.wait_for_property(panel, "visible", true, 5.0)).is_true()
+	assert_str(await game.call_method(panel, "count_text")).is_equal("1 piece to place")
+	assert_str(str(await game.call_method(panel, "selected_item"))).is_equal("low_table")
+	await _capture(game, "decorate-04-after-continue")
 
 
 func test_observe_rejects_malformed_specs_and_keeps_the_armed_observer() -> void:
