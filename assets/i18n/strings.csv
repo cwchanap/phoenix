@@ -625,3 +625,12 @@ A standing lantern that gives the room a warm glow.,立在地上的紙燈籠，�
 A painted folding screen showing a pine and a distant mountain.,畫著松樹和遠山的屏風。,松と遠い山が描かれた屏風。
 "A small stone lantern, just like the ones in the yard.",小小的石燈籠，和院子裡的那兩座一樣。,庭にあるのと同じ小さな石灯籠。
 A clay pot of warm coals to keep the room cosy.,裝著熱炭的陶火盆，讓房間暖呼呼的。,熱い炭を入れた土の火鉢。部屋があたたまる。
+Decorate,佈置,模様替え
+No pieces to place,沒有可擺放的家具,置ける家具はありません
+1 piece to place,有 1 件可擺放,置ける家具 1 個
+%d pieces to place,有 %d 件可擺放,置ける家具 %d 個
+No furniture in your bag. Craft some at the workbench.,背包裡沒有家具。到工作台做一些吧。,かばんに家具がない。作業台で作ろう。
+piece,家具,家具
+flip,翻轉,反転
+place,擺放,置く
+pick up,收起,片付ける

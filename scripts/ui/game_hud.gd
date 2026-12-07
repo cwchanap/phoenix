@@ -13,6 +13,10 @@ signal sleep_requested
 signal market_confirmed
 signal travel_requested(destination: int)
 signal gift_requested(villager_id: int, crop_kind: int)
+signal decorate_cursor_changed(item_id: StringName, cell: Vector2i, flipped: bool)
+signal decorate_place_requested(item_id: StringName, cell: Vector2i, flipped: bool)
+signal decorate_pick_up_requested(cell: Vector2i)
+signal decorate_closed
 signal morning_summary_acknowledged
 signal month_report_acknowledged
 signal intro_acknowledged
@@ -89,6 +93,11 @@ const SETTINGS_SCENE := preload("res://scenes/ui/settings_panel.tscn")
 const TRAVEL_OVERLAY_SCENE := preload("res://scenes/ui/travel_overlay.tscn")
 const TRUCK_SCENE := preload("res://scenes/ui/truck_panel.tscn")
 const WORKBENCH_SCENE := preload("res://scenes/ui/workbench_panel.tscn")
+const DECORATE_SCENE := preload("res://scenes/ui/decorate_panel.tscn")
+## Where the refusal toast sits above the screen's foot; decorate mode lifts
+## it clear of the furniture tray.
+const TOAST_BOTTOM := 150.0
+const TOAST_BOTTOM_DECORATING := 224.0
 
 var _root: Control
 var _weather_tint: ColorRect
@@ -107,6 +116,7 @@ var _sleep_panel: SleepPanel
 var _market_panel: MarketConfirmPanel
 var _truck_panel: TruckPanel
 var _workbench_panel: WorkbenchPanel
+var _decorate_panel: DecoratePanel
 var _dialogue_panel: DialoguePanel
 var _onboarding_overlay: OnboardingOverlay
 var _morning_summary_panel: MorningSummaryPanel
@@ -152,6 +162,7 @@ func _ready() -> void:
         _market_panel,
         _truck_panel,
         _workbench_panel,
+        _decorate_panel,
         _dialogue_panel,
         _morning_summary_panel,
         _month_report_panel,
@@ -180,6 +191,7 @@ func _ready() -> void:
         {"control": _market_panel, "close": close_market_confirmation},
         {"control": _truck_panel, "close": close_truck},
         {"control": _workbench_panel, "close": close_workbench},
+        {"control": _decorate_panel, "close": close_decorate},
         {"control": _settings_panel, "close": close_settings},
         {"control": _pause_panel, "close": close_pause},
     ]
@@ -251,6 +263,8 @@ func render(snapshot: Dictionary) -> void:
         _market_panel.present(snapshot)
     if _workbench_panel.visible:
         _workbench_panel.present(snapshot)
+    if _decorate_panel.visible:
+        _decorate_panel.present(snapshot)
     _onboarding_overlay.render(snapshot)
     var rainy: bool = snapshot["weather"] == GameRules.weather_key(GameRules.Weather.RAINY)
     # Indoors the weather and the season stay outside: no world tint.
@@ -449,6 +463,19 @@ func open_workbench() -> void:
 
 func close_workbench() -> void:
     _close_modal(_workbench_panel)
+
+## Decorate mode inside the farmhouse (HPA-1275), the cursor starting on
+## `start_cell`: a blocking mode like any modal, so the farmer stops and the
+## clock pauses while it is open.
+func open_decorate(start_cell: Vector2i) -> void:
+    if _open_modal(_decorate_panel):
+        _decorate_panel.open_panel(_last_snapshot, start_cell)
+
+func close_decorate() -> void:
+    _close_modal(_decorate_panel)
+
+func is_decorating() -> bool:
+    return _decorate_panel.visible
 
 func open_dialogue(villager_id: int, result: Dictionary, snapshot: Dictionary) -> void:
     if _open_modal(_dialogue_panel):
@@ -811,8 +838,8 @@ func _build_toast() -> void:
     _toast.anchor_right = 1.0
     _toast.anchor_top = 1.0
     _toast.anchor_bottom = 1.0
-    _toast.offset_bottom = -150.0
-    _toast.offset_top = -150.0
+    _toast.offset_bottom = -TOAST_BOTTOM
+    _toast.offset_top = -TOAST_BOTTOM
     _toast.grow_vertical = Control.GROW_DIRECTION_BEGIN
     _toast.visible = false
     _root.add_child(_toast)
@@ -902,6 +929,21 @@ func _build_modals() -> void:
         craft_requested.emit(recipe_id, quantity)
     )
     _workbench_panel.close_requested.connect(close_workbench)
+    _decorate_panel = DECORATE_SCENE.instantiate() as DecoratePanel
+    _root.add_child(_decorate_panel)
+    _decorate_panel.cursor_changed.connect(func(item_id: StringName, cell: Vector2i, flipped: bool) -> void:
+        decorate_cursor_changed.emit(item_id, cell, flipped)
+    )
+    _decorate_panel.place_requested.connect(func(item_id: StringName, cell: Vector2i, flipped: bool) -> void:
+        decorate_place_requested.emit(item_id, cell, flipped)
+    )
+    _decorate_panel.pick_up_requested.connect(func(cell: Vector2i) -> void:
+        decorate_pick_up_requested.emit(cell)
+    )
+    _decorate_panel.close_requested.connect(close_decorate)
+    _decorate_panel.closed.connect(func() -> void:
+        decorate_closed.emit()
+    )
     _morning_summary_panel = MORNING_SUMMARY_SCENE.instantiate() as MorningSummaryPanel
     _root.add_child(_morning_summary_panel)
     _morning_summary_panel.acknowledged.connect(func() -> void:
@@ -939,6 +981,7 @@ func _build_modals() -> void:
     _sleep_panel.visible = false
     _market_panel.visible = false
     _workbench_panel.visible = false
+    _decorate_panel.visible = false
     _dialogue_panel.visible = false
     _morning_summary_panel.visible = false
     _month_report_panel.visible = false
@@ -996,6 +1039,9 @@ func _reconcile_modal_presentation() -> void:
             break
     _onboarding_overlay.set_suppressed(tips_masked)
     _set_hud_chrome_visible(not any_visible)
+    var toast_bottom := TOAST_BOTTOM_DECORATING if _decorate_panel.visible else TOAST_BOTTOM
+    _toast.offset_top = -toast_bottom
+    _toast.offset_bottom = -toast_bottom
 
 func _open_modal(panel: Control) -> bool:
     if (
@@ -1025,6 +1071,8 @@ func _close_modal(panel: Control) -> void:
 func _hide_modal_panel(panel: Control) -> void:
     if panel == _dialogue_panel:
         _dialogue_panel.close_panel()
+    elif panel == _decorate_panel:
+        _decorate_panel.close_panel()
     else:
         panel.visible = false
 

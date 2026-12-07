@@ -36,8 +36,11 @@ const KEY_PILLS := [
 	["B", "Almanac", UiStyle.BLUE],
 	["C", "Calendar", UiStyle.VIOLET],
 	["K", "Kumo Mart", UiStyle.SKY],
+	["F", "Decorate", UiStyle.LEAF],
 	["Esc", "Phone", UiStyle.ORANGE],
 ]
+## The one key pill only the farmhouse shows (HPA-1275).
+const HOUSE_PILL := "Decorate"
 const SUNNY_CHIP := [UiStyle.WARN, UiStyle.WARN_INK]
 const RAINY_CHIP := [Color("dff4ff"), UiStyle.BLUE]
 const BIN_AMOUNT := Color("fff36b")
@@ -92,6 +95,7 @@ var _bag_box: StyleBoxFlat
 var _bag_used: Label
 var _bag_limit: Label
 var _bin: Control
+var _decorate_pill: Control
 var _bin_amount: Label
 var _bin_when: Label
 var _seed_box: StyleBoxFlat
@@ -149,6 +153,7 @@ func render(snapshot: Dictionary) -> void:
 	_stamina_value.text = "%d" % stamina
 	_stamina_value.add_theme_color_override("font_color", UiStyle.BAD if low else UiStyle.LEAF_DEEP)
 
+	_decorate_pill.visible = snapshot["location"] == GameRules.MapId.HOUSE
 	_money.text = "%dG" % int(snapshot["money"])
 	var bag_used := ItemRules.stacks_used(ItemRules.canonical(snapshot.get("bag", {})))
 	_bag_used.text = "%d" % bag_used
@@ -465,6 +470,9 @@ func _build_keys() -> void:
 		var caption := UiStyle.label(entry[1], 16, UiStyle.INK, 800)
 		caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		pill.get_node("Row").add_child(caption)
+		if entry[1] == HOUSE_PILL:
+			_decorate_pill = pill
+			pill.visible = false
 
 func _build_prompt() -> void:
 	_prompt = Control.new()

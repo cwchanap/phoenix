@@ -28,6 +28,11 @@ const BED_CELL := Vector2i(3, 0)
 ## World pixels from the wall's foot line to the top of its face, and the
 ## 1920x1080 canvas over the camera zoom: what the camera frames.
 const WALL_HEIGHT := 72.0
+## World pixels the decorate mode slides the camera down: its furniture tray
+## and key hints cover the screen's bottom 206 px (69 world px at zoom 3), so
+## the room rises until the floor's south corner clears the tray. The void
+## behind the room reaches past the view by at least this much.
+const DECORATE_CAMERA_LIFT := 70.0
 const VIEW_SIZE := Vector2(1920.0, 1080.0) / WorldContract.CAMERA_ZOOM
 
 static func floor_rect() -> Rect2i:
