@@ -30,7 +30,7 @@ func _drive(session: GameSession, destination: GameRules.MapId) -> void:
     assert_eq(session.snapshot()["location"], destination)
 
 func _sleep_and_wake(session: GameSession) -> void:
-    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
     assert_eq(session.acknowledge_morning_summary(), GameRules.CommandCode.DAY_STARTED)
 
 func _first_spot(kind: GatherRules.SpotKind) -> int:
@@ -252,7 +252,7 @@ func test_spots_only_answer_in_the_hills_and_farming_refuses_there() -> void:
     assert_eq(session.apply_target_action(gravel), GameRules.CommandCode.NOTHING_TO_GATHER)
     assert_eq(session.gather(gravel), GameRules.CommandCode.NOTHING_TO_GATHER)
     assert_eq(session.preview_target_action(null)["code"], GameRules.CommandCode.NO_TARGET)
-    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.NOT_AT_BED)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.NOT_AT_BED)
     assert_eq(
         session.ship_item(&"turnip", 1, WorldContract.SHIPPING_CELL),
         GameRules.CommandCode.NOT_AT_SHIPPING_BIN,
@@ -279,4 +279,4 @@ func test_spot_state_validates_and_old_saves_are_refused() -> void:
         (cases[name] as Callable).call(broken)
         assert_ne(SessionStateValidator.state_error(broken), "", name)
         assert_false(_session().restore_state(broken), name)
-    assert_eq(SaveFileCodec.SCHEMA_VERSION, 10)
+    assert_eq(SaveFileCodec.SCHEMA_VERSION, 11)

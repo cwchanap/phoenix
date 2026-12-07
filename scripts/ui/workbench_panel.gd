@@ -4,7 +4,8 @@ extends Control
 ## The farm workbench (HPA-1274): one row per CraftRules recipe with what it
 ## needs, how much the bag and the warehouse hold together, and how long it
 ## takes. W/S pick a recipe, A/D and M set how many goods to make, and Enter
-## (never Space) crafts. A row that cannot be made now is dimmed (the
+## (never Space) crafts. Six rows show at a time and the list scrolls to keep
+## the selected one in view. A row that cannot be made now is dimmed (the
 ## selected one stays readable and its Craft pill greys out); Enter on it
 ## still asks, so the refusal toast says why. Code-built like the Shop panel;
 ## GameHud owns the modal and WorldShell sends the craft to the session.
@@ -18,9 +19,17 @@ const COIN_ICON := preload("res://assets/ui/icons/coin.png")
 const CLOCK_ICON := preload("res://assets/ui/icons/clock.png")
 const HEADER_GRADIENT: Array[Color] = [UiStyle.ORANGE, Color("ffa62b"), UiStyle.SUN]
 ## The kind chip's fill and ink per CraftRules.Kind: goods blue, tools gold,
-## the upgrade pink.
-const KIND_FILLS: Array[Color] = [UiStyle.KUMO_SOFT, UiStyle.WARN, UiStyle.ACCENT_SOFT]
-const KIND_INKS: Array[Color] = [UiStyle.KUMO_INK, UiStyle.WARN_INK, UiStyle.ACCENT_DEEP]
+## the upgrade pink, furniture lavender (green is the met-need chips').
+const KIND_FILLS: Array[Color] = [
+	UiStyle.KUMO_SOFT, UiStyle.WARN, UiStyle.ACCENT_SOFT, Color("efe9ff"),
+]
+const KIND_INKS: Array[Color] = [
+	UiStyle.KUMO_INK, UiStyle.WARN_INK, UiStyle.ACCENT_DEEP, Color("5a3fd0"),
+]
+## Rows in view at once, and the fixed height and gap each takes.
+const VISIBLE_ROWS := 6
+const ROW_HEIGHT := 92
+const ROW_GAP := 10
 
 var _recipes: Array[StringName] = CraftRules.ids()
 var _snapshot: Dictionary = {}
@@ -30,6 +39,7 @@ var _money: Label
 var _clock: Label
 var _action: Label
 var _action_button: Button
+var _scroll: ScrollContainer
 var _rows: Array[Dictionary] = []
 var _row_boxes: Array[StyleBoxFlat] = []
 
@@ -197,9 +207,18 @@ func _build() -> void:
 	for side in [["left", 32], ["top", 20], ["right", 32], ["bottom", 20]]:
 		body.add_theme_constant_override("margin_" + side[0], side[1])
 	column.add_child(body)
-	var rows := UiStyle.vbox(10)
+	_scroll = ScrollContainer.new()
+	_scroll.name = "Scroll"
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	_scroll.custom_minimum_size = Vector2(
+		0, VISIBLE_ROWS * ROW_HEIGHT + (VISIBLE_ROWS - 1) * ROW_GAP
+	)
+	body.add_child(_scroll)
+	var rows := UiStyle.vbox(ROW_GAP)
 	rows.name = "Rows"
-	body.add_child(rows)
+	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.add_child(rows)
 	for index in _recipes.size():
 		rows.add_child(_row(index))
 	column.add_child(_footer())
@@ -280,6 +299,7 @@ func _row(index: int) -> PanelContainer:
 	row.name = "Row_%s" % recipe_id
 	row.mouse_filter = Control.MOUSE_FILTER_STOP
 	row.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	row.custom_minimum_size = Vector2(0, ROW_HEIGHT)
 	row.gui_input.connect(_row_gui_input.bind(index))
 	var box := UiStyle.card(UiStyle.SOFT, 20, [12, 10, 22, 10], false)
 	box.border_color = UiStyle.LINE
@@ -469,13 +489,14 @@ func _update_rows() -> void:
 	_action.text = tr("Craft %d · %d min") % [_quantity, CraftRules.minutes(recipe) * _quantity]
 	_action_button.disabled = _max_quantity(recipe) < _quantity
 	_action_button.modulate = DIMMED if _action_button.disabled else Color.WHITE
+	_scroll.ensure_control_visible.call_deferred(_rows[_selected_row]["panel"])
 
 ## The line beside the need chips: what the recipe is for, or the one
 ## material it is short of.
 func _sub_text(recipe_id: StringName) -> String:
 	var level := _warehouse_level()
 	match CraftRules.kind(recipe_id):
-		CraftRules.Kind.GOODS:
+		CraftRules.Kind.GOODS, CraftRules.Kind.FURNITURE:
 			var materials := CraftRules.needs(recipe_id, level)
 			for item_id in materials:
 				var short := int(materials[item_id]) - CraftRules.held(
@@ -483,6 +504,9 @@ func _sub_text(recipe_id: StringName) -> String:
 				)
 				if short > 0:
 					return tr("Need %d more %s") % [short, tr(ItemRules.display_name(item_id)).to_lower()]
+			if CraftRules.kind(recipe_id) == CraftRules.Kind.FURNITURE:
+				var size := ItemRules.furniture_size(recipe_id)
+				return tr("Takes %d × %d floor cells") % [size.x, size.y]
 			return tr("Sells for %dG") % ItemRules.sale_value(recipe_id)
 		CraftRules.Kind.TOOL:
 			if _owned(recipe_id):

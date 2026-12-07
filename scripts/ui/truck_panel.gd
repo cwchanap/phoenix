@@ -10,10 +10,11 @@ signal close_requested
 
 const TRUCK_SHEET := preload("res://assets/sprites/kei-truck.png")
 const CLOCK_ICON := preload("res://assets/ui/icons/clock.png")
-## Per GameRules.MapId: farm, town, hills. English source text.
+## Per GameRules.MapId of a truck map (GameRules.TRUCK_MAPS): farm, town,
+## hills. English source text.
 const NAMES: Array[String] = ["Farm", "Town", "Hills"]
 const NOTES: Array[String] = [
-	"Your fields, the shipping bin and your bed",
+	"Your house, fields and the shipping bin",
 	"Seed Shop, Harvest Market and your neighbours",
 	"Wood, stone, iron ore, bamboo, reed and clay",
 ]
@@ -158,7 +159,7 @@ func _build() -> void:
 	_list = UiStyle.vbox(14)
 	_list.name = "Destinations"
 	body.add_child(_list)
-	for index in GameRules.MapId.size() - 1:
+	for index in GameRules.TRUCK_MAPS.size() - 1:
 		_list.add_child(_row(index))
 	var rule := ColorRect.new()
 	rule.name = "Rule"

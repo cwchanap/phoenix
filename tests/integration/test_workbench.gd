@@ -55,7 +55,7 @@ func test_rows_show_needs_held_counts_and_what_each_recipe_does() -> void:
         "money": 450,
     }))
     await _settle()
-    assert_eq(panel.recipes().size(), 6)
+    assert_eq(panel.recipes().size(), 14, "six old rows plus the eight furniture recipes")
     assert_eq(panel.money_text(), "450G")
     assert_eq(panel.row_state(&"bamboo_basket"), {
         "name": "Bamboo basket",
@@ -133,8 +133,14 @@ func test_keys_pick_a_recipe_and_amount_and_enter_crafts() -> void:
     assert_false(panel.action_enabled())
     await _press("move_down")
     assert_true(panel.row_state(&"sturdy_pickaxe")["dimmed"], "an owned tool dims once unselected")
+    assert_eq(panel.selected_recipe(), &"warehouse_shelves")
+    await _press("move_down")
+    assert_eq(panel.selected_recipe(), &"tatami_mat", "the furniture rows follow the upgrade")
+    panel.select_recipe(&"clay_brazier")
     await _press("move_down")
     assert_eq(panel.selected_recipe(), &"bamboo_basket", "the list wraps")
+    await _press("move_up")
+    assert_eq(panel.selected_recipe(), &"clay_brazier", "and wraps back to the last row")
 
 func test_the_late_clock_caps_how_many_goods_fit_before_the_cutoff() -> void:
     var panel := _spawn(WORKBENCH_SCENE) as WorkbenchPanel

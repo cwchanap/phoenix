@@ -1466,6 +1466,32 @@ func _drive_home(world: WorldShell) -> void:
     assert_eq(world._session.snapshot()["location"], GameRules.MapId.FARM)
     assert_not_null(world.get_node_or_null("FarmMap"))
 
+## HPA-1275: the farmhouse is its own map and sleeping happens at its bed.
+## `_go_inside()` is the real E at the farm door (the map swaps and no time
+## passes); `_stand_at_bed()` puts the farmer at the futon's foot facing it.
+const HOUSE_BED_STAND := Vector2(3.5, 1.3)
+
+func _go_inside(world: WorldShell) -> void:
+    await _place_target(world, WorldContract.HOUSE_DOOR_CELL, WorldMath.Facing.UP)
+    world.interact()
+    assert_eq(world._session.snapshot()["location"], GameRules.MapId.HOUSE)
+    assert_not_null(world.get_node_or_null("HouseMap"))
+    assert_null(world.get_node_or_null("FarmMap"))
+
+func _stand_at_bed(world: WorldShell) -> void:
+    world.player.global_position = WorldMath.grid_to_world(HOUSE_BED_STAND)
+    world.player.facing = WorldMath.Facing.UP
+    world.player.velocity = Vector2.ZERO
+    world.player.refresh_target()
+    await get_tree().physics_frame
+
+## From wherever the farmer stands on the farm (or already indoors) to the
+## futon, ready for E.
+func _go_to_bed(world: WorldShell) -> void:
+    if world._session.snapshot()["location"] == GameRules.MapId.FARM:
+        await _go_inside(world)
+    await _stand_at_bed(world)
+
 func _panel(hud: GameHud, name: String) -> Control:
     return hud.get_node("HudRoot/%s" % name) as Control
 
@@ -1500,18 +1526,26 @@ func test_interaction_targets_open_only_their_modal() -> void:
     assert_false(hud.has_blocking_modal())
     await _drive_home(world)
 
-    for entry in [
-        {"cell": WorldContract.SHIPPING_CELL, "facing": WorldMath.Facing.DOWN, "panel": "ShippingPanel", "close": "close_shipping"},
-        {"cell": WorldContract.BED_CELL, "facing": WorldMath.Facing.UP, "panel": "SleepPanel", "close": "close_sleep_confirmation"},
-    ]:
-        await _place_target(world, entry["cell"], entry["facing"])
-        world.interact()
-        assert_true(_panel(hud, entry["panel"]).visible)
-        for panel_name in ["ShopPanel", "ShippingPanel", "SleepPanel", "MorningSummaryPanel"]:
-            if panel_name != entry["panel"]:
-                assert_false(_panel(hud, panel_name).visible)
-        hud.call(entry["close"])
-        assert_false(hud.has_blocking_modal())
+    await _place_target(world, WorldContract.SHIPPING_CELL, WorldMath.Facing.DOWN)
+    world.interact()
+    assert_true(_panel(hud, "ShippingPanel").visible)
+    for panel_name in ["ShopPanel", "SleepPanel", "MorningSummaryPanel"]:
+        assert_false(_panel(hud, panel_name).visible)
+    hud.close_shipping()
+    assert_false(hud.has_blocking_modal())
+
+    # The farm door opens no modal: it walks inside, where the bed asks.
+    await _place_target(world, WorldContract.HOUSE_DOOR_CELL, WorldMath.Facing.UP)
+    world.interact()
+    assert_false(hud.has_blocking_modal(), "the door is not a modal")
+    assert_eq(world._session.snapshot()["location"], GameRules.MapId.HOUSE)
+    await _stand_at_bed(world)
+    world.interact()
+    assert_true(_panel(hud, "SleepPanel").visible)
+    for panel_name in ["ShopPanel", "ShippingPanel", "MorningSummaryPanel"]:
+        assert_false(_panel(hud, panel_name).visible)
+    hud.close_sleep_confirmation()
+    assert_false(hud.has_blocking_modal())
 
 func test_shop_keyboard_rows_update_quantity_max_and_enter_request() -> void:
     var world := _world()
@@ -2617,7 +2651,7 @@ func test_opening_sleep_immediately_gates_world_input() -> void:
     var hud := _hud(world)
     if hud == null:
         return
-    await _place_target(world, WorldContract.BED_CELL, WorldMath.Facing.UP)
+    await _go_to_bed(world)
     world.interact()
     assert_false(world._world_input_enabled)
     hud.close_sleep_confirmation()
@@ -2628,7 +2662,7 @@ func test_morning_summary_save_status_shows_saved_error_and_clears() -> void:
     if world == null:
         return
     var session := GameSession.new(func() -> float: return 0.9)
-    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
     world.hud.render(session.snapshot())
 
     var summary := world.hud.get_node(
@@ -2986,10 +3020,10 @@ func test_farm_preview_uses_green_red_reason_and_non_farm_gold() -> void:
     assert_eq(world.player.target_highlight.default_color, PlayerController.TARGET_VALID)
     assert_eq(hud.prompt_text(), "[Space] Plant Turnip · 1 stamina")
 
-    await _place_target(world, WorldContract.BED_CELL, WorldMath.Facing.UP)
+    await _place_target(world, WorldContract.HOUSE_DOOR_CELL, WorldMath.Facing.UP)
     world._process(0.0)
     assert_eq(world.player.target_highlight.default_color, PlayerController.TARGET_NEUTRAL)
-    assert_eq(hud.prompt_text(), "[E] Go to bed")
+    assert_eq(hud.prompt_text(), "[E] Go inside")
 
 func _grow_mature_turnip(world: WorldShell, cell: Vector2i) -> void:
     var session := world._session
@@ -4897,10 +4931,10 @@ func test_hold_locked_action_shows_mismatched_farm_tile_as_neutral() -> void:
     assert_eq(hud.prompt_text(), "Crop is already watered.")
 
     # A non-farm cell keeps the usual interaction hints during a hold.
-    _set_target(world, WorldContract.BED_CELL, WorldMath.Facing.UP)
+    _set_target(world, WorldContract.HOUSE_DOOR_CELL, WorldMath.Facing.UP)
     world._process(0.0)
     assert_eq(world.player.target_highlight.default_color, PlayerController.TARGET_NEUTRAL)
-    assert_eq(hud.prompt_text(), "[E] Go to bed")
+    assert_eq(hud.prompt_text(), "[E] Go inside")
     _push_use_action(world, false)
 
 func test_hold_action_lock_requires_fresh_gestures_for_each_farm_stage() -> void:
@@ -5015,7 +5049,7 @@ func test_hold_focus_loss_and_day_gates_clear_the_gesture() -> void:
     _push_use_action(world, false)
 
     # Successful day transition: the morning-summary gate clears the hold.
-    await _place_target(world, WorldContract.BED_CELL, WorldMath.Facing.UP)
+    await _go_to_bed(world)
     _push_use_action(world, true)
     assert_true(world._action_hold_active)
     world._on_sleep_requested()
@@ -5024,7 +5058,7 @@ func test_hold_focus_loss_and_day_gates_clear_the_gesture() -> void:
     world.hud.morning_summary_acknowledged.emit()
     assert_true(world._world_input_enabled)
     assert_false(world._advance_action_hold(
-        1.0, WorldContract.BED_CELL, _hold_preview(world, WorldContract.BED_CELL)
+        1.0, HouseContract.BED_CELL, _hold_preview(world, HouseContract.BED_CELL)
     ))
 
 func test_upgraded_watering_hold_costs_one_stamina_per_cell() -> void:
@@ -5283,7 +5317,7 @@ func test_passive_clock_ticks_pauses_and_keeps_late_day_interactive() -> void:
     assert_gt(world.player.velocity.length(), 0.0)
     assert_gt(world.player.global_position.x, moved_from.x)
 
-    _set_target(world, WorldContract.BED_CELL, WorldMath.Facing.UP)
+    await _go_to_bed(world)
     world._on_sleep_requested()
     assert_eq(int(session.snapshot()["day"]), 2)
     assert_eq(
@@ -5356,7 +5390,7 @@ func test_overnight_save_restores_upgrade_and_efficient_watering() -> void:
     )
     await _drive_home(world)
     assert_true(session.snapshot()["owned_tools"].has(&"efficient_can"))
-    await _place_target(world, WorldContract.BED_CELL, WorldMath.Facing.UP)
+    await _go_to_bed(world)
     world.hud.sleep_requested.emit()
     assert_eq(int(session.snapshot()["day"]), 2)
     assert_eq(session.snapshot()["weather"], &"sunny")
@@ -5845,7 +5879,12 @@ func test_farm_shop_and_bed_dispatch_survive_truck_round_trip() -> void:
     _finish_travel(world.hud)
     assert_not_null(world.get_node_or_null("FarmMap"))
 
-    await _place_target(world, WorldContract.BED_CELL, WorldMath.Facing.UP)
+    await _place_target(world, WorldContract.HOUSE_DOOR_CELL, WorldMath.Facing.UP)
+    world._process(0.0)
+    assert_eq(hud.prompt_text(), "[E] Go inside")
+    world.interact()
+    assert_not_null(world.get_node_or_null("HouseMap"))
+    await _stand_at_bed(world)
     world._process(0.0)
     assert_eq(hud.prompt_text(), "[E] Go to bed")
     var sleep_panel := _panel(hud, "SleepPanel")
@@ -5904,7 +5943,7 @@ func test_truck_travel_refusal_keeps_session_and_active_map() -> void:
     var farm_map := world.get_node("FarmMap")
 
     assert_eq(
-        session.sleep(WorldContract.BED_CELL),
+        HouseFixture.sleep(session),
         GameRules.CommandCode.DAY_ADVANCED,
     )
     var snapshot_after_sleep := session.snapshot()
@@ -5963,7 +6002,7 @@ func test_travel_beat_fires_one_swap_one_signal_and_lands_on_the_destination_map
         swaps.append(true)
         covers.append(_overlay_cover(overlay))
         assert_eq(session.travel(target, destination), GameRules.CommandCode.TRAVELLED)
-        world.load_map(true)
+        world.load_map(GameMap.Arrival.TRUCK)
 
     hud.play_travel(
         preview["destination"],
@@ -6029,7 +6068,7 @@ func test_second_travel_beat_flushes_pending_swap_before_starting_next_beat() ->
                 session.travel(WorldContract.TRUCK_CELL, GameRules.MapId.TOWN),
                 GameRules.CommandCode.TRAVELLED,
             )
-            world.load_map(true),
+            world.load_map(GameMap.Arrival.TRUCK),
     )
     assert_eq(swap_order, [], "outbound swap waits for mid-beat")
     assert_eq(session.snapshot()["location"], GameRules.MapId.FARM)
@@ -6048,7 +6087,7 @@ func test_second_travel_beat_flushes_pending_swap_before_starting_next_beat() ->
                 session.travel(TownContract.TRUCK_CELL, GameRules.MapId.FARM),
                 GameRules.CommandCode.TRAVELLED,
             )
-            world.load_map(true),
+            world.load_map(GameMap.Arrival.TRUCK),
     )
     assert_eq(
         swap_order,
@@ -6493,7 +6532,7 @@ func test_load_map_closes_open_modals() -> void:
 
     await _drive_home(world)
     assert_eq(
-        world._session.sleep(WorldContract.BED_CELL),
+        HouseFixture.sleep(world._session),
         GameRules.CommandCode.DAY_ADVANCED,
     )
     world._refresh_from_session()
@@ -6800,7 +6839,7 @@ func _backoff_facing(world: WorldShell, position: Vector2, row: Dictionary, cano
 func _evidence_region_footprints(map_id: GameRules.MapId) -> Array:
     if map_id == GameRules.MapId.FARM:
         return [
-            WorldContract.bed_contact_footprint(),
+            WorldContract.house_door_contact_footprint(),
             WorldContract.SHIPPING_FOOTPRINT,
             WorldContract.TRUCK_FOOTPRINT,
         ]
@@ -6947,8 +6986,14 @@ func _run_contact_table(world: WorldShell, map_id: GameRules.MapId, minimum_face
             assert_true(_panel(hud, "DialoguePanel").visible, "villager contact E must open dialogue")
         else:
             match canonical:
-                WorldContract.BED_CELL:
-                    assert_true(_panel(hud, "SleepPanel").visible, "bed contact E must open sleep")
+                WorldContract.HOUSE_DOOR_CELL:
+                    assert_eq(
+                        world._session.snapshot()["location"], GameRules.MapId.HOUSE,
+                        "door contact E must walk inside",
+                    )
+                    assert_false(_panel(hud, "SleepPanel").visible)
+                    world._use_door(HouseContract.DOOR_CELL)
+                    assert_eq(world._session.snapshot()["location"], GameRules.MapId.FARM)
                 WorldContract.SHIPPING_CELL:
                     assert_true(_panel(hud, "ShippingPanel").visible, "bin contact E must open shipping")
                 TownContract.SHOP_CELL:
@@ -7277,9 +7322,9 @@ func test_bin_vertex_perpendicular_contact_refuses_despite_touching() -> void:
 
 ## The bed door slice region; an empty rect trips the callers' explicit
 ## non-empty precondition assert instead of erroring.
-func _bed_door_slice() -> Rect2:
+func _house_door_slice() -> Rect2:
     for region in WorldContract.interact_regions():
-        if region["cell"] == WorldContract.BED_CELL:
+        if region["cell"] == WorldContract.HOUSE_DOOR_CELL:
             return region["footprint"]
     return Rect2()
 
@@ -7290,7 +7335,7 @@ func test_resolver_reach_boundary_is_inclusive_without_raw_masking() -> void:
     # resolver's inclusive <= 14 gap is pinned at 13.9999 / exactly 14.0 /
     # 14.001 projected pixels — switching the comparison to exclusive (< 14)
     # fails the exactly-14 case, a wider reach fails the 14.001 case.
-    var slice := _bed_door_slice()
+    var slice := _house_door_slice()
     assert_gt(slice.get_area(), 0.0, "precondition: the bed door slice region exists")
     var south := WorldMath.footprint_to_polygon(slice)[2]
     for distance: float in [13.9999, 14.0, 14.001]:
@@ -7310,14 +7355,14 @@ func test_resolver_reach_boundary_is_inclusive_without_raw_masking() -> void:
         if distance > 14.0:
             assert_null(_resolver_cell(world), "just outside 14 projected px must refuse")
         else:
-            assert_eq(_resolver_cell(world), WorldContract.BED_CELL, "inside/at the inclusive 14 px reach must resolve the bed")
+            assert_eq(_resolver_cell(world), WorldContract.HOUSE_DOOR_CELL, "inside/at the inclusive 14 px reach must resolve the door")
 
 func test_raw_fallback_never_resolves_an_interactable_behind_the_player() -> void:
     # The target can be the tile under the feet, and the bed's canonical cell
     # is the walkable step in front of the door. Backing off the step just
     # past contact reach while facing away must not open Sleep.
     var world := _world()
-    var slice := _bed_door_slice()
+    var slice := _house_door_slice()
     assert_gt(slice.get_area(), 0.0, "precondition: the bed door slice region exists")
     var retreat := WorldMath.grid_to_world(Vector2(23.025, 10.475))
     assert_false(_probe_collides(GameRules.MapId.FARM, retreat), "precondition: the door step is free")
@@ -7327,8 +7372,8 @@ func test_raw_fallback_never_resolves_an_interactable_behind_the_player() -> voi
     )
     _set_pose_and_process(world, retreat, WorldMath.Facing.DOWN)
     assert_eq(
-        world.player.current_target_cell(), WorldContract.BED_CELL,
-        "precondition: the raw target is the bed step under the feet",
+        world.player.current_target_cell(), WorldContract.HOUSE_DOOR_CELL,
+        "precondition: the raw target is the door step under the feet",
     )
     assert_null(_resolver_cell(world), "the bed behind the player must not resolve")
     var before := world._session.snapshot()
@@ -7343,8 +7388,8 @@ func test_raw_fallback_never_resolves_an_interactable_behind_the_player() -> voi
         facing_door.distance_to(WorldMath.closest_contact(facing_door, slice)), CONTACT_REACH_PX,
         "precondition: the door is out of contact reach",
     )
-    assert_eq(world.player.current_target_cell(), WorldContract.BED_CELL)
-    assert_eq(_resolver_cell(world), WorldContract.BED_CELL, "facing the door from the step resolves the bed")
+    assert_eq(world.player.current_target_cell(), WorldContract.HOUSE_DOOR_CELL)
+    assert_eq(_resolver_cell(world), WorldContract.HOUSE_DOOR_CELL, "facing the door from the step resolves the door")
 
 func test_resolver_rejects_coincident_contact_without_zero_distance_path() -> void:
     var world := _world()
@@ -7352,7 +7397,7 @@ func test_resolver_rejects_coincident_contact_without_zero_distance_path() -> vo
     # slice's south vertex): contact - position is the zero vector, so no
     # facing can dot positive and no zero-distance acceptance path may
     # shortcut the strict facing rule.
-    var slice := _bed_door_slice()
+    var slice := _house_door_slice()
     assert_gt(slice.get_area(), 0.0, "precondition: the bed door slice region exists")
     var south := WorldMath.footprint_to_polygon(slice)[2]
     var contact := WorldMath.closest_contact(south, slice)
@@ -7585,7 +7630,7 @@ func test_workbench_contact_opens_crafting_and_enter_crafts_at_the_canonical_ben
     hud.close_modals()
     assert_false(hud.has_blocking_modal())
 
-func test_bed_door_contact_panel_submit_sleeps_through_canonical_bed_cell() -> void:
+func test_house_door_then_bed_contact_submit_sleeps_through_the_house_bed() -> void:
     # The isolated repository fixture pins the save half of the effect: the
     # contact-pose sleep must advance the day AND persist the morning.
     var repository := SaveRepository.new(OVERNIGHT_SAVE_PATH)
@@ -7596,7 +7641,7 @@ func test_bed_door_contact_panel_submit_sleeps_through_canonical_bed_cell() -> v
     var session := world._session
     # The bed's door slice faces the yard: standing at the door and facing UP
     # is the physical contact the raw grid can never express.
-    var bed_slice := _bed_door_slice()
+    var bed_slice := _house_door_slice()
     var bed_rows := _face_rows(bed_slice)
     var stop_info := await _contact_stop(
         world, GameRules.MapId.FARM, bed_slice, bed_rows[2],
@@ -7609,7 +7654,11 @@ func test_bed_door_contact_panel_submit_sleeps_through_canonical_bed_cell() -> v
     world.player.refresh_target()
     world._process(0.0)
     world.interact()
-    assert_true(_panel(hud, "SleepPanel").visible, "E at the house door opens sleep on the first press")
+    assert_eq(session.snapshot()["location"], GameRules.MapId.HOUSE, "E at the house door walks inside")
+    assert_false(_panel(hud, "SleepPanel").visible, "the door opens no sleep card")
+    await _stand_at_bed(world)
+    world.interact()
+    assert_true(_panel(hud, "SleepPanel").visible, "E at the futon opens sleep on the first press")
     hud.close_modals()
     hud.open_sleep_confirmation()
     hud.sleep_requested.emit()
@@ -8494,7 +8543,7 @@ func test_modal_submit_reuses_saved_interact_target_even_if_player_moves_or_turn
 
     # Sleep after moving/turning away while modal is open.
     await _drive_home(world)
-    var bed_slice := _bed_door_slice()
+    var bed_slice := _house_door_slice()
     var bed_rows := _face_rows(bed_slice)
     var bed_stop := await _contact_stop(world, GameRules.MapId.FARM, bed_slice, bed_rows[2])
     assert_true(bed_stop["ok"], "the house door slice's yard face must be physically reachable")
@@ -8504,12 +8553,18 @@ func test_modal_submit_reuses_saved_interact_target_even_if_player_moves_or_turn
     world.player.refresh_target()
     world._process(0.0)
     world.interact()
+    assert_eq(session.snapshot()["location"], GameRules.MapId.HOUSE)
+    await _stand_at_bed(world)
+    world.interact()
     assert_true(_panel(hud, "SleepPanel").visible)
-    world.player.global_position = WorldMath.grid_to_world(WorldContract.PLAYER_SPAWN)
+    world.player.global_position = WorldMath.grid_to_world(HouseContract.DOOR_ARRIVAL)
     world.player.facing = WorldMath.Facing.DOWN
     hud.sleep_requested.emit()
     assert_eq(int(session.snapshot()["day"]), 2)
     hud.morning_summary_acknowledged.emit()
+    # The farmer wakes indoors; the market trip starts from the yard.
+    world._use_door(HouseContract.DOOR_CELL)
+    assert_eq(session.snapshot()["location"], GameRules.MapId.FARM)
 
     # Market-day confirmation after moving/turning away while modal is open.
     var market_state := session.state()
@@ -8628,7 +8683,7 @@ func test_bag_warehouse_brings_items_back_only_at_home() -> void:
     state["warehouse"] = {&"melon": 2}
     assert_true(world._session.restore_state(state))
     assert_eq(world._session.travel(WorldContract.TRUCK_CELL, GameRules.MapId.TOWN), GameRules.CommandCode.TRAVELLED)
-    world.load_map(true)
+    world.load_map(GameMap.Arrival.TRUCK)
     world._refresh_from_session()
 
     await _press_panel_action(&"toggle_bag")
@@ -8640,7 +8695,7 @@ func test_bag_warehouse_brings_items_back_only_at_home() -> void:
     await _press_physical_key(KEY_ENTER)
     assert_false(bag.is_sheet_open(), "nothing opens away from home")
     hud.take_requested.emit(&"melon", 1)
-    assert_eq(hud.toast_text(), "Items come out only at home on the farm.")
+    assert_eq(hud.toast_text(), "Items come out only at home.")
     assert_eq(world._session.snapshot()["warehouse"], {&"melon": 2})
 
     # Sending still works from town.

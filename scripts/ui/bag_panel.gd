@@ -4,7 +4,7 @@ extends Control
 ## Warehouse, each a grid of stacks (ItemRules: one tile per stack, up to 99
 ## of one item) under a "used / limit" meter and a shared sort row. Q and E
 ## pick the tab, R cycles the sort, WASD moves, and Enter opens a bottom
-## sheet that sends the stack to the warehouse or, on the farm only, brings
+## sheet that sends the stack to the warehouse or, at home only, brings
 ## it back to the bag. Code-built on PhoneFrame like Kumo Mart; the panel
 ## owns the tab, cursor, sheet and quantity only. GameHud owns the modal and
 ## the sort preference; WorldShell sends transfers to the session. On the
@@ -29,11 +29,17 @@ const COIN_ICON := preload("res://assets/ui/icons/coin.png")
 const GROWTH_ICON := preload("res://assets/ui/icons/growth.png")
 const HEART_ICON := preload("res://assets/ui/icons/heart-filled.png")
 ## Tile fill and legend dot per ItemRules.ItemType.
-const TYPE_FILLS: Array[Color] = [UiStyle.ACCENT_SOFT, UiStyle.MINT, Color("f8ead2"), UiStyle.KUMO_SOFT]
-const TYPE_DOTS: Array[Color] = [Color("ff8fb4"), Color("5fd49a"), Color("d39a52"), Color("6f9bff")]
-const TYPE_LEGEND: Array[String] = ["Seeds", "Crops", "Materials", "Goods"]
+const TYPE_FILLS: Array[Color] = [
+	UiStyle.ACCENT_SOFT, UiStyle.MINT, Color("f8ead2"), UiStyle.KUMO_SOFT, Color("efe9ff"),
+]
+const TYPE_DOTS: Array[Color] = [
+	Color("ff8fb4"), Color("5fd49a"), Color("d39a52"), Color("6f9bff"), Color("9b7bf0"),
+]
+const TYPE_LEGEND: Array[String] = ["Seeds", "Crops", "Materials", "Goods", "Furniture"]
 ## The detail card's type caption colour per ItemRules.ItemType.
-const TYPE_INKS: Array[Color] = [UiStyle.ACCENT_DEEP, UiStyle.LEAF_DEEP, UiStyle.WARN_INK, UiStyle.KUMO_INK]
+const TYPE_INKS: Array[Color] = [
+	UiStyle.ACCENT_DEEP, UiStyle.LEAF_DEEP, UiStyle.WARN_INK, UiStyle.KUMO_INK, Color("5a3fd0"),
+]
 const GLOW := Color(1.0, 0.24, 0.5, 0.38)
 const SCRIM := Color(UiStyle.INK, 0.46)
 
@@ -372,7 +378,7 @@ func _warehouse_level() -> int:
 	return int(_snapshot.get("warehouse_level", 0))
 
 func _at_home() -> bool:
-	return _snapshot.get("location", GameRules.MapId.FARM) == GameRules.MapId.FARM
+	return GameRules.is_home(_snapshot.get("location", GameRules.MapId.FARM))
 
 ## Whether the selected item can move now, and the action pill's caption.
 func _transfer_state(item_id: StringName) -> Dictionary:
@@ -393,7 +399,7 @@ func _transfer_state(item_id: StringName) -> Dictionary:
 ## The shown name of an item, translated; NAME sorting uses it too.
 func _item_name(item_id: StringName) -> String:
 	var type := ItemRules.type_of(item_id)
-	if type == ItemRules.ItemType.MATERIAL or type == ItemRules.ItemType.GOODS:
+	if type != ItemRules.ItemType.SEED and type != ItemRules.ItemType.CROP:
 		return tr(ItemRules.display_name(item_id))
 	var crop_name := tr(GameRules.crop_display_name(ItemRules.crop_for(item_id)))
 	if ItemRules.type_of(item_id) == ItemRules.ItemType.SEED:
@@ -964,7 +970,8 @@ func _fill_chips(flow: HFlowContainer, item_id: StringName, with_economy: bool) 
 	flow.add_child(_chip(
 		_storehouse_icon, tr("Stored %d") % ItemRules.count_in(_store(Tab.WAREHOUSE), item_id)
 	))
-	if not with_economy or ItemRules.type_of(item_id) == ItemRules.ItemType.MATERIAL:
+	var type := ItemRules.type_of(item_id)
+	if not with_economy or type == ItemRules.ItemType.MATERIAL or type == ItemRules.ItemType.FURNITURE:
 		return
 	if ItemRules.is_sellable(item_id):
 		flow.add_child(_chip(COIN_ICON, tr("Sells %dG") % ItemRules.sale_value(item_id), UiStyle.WARN))

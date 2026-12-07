@@ -1,7 +1,16 @@
 class_name GameMap
 extends Node2D
 
-func spawn_position(_arrived_by_truck: bool = false) -> Vector2:
+## How the farmer arrives on a map: at its authored spawn (a new run, a
+## Continue, the Harvest Market's night), off the kei truck, or through the
+## farmhouse door.
+enum Arrival { SPAWN, TRUCK, DOOR }
+
+const SHADOW_TEXTURE := preload("res://assets/sprites/proof-shadow.png")
+## Shadow scale for a prop wider than one cell, as on the farm.
+const WIDE_SHADOW_SCALE := 9.0
+
+func spawn_position(_arrival: Arrival = Arrival.SPAWN) -> Vector2:
 	return Vector2.ZERO
 
 func camera_bounds() -> Rect2:
@@ -47,6 +56,41 @@ func _install_sort_proxies(entities: Node2D, occluders: Dictionary) -> void:
 		proxy.add_child(prop)
 		proxy.position = prop_position
 		prop.position = Vector2.ZERO
+
+## A 2x prop on its footprint's ground anchor, like the farm's authored ones:
+## a ground shadow, then the sprite offset up by half its frame. Props the
+## farmer can walk behind join the `player_occluder` group and fade.
+func _prop(
+	node_name: String,
+	footprint: Rect2,
+	texture: Texture2D,
+	occluder: bool,
+	shadow := true,
+) -> Node2D:
+	var root := Node2D.new()
+	root.name = node_name
+	if occluder:
+		root.add_to_group("player_occluder")
+	root.position = WorldMath.footprint_ground_anchor(footprint)
+	if shadow:
+		var shade := Sprite2D.new()
+		shade.name = "Shadow"
+		shade.texture = SHADOW_TEXTURE
+		if footprint.size.x > 1.0 or footprint.size.y > 1.0:
+			shade.scale = Vector2(WIDE_SHADOW_SCALE, WIDE_SHADOW_SCALE)
+		root.add_child(shade)
+	var sprite := _art_sprite(texture)
+	sprite.name = "Sprite2D"
+	sprite.offset = Vector2(0.0, -texture.get_height() / 2.0)
+	root.add_child(sprite)
+	return root
+
+static func _art_sprite(texture: Texture2D) -> Sprite2D:
+	var sprite := Sprite2D.new()
+	sprite.texture = texture
+	sprite.scale = Vector2(WorldContract.PROP_ART_SCALE, WorldContract.PROP_ART_SCALE)
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	return sprite
 
 func _fill_collision(
 	static_collision: StaticBody2D,

@@ -43,6 +43,9 @@ var _farm_index_by_cell: Dictionary = {}
 ## One entry per HillsContract spot, in its order: the hits it has left and,
 ## once used up, the nights until it grows back (HPA-1273).
 var _spots: Array[Dictionary] = []
+## The farmhouse's placed furniture (HPA-1275), in the order it was placed:
+## `{item, cell, flipped}` each, following HouseContract.can_place().
+var _furniture: Array[Dictionary] = []
 var _relationships: Array[Dictionary] = []
 var _pending_morning_summary: Variant = null
 var _location := GameRules.MapId.FARM
@@ -85,6 +88,7 @@ func state() -> Dictionary:
         "pending_shipment": _pending_shipment.duplicate(),
         "farm": _farm_snapshot(),
         "spots": _spots.duplicate(true),
+        "furniture": _furniture.duplicate(true),
         "pending_morning_summary": _pending_morning_summary,
         "relationships": _relationships_state(),
         "intro_acknowledged": _intro_acknowledged,
@@ -116,6 +120,7 @@ func snapshot() -> Dictionary:
         "pending_shipment": state_result["pending_shipment"],
         "farm": state_result["farm"],
         "spots": state_result["spots"],
+        "furniture": state_result["furniture"],
         "pending_morning_summary": state_result["pending_morning_summary"],
         "relationships": state_result["relationships"],
         "intro_acknowledged": state_result["intro_acknowledged"],
@@ -152,6 +157,7 @@ func restore_state(candidate: Dictionary) -> bool:
         tutorial_progress[id] = bool(field["value"])
     var farm: Variant = _farm_array(candidate["farm"])
     var spots := _spots_array(candidate["spots"])
+    var furniture := _furniture_array(candidate["furniture"])
     var relationships: Variant = _relationship_array(candidate["relationships"])
     if farm == null or relationships == null:
         return false
@@ -197,6 +203,7 @@ func restore_state(candidate: Dictionary) -> bool:
     _farm = farm
     _rebuild_farm_index()
     _spots = spots
+    _furniture = furniture
     _relationships = relationships
     _pending_morning_summary = pending_morning_summary
     _location = GameRules.MapId.FARM
@@ -674,12 +681,13 @@ func send_to_warehouse(item_id: StringName, quantity: int) -> GameRules.CommandC
     _warehouse = ItemRules.added(_warehouse, item_id, quantity)
     return _commit(GameRules.CommandCode.ITEMS_STORED)
 
-## Brings items from the warehouse back to the bag, only at home (the farm).
+## Brings items from the warehouse back to the bag, only at home (the farm or
+## the farmhouse).
 func take_from_warehouse(item_id: StringName, quantity: int) -> GameRules.CommandCode:
     var active_failure := _active_day_failure()
     if active_failure != -1:
         return active_failure
-    if _location != GameRules.MapId.FARM:
+    if not GameRules.is_home(_location):
         return GameRules.CommandCode.NOT_AT_HOME
     var failure := _transfer_failure(item_id, quantity, _warehouse)
     if failure != -1:
@@ -771,7 +779,7 @@ func _craft_failure(recipe_id: StringName, quantity: int, target_cell: Variant) 
 func _craft_output(
     recipe_id: StringName, quantity: int, bag: Dictionary, warehouse: Dictionary
 ) -> Dictionary:
-    if CraftRules.kind(recipe_id) != CraftRules.Kind.GOODS:
+    if not CraftRules.makes_items(recipe_id):
         return {"bag": bag, "warehouse": warehouse}
     var to_bag := mini(quantity, ItemRules.room_for(bag, recipe_id, ItemRules.BAG_STACKS))
     var to_warehouse := quantity - to_bag
@@ -865,18 +873,91 @@ func gift_crop(
         gift_reaction,
     )
 
+## Sleeps at the farmhouse bed. The farmer wakes where he lay down, so the
+## map never changes.
 func sleep(target_cell: Variant) -> GameRules.CommandCode:
     var active_failure := _active_day_failure()
     if active_failure != -1:
         return active_failure
     if (
-        _location != GameRules.MapId.FARM
+        _location != GameRules.MapId.HOUSE
         or not (target_cell is Vector2i)
-        or target_cell != WorldContract.BED_CELL
+        or target_cell != HouseContract.BED_CELL
     ):
         return GameRules.CommandCode.NOT_AT_BED
     _end_day()
     return _commit(GameRules.CommandCode.DAY_ADVANCED)
+
+## Walks through the farmhouse door from the active map's door cell: the farm
+## door goes in, the house door comes out. It costs no time, works at any
+## hour and is allowed over a pending morning summary (the HUD's modal
+## already blocks the farmer, and nothing about the day changes).
+func use_door(target_cell: Variant) -> GameRules.CommandCode:
+    if not (target_cell is Vector2i):
+        return GameRules.CommandCode.NOT_AT_DOOR
+    if _location == GameRules.MapId.FARM and target_cell == WorldContract.HOUSE_DOOR_CELL:
+        _location = GameRules.MapId.HOUSE
+    elif _location == GameRules.MapId.HOUSE and target_cell == HouseContract.DOOR_CELL:
+        _location = GameRules.MapId.FARM
+    else:
+        return GameRules.CommandCode.NOT_AT_DOOR
+    return _commit(GameRules.CommandCode.DOOR_USED)
+
+## What `place_furniture()` would answer, changing nothing: the decorate mode
+## colours its cursor with it. `standing_cells` are the floor cells the farmer
+## stands on (HouseContract.standing_cells()).
+func preview_place(
+    item_id: StringName, cell: Vector2i, flipped: bool, standing_cells: Array
+) -> GameRules.CommandCode:
+    var failure := _place_failure(item_id, cell, flipped, standing_cells)
+    return GameRules.CommandCode.FURNITURE_PLACED if failure == -1 else failure
+
+## Puts one piece from the bag on the farmhouse floor, with its north corner
+## on `cell`. It costs no time or stamina and, like any bag change, waits for
+## a pending morning summary.
+func place_furniture(
+    item_id: StringName, cell: Vector2i, flipped: bool, standing_cells: Array
+) -> GameRules.CommandCode:
+    var failure := _place_failure(item_id, cell, flipped, standing_cells)
+    if failure != -1:
+        return failure
+    _bag = ItemRules.removed(_bag, item_id, 1)
+    _furniture.append({"item": item_id, "cell": cell, "flipped": flipped})
+    return _commit(GameRules.CommandCode.FURNITURE_PLACED)
+
+## Picks the piece on `cell` back up into the bag: the standing piece over it
+## first, else the flat one under it. A full bag refuses with nothing changed.
+func pick_up_furniture(cell: Vector2i) -> GameRules.CommandCode:
+    var active_failure := _active_day_failure()
+    if active_failure != -1:
+        return active_failure
+    if _location != GameRules.MapId.HOUSE:
+        return GameRules.CommandCode.NOT_IN_HOUSE
+    var index := HouseContract.piece_at(_furniture, cell)
+    if index == -1:
+        return GameRules.CommandCode.NO_FURNITURE_THERE
+    var item_id: StringName = _furniture[index]["item"]
+    if not _bag_fits(item_id, 1):
+        return GameRules.CommandCode.BAG_FULL
+    _furniture.remove_at(index)
+    _bag = ItemRules.added(_bag, item_id, 1)
+    return _commit(GameRules.CommandCode.FURNITURE_PICKED_UP)
+
+func _place_failure(
+    item_id: StringName, cell: Vector2i, flipped: bool, standing_cells: Array
+) -> int:
+    var active_failure := _active_day_failure()
+    if active_failure != -1:
+        return active_failure
+    if _location != GameRules.MapId.HOUSE:
+        return GameRules.CommandCode.NOT_IN_HOUSE
+    if not ItemRules.is_furniture(item_id):
+        return GameRules.CommandCode.NOT_FURNITURE
+    if _bag_count(item_id) < 1:
+        return GameRules.CommandCode.INSUFFICIENT_ITEMS
+    if not HouseContract.can_place(_furniture, item_id, cell, flipped, standing_cells):
+        return GameRules.CommandCode.CANNOT_PLACE_THERE
+    return -1
 
 ## The Harvest Market, in town on the last day of the month: it ends the day
 ## there and the farmer wakes at home. Sleeping through the day reaches the
@@ -1104,13 +1185,15 @@ func _rebuild_farm_index() -> void:
     for index in _farm.size():
         _farm_index_by_cell[_farm[index]["cell"]] = index
 
-## The truck's cell on the active map.
+## The truck's cell on the active map; the farmhouse has none.
 func _truck_cell() -> Vector2i:
     match _location:
         GameRules.MapId.TOWN:
             return TownContract.TRUCK_CELL
         GameRules.MapId.HILLS:
             return HillsContract.TRUCK_CELL
+        GameRules.MapId.HOUSE:
+            return Vector2i(-1, -1)
     return WorldContract.TRUCK_CELL
 
 ## The hills spot on `target_cell`, or -1 off the hills or off a spot.
@@ -1170,6 +1253,16 @@ static func _spots_array(value: Array) -> Array[Dictionary]:
             "cell": source["cell"],
             "hits_left": int(source["hits_left"]),
             "regrow_nights": int(source["regrow_nights"]),
+        })
+    return result
+
+static func _furniture_array(value: Array) -> Array[Dictionary]:
+    var result: Array[Dictionary] = []
+    for source in value:
+        result.append({
+            "item": StringName(source["item"]),
+            "cell": source["cell"],
+            "flipped": source["flipped"],
         })
     return result
 

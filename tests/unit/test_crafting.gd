@@ -18,7 +18,7 @@ func _assert_unchanged(session: GameSession, before: Dictionary) -> void:
     assert_eq(session.snapshot(), before, "a refused craft changes nothing")
 
 func _sleep_and_wake(session: GameSession) -> void:
-    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
     assert_eq(session.acknowledge_morning_summary(), GameRules.CommandCode.DAY_STARTED)
 
 ## The ticket's recipes, in one place.
@@ -26,6 +26,8 @@ func test_the_recipe_table_matches_the_ticket() -> void:
     assert_eq(CraftRules.ids(), [
         &"bamboo_basket", &"charcoal", &"clay_pot",
         &"sharp_axe", &"sturdy_pickaxe", &"warehouse_shelves",
+        &"tatami_mat", &"low_table", &"floor_cushion", &"bamboo_shelf",
+        &"paper_lantern", &"folding_screen", &"stone_lantern", &"clay_brazier",
     ] as Array[StringName])
     var expected := {
         &"bamboo_basket": [CraftRules.Kind.GOODS, 30, {&"bamboo": 4}, 0],
@@ -34,6 +36,14 @@ func test_the_recipe_table_matches_the_ticket() -> void:
         &"sharp_axe": [CraftRules.Kind.TOOL, 60, {&"iron_ore": 3, &"wood": 2}, 0],
         &"sturdy_pickaxe": [CraftRules.Kind.TOOL, 60, {&"iron_ore": 4, &"wood": 2}, 0],
         &"warehouse_shelves": [CraftRules.Kind.UPGRADE, 120, {&"wood": 20, &"stone": 15}, 200],
+        &"tatami_mat": [CraftRules.Kind.FURNITURE, 30, {&"reed": 6}, 0],
+        &"low_table": [CraftRules.Kind.FURNITURE, 30, {&"wood": 6}, 0],
+        &"floor_cushion": [CraftRules.Kind.FURNITURE, 30, {&"reed": 3}, 0],
+        &"bamboo_shelf": [CraftRules.Kind.FURNITURE, 30, {&"bamboo": 6, &"wood": 2}, 0],
+        &"paper_lantern": [CraftRules.Kind.FURNITURE, 30, {&"wood": 2, &"bamboo": 2}, 0],
+        &"folding_screen": [CraftRules.Kind.FURNITURE, 30, {&"wood": 4, &"bamboo": 2}, 0],
+        &"stone_lantern": [CraftRules.Kind.FURNITURE, 30, {&"stone": 8}, 0],
+        &"clay_brazier": [CraftRules.Kind.FURNITURE, 30, {&"clay": 4, &"stone": 2}, 0],
     }
     for id in expected:
         var row: Array = expected[id]
@@ -42,7 +52,7 @@ func test_the_recipe_table_matches_the_ticket() -> void:
         assert_eq(CraftRules.needs(id, 0), row[2], "%s needs" % id)
         assert_eq(CraftRules.money(id, 0), row[3], "%s money" % id)
         assert_ne(CraftRules.display_name(id), "")
-        assert_eq(CraftRules.takes_quantity(id), row[0] == CraftRules.Kind.GOODS)
+        assert_eq(CraftRules.takes_quantity(id), row[0] != CraftRules.Kind.TOOL and row[0] != CraftRules.Kind.UPGRADE)
         if row[0] != CraftRules.Kind.UPGRADE:
             assert_true(ResourceLoader.exists(CraftRules.icon_path(id)), "%s icon" % id)
 
@@ -130,7 +140,7 @@ func test_every_recipe_crafts_from_materials_split_between_bag_and_warehouse() -
                 "%s takes the warehouse's %s" % [recipe_id, item_id],
             )
         match CraftRules.kind(recipe_id):
-            CraftRules.Kind.GOODS:
+            CraftRules.Kind.GOODS, CraftRules.Kind.FURNITURE:
                 assert_eq(ItemRules.count_in(after["bag"], recipe_id), 1)
             CraftRules.Kind.TOOL:
                 assert_true((after["owned_tools"] as Array).has(recipe_id))
@@ -285,7 +295,7 @@ func test_three_shelf_upgrades_grow_the_warehouse_to_300_and_survive_a_save() ->
     var restored := _session()
     assert_true(restored.restore_state(decoded["state"]))
     assert_eq(restored.snapshot()["warehouse_level"], 3)
-    assert_eq(SaveFileCodec.SCHEMA_VERSION, 10)
+    assert_eq(SaveFileCodec.SCHEMA_VERSION, 11)
 
 func test_a_bigger_warehouse_takes_more_stacks() -> void:
     var session := _session()
@@ -377,7 +387,7 @@ func test_mixed_shipment_survives_month_end_save_and_report() -> void:
     for line in lines:
         shipped[line["item"]] = line["quantity"]
     var money := int(session.snapshot()["money"])
-    assert_eq(session.sleep(WorldContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
 
     # The overnight save, then Continue into a fresh session.
     var decoded := SaveFileCodec.decode(SaveFileCodec.encode(session.state()))
