@@ -177,16 +177,13 @@ static func spot_node_name(index: int) -> String:
 static func multi_cell_occluders() -> Dictionary:
     var result := {}
     for index in SPOTS.size():
-        result[spot_node_name(index)] = _front_sort(spot_footprint(index))
-    result["Truck"] = _front_sort(TRUCK_FOOTPRINT)
+        result[spot_node_name(index)] = WorldMath.front_sort(spot_footprint(index))
+    result["Truck"] = WorldMath.front_sort(TRUCK_FOOTPRINT)
     for index in SCENERY.size():
         var entry: Dictionary = SCENERY[index]
         if entry.get("occluder", false):
-            result[scenery_node_name(index)] = _front_sort(scenery_footprint(entry))
+            result[scenery_node_name(index)] = WorldMath.front_sort(scenery_footprint(entry))
     return result
-
-static func _front_sort(footprint: Rect2) -> Dictionary:
-    return {"footprint": footprint, "anchor": WorldMath.footprint_ground_anchor(footprint)}
 
 ## Space work regions: each gathering spot's cell and its one-cell footprint.
 static func work_regions() -> Array:

@@ -10,14 +10,16 @@ extends RefCounted
 static func sleep(session: GameSession) -> GameRules.CommandCode:
     if session.snapshot()["location"] != GameRules.MapId.FARM:
         return session.sleep(HouseContract.BED_CELL)
-    assert(session.use_door(WorldContract.HOUSE_DOOR_CELL) == GameRules.CommandCode.DOOR_USED)
+    enter(session)
     var code := session.sleep(HouseContract.BED_CELL)
-    assert(session.use_door(HouseContract.DOOR_CELL) == GameRules.CommandCode.DOOR_USED)
+    var out := session.use_door(HouseContract.DOOR_CELL)
+    assert(out == GameRules.CommandCode.DOOR_USED, "the fixture walks back out")
     return code
 
 ## A session already indoors, at the house door's inside.
 static func enter(session: GameSession) -> void:
-    assert(session.use_door(WorldContract.HOUSE_DOOR_CELL) == GameRules.CommandCode.DOOR_USED)
+    var in_code := session.use_door(WorldContract.HOUSE_DOOR_CELL)
+    assert(in_code == GameRules.CommandCode.DOOR_USED, "the fixture walks in")
 
 ## A layout entry as the session saves it.
 static func piece(item_id: StringName, cell: Vector2i, flipped := false) -> Dictionary:

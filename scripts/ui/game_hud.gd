@@ -95,9 +95,9 @@ const TRUCK_SCENE := preload("res://scenes/ui/truck_panel.tscn")
 const WORKBENCH_SCENE := preload("res://scenes/ui/workbench_panel.tscn")
 const DECORATE_SCENE := preload("res://scenes/ui/decorate_panel.tscn")
 ## Where the refusal toast sits above the screen's foot; decorate mode lifts
-## it clear of the furniture tray.
+## it clear of the furniture tray and key hints, plus a small gap.
 const TOAST_BOTTOM := 150.0
-const TOAST_BOTTOM_DECORATING := 224.0
+const TOAST_BOTTOM_DECORATING := DecoratePanel.COVERED_HEIGHT + 18.0
 
 var _root: Control
 var _weather_tint: ColorRect

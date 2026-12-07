@@ -104,6 +104,11 @@ static func footprint_ground_anchor(footprint: Rect2) -> Vector2:
         grid_to_world(footprint.position + footprint.size).y,
     )
 
+## One multi-cell occluder entry for a map's `multi_cell_occluders()`: its
+## footprint and the ground anchor its front-face sort proxy sits on.
+static func front_sort(footprint: Rect2) -> Dictionary:
+    return {"footprint": footprint, "anchor": footprint_ground_anchor(footprint)}
+
 ## True when grid_pos is on the viewer's side of a footprint's two southern
 ## front edges (past y = end.y or x = end.x and south of the matching corner's
 ## screen Y), so the player sorts in front of multi-cell props along all front faces.

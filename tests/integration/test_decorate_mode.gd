@@ -194,24 +194,46 @@ func test_the_target_highlight_and_prompts_hide_while_decorating() -> void:
     world._process(0.0)
     assert_false(world.player.target_highlight.visible, "the cursor is the only highlight")
     assert_eq(world.hud.prompt_text(), "")
+    await get_tree().physics_frame
+    await get_tree().physics_frame
+    assert_false(world.player.target_highlight.visible, "a physics tick does not bring it back")
+    _key(world, KEY_F)
+    world._process(0.0)
+    assert_true(world.player.target_highlight.visible, "it is the farmer's again once the mode closes")
 
 func test_decorate_lifts_the_room_clear_of_the_tray_and_puts_it_back() -> void:
     var world := _world()
     _inside(world, {TABLE: 1})
     var bounds := HouseContract.camera_bounds()
+    var lift := DecoratePanel.COVERED_HEIGHT / WorldContract.CAMERA_ZOOM
     var camera := world.player.get_node("Camera2D") as Camera2D
     _decorate(world)
-    assert_eq(camera.limit_top, int(bounds.position.y + HouseContract.DECORATE_CAMERA_LIFT))
-    assert_eq(camera.limit_bottom, int(bounds.end.y + HouseContract.DECORATE_CAMERA_LIFT))
+    assert_eq(camera.limit_top, int(bounds.position.y + lift))
+    assert_eq(camera.limit_bottom, int(bounds.end.y + lift))
     var void_rect := world.get_node("HouseMap/Void") as ColorRect
     assert_gte(
         void_rect.position.y + void_rect.size.y,
-        bounds.end.y + HouseContract.DECORATE_CAMERA_LIFT,
+        bounds.end.y + lift,
         "the void still fills the lifted view",
     )
     _key(world, KEY_F)
     assert_eq(camera.limit_top, int(bounds.position.y))
     assert_eq(camera.limit_bottom, int(bounds.end.y))
+
+func test_the_lift_covers_exactly_the_dock_the_panel_lays_out() -> void:
+    var world := _world()
+    _inside(world, {TABLE: 1})
+    var panel := _decorate(world)
+    var dock := panel.get_node("Dock") as Control
+    assert_eq(
+        int(dock.get_combined_minimum_size().y) + DecoratePanel.DOCK_BOTTOM_MARGIN,
+        DecoratePanel.COVERED_HEIGHT,
+        "the tray, the gap and the hints really are as tall as the lift assumes",
+    )
+    var toast := world.hud.get_node("HudRoot/Toast") as Control
+    assert_gt(-toast.offset_bottom, float(DecoratePanel.COVERED_HEIGHT), "and the toast sits above them")
+    _key(world, KEY_F)
+    assert_eq(-toast.offset_bottom, GameHud.TOAST_BOTTOM, "back to its usual place once the mode closes")
 
 # --- the tray -------------------------------------------------------------------------
 
@@ -402,6 +424,21 @@ func test_r_flips_the_piece_and_the_footprint_turns() -> void:
     _key(world, KEY_R)
     assert_false(panel.is_flipped())
     assert_eq(house.decorate_cursor().footprint(), Rect2i(2, 4, 2, 1))
+
+func test_a_selected_multi_cell_piece_still_outlines_the_cell_x_picks_up() -> void:
+    var world := _world()
+    var house := _inside(world, {TABLE: 1, TATAMI: 1})
+    var panel := _decorate(world)
+    assert_eq(panel.selected_item(), TATAMI)
+    _move_to(world, panel, Vector2i(4, 4))
+    var cursor := house.decorate_cursor()
+    assert_eq(cursor.footprint(), Rect2i(4, 4, 2, 2), "the whole 2 x 2 mat is drawn")
+    assert_eq(cursor.pick_up_cell(), Vector2i(4, 4), "the dashed outline sits on the cursor's own cell")
+    _key(world, KEY_E)
+    _key(world, KEY_R)
+    assert_eq(cursor.footprint(), Rect2i(4, 4, 1, 2), "a flipped table lies 1 x 2")
+    assert_eq(cursor.pick_up_cell(), panel.cursor_cell(), "flipped or not, X acts on the cursor cell")
+    assert_ne(_look(house), DecorateCursor.Look.PICK_UP, "the piece is still drawn green or red")
 
 func test_the_ghost_stands_in_the_room_and_a_mat_lies_under_it() -> void:
     var world := _world()

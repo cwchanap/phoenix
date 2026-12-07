@@ -315,13 +315,17 @@ There is no JavaScript or Tauri runtime in the current checkout.
   pick-up requests become `place_furniture()`/`pick_up_furniture()` through
   `_finish_command()` (refusals toast, successes are silent) and the map
   redraws. The room draws the cursor (`DecorateCursor`: grid lines, the
-  footprint green or red, a dashed one-cell outline when nothing is chosen,
+  footprint green or red, a dashed one-cell outline on the cell X picks up
+  from (the footprint's north corner; alone when nothing is chosen),
   and a translucent ghost of the piece, mirrored when flipped); closing
   the mode or swapping the map hides it. While it is open the farmer's own
-  target highlight and prompts are hidden and the camera limits drop by
-  `HouseContract.DECORATE_CAMERA_LIFT` (`PlayerController.set_camera_lift()`)
-  so the room rises clear of the tray. The "F Decorate" key pill in
-  `HudChrome` shows only while `location == HOUSE`.
+  target highlight (`PlayerController.highlight_enabled`) and prompts are
+  hidden and the camera limits drop by `DecoratePanel.COVERED_HEIGHT` (the
+  screen pixels the tray and key hints cover) over `WorldContract.CAMERA_ZOOM`
+  (`PlayerController.set_camera_lift()`) so the room rises clear of the tray;
+  `GameHud` keeps its refusal toast above the same height. The "F Decorate"
+  key pill in `HudChrome` (a `house_only` `KEY_PILLS` entry) shows only while
+  `location == HOUSE`.
 - `scripts/game/catalog_rules.gd` (`CatalogRules`, HPA-1337) is the one
   stateless tool-and-seed table. Every item has exactly one source
   (`Store.SEED_SHOP`, `Store.KUMO_MART`, or HPA-1274's `Store.WORKBENCH`,
@@ -693,7 +697,7 @@ The project renders at a single 1080p: a `1920x1080` base viewport with
 `canvas_items`/`keep` stretching, fractional scale, 2D transform pixel snap,
 nearest filtering, and a minimum `960x540` window (`UiSettings`). The world
 Camera2D zooms by `WorldContract.CAMERA_ZOOM` (`3`), so the camera still frames
-a `640x360` world view and one ground/character art pixel is `3x3` screen
+a `640x360` world view (`WorldContract.VIEW_SIZE`) and one ground/character art pixel is `3x3` screen
 pixels. Props and crops are drawn at twice that density (see the art contract
 below). Every UI surface is native on the
 1920x1080 canvas — the HPA-681 gameplay HUD plus the HPA-682 title,
