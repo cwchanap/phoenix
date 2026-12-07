@@ -167,7 +167,7 @@ func _process(delta: float) -> void:
     if clock_running and _clock_window_focused:
         _advance_passive_clock(minf(delta, CLOCK_DELTA_CLAMP))
     var target: Variant = _work_target()
-    if target != null and target != player.current_target_cell():
+    if target != null and target != player.current_target_cell() and player.highlight_enabled:
         # refresh_target() hides the diamond when the raw target is null, so
         # show it again for the contact spot the prompt will name.
         player.target_highlight.points = WorldMath.cell_diamond(target)
@@ -589,7 +589,7 @@ func open_decorate() -> void:
     hud.open_decorate(target)
     if hud.is_decorating():
         # The room rises clear of the tray, and the cursor is the only highlight.
-        player.set_camera_lift(DecoratePanel.COVERED_HEIGHT / WorldContract.CAMERA_ZOOM)
+        player.set_camera_lift(ceilf(DecoratePanel.COVERED_HEIGHT / WorldContract.CAMERA_ZOOM))
         player.highlight_enabled = false
 
 ## The floor cells under the farmer's feet: a standing piece may not go there.
