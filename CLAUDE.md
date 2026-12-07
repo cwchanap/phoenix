@@ -44,6 +44,15 @@ There is no JavaScript or Tauri runtime in the current checkout.
   warehouse shelves make one), Enter (never Space) crafts and the card
   stays open, Esc leaves. A row that cannot be made now is dimmed, and
   Enter on it lets the session's refusal toast say why.
+- F inside the farmhouse (HPA-1275) switches decorate mode on and off; on
+  any other map, or over another modal, it does nothing. The farmer stops
+  and the clock pauses like under any modal, and a cursor moves over the
+  floor grid: W/A/S/D step it one cell along the grid's axes (held keys
+  repeat), Q/E pick a piece from the furniture in the Bag, R flips it,
+  Enter (never Space) places it, X picks up the piece under the cursor, and
+  F or Esc leaves. Green means the piece fits; red means it overlaps,
+  leaves the floor, or covers the bed, a door cell or (a standing piece)
+  the farmer's feet.
 - Every `2` press (and a seed-card click) moves to the next seed the Bag
   holds, via `GameRules.next_held_seed()`, and stays put when no other seed
   is held; M chooses the maximum quantity in the Seed Shop, Shipping, the
@@ -293,6 +302,26 @@ There is no JavaScript or Tauri runtime in the current checkout.
   `preview_place()` that answers what `place_furniture()` would. None of
   them costs clock or stamina. The layout is `furniture` in `state()` and
   `snapshot()`: an ordered list of `{item, cell, flipped}`.
+- HPA-1275 decorate mode: `scripts/ui/decorate_panel.gd` (`DecoratePanel`)
+  is a native, undimmed `GameHud` primary modal, so `has_blocking_modal()`
+  gates the world as for any other. It owns only transient state, the
+  cursor cell, the chosen piece and its flip, plus the tray of the Bag's
+  furniture, and speaks through `GameHud` signals (`cursor_changed`, place
+  and pick-up requests, `closed`); the HUD never touches the session.
+  `WorldShell.open_decorate()` (F, only while the active map is a `HouseMap`)
+  is the wiring: every cursor change asks `GameSession.preview_place()` (with
+  the farmer's `HouseContract.standing_cells()`) and tells
+  `HouseMap.show_decorate_cursor()` whether the piece fits, while place and
+  pick-up requests become `place_furniture()`/`pick_up_furniture()` through
+  `_finish_command()` (refusals toast, successes are silent) and the map
+  redraws. The room draws the cursor (`DecorateCursor`: grid lines, the
+  footprint green or red, a dashed one-cell outline when nothing is chosen,
+  and a translucent ghost of the piece, mirrored when flipped); closing
+  the mode or swapping the map hides it. While it is open the farmer's own
+  target highlight and prompts are hidden and the camera limits drop by
+  `HouseContract.DECORATE_CAMERA_LIFT` (`PlayerController.set_camera_lift()`)
+  so the room rises clear of the tray. The "F Decorate" key pill in
+  `HudChrome` shows only while `location == HOUSE`.
 - `scripts/game/catalog_rules.gd` (`CatalogRules`, HPA-1337) is the one
   stateless tool-and-seed table. Every item has exactly one source
   (`Store.SEED_SHOP`, `Store.KUMO_MART`, or HPA-1274's `Store.WORKBENCH`,
@@ -690,8 +719,8 @@ between the maps for `GameRules.TRAVEL_MINUTES` each way. Map ownership is
 enforced at the session: farm commands refuse in town and town
 commerce/social/market commands refuse on the farm. HPA-1275 added the
 farmhouse as a fourth location behind the farm door: the bed lives there,
-sleeping works only there, and placed furniture decorates it (the decorate
-mode itself is a later phase). HPA-860 moved rain
+sleeping works only there, and F opens decorate mode to place, flip and
+pick up the furniture that decorates it. HPA-860 moved rain
 streaks into the shell-owned `RainLayer`, so rainy weather renders over the
 town too; the river ripples stay farm-only in `HomesteadAmbience`, and town
 weather still reads through the HUD rainy tint plus the existing rain/river
