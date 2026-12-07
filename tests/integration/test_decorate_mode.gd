@@ -118,6 +118,11 @@ func test_f_and_x_are_bound_and_f_opens_decorate_only_in_the_house() -> void:
     assert_false(world._world_input_enabled)
     assert_not_null(house.decorate_cursor(), "the cursor is on the floor")
     assert_true(_panel(world).visible)
+    var entities := house.get_node("Entities") as Node2D
+    assert_lt(house.decorate_cursor().z_index, entities.z_index, "the grid and fill lie under the room")
+    var outline := house.decorate_cursor().outline()
+    assert_false(outline.z_as_relative)
+    assert_gt(outline.z_index, entities.z_index, "the outline shows over the futon and every piece")
 
 func test_f_over_another_modal_does_nothing() -> void:
     var world := _world()
