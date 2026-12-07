@@ -95,9 +95,10 @@ var _bag_box: StyleBoxFlat
 var _bag_used: Label
 var _bag_limit: Label
 var _bin: Control
-var _decorate_pill: Control
 var _bin_amount: Label
 var _bin_when: Label
+## The "F Decorate" pill, shown only while the farmer is in the farmhouse.
+var _decorate_pill: Control
 var _seed_box: StyleBoxFlat
 var _seed_tile_box: StyleBoxFlat
 var _seed_dot_on: StyleBoxFlat
