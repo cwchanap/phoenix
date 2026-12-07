@@ -177,6 +177,8 @@ func test_the_clock_pauses_and_the_farmer_stops_while_decorating() -> void:
     world._advance_passive_clock(10.0)
     assert_eq(world._session.snapshot()["time_minutes"], ticked, "decorate mode pauses it")
     world.player.velocity = Vector2(50.0, 0.0)
+    # physics_frame fires before the tick's _physics_process, so wait for two.
+    await get_tree().physics_frame
     await get_tree().physics_frame
     assert_eq(world.player.velocity, Vector2.ZERO, "the farmer does not walk")
     _key(world, KEY_F)
