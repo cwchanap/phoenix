@@ -29,7 +29,7 @@ const FENCE_GATES: Array[Vector2i] = [
     Vector2i(21, 20),
     Vector2i(21, 21),
 ]
-const DOOR_START := Vector2i(23, 10)
+const DOOR_START := WorldContract.HOUSE_DOOR_CELL
 
 func _fail(message: String) -> void:
     push_error(message)
@@ -164,7 +164,9 @@ func _init() -> void:
         WorldContract.HOUSE_FOOTPRINT == Rect2(22.0, 7.0, 3.0, 3.0), "house footprint contract"
     ):
         return
-    if not _expect(WorldContract.BED_CELL == Vector2i(23, 10), "bed cell contract"):
+    if not _expect(
+        WorldContract.HOUSE_DOOR_CELL == Vector2i(23, 10), "farm house door cell contract"
+    ):
         return
     if not _expect(WorldContract.SHIPPING_CELL == Vector2i(22, 19), "shipping cell contract"):
         return
@@ -411,18 +413,19 @@ func _init() -> void:
         ):
             return
     if not _expect(
-        WorldContract.bed_contact_footprint() == Rect2(23.0, 9.75, 1.0, 0.25),
-        "bed contact is the narrow southern house slice",
+        WorldContract.house_door_contact_footprint() == Rect2(23.0, 9.75, 1.0, 0.25),
+        "house door contact is the narrow southern house slice",
     ):
         return
     if not _expect(
-        WorldContract.bed_contact_footprint().has_area(),
-        "bed contact slice keeps a physical area",
+        WorldContract.house_door_contact_footprint().has_area(),
+        "house door contact slice keeps a physical area",
     ):
         return
     if not _expect(
-        regions[0]["footprint"] == WorldContract.bed_contact_footprint(),
-        "bed E region uses the door slice",
+        regions[0]["cell"] == WorldContract.HOUSE_DOOR_CELL
+        and regions[0]["footprint"] == WorldContract.house_door_contact_footprint(),
+        "the first farm E region is the house door slice",
     ):
         return
     for cell in WorldContract.RIVER_RIPPLE_CELLS:
@@ -641,7 +644,9 @@ func _init() -> void:
     for cell in farm_cells:
         if not _expect(reached.has(cell), "canonical farm cell %s is reachable" % cell):
             return
-    for target in [WorldContract.BED_CELL, WorldContract.SHIPPING_CELL, WorldContract.TRUCK_CELL]:
+    for target in [
+        WorldContract.HOUSE_DOOR_CELL, WorldContract.SHIPPING_CELL, WorldContract.TRUCK_CELL
+    ]:
         if not _expect_stand_reachable(reached, target, "farm target"):
             return
     # Player half-extent clearance: a 1-cell gate admits the centre stand and
@@ -695,6 +700,76 @@ func _init() -> void:
     town_targets.append_array(TownContract.VILLAGER_CELLS)
     for target in town_targets:
         if not _expect_stand_reachable(town_reached, target, "town target"):
+            return
+
+    # --- The farmhouse interior (HPA-1275) ---
+    if not _expect(HouseContract.MAP_SIZE == Vector2i(10, 8), "house map size contract"):
+        return
+    if not _expect(
+        HouseContract.DOOR_CELLS == [Vector2i(6, 0), Vector2i(7, 0)]
+        and HouseContract.DOOR_CELL == Vector2i(6, 0),
+        "house door bay contract",
+    ):
+        return
+    if not _expect(
+        HouseContract.BED_RECT == Rect2i(3, 0, 2, 1) and HouseContract.BED_CELL == Vector2i(3, 0),
+        "house futon contract",
+    ):
+        return
+    var house_regions := HouseContract.interact_regions()
+    if not _expect(
+        house_regions.size() == 2
+        and house_regions[0]["cell"] == HouseContract.BED_CELL
+        and house_regions[1]["cell"] == HouseContract.DOOR_CELL,
+        "house E regions are the bed, then the door",
+    ):
+        return
+    for region in house_regions:
+        if not _expect(
+            region["footprint"].has_area(), "house E region %s must have area" % region["cell"]
+        ):
+            return
+    var house_bounds := HouseContract.camera_bounds()
+    if not _expect(
+        house_bounds.encloses(HouseContract.room_bounds())
+        and house_bounds.size.x >= HouseContract.VIEW_SIZE.x
+        and house_bounds.size.y >= HouseContract.VIEW_SIZE.y
+        and house_bounds.get_center().is_equal_approx(HouseContract.room_bounds().get_center()),
+        "house camera bounds frame a whole view centred on the room",
+    ):
+        return
+    var house_blockers: Array[Rect2] = []
+    for entry in HouseContract.blocking_props():
+        house_blockers.append(entry["footprint"])
+    house_blockers.append_array(WorldContract.perimeter_footprints(HouseContract.MAP_SIZE))
+    var house_arrival := Vector2i(HouseContract.DOOR_ARRIVAL)
+    if not _expect(
+        HouseContract.DOOR_CELLS.has(house_arrival)
+        and not _cell_blocked(house_arrival, house_blockers),
+        "the door arrival is a collision-free door cell",
+    ):
+        return
+    var house_reached := _flood_reachable(HouseContract.MAP_SIZE, house_arrival, house_blockers)
+    var house_walkable := 0
+    for y in HouseContract.MAP_SIZE.y:
+        for x in HouseContract.MAP_SIZE.x:
+            var house_cell := Vector2i(x, y)
+            if _cell_blocked(house_cell, house_blockers):
+                if not _expect(
+                    HouseContract.BED_RECT.has_point(house_cell),
+                    "only the futon blocks a floor cell, not %s" % house_cell,
+                ):
+                    return
+                continue
+            house_walkable += 1
+    if not _expect(
+        house_walkable == HouseContract.MAP_SIZE.x * HouseContract.MAP_SIZE.y - 2
+        and house_reached.size() == house_walkable,
+        "the house flood reaches every floor cell but the two futon cells",
+    ):
+        return
+    for target in [HouseContract.BED_CELL, HouseContract.DOOR_CELL]:
+        if not _expect_stand_reachable(house_reached, target, "house target"):
             return
 
     # --- Iso-weighted A* door routes at 96 px/s (documented +/-0.02 s) ---
