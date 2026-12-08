@@ -30,7 +30,7 @@ const GROWTH_ICON := preload("res://assets/ui/icons/growth.png")
 const HEART_ICON := preload("res://assets/ui/icons/heart-filled.png")
 ## Tile fill and legend dot per ItemRules.ItemType.
 const TYPE_FILLS: Array[Color] = [
-	UiStyle.ACCENT_SOFT, UiStyle.MINT, Color("f8ead2"), UiStyle.KUMO_SOFT, Color("efe9ff"),
+	UiStyle.ACCENT_SOFT, UiStyle.MINT, Color("f8ead2"), UiStyle.KUMO_SOFT, UiStyle.LAVENDER_SOFT,
 ]
 const TYPE_DOTS: Array[Color] = [
 	Color("ff8fb4"), Color("5fd49a"), Color("d39a52"), Color("6f9bff"), Color("9b7bf0"),
@@ -38,7 +38,7 @@ const TYPE_DOTS: Array[Color] = [
 const TYPE_LEGEND: Array[String] = ["Seeds", "Crops", "Materials", "Goods", "Furniture"]
 ## The detail card's type caption colour per ItemRules.ItemType.
 const TYPE_INKS: Array[Color] = [
-	UiStyle.ACCENT_DEEP, UiStyle.LEAF_DEEP, UiStyle.WARN_INK, UiStyle.KUMO_INK, Color("5a3fd0"),
+	UiStyle.ACCENT_DEEP, UiStyle.LEAF_DEEP, UiStyle.WARN_INK, UiStyle.KUMO_INK, UiStyle.LAVENDER_INK,
 ]
 const GLOW := Color(1.0, 0.24, 0.5, 0.38)
 const SCRIM := Color(UiStyle.INK, 0.46)

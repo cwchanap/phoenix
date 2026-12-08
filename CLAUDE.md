@@ -103,8 +103,9 @@ There is no JavaScript or Tauri runtime in the current checkout.
   target is not a spot does `WorldShell._work_target()` fall back to the
   nearest faced contact within E's reach (it shares `_nearest_faced_cell()`
   with E's resolver), so a probe that slides past a one-cell spot still
-  answers; the farm stays tile-exact. Farming, the
-  bed and the bin refuse off the farm as before. The quarry `Cliff` draws
+  answers; the farm stays tile-exact. Farming and
+  the bin refuse off the farm as before, and the bed works only in the
+  farmhouse. The quarry `Cliff` draws
   at z 15, over `TargetHighlight` and rain and under `Entities`.
 - `scenes/world/farm_map.tscn` and `scripts/world/farm_map.gd` (`FarmMap`)
   own the authored 48x40 farm map: the stamped `Ground`/`Backdrop`
@@ -252,8 +253,8 @@ There is no JavaScript or Tauri runtime in the current checkout.
   `warehouse_level` number), and a store already over its limit may
   top up a stack it holds but never open one. HPA-1275's eight
   `ItemType.FURNITURE` rows carry a `size` (floor cells, x by y, unflipped),
-  a `flat` flag (only the tatami mat) and the world `art` they are drawn
-  with, and cannot be sold. Every sellable row (the twelve
+  a `flat` flag (only the tatami mat), are drawn from the world cutout of
+  their `icon`'s name, and cannot be sold. Every sellable row (the twelve
   crops and HPA-1274's three `GOODS`) is a shipping-bin item:
   `sellable_ids()` keys the `pending_shipment`/`shipped`/`month_shipped`
   tallies and `shipment_payout()` itemizes them in table order. It also owns `sorted_stacks()`

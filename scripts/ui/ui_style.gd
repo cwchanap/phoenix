@@ -37,6 +37,9 @@ const BAD_TRACK := Color("ffcfcf")
 const SKY := Color("1a9bff")
 const KUMO_INK := Color("1d5fe0")
 const KUMO_SOFT := Color("e8f1ff")
+# Furniture's hue (HPA-1275): the Bag type chip and the workbench kind chip.
+const LAVENDER_SOFT := Color("efe9ff")
+const LAVENDER_INK := Color("5a3fd0")
 # One hue per season (HPA-1271), in CalendarRules.Season order.
 const SEASON_COLORS: Array[Color] = [
 	Color("ff6fa0"), Color("12b673"), Color("ff8a2a"), Color("5aa9ff"),
