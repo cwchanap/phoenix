@@ -21,10 +21,10 @@ const HEADER_GRADIENT: Array[Color] = [UiStyle.ORANGE, Color("ffa62b"), UiStyle.
 ## The kind chip's fill and ink per CraftRules.Kind: goods blue, tools gold,
 ## the upgrade pink, furniture lavender (green is the met-need chips').
 const KIND_FILLS: Array[Color] = [
-	UiStyle.KUMO_SOFT, UiStyle.WARN, UiStyle.ACCENT_SOFT, Color("efe9ff"),
+	UiStyle.KUMO_SOFT, UiStyle.WARN, UiStyle.ACCENT_SOFT, UiStyle.LAVENDER_SOFT,
 ]
 const KIND_INKS: Array[Color] = [
-	UiStyle.KUMO_INK, UiStyle.WARN_INK, UiStyle.ACCENT_DEEP, Color("5a3fd0"),
+	UiStyle.KUMO_INK, UiStyle.WARN_INK, UiStyle.ACCENT_DEEP, UiStyle.LAVENDER_INK,
 ]
 ## Rows in view at once, and the fixed height and gap each takes.
 const VISIBLE_ROWS := 6
