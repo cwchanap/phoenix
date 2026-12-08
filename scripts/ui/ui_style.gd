@@ -94,6 +94,16 @@ static func label(text_value: String = "", size: int = 22, color: Color = INK, w
 	return result
 
 ## Rounded card or pill. Padding is [left, top, right, bottom].
+## A slim scroll bar in the design's colours, for a list that should show it
+## scrolls (Godot's default bar is grey): a soft track and a pill grabber.
+static func style_scroll_bar(bar: ScrollBar, ink: Color) -> void:
+	var track := card(LINE, 5, [5, 0, 5, 0], false)
+	bar.add_theme_stylebox_override("scroll", track)
+	bar.add_theme_stylebox_override("scroll_focus", track)
+	var grabber := card(ink, 5, [5, 0, 5, 0], false)
+	for state in ["grabber", "grabber_highlight", "grabber_pressed"]:
+		bar.add_theme_stylebox_override(state, grabber)
+
 static func card(
 	fill: Color = HUD_CARD,
 	radius: int = 22,

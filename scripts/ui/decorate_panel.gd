@@ -95,6 +95,9 @@ func present(snapshot: Dictionary) -> void:
 	_announce()
 
 func close_panel() -> void:
+	# Only a real close says so: the world resets the camera and highlight on it.
+	if not visible:
+		return
 	visible = false
 	closed.emit()
 
@@ -154,8 +157,11 @@ func _input(event: InputEvent) -> void:
 	elif event.is_action_pressed("panel_tab_right"):
 		_step_piece(1)
 	elif event.is_action_pressed("panel_sort"):
-		_flipped = not _flipped
-		_announce()
+		# With no piece chosen there is nothing to flip, and a hidden flip would
+		# turn the next piece picked up.
+		if _item != &"":
+			_flipped = not _flipped
+			_announce()
 	elif UiStyle.is_enter_key(event):
 		if _item != &"":
 			place_requested.emit(_item, _cursor, _flipped)
