@@ -640,7 +640,11 @@ func test_a_full_bag_refuses_the_pick_up_and_keeps_the_piece() -> void:
     var panel := _decorate(world)
     _move_to(world, panel, Vector2i(3, 3))
     _key(world, KEY_X)
-    assert_eq(world.hud.toast_text(), "Bag full. Send items home with I.")
+    assert_eq(
+        world.hud.toast_text(),
+        "Bag full. Close decorate mode, then send items home with I.",
+        "I is swallowed while decorating, so the hint names the way out first",
+    )
     assert_eq(_layout(world), [_piece(CUSHION, Vector2i(3, 3))], "the piece stays on the floor")
     assert_eq(_bag(world), full)
 
