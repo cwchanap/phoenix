@@ -164,6 +164,13 @@ func test_a_forced_close_or_leaving_the_map_ends_decorating() -> void:
     world.hud.close_modals()
     assert_false(world.hud.is_decorating())
     assert_null(house.decorate_cursor(), "a forced close hides the cursor as well")
+    # Closing again while closed says nothing.
+    var panel := _panel(world)
+    watch_signals(panel)
+    world.hud.close_modals()
+    world.hud.close_decorate()
+    panel.close_panel()
+    assert_signal_not_emitted(panel, "closed", "a closed panel does not close again")
     _decorate(world)
     world._session.use_door(HouseContract.DOOR_CELL)
     world.load_map(GameMap.Arrival.DOOR)
@@ -335,6 +342,8 @@ func test_the_empty_tray_says_so_and_the_cursor_still_moves_to_pick_up() -> void
     _key(world, KEY_ENTER)
     assert_eq(_layout(world).size(), 1, "Enter has nothing to place")
     assert_eq(world.hud.toast_text(), "")
+    _key(world, KEY_R)
+    assert_false(panel.is_flipped(), "R has nothing to flip")
 
     _move_to(world, panel, Vector2i(3, 3))
     assert_eq(house.decorate_cursor().footprint(), Rect2i(3, 3, 1, 1))
@@ -343,6 +352,7 @@ func test_the_empty_tray_says_so_and_the_cursor_still_moves_to_pick_up() -> void
     assert_eq(_bag(world), {CUSHION: 1})
     assert_eq(panel.pieces(), [CUSHION] as Array[StringName], "the piece is back in the tray")
     assert_eq(panel.selected_item(), CUSHION, "and chosen")
+    assert_false(panel.is_flipped(), "unflipped")
     assert_eq(panel.count_text(), "1 piece to place")
     assert_eq(panel.empty_text(), "")
 

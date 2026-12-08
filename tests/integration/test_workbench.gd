@@ -162,6 +162,15 @@ func test_six_rows_show_and_the_list_scrolls_to_keep_the_selected_row_in_view() 
     assert_eq(scroll.scroll_vertical, 0)
     assert_true(view.encloses(_row(panel, &"bamboo_basket").get_global_rect()), "the first row shows")
     assert_false(view.encloses(_row(panel, &"clay_brazier").get_global_rect()), "the last is below the fold")
+    # The bar shows that more recipes lie below, and leaves the rows a gutter.
+    var bar := scroll.get_v_scroll_bar()
+    assert_eq(scroll.vertical_scroll_mode, ScrollContainer.SCROLL_MODE_SHOW_ALWAYS)
+    assert_true(bar.is_visible_in_tree(), "the scroll bar shows")
+    assert_gt(bar.max_value, bar.page, "and has more to scroll to")
+    assert_lt(
+        _row(panel, &"bamboo_basket").get_global_rect().end.x, bar.get_global_rect().position.x,
+        "the rows stop short of the bar",
+    )
 
     panel.select_recipe(&"clay_brazier")
     await _settle()
