@@ -215,13 +215,20 @@ func test_the_house_builds_its_room_from_the_contract() -> void:
     assert_eq(house.get_node("FlatPieces").get_child_count(), 0, "no furniture yet")
     assert_eq(house.get_node("FurnitureCollision").get_child_count(), 0)
 
-    # The futon is solid to the farmer; the open floor is not.
-    world.player.global_position = WorldMath.grid_to_world(Vector2(3.5, 1.4))
-    world.player.velocity = WorldMath.grid_delta_to_world(Vector2(0.0, -1.0)).normalized() * 96.0
+    # The futon is solid to the farmer; the open floor is not. The farmer's own
+    # _physics_process would zero a velocity set from here (no keys held), so
+    # the probe drives move_and_slide() itself, up the grid's y axis.
+    world.player.set_physics_process(false)
+    world.player.global_position = WorldMath.grid_to_world(Vector2(3.5, 1.6))
+    var north := WorldMath.grid_delta_to_world(Vector2(0.0, -1.0)).normalized() * WorldContract.MOVE_SPEED
     for _frame in 30:
+        world.player.velocity = north
+        world.player.move_and_slide()
         await get_tree().physics_frame
+    world.player.set_physics_process(true)
     var grid := WorldMath.world_to_grid(world.player.global_position)
-    assert_gte(grid.y, 1.0 + WorldContract.PLAYER_HALF_EXTENT - 0.02, "he is stopped at the futon's foot")
+    assert_lt(grid.y, 1.3, "he walked up to the futon")
+    assert_gte(grid.y, 1.0 + WorldContract.PLAYER_HALF_EXTENT - 0.02, "and stopped at its foot")
 
 func test_rain_the_weather_tint_and_the_season_stay_outdoors() -> void:
     var world := _world()

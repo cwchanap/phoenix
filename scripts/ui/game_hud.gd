@@ -650,10 +650,13 @@ func feedback_text(code: GameRules.CommandCode) -> String:
 ## Refusals raise one red toast; any other result clears a stale one.
 func show_feedback(code: GameRules.CommandCode) -> void:
     var text := feedback_text(code)
-    # The Seed Shop swallows I while it is open, so its Bag full refusal
-    # names the step that works from there; the farming prompt keeps the I hint.
+    # The Seed Shop and decorate mode swallow I while they are open, so their
+    # Bag full refusals name the step that works from there; the farming
+    # prompt keeps the I hint.
     if code == GameRules.CommandCode.BAG_FULL and _shop_panel.visible:
         text = "Bag full. Close the shop, then send items home with I."
+    elif code == GameRules.CommandCode.BAG_FULL and is_decorating():
+        text = "Bag full. Close decorate mode, then send items home with I."
     # Planting out of season names the seed and its seasons; any other
     # out-of-season refusal keeps the plain line.
     if code == GameRules.CommandCode.OUT_OF_SEASON and not _last_snapshot.is_empty():
