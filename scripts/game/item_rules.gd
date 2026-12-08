@@ -9,8 +9,8 @@ extends RefCounted
 ## name, icon and note, and cannot be sold; the workbench goods (HPA-1274)
 ## carry theirs plus the `value` the shipping bin pays. The eight furniture
 ## pieces (HPA-1275) carry a `size` (the floor cells they cover, x by y), a
-## `flat` flag (only the tatami mat, which lies under the farmer's feet) and
-## the world `art` they are drawn with; they cannot be sold. Every sellable item
+## `flat` flag (only the tatami mat, which lies under the farmer's feet), and
+## the world cutout shares their icon's name; they cannot be sold. Every sellable item
 ## (the crops, then the goods) has one count in the shipping tallies, and
 ## `shipment_payout()` prices them. Stateless.
 
@@ -31,8 +31,8 @@ const TYPE_NAMES: Array[String] = ["Seeds", "Crop", "Material", "Goods", "Furnit
 
 ## Every seed, then every crop, in GameRules.CropKind order, then the hills
 ## materials in GatherRules.SpotKind order, then the workbench goods and the
-## furniture in CraftRules order. `icon` names `ui/icons/<icon>.png`; a
-## furniture `art` names `world-v2/cutouts/<art>.png`.
+## furniture in CraftRules order. `icon` names `ui/icons/<icon>.png`, and a
+## furniture piece is drawn from `world-v2/cutouts/<icon>.png`.
 const ITEMS: Array[Dictionary] = [
     {"id": &"turnip_seeds", "type": ItemType.SEED, "crop": GameRules.CropKind.TURNIP},
     {"id": &"potato_seeds", "type": ItemType.SEED, "crop": GameRules.CropKind.POTATO},
@@ -99,42 +99,42 @@ const ITEMS: Array[Dictionary] = [
     },
     {
         "id": &"tatami_mat", "type": ItemType.FURNITURE, "name": "Tatami mat",
-        "icon": "tatami-mat", "art": "tatami-mat", "size": Vector2i(2, 2), "flat": true,
+        "icon": "tatami-mat", "size": Vector2i(2, 2), "flat": true,
         "note": "A woven reed mat. It lies flat, so you can walk across it.",
     },
     {
         "id": &"low_table", "type": ItemType.FURNITURE, "name": "Low table",
-        "icon": "low-table", "art": "low-table", "size": Vector2i(2, 1), "flat": false,
+        "icon": "low-table", "size": Vector2i(2, 1), "flat": false,
         "note": "A low wooden table for sitting round. It looks best on a tatami mat.",
     },
     {
         "id": &"floor_cushion", "type": ItemType.FURNITURE, "name": "Floor cushion",
-        "icon": "floor-cushion", "art": "floor-cushion", "size": Vector2i(1, 1), "flat": false,
+        "icon": "floor-cushion", "size": Vector2i(1, 1), "flat": false,
         "note": "A soft cushion for sitting on the floor.",
     },
     {
         "id": &"bamboo_shelf", "type": ItemType.FURNITURE, "name": "Bamboo shelf",
-        "icon": "bamboo-shelf", "art": "bamboo-shelf", "size": Vector2i(1, 1), "flat": false,
+        "icon": "bamboo-shelf", "size": Vector2i(1, 1), "flat": false,
         "note": "A tall bamboo shelf for pots and books.",
     },
     {
         "id": &"paper_lantern", "type": ItemType.FURNITURE, "name": "Paper lantern",
-        "icon": "paper-lantern", "art": "paper-lantern", "size": Vector2i(1, 1), "flat": false,
+        "icon": "paper-lantern", "size": Vector2i(1, 1), "flat": false,
         "note": "A standing lantern that gives the room a warm glow.",
     },
     {
         "id": &"folding_screen", "type": ItemType.FURNITURE, "name": "Folding screen",
-        "icon": "folding-screen", "art": "folding-screen", "size": Vector2i(2, 1), "flat": false,
+        "icon": "folding-screen", "size": Vector2i(2, 1), "flat": false,
         "note": "A painted folding screen showing a pine and a distant mountain.",
     },
     {
         "id": &"stone_lantern", "type": ItemType.FURNITURE, "name": "Stone lantern",
-        "icon": "stone-lantern", "art": "stone-lantern", "size": Vector2i(1, 1), "flat": false,
+        "icon": "stone-lantern", "size": Vector2i(1, 1), "flat": false,
         "note": "A small stone lantern, just like the ones in the yard.",
     },
     {
         "id": &"clay_brazier", "type": ItemType.FURNITURE, "name": "Clay brazier",
-        "icon": "clay-brazier", "art": "clay-brazier", "size": Vector2i(1, 1), "flat": false,
+        "icon": "clay-brazier", "size": Vector2i(1, 1), "flat": false,
         "note": "A clay pot of warm coals to keep the room cosy.",
     },
 ]
@@ -196,9 +196,9 @@ static func furniture_size(id: StringName) -> Vector2i:
 static func is_flat(id: StringName) -> bool:
     return bool(item(id).get("flat", false))
 
-## The world cutout a furniture piece is drawn with.
+## The world cutout a furniture piece is drawn with: the cutout of its icon's name.
 static func furniture_art_path(id: StringName) -> String:
-    return "res://assets/sprites/world-v2/cutouts/%s.png" % item(id)["art"]
+    return "res://assets/sprites/world-v2/cutouts/%s.png" % item(id)["icon"]
 
 ## Every item the shipping bin buys, in table order: the crops, then the goods.
 static func sellable_ids() -> Array[StringName]:
