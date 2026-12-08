@@ -30,6 +30,7 @@ const KIND_INKS: Array[Color] = [
 const VISIBLE_ROWS := 6
 const ROW_HEIGHT := 92
 const ROW_GAP := 10
+const SCROLL_GUTTER := 14
 
 var _recipes: Array[StringName] = CraftRules.ids()
 var _snapshot: Dictionary = {}
@@ -210,15 +211,25 @@ func _build() -> void:
 	_scroll = ScrollContainer.new()
 	_scroll.name = "Scroll"
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	# Eight of the 14 recipes start below the fold, so the bar always shows
+	# that the list scrolls and how far down the selection is.
+	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
+	UiStyle.style_scroll_bar(_scroll.get_v_scroll_bar(), UiStyle.ORANGE)
 	_scroll.custom_minimum_size = Vector2(
 		0, VISIBLE_ROWS * ROW_HEIGHT + (VISIBLE_ROWS - 1) * ROW_GAP
 	)
 	body.add_child(_scroll)
+	# A gutter keeps the rows' selected outline clear of the bar.
+	var gutter := MarginContainer.new()
+	gutter.name = "Gutter"
+	gutter.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gutter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gutter.add_theme_constant_override("margin_right", SCROLL_GUTTER)
+	_scroll.add_child(gutter)
 	var rows := UiStyle.vbox(ROW_GAP)
 	rows.name = "Rows"
 	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_scroll.add_child(rows)
+	gutter.add_child(rows)
 	for index in _recipes.size():
 		rows.add_child(_row(index))
 	column.add_child(_footer())
