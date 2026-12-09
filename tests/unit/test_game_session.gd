@@ -2637,6 +2637,29 @@ func test_passive_clock_rate_models_the_uat_reference_day() -> void:
         + passive_minutes
     )
     assert_eq(modeled_bed_minutes, 19 * 60 + 20)
+
+    # HPA-1276 action poses: a successful dispatch locks out the next one for
+    # the pose's 4/12 s while the passive clock keeps ticking. Stamina bounds
+    # a day's successes — even at the cheapest action cost (1 stamina with
+    # every tool upgrade owned) the modeled day gains at most MAX_STAMINA
+    # poses of active time on top of the 75 s reference.
+    var min_stamina := 0
+    for action in GameRules.FarmingAction.values():
+        var cost := CatalogRules.effective_action_cost(action, CatalogRules.tool_ids())
+        var stamina := int(cost["stamina"])
+        if stamina > 0 and (min_stamina == 0 or stamina < min_stamina):
+            min_stamina = stamina
+    assert_gt(min_stamina, 0, "every farming action costs positive stamina")
+    var max_poses := GameRules.MAX_STAMINA / min_stamina
+    assert_eq(max_poses, 20)
+    var pose_seconds := float(PlayerController.ACTION_COLUMNS) / PlayerController.ACTION_FPS
+    # 20 poses * 4/12 s = 6.67 s -> ~44.44 modeled minutes, conservatively 45.
+    var pose_minutes := ceili(
+        max_poses * pose_seconds / GameRules.REAL_SECONDS_PER_GAME_MINUTE
+    )
+    assert_eq(pose_minutes, 45)
+    modeled_bed_minutes += pose_minutes
+    assert_eq(modeled_bed_minutes, 20 * 60 + 5)
     assert_gte(modeled_bed_minutes, 18 * 60)
     assert_lte(modeled_bed_minutes, GameRules.ACTION_CUTOFF_MINUTES)
 
