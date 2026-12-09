@@ -170,6 +170,14 @@ func _wait_for_call_value(game, path: String, method: String, expected: Variant,
 	return value
 
 
+# Observer samples arrive deserialized back into Variants: a real position
+# is a Vector2. Anything else — null, an {"_observe_error": ...} dict, a
+# bare number — is not a position and must not count toward the stability
+# comparison.
+static func _observe_v2_position(value: Variant) -> bool:
+	return value is Vector2
+
+
 # Polls until a node leaves the tree (a picked-up piece is freed on rebuild).
 func _wait_for_node_gone(game, path: String, timeout := 5.0) -> bool:
 	var deadline_msec := Time.get_ticks_msec() + int(timeout * 1000.0)
@@ -1488,6 +1496,11 @@ func test_action_pose_locks_the_farmer_while_held_move_waits() -> void:
 	var farm_cell: Vector2i = WorldContract.FARM_PATCH.position + Vector2i(4, 3)
 	var soil_path := _soil_path(farm_cell)
 	await _stand_at_target(game, farm_cell, UP)
+	# The locked position every pose sample must equal: read before the
+	# action so the comparison anchors on a real pre-pose Vector2, not on
+	# whatever the first sample happened to serialize.
+	var pre_pos: Variant = await game.get_property(PLAYER, "global_position")
+	assert_bool(_observe_v2_position(pre_pos)).is_true()
 
 	var sprite_path := PLAYER + "/Sprite2D"
 	var observe_result = await game.send_command(
@@ -1544,6 +1557,7 @@ func test_action_pose_locks_the_farmer_while_held_move_waits() -> void:
 
 	var last_pos: Variant = null
 	var pos_changes := 0
+	var bad_positions := 0
 	var not_playing := 0
 	var not_region := 0
 	for record in frames_data:
@@ -1552,12 +1566,18 @@ func test_action_pose_locks_the_farmer_while_held_move_waits() -> void:
 		if record.get("region") != true:
 			not_region += 1
 		var pos_now = record.get("pos", null)
-		if pos_now != null:
-			if last_pos != null and pos_now != last_pos:
-				pos_changes += 1
-			last_pos = pos_now
+		# Only a serialized Vector2 counts toward stability: a null, an
+		# _observe_error dict or any repeated error value must fail the
+		# test, never pass as "unchanged".
+		if not _observe_v2_position(pos_now):
+			bad_positions += 1
+			continue
+		if pos_now != pre_pos or (last_pos != null and pos_now != last_pos):
+			pos_changes += 1
+		last_pos = pos_now
 	assert_int(not_playing).is_equal(0)
 	assert_int(not_region).is_equal(0)
+	assert_int(bad_positions).is_equal(0)
 	assert_int(pos_changes).is_equal(0)
 
 
