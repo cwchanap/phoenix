@@ -50,6 +50,9 @@ var _action_hold_target: Variant = null
 var _action_hold_dwell := 0.0
 var _action_hold_action: Variant = null
 var clock_running := true
+## Fixture opt-out like clock_running: false skips only the action pose and
+## its dispatch lock; dispatch, feedback and ground FX are unchanged.
+var action_animations_enabled := true
 var _clock_elapsed_seconds := 0.0
 var _clock_window_focused := true
 var _map: GameMap
