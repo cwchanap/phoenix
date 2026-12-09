@@ -50,6 +50,13 @@ func _spawn_world(
 func _world() -> WorldShell:
     return _spawn_world(true)
 
+## HPA-1276: the shared fixture opts animations out; pose tests opt back in
+## before the world's first work dispatch, like the dedicated pose fixtures.
+func _animated_world() -> WorldShell:
+    var world := _world()
+    world.action_animations_enabled = true
+    return world
+
 func _settings_world() -> WorldShell:
     return _spawn_world(true, UiSettings.load(SETTINGS_PATH))
 
@@ -5033,6 +5040,318 @@ func test_upgraded_watering_hold_costs_one_stamina_per_cell() -> void:
     assert_true(world._advance_action_hold(0.15, cells[2], _hold_preview(world, cells[2])))
     assert_true(session.snapshot()["farm"][2]["crop"]["watered_today"])
     assert_eq(int(session.snapshot()["stamina"]), 17)
+
+## HPA-1276 action poses in the shell: these fixtures opt the animations
+## back in, so the dispatch lock, pose lifecycle and hold interplay run
+## against the real _attempt_target_action path. Everything stays
+## synchronous — _set_target, _push_use_action, direct _advance_action_hold
+## calls and manual player._physics_process ticks — so no real frame can
+## advance the pose clock or the hold dwell between assertions.
+
+## One deterministic pose-clock advance, the same seam test_player_actions
+## uses: the pose reads physics delta, so this is the engine tick by hand.
+func _tick_action_pose(world: WorldShell, ticks: int) -> void:
+    for _i in ticks:
+        world.player._physics_process(1.0 / Engine.physics_ticks_per_second)
+
+## Pose block/tool block per PlayerController.ACTION_POSES, observed through
+## the two sprites: Swing 0, Pour 1, Crouch 2 and hoe/axe/pickaxe/can, -1 bare.
+func _assert_action_pose(
+    world: WorldShell, pose_block: int, tool_block: int, column: int
+) -> void:
+    var player := world.player
+    assert_true(player.is_action_playing(), "the action pose is playing")
+    var sprite := player.player_sprite
+    assert_eq(
+        sprite.region_rect,
+        Rect2(256 * pose_block, 0, 256, 384),
+        "body region selects pose block %d" % pose_block,
+    )
+    assert_eq(
+        sprite.frame,
+        int(player.facing) * sprite.hframes + column,
+        "body frame = facing * 4 + column",
+    )
+    var overlay := player.tool_overlay
+    if tool_block < 0:
+        assert_false(overlay.visible, "bare hands hide the tool overlay")
+    else:
+        assert_true(overlay.visible, "the tool overlay shows")
+        assert_eq(
+            overlay.region_rect,
+            Rect2(256 * tool_block, 0, 256, 384),
+            "overlay region selects tool block %d" % tool_block,
+        )
+        assert_eq(overlay.frame, sprite.frame, "overlay shares the body frame")
+
+func test_action_pose_success_dispatch_poses_and_mutates_once() -> void:
+    var world := _animated_world()
+    world.player.set_physics_process(false)
+    var session := world._session
+    var cells := WorldContract.farm_cells()
+    var cell: Vector2i = cells[0]
+    _set_target(world, cell)
+    var stamina := int(session.snapshot()["stamina"])
+    var minutes := int(session.snapshot()["time_minutes"])
+
+    world.use_target_action()
+
+    assert_true(session.snapshot()["farm"][0]["tilled"], "the till lands once")
+    assert_eq(int(session.snapshot()["stamina"]), stamina - 3, "one HOE stamina cost")
+    assert_eq(int(session.snapshot()["time_minutes"]), minutes + 30, "one HOE time cost")
+    _assert_action_pose(world, 0, 0, 0)
+
+    # A second dispatch while the pose plays is suppressed: no mutation,
+    # and the running pose is not restarted.
+    _tick_action_pose(world, 6)
+    var mid_seconds := world.player._action_seconds
+    world.use_target_action()
+    assert_almost_eq(
+        world.player._action_seconds, mid_seconds, 0.0001,
+        "a suppressed dispatch does not restart the pose clock",
+    )
+    assert_eq(int(session.snapshot()["stamina"]), stamina - 3, "still one dispatch")
+    _assert_action_pose(world, 0, 0, 1)
+
+    _tick_action_pose(world, 14)
+    assert_false(world.player.is_action_playing(), "the pose completes after 4 columns")
+    assert_false(world.player.player_sprite.region_enabled, "idle restores the walk sheet")
+
+func test_action_pose_refused_dispatch_starts_no_pose() -> void:
+    var world := _animated_world()
+    world.player.set_physics_process(false)
+    var session := world._session
+    var cells := WorldContract.farm_cells()
+    var cell: Vector2i = cells[0]
+    # A watered crop makes the next Space resolve WATERING_CAN and refuse.
+    assert_eq(session.hoe(cell), GameRules.CommandCode.SOIL_TILLED)
+    assert_eq(session.plant(cell), GameRules.CommandCode.CROP_PLANTED)
+    assert_eq(session.water(cell), GameRules.CommandCode.CROP_WATERED)
+    _set_target(world, cell)
+    var stamina := int(session.snapshot()["stamina"])
+    var minutes := int(session.snapshot()["time_minutes"])
+
+    world.use_target_action()
+
+    assert_false(world.player.is_action_playing(), "a refusal starts no pose")
+    assert_eq(world.hud.toast_text(), "Crop is already watered.")
+    assert_eq(int(session.snapshot()["stamina"]), stamina, "a refusal spends nothing")
+    assert_eq(int(session.snapshot()["time_minutes"]), minutes)
+    assert_true(session.snapshot()["farm"][0]["crop"]["watered_today"])
+
+func test_action_pose_held_repress_dispatches_once_after_unlock() -> void:
+    var world := _animated_world()
+    world.player.set_physics_process(false)
+    var session := world._session
+    var cells := WorldContract.farm_cells()
+    var cell: Vector2i = cells[0]
+    _set_target(world, cell)
+    var stamina := int(session.snapshot()["stamina"])
+
+    _push_use_action(world, true)
+    assert_true(session.snapshot()["farm"][0]["tilled"])
+    _assert_action_pose(world, 0, 0, 0)
+
+    # A fresh press during the pose arms the gesture but cannot dispatch;
+    # the running pose is untouched.
+    _push_use_action(world, false)
+    _tick_action_pose(world, 6)
+    _push_use_action(world, true)
+    var plant_preview := _hold_preview(world, cell)
+    assert_eq(plant_preview["action"], GameRules.FarmingAction.SEEDS)
+    assert_null(session.snapshot()["farm"][0]["crop"], "the suppressed press plants nothing")
+    assert_true(world._action_hold_active)
+    assert_eq(world._action_hold_action, GameRules.FarmingAction.SEEDS)
+
+    # Dwell may accumulate under the pose but never dispatches early; the
+    # held press fires exactly once after the pose unlocks.
+    assert_false(world._advance_action_hold(0.2, cell, plant_preview))
+    assert_null(session.snapshot()["farm"][0]["crop"])
+    _tick_action_pose(world, 14)
+    assert_false(world.player.is_action_playing())
+    assert_true(world._advance_action_hold(0.01, cell, plant_preview))
+    assert_not_null(session.snapshot()["farm"][0]["crop"], "the held press plants after unlock")
+    assert_eq(session.snapshot()["farm"][0]["crop"]["kind"], &"turnip")
+    _assert_action_pose(world, 2, -1, 0)
+    assert_eq(int(session.snapshot()["stamina"]), stamina - 4, "till + one plant only")
+
+    # The gesture stays stage-locked: watering needs a fresh press.
+    var water_preview := _hold_preview(world, cell)
+    assert_eq(water_preview["action"], GameRules.FarmingAction.WATERING_CAN)
+    assert_false(world._advance_action_hold(0.5, cell, water_preview))
+    assert_false(session.snapshot()["farm"][0]["crop"]["watered_today"])
+    _push_use_action(world, false)
+
+func test_action_pose_tap_release_during_lock_queues_nothing() -> void:
+    var world := _animated_world()
+    world.player.set_physics_process(false)
+    var session := world._session
+    var cells := WorldContract.farm_cells()
+    var cell: Vector2i = cells[0]
+    _set_target(world, cell)
+    var stamina := int(session.snapshot()["stamina"])
+
+    _push_use_action(world, true)
+    assert_true(session.snapshot()["farm"][0]["tilled"])
+    _push_use_action(world, false)  # gesture 1 ends; the pose keeps playing
+
+    # A tap inside the pose window arms then releases the gesture: nothing
+    # may dispatch after the pose unlocks.
+    _push_use_action(world, true)
+    _push_use_action(world, false)
+    assert_false(world._action_hold_active)
+    _tick_action_pose(world, 20)
+    assert_false(world.player.is_action_playing())
+
+    var plant_preview := _hold_preview(world, cell)
+    assert_false(world._advance_action_hold(1.0, cell, plant_preview))
+    assert_false(world._advance_action_hold(1.0, cell, plant_preview))
+    assert_null(session.snapshot()["farm"][0]["crop"], "a released tap queues no work")
+    assert_eq(int(session.snapshot()["stamina"]), stamina - 3, "only the first till spent")
+
+func test_action_pose_gesture_never_switches_farm_stage() -> void:
+    var world := _animated_world()
+    world.player.set_physics_process(false)
+    var session := world._session
+    var cells := WorldContract.farm_cells()
+    # A tilled neighbour previews Seeds for the whole gesture.
+    assert_eq(session.hoe(cells[1]), GameRules.CommandCode.SOIL_TILLED)
+    _set_target(world, cells[0])
+    _push_use_action(world, true)
+    assert_eq(world._action_hold_action, GameRules.FarmingAction.HOE)
+    _assert_action_pose(world, 0, 0, 0)
+
+    _set_target(world, cells[1])
+    var seeds_preview := _hold_preview(world, cells[1])
+    assert_eq(seeds_preview["action"], GameRules.FarmingAction.SEEDS)
+    # Even with the pose done and dwell satisfied, the Hoe-locked gesture
+    # cannot plant: no stage switch inside one hold.
+    _tick_action_pose(world, 20)
+    assert_false(world.player.is_action_playing())
+    assert_false(world._advance_action_hold(0.0, cells[1], seeds_preview))
+    assert_false(world._advance_action_hold(0.5, cells[1], seeds_preview))
+    assert_null(session.snapshot()["farm"][1]["crop"], "the hold never plants")
+    _push_use_action(world, false)
+
+func test_action_pose_reload_clears_pose_and_hold_without_ghost_work() -> void:
+    var world := _animated_world()
+    world.player.set_physics_process(false)
+    var session := world._session
+    var cells := WorldContract.farm_cells()
+    _set_target(world, cells[0])
+    _push_use_action(world, true)
+    assert_true(world.player.is_action_playing())
+    assert_true(world._action_hold_active)
+
+    world.load_map()
+
+    assert_false(world.player.is_action_playing(), "map entry cancels the pose")
+    assert_false(world.player.player_sprite.region_enabled, "idle walk sheet restored")
+    assert_false(world._action_hold_active, "reload drops the held gesture")
+    assert_null(world._action_hold_target)
+    assert_null(world._action_hold_action)
+
+    # No ghost repeat: dwelling on a fresh cell does nothing until a new press.
+    _set_target(world, cells[1])
+    assert_false(world._advance_action_hold(1.0, cells[1], _hold_preview(world, cells[1])))
+    assert_false(world._advance_action_hold(1.0, cells[1], _hold_preview(world, cells[1])))
+    assert_false(session.snapshot()["farm"][1]["tilled"])
+
+    _push_use_action(world, true)
+    assert_true(session.snapshot()["farm"][1]["tilled"], "a fresh press works on the new map")
+    assert_true(world.player.is_action_playing(), "the fresh press poses again")
+    _push_use_action(world, false)
+
+func test_action_pose_blocking_modal_clears_pose_and_hold() -> void:
+    var world := _animated_world()
+    world.player.set_physics_process(false)
+    var session := world._session
+    var cells := WorldContract.farm_cells()
+    _set_target(world, cells[0])
+    _push_use_action(world, true)
+    assert_true(world.player.is_action_playing())
+    assert_true(world._action_hold_active)
+
+    world.hud.open_bag()
+
+    assert_false(world._world_input_enabled)
+    assert_false(world.player.is_action_playing(), "modal disable cancels the pose")
+    assert_false(world._action_hold_active, "modal disable cancels the hold")
+
+    world.hud.close_bag()
+    assert_true(world._world_input_enabled)
+    assert_false(world._action_hold_active, "closing does not resume the gesture")
+
+    _set_target(world, cells[1])
+    assert_false(world._advance_action_hold(1.0, cells[1], _hold_preview(world, cells[1])))
+    assert_false(session.snapshot()["farm"][1]["tilled"], "no ghost repeat after the modal")
+
+    _push_use_action(world, true)
+    assert_true(session.snapshot()["farm"][1]["tilled"], "a fresh press works after the modal")
+    assert_true(world.player.is_action_playing())
+    _push_use_action(world, false)
+
+func test_action_pose_travel_clears_pose_and_hold_on_arrival() -> void:
+    var world := _animated_world()
+    world.player.set_physics_process(false)
+    var session := world._session
+    var cells := WorldContract.farm_cells()
+    _set_target(world, cells[0])
+    _push_use_action(world, true)
+    assert_true(world.player.is_action_playing())
+    assert_true(world._action_hold_active)
+
+    _set_target(world, WorldContract.TRUCK_CELL, WorldMath.Facing.RIGHT)
+    _drive_from_card(world, GameRules.MapId.TOWN)
+
+    assert_eq(session.snapshot()["location"], GameRules.MapId.TOWN)
+    assert_not_null(world.get_node_or_null("TownMap"))
+    assert_false(world.player.is_action_playing(), "travel clears the pose")
+    assert_false(world._action_hold_active, "travel clears the hold")
+    assert_eq(world.player.facing, WorldMath.Facing.DOWN, "arrival resets facing")
+
+func test_action_pose_session_refresh_does_not_restart_the_pose() -> void:
+    var world := _animated_world()
+    world.player.set_physics_process(false)
+    var cells := WorldContract.farm_cells()
+    _set_target(world, cells[0])
+    _push_use_action(world, true)
+    _tick_action_pose(world, 6)
+    var seconds := world.player._action_seconds
+    var frame := world.player.player_sprite.frame
+
+    world._refresh_from_session()
+
+    assert_true(world.player.is_action_playing(), "refresh keeps the pose")
+    assert_eq(
+        world.player._action_seconds, seconds, "refresh does not restart the pose clock"
+    )
+    assert_eq(world.player.player_sprite.frame, frame, "same column after refresh")
+
+func test_action_pose_passive_clock_keeps_ticking_while_posing() -> void:
+    var world := _animated_world()
+    world.player.set_physics_process(false)
+    world.clock_running = true
+    var session := world._session
+    var cells := WorldContract.farm_cells()
+    _set_target(world, cells[0])
+    world.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_IN)
+    assert_true(world._clock_window_focused)
+
+    world.use_target_action()
+    assert_true(world.player.is_action_playing())
+    var minutes := int(session.snapshot()["time_minutes"])
+
+    # The pose never touches the world-input gate, so the passive clock
+    # accrues game minutes exactly as it does between actions.
+    world._process(0.1)
+    world._process(0.1)
+    assert_eq(
+        int(session.snapshot()["time_minutes"]),
+        minutes + 1,
+        "the passive clock ticks through the pose",
+    )
+    assert_true(world.player.is_action_playing(), "the pose is undisturbed")
 
 ## Passive day clock: the fixture keeps clock_running off so frames never
 ## tick; the test drives _advance_passive_clock directly and toggles the
