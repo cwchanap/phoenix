@@ -3208,7 +3208,7 @@ func _farm_effects(world: WorldShell) -> Node2D:
     return (world._map as FarmMap).effects as Node2D
 
 func _await_effects_settled() -> void:
-    # Longest effect chain (tool motion + cell strip) stays under 0.6 s.
+    # Longest cell-FX chain (soil strip ~0.43 s) stays under 0.6 s.
     await get_tree().create_timer(1.0).timeout
 
 func _fx_name(prefix: String, cell: Vector2i) -> String:
@@ -8539,7 +8539,7 @@ func test_crops_and_harvest_fx_are_never_occluders() -> void:
     world._map.get_node("FarmActionEffects").play_success(
         GameRules.CommandCode.CROP_HARVESTED,
         {"crop": GameRules.CropKind.TURNIP},
-        cell, WorldMath.Facing.DOWN, world.player.global_position,
+        cell, world.player.global_position,
     )
     var pop := world.farm_view.get_node_or_null(
         "HarvestPop_%d_%d" % [cell.x, cell.y]
