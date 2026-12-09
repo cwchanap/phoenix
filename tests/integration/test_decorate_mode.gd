@@ -213,32 +213,52 @@ func test_the_target_highlight_and_prompts_hide_while_decorating() -> void:
     world._process(0.0)
     assert_true(world.player.target_highlight.visible, "it is the farmer's again once the mode closes")
 
-func test_decorate_lifts_the_room_clear_of_the_tray_and_puts_it_back() -> void:
+## The drawn art of a piece or the ghost, in world pixels.
+func _art_rect(node: Node2D) -> Rect2:
+    var sprite := node.find_child("Sprite2D", true, false) as Sprite2D
+    return sprite.get_global_transform() * sprite.get_rect()
+
+func test_decorate_frames_the_whole_room_above_the_tray_and_puts_the_camera_back() -> void:
     var world := _world()
-    _inside(world, {TABLE: 1})
+    # The tallest pieces stand against the back walls; a cushion takes the south corner.
+    var house := _inside(world, {SCREEN: 1}, [
+        _piece(SHELF, Vector2i(0, 0)), _piece(SCREEN, Vector2i(8, 0)), _piece(CUSHION, Vector2i(9, 7)),
+    ])
     var bounds := HouseContract.camera_bounds()
-    var covered := DecoratePanel.COVERED_HEIGHT / WorldContract.CAMERA_ZOOM
-    var lift := ceilf(covered)
     var camera := world.player.get_node("Camera2D") as Camera2D
-    _decorate(world)
-    assert_eq(camera.limit_top, int(bounds.position.y + lift))
-    assert_eq(camera.limit_bottom, int(bounds.end.y + lift))
-    assert_lte(
-        HouseContract.room_bounds().end.y,
-        camera.limit_top + WorldContract.VIEW_SIZE.y - covered,
-        "the floor's south corner sits above the tray",
+    var panel := _decorate(world)
+    # The screen's ghost stands against the back wall too.
+    _move_to(world, panel, Vector2i(1, 0))
+    await get_tree().physics_frame
+    await get_tree().physics_frame
+    assert_eq(camera.zoom, Vector2.ONE * HouseContract.DECORATE_ZOOM)
+    var screen := WorldContract.VIEW_SIZE * WorldContract.CAMERA_ZOOM
+    var view_size := screen / camera.zoom
+    var view := Rect2(camera.get_screen_center_position() - view_size * 0.5, view_size)
+    var clear := Rect2(view.position, view.size - Vector2(0.0, DecoratePanel.COVERED_HEIGHT / camera.zoom.y))
+    assert_true(clear.encloses(HouseContract.room_bounds()), "the whole room shows above the tray")
+    assert_almost_eq(
+        clear.get_center().y, HouseContract.room_bounds().get_center().y, 1.0, "centred in that space"
     )
+    var pieces: Array[Node2D] = [
+        house.find_child("Furniture0", true, false) as Node2D,
+        house.find_child("Furniture1", true, false) as Node2D,
+        house.find_child("Furniture2", true, false) as Node2D,
+        house.decorate_ghost(),
+    ]
+    for piece in pieces:
+        assert_true(clear.encloses(_art_rect(piece)), "%s shows whole above the tray" % piece.name)
     var void_rect := world.get_node("HouseMap/Void") as ColorRect
-    assert_gte(
-        void_rect.position.y + void_rect.size.y,
-        bounds.end.y + lift,
-        "the void still fills the lifted view",
-    )
+    assert_true(void_rect.get_global_rect().encloses(view), "the void fills the wider view")
+
     _key(world, KEY_F)
+    assert_eq(camera.zoom, Vector2.ONE * WorldContract.CAMERA_ZOOM, "the room zoom comes back")
+    assert_eq(camera.limit_left, int(bounds.position.x))
     assert_eq(camera.limit_top, int(bounds.position.y))
+    assert_eq(camera.limit_right, int(bounds.end.x))
     assert_eq(camera.limit_bottom, int(bounds.end.y))
 
-func test_the_lift_covers_exactly_the_dock_the_panel_lays_out() -> void:
+func test_the_covered_height_is_exactly_the_dock_the_panel_lays_out() -> void:
     var world := _world()
     _inside(world, {TABLE: 1})
     var panel := _decorate(world)
@@ -246,7 +266,7 @@ func test_the_lift_covers_exactly_the_dock_the_panel_lays_out() -> void:
     assert_eq(
         int(dock.get_combined_minimum_size().y) + DecoratePanel.DOCK_BOTTOM_MARGIN,
         DecoratePanel.COVERED_HEIGHT,
-        "the tray, the gap and the hints really are as tall as the lift assumes",
+        "the tray, the gap and the hints really are as tall as the framing assumes",
     )
     var toast := world.hud.get_node("HudRoot/Toast") as Control
     assert_gt(-toast.offset_bottom, float(DecoratePanel.COVERED_HEIGHT), "and the toast sits above them")

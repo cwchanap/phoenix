@@ -206,3 +206,14 @@ func test_a_pick_up_takes_the_standing_piece_before_the_mat_under_it() -> void:
     var flipped := [_piece(TABLE, Vector2i(2, 2), true)]
     assert_eq(HouseContract.piece_at(flipped, Vector2i(2, 3)), 0)
     assert_eq(HouseContract.piece_at(flipped, Vector2i(3, 2)), -1)
+
+func test_decorate_mode_frames_the_room_above_a_covered_strip_at_a_whole_zoom() -> void:
+    var covered := 206.0
+    var view := HouseContract.decorate_view(covered)
+    var zoom := HouseContract.DECORATE_ZOOM
+    assert_eq(zoom, roundf(zoom), "a whole zoom keeps the floor's pixels square")
+    assert_eq(view.size, WorldContract.VIEW_SIZE * WorldContract.CAMERA_ZOOM / zoom, "one screen across")
+    var clear := Rect2(view.position, view.size - Vector2(0.0, covered / zoom))
+    var room := HouseContract.room_bounds()
+    assert_true(clear.encloses(room), "the room fits above the strip")
+    assert_true(clear.get_center().is_equal_approx(room.get_center()), "centred there")

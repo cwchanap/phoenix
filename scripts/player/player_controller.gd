@@ -46,10 +46,7 @@ func enter_map(spawn: Vector2, camera_bounds: Rect2, map_size: Vector2i) -> void
     _rest_seconds = WALK_GRACE_SECONDS
     _update_visuals()
     camera.zoom = Vector2.ONE * WorldContract.CAMERA_ZOOM
-    camera.limit_left = int(camera_bounds.position.x)
-    camera.limit_top = int(camera_bounds.position.y)
-    camera.limit_right = int(camera_bounds.position.x + camera_bounds.size.x)
-    camera.limit_bottom = int(camera_bounds.position.y + camera_bounds.size.y)
+    _set_camera_limits(camera_bounds)
     # The Player subtree is physics-interpolated (player.tscn) so it moves every
     # rendered frame on high-refresh displays; a map entry is a teleport, not a
     # glide. An interpolated Camera2D only re-reads its target inside the
@@ -60,13 +57,26 @@ func enter_map(spawn: Vector2, camera_bounds: Rect2, map_size: Vector2i) -> void
     reset_physics_interpolation()
     refresh_target()
 
-## Slides the camera's limits down by `lift` world pixels, so the map rises
-## on screen (the decorate mode lifts the room clear of its tray); 0 puts the
-## map's own limits back. The camera's limit smoothing is off (player.tscn), so
-## the view snaps to the new limits instead of gliding there.
-func set_camera_lift(lift: float) -> void:
-    camera.limit_top = int(_camera_bounds.position.y + lift)
-    camera.limit_bottom = int(_camera_bounds.end.y + lift)
+## Pins the camera on `view` (world pixels, one screen across at `zoom`)
+## whatever the farmer does: decorate mode frames the whole room above its
+## tray. unframe_camera() puts back the world zoom and the map's own limits.
+## Both snap rather than glide.
+func frame_camera(view: Rect2, zoom: float) -> void:
+    camera.zoom = Vector2.ONE * zoom
+    _set_camera_limits(view)
+    camera.reset_smoothing()
+
+func unframe_camera() -> void:
+    camera.zoom = Vector2.ONE * WorldContract.CAMERA_ZOOM
+    _set_camera_limits(_camera_bounds)
+    camera.reset_smoothing()
+
+## Whole-pixel limits that never cut into `bounds`.
+func _set_camera_limits(bounds: Rect2) -> void:
+    camera.limit_left = floori(bounds.position.x)
+    camera.limit_top = floori(bounds.position.y)
+    camera.limit_right = ceili(bounds.end.x)
+    camera.limit_bottom = ceili(bounds.end.y)
 
 func set_input_enabled(enabled: bool) -> void:
     _input_enabled = enabled
