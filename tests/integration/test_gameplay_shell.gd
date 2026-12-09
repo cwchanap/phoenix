@@ -32,6 +32,7 @@ func _spawn_world(
     if settings != null:
         world.configure(null, null, settings)
     world.clock_running = false
+    world.action_animations_enabled = false
     add_child_autoqfree(world)
     # Like clock_running: fixtures page the prologue one whole page per Enter.
     (world.hud.get_node("HudRoot/OnboardingOverlay") as OnboardingOverlay).animate = prologue_motion
@@ -3202,7 +3203,7 @@ func _await_effects_settled() -> void:
 func _fx_name(prefix: String, cell: Vector2i) -> String:
     return "%s_%d_%d" % [prefix, cell.x, cell.y]
 
-func test_successful_till_spawns_transient_tool_and_soil_effects() -> void:
+func test_successful_till_spawns_transient_soil_effects() -> void:
     var world := _world()
     var effects := _farm_effects(world)
     assert_not_null(effects, "FarmActionEffects exists under FarmMap")
@@ -3219,69 +3220,8 @@ func test_successful_till_spawns_transient_tool_and_soil_effects() -> void:
         assert_eq(impact.position, WorldMath.grid_to_world(Vector2(cell) + Vector2(0.5, 0.5)))
         assert_eq(impact.frame, 0)
         assert_eq(impact.scale, Vector2(2, 2))
-    var tool := world.player.get_node_or_null("ToolFx") as Sprite2D
-    assert_not_null(tool, "tool overlay is a child of the Player root")
-    if tool != null:
-        assert_eq(tool.texture.resource_path, "res://assets/sprites/polish/hoe-overlay.png")
-        # RIGHT facing: frame 2 at (10, -15) per the HPA-458 tool-facing contract.
-        assert_eq(tool.frame, 2)
-        assert_eq(tool.position, Vector2(10, -15))
-        assert_false(tool.flip_h)
     await _await_effects_settled()
     assert_null(effects.get_node_or_null(_fx_name("SoilFx", cell)), "cell effect frees")
-    assert_null(world.player.get_node_or_null("ToolFx"), "tool overlay frees")
-
-func test_tool_redispatch_inside_tool_motion_stays_error_free() -> void:
-    var world := _world()
-    var cells: Array = WorldContract.farm_cells()
-    await _place_target(world, cells[0])
-    world.use_target_action()
-    assert_not_null(world.player.get_node_or_null("ToolFx"))
-    # Re-dispatch inside the 150 ms tool motion: the replacement frees the
-    # old overlay while its tween's trailing release is still pending.
-    await get_tree().create_timer(0.05).timeout
-    var offset: Vector2i = WorldMath.TARGET_OFFSETS[WorldMath.Facing.DOWN]
-    world.player.global_position = WorldMath.grid_to_world(
-        Vector2(cells[1] - offset) + Vector2.ONE * 0.5
-    )
-    world.player.facing = WorldMath.Facing.DOWN
-    world.use_target_action()
-    var replacement := world.player.get_node_or_null("ToolFx") as Sprite2D
-    assert_not_null(replacement, "second dispatch replaces the tool overlay")
-    if replacement != null:
-        assert_false(
-            replacement.is_queued_for_deletion(),
-            "replacement tool node stays valid",
-        )
-    await _await_effects_settled()
-    assert_null(world.player.get_node_or_null("ToolFx"), "replacement tool frees")
-
-func test_tool_overlay_follows_hpa458_facing_table() -> void:
-    var world := _world()
-    var effects := _farm_effects(world)
-    assert_not_null(effects)
-    if effects == null:
-        return
-    var cells: Array = WorldContract.farm_cells()
-    var cases := [
-        [WorldMath.Facing.UP, 1, false, Vector2(6, -16)],
-        [WorldMath.Facing.RIGHT, 2, false, Vector2(10, -15)],
-        [WorldMath.Facing.DOWN, 0, false, Vector2(10, -12)],
-        [WorldMath.Facing.LEFT, 2, true, Vector2(-10, -15)],
-    ]
-    for index in cases.size():
-        var entry: Array = cases[index]
-        var cell: Vector2i = cells[index]
-        await _place_target(world, cell, entry[0])
-        world.use_target_action()
-        var tool := world.player.get_node_or_null("ToolFx") as Sprite2D
-        assert_not_null(tool, "tool overlay for facing %s" % [entry[0]])
-        if tool != null:
-            assert_eq(tool.frame, entry[1], "frame for facing %s" % [entry[0]])
-            assert_eq(tool.flip_h, entry[2], "flip for facing %s" % [entry[0]])
-            assert_eq(tool.position, entry[3], "anchor for facing %s" % [entry[0]])
-        await _await_effects_settled()
-        assert_null(world.player.get_node_or_null("ToolFx"))
 
 func test_plant_and_water_spawn_their_distinct_cell_effects() -> void:
     var world := _world()
@@ -3298,19 +3238,11 @@ func test_plant_and_water_spawn_their_distinct_cell_effects() -> void:
     assert_not_null(seed_fx, "plant spawns the seed drop at the captured cell")
     if seed_fx != null:
         assert_eq(seed_fx.texture.resource_path, "res://assets/sprites/polish/planting-seed.png")
-    assert_null(world.player.get_node_or_null("ToolFx"), "plant uses no tool overlay")
     await _await_effects_settled()
     assert_null(effects.get_node_or_null(_fx_name("SeedFx", cell)))
 
     await _place_target(world, cell, WorldMath.Facing.RIGHT)
     world.use_target_action()
-    var can := world.player.get_node_or_null("ToolFx") as Sprite2D
-    assert_not_null(can, "water spawns the can overlay")
-    if can != null:
-        assert_eq(can.texture.resource_path, "res://assets/sprites/polish/watering-can-overlay.png")
-        assert_eq(can.frame, 2)
-        assert_eq(can.position, Vector2(10, -15))
-        assert_false(can.flip_h)
     var splash := effects.get_node_or_null(_fx_name("SplashFx", cell)) as Sprite2D
     assert_not_null(splash, "water spawns the splash at the captured cell")
     if splash != null:
@@ -3319,7 +3251,6 @@ func test_plant_and_water_spawn_their_distinct_cell_effects() -> void:
         assert_eq(splash.scale, Vector2(2, 2))
     await _await_effects_settled()
     assert_null(effects.get_node_or_null(_fx_name("SplashFx", cell)))
-    assert_null(world.player.get_node_or_null("ToolFx"))
 
 func test_harvest_effect_keeps_premutation_crop_kind_under_entities() -> void:
     var world := _world()
@@ -3374,12 +3305,10 @@ func test_blocked_farming_commands_spawn_no_effects() -> void:
     assert_eq(world._session.preview_target_action(cell)["code"], GameRules.CommandCode.ALREADY_WATERED)
     world.use_target_action()
     assert_eq(effects.get_child_count(), 0, "blocked watering spawns no effect")
-    assert_null(world.player.get_node_or_null("ToolFx"))
 
     await _place_target(world, INERT_CELL, WorldMath.Facing.UP)
     world.use_target_action()
     assert_eq(effects.get_child_count(), 0, "non-farm target spawns no effect")
-    assert_null(world.player.get_node_or_null("ToolFx"))
 
 func test_farming_success_codes_resolve_to_four_distinct_streams() -> void:
     var world := _world()
@@ -5443,9 +5372,6 @@ func test_load_map_farm_reload_preserves_player_session_and_hud() -> void:
     assert_true(world._action_hold_active, "fresh press arms the held gesture")
     assert_eq(world._action_hold_target, cell)
     assert_eq(world._action_hold_action, GameRules.FarmingAction.HOE)
-    assert_not_null(
-        player.get_node_or_null("ToolFx"), "reload regression needs a live ToolFx"
-    )
 
     _set_target(world, second)
     world._process(0.0)
@@ -5585,10 +5511,6 @@ func test_load_map_farm_reload_preserves_player_session_and_hud() -> void:
     )
 
     await get_tree().process_frame
-    assert_null(
-        player.get_node_or_null("ToolFx"),
-        "stale ToolFx cleaned by the old map's effects teardown",
-    )
     assert_same(
         world.get_viewport().get_camera_2d(), camera, "viewport still uses player.camera"
     )
@@ -5637,10 +5559,6 @@ func test_load_map_farm_reload_preserves_player_session_and_hud() -> void:
         "a fresh press tills on the replacement map",
     )
     assert_not_null(
-        player.get_node_or_null("ToolFx"),
-        "tool overlay rebinds to the persistent player after reload",
-    )
-    assert_not_null(
         map.get_node_or_null(
             "FarmActionEffects/SoilFx_%d_%d" % [second.x, second.y]
         ),
@@ -5671,9 +5589,6 @@ func test_truck_round_trip_swaps_maps_preserving_player_session_and_hud() -> voi
     var cell: Vector2i = WorldContract.farm_cells()[0]
     await _place_target(world, cell)
     world.use_target_action()
-    assert_not_null(
-        player.get_node_or_null("ToolFx"), "drive begins with a live tool overlay"
-    )
 
     await _place_target(world, WorldContract.TRUCK_CELL, WorldMath.Facing.RIGHT)
     world._process(0.0)
@@ -5759,9 +5674,6 @@ func test_truck_round_trip_swaps_maps_preserving_player_session_and_hud() -> voi
     )
     await get_tree().process_frame
     assert_false(is_instance_valid(farm_map), "old farm map freed")
-    assert_null(
-        player.get_node_or_null("ToolFx"), "farm tool overlay retired on travel"
-    )
 
     await _place_target(world, Vector2i(8, 8), WorldMath.Facing.DOWN)
     world._process(0.0)
