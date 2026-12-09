@@ -140,8 +140,11 @@ renders when a town resident is the E target.
 
 1. **Farm.** Face a cell in the `6x5` farm patch (`x=15..20`, `y=19..23`)
    and press Space to do its next action: till bare soil, plant the selected
-   seed, water growing crops, or harvest mature crops. Hold Space to sweep
-   across cells with one action; release before working the next stage.
+   seed, water growing crops, or harvest mature crops. Each success plays a
+   brief farmer pose (~0.3 s) that freezes movement and new work until it
+   ends; hold Space to sweep across cells at that pose-paced cadence —
+   release before working the next stage, and a press released mid-pose
+   queues nothing.
 2. **Budget the day.** Each action costs clock minutes and stamina; the day
    runs 06:00 to 22:00 and stamina caps at 20. The clock also advances
    passively while the world accepts input — 0.15 real seconds per game
@@ -181,7 +184,8 @@ renders when a town resident is the E target.
    shopping, an order is kept by that night's save: quit before bed and the
    day's orders are undone along with their payment.
 5. **Gather in the hills.** Face a cedar, boulder, ore vein, bamboo clump,
-   reed bed or clay bank and press Space; holding Space keeps working it.
+   reed bed or clay bank and press Space; holding Space keeps working it,
+   each hit waiting out the same pose lock and dwell as on the farm.
    Every hit takes 20 minutes and stamina like farming (2 for wood, stone
    and ore, 1 for bamboo, reeds and clay). Cedars, boulders and ore veins take
    three hits for one piece each; bamboo, reeds and clay give two pieces in
