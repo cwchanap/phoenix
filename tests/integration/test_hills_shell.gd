@@ -5,6 +5,7 @@ extends GutTest
 func _world() -> WorldShell:
     var world := (load("res://scenes/world/world.tscn") as PackedScene).instantiate() as WorldShell
     world.clock_running = false
+    world.action_animations_enabled = false
     add_child_autoqfree(world)
     (world.hud.get_node("HudRoot/OnboardingOverlay") as OnboardingOverlay).animate = false
     for pressed in [true, false]:
