@@ -92,7 +92,7 @@ func _build_ui() -> void:
 		"Up", "Down", "Seed", "HoldAction", "Bag",
 		"Left", "Right", "Max", "SpaceKey", "TabLeft", "TabRight", "Decorate", "Flip", "PickUp", "WalkWorkbench",
 		"WalkHillsTruck", "WalkCedar", "WalkBoulder", "WalkOreVein", "WalkBambooSpot",
-		"WalkReed", "WalkClay", "WalkQuarryWall", "WalkWestCorner", "PushRight",
+		"WalkReed", "WalkClay", "WalkQuarryWall", "WalkWestCorner", "PushRight", "PushDown",
 		"WalkFrontDoor", "WalkStorehouse", "WalkField", "WalkBin", "WalkHouseDoor", "WalkBed",
 		"WalkHouseExit", "WalkFarmTruck",
 		"WalkShop", "WalkMarket", "WalkInert", "WalkTownTruck", "WalkSouthWest",
@@ -211,6 +211,8 @@ func _on_button(action_name: String) -> void:
 		# D held: from the west corner this pushes toward (8, 0), behind the wall.
 		"PushRight":
 			_hold(&"move_right", 1.5)
+		"PushDown":
+			_hold(&"move_down", 1.5)
 		"WalkField":
 			_goto_interact(_farm_pose(Vector2i(15, 24), WorldContract.FARM_PATCH, 2, "field"))
 		"WalkFrontDoor":
@@ -640,6 +642,7 @@ func _log(event_name: String, data: Dictionary) -> void:
 			"map": _map_name(),
 			"player_cell": WorldMath.world_to_grid(player().global_position),
 			"player_position": player().global_position,
+			"camera_zoom": (player().get_node("Camera2D") as Camera2D).zoom.x,
 			"facing": player().facing,
 			"target": player().current_target_cell(),
 			"day": snapshot["day"],
