@@ -1,0 +1,56 @@
+# HPA-1276 — Farmer action animations implementation plan
+
+**Design:** [HPA-1276 design](../specs/2026-12-09-phoenix-action-animations-design.md)  
+**Issue:** [HPA-1276](https://linear.app/cwchanap/issue/HPA-1276/action-animations-for-farming-and-gathering)  
+**Delivery:** implement and verify on the same PR after design review; no separate implementation PR. Planning baseline main `a00407d`. Rebase on latest main before implementation (open #73 changes the Godot pin); use repository-pinned standard Godot and existing tools.
+
+## 1. Characterize tests and asset contracts
+
+- [ ] Read `AGENTS.md`, `CLAUDE.md`, the HPA-1280 art README, current PlayerController, WorldShell, FarmActionEffects and HPA-775 pacing docs. Confirm asset paths/sidecars and the 4-facing enum order (UP, RIGHT, DOWN, LEFT).
+- [ ] Extend `tests/headless/world_shell_smoke.gd` / existing project smoke as appropriate: texture dimensions 768×384 and 1024×384, divisible into 64×96; overlay local origin/offset/filter/scale and idle-hidden; unchanged walk scene and anchor. Extend `tools/export_pack_smoke.gd` to require both sheets in packed build, not the .gdignore review folder. Avoid redundant scene pins.
+- [ ] Identify old `ToolFx` assertions in `tests/integration/test_gameplay_shell.gd` (success/facing/redispatch/travel/reload); replace only obsolete expectations with new pose/overlay assertions, retaining the ground effects and cleanup checks. Add a small dedicated `tests/integration/test_player_actions.gd` for deterministic controller/lock coverage, or use existing gameplay-shell tests where they already own the seam.
+
+## 2. Player presentation (test first)
+
+- [ ] Add tests for mapping eight FarmingAction values and all four facings × four key frames: expected body/overlay index with separate row strides (12/16), correct 64×96 frame, no overlay for crouch. Test upgraded tools through session mapping rather than separate sprite variants.
+- [ ] Test progression at 1/12 s frame boundaries (allow normal floating-point tolerance), full-duration idle, frozen global position/facing and zero velocity despite held WASD, return to normal walk/idle, interruption/reset, repeated set_input_enabled(true) preserving current frame/elapsed. Test right and left use authored rows without mirroring. Dedicated tests advance physics ticks/delta rather than wall-clock sleeps.
+- [ ] Update `scenes/player/player.tscn`: add one hidden tool overlay Sprite2D over the existing body, share transform/filter/offset, keep collision/shadow/camera/Y-sort structure and body walk texture initial state. Preload the two sheets in `scripts/player/player_controller.gd`.
+- [ ] Implement a small transient mapping and timer: start captured facing and column 0, clear velocity/walk grace, tick action at 12 fps in physics, suppress move/facing while active, restore walk 4×4 and captured idle at expiry, hide tool. Cancel on map entry and input-disable; keep true refresh idempotent. Use no tweens, AnimationTree, new animation assets, or saved state. Keep pose API minimal.
+
+## 3. Wire successful commands and held input
+
+- [ ] Add shell tests with active animations: success/refusal/one-shot/fresh press/held repeat all share the guarded dispatch; capture pre-mutation action (MATERIAL_GATHERED is ambiguous), crop, facing, position; assert exact GameSession state, cost and frame. Exercise chop cedar, mine boulder and ore, cut bamboo/reed and dig clay, as well as farm four. Test dry/invalid/full-bag/used-up/late/no-stamina refusals where applicable; no pose on failure.
+- [ ] In `scripts/world/world_shell.gd`, start pose after the actual successful command and its HUD refresh. Do not delay authoritative dispatch, change target selection or introduce another command pipeline. No pose from preview alone. Keep cell FX on farm only; pose works on both maps.
+- [ ] Guard `_attempt_target_action()`, `use_target_action()` and fresh use-action press while a pose is playing, without blocking release. Gate E world interaction during lock; no buffering. In `_advance_action_hold()`, preserve target-change resets and action lock, cap dwell for same target during a pose, dispatch only when unlocked and valid; reset dwell on dispatch; next target still requires 0.15 s. Keep same-gesture farm stage lock, multi-hit hills behavior, and current raw/contact target ordering. Never set the global input gate false merely for a pose.
+- [ ] Ensure focus-out cancels hold and active pose; modal gate genuinely disables input and clears pose; map entry resets the persistent Player even after reparenting. Verify cancel/return, travel, house entry, repeated session refresh and release cannot cause ghost actions. Verify passive clock accrues while posing, but not under existing modal/focus gates; no action cost or saved schema change.
+- [ ] Add `WorldShell.action_animations_enabled` default true. Set false before the first dispatch in synchronous fixtures that assume immediate sequential actions (GUT integration/headless and any other legacy exact-state fixture identified by search, including AppRoot-launched worlds after creation but before actions). Keep dedicated controller/shell tests and action E2E/MCP tests true. When disabled, cell effects and feedback remain. Do not use this as a blanket way to make failing new tests pass.
+
+## 4. Retire old floating tool effects
+
+- [ ] In `scripts/world/farm_action_effects.gd`, remove HOE_TEXTURE/CAN_TEXTURE, TOOL_FACING, TOOL_MOTION_SECONDS, TOOL_DIP, _tool_tween, _play_tool and calls for till/water. Keep soil impact, seed drop, splash and harvest sparkle/pop (+1), including pre-mutation crop/player position. Preserve their tween and map-exit cleanup.
+- [ ] Remove unused Player reference/setup argument; wire the FarmView at FarmMap ready and remove `FarmMap.bind_player()`/shell binding if no other callers. Retain existing Y-sort and cell FX layering. Search for all live references to old ToolFx and old overlay constants, update only affected tests/docs; no unrelated art deletion.
+- [ ] Run focused GUT for gameplay shell, hills shell, player actions and map reload. With opt-out true/false covered, verify cell effects are unchanged and no dangling tool nodes/tweens or error logs.
+
+## 5. E2E regressions and acceptance evidence
+
+- [ ] Extend `tests/e2e/gameplay_day_one_test.gd` or a focused action test: its existing `test_day_one_held_row_works_three_cells` uses repositioning fixtures and dwell-based waits, and `test_hills_trip_works_a_boulder_with_held_space` already drives real input. Wait for pose completion before fixture repositioning or starting the next stage; use bounded observable waits for state/frame instead of arbitrary sleeps. Add a true held-Space + movement sweep, verify exactly one till/plant/water per cell per gesture, seed/stamina totals (existing three-cell scenario ends at 2 stamina), no position movement while active, and release/cancel. Add harvest using a valid mature save fixture. Drive travel/Space and use observable bag and spent-spot evidence for all six hills kinds. For the boulder, three hits cost six stamina, yield three stone, and stop on depletion. Use fixed clock-off for exact action-cost assertions; dedicated clock-on test verifies time continues and pauses under modal/focus. Don't bypass animation in these tests.
+- [ ] Use existing `game.send_command("observe", ...)` / property or method polling to sample frame, facing, overlay visibility, global position, and state throughout lock; arm before input to avoid missing the ~0.33 s beat. Assertions check the order of changes and exact cost, not a CI-fragile exact wall-clock duration. Capture a screenshot during the beat with existing screenshot mechanism; if needed add a bounded test-only evidence capture to the existing MCP driver, not production game code.
+- [ ] **MCP visual and end-to-end check:** launch `scenes/app/app.tscn` or `tests/native_tour/mcp_acceptance_driver.tscn` via Godot MCP, keep animation enabled and use normal action input (driver supports Action/HoldAction, WalkField, WalkCedar/Boulder/etc., truck and menu actions). Seed valid isolated test save if needed; no direct gameplay state mutation to assert success. Exercise all eight action categories, capture swing hoe/axe/pickaxe, pour can, crouch, all four facings, idle/failed work, cell FX and held row/multi-hit spot. Inspect in-pose frame sequences and screenshots against shipped HPA-1280 sheet and art reference, check matching frames, no jumps/clipping, hands/tools, shadow, layering, HUD and target readability. No HPA-1276 UI mockup attached; use screenshots plus committed art reference. Store pass/fail, observations and screenshot links in PR (temporary test_output, not tracked captures). One available platform is sufficient, no separate native-platform or human approval acceptance.
+- [ ] **Pacing check:** use MCP to play an animation-enabled Day-1 farming and town round-trip scenario with clock on, same route/actions as comparable existing HPA-775 trace where possible. Record active wall time, clock before/after, stamina, number of successful poses and bedtime; compare with the old modeled 75 s / 18:00–22:00 range, note route differences, per-pose ~2.2 passive game minutes upper bound and any observed excessive dead time. Confirm no unnecessary additive dwell on same hills spot and no balance constants changed; report subjective-feel limitations instead of claiming human playtest. Do not adjust clock/stamina merely to match bot duration. If a regression is shown, adjust local pose/hold integration within ticket intent before broad pacing changes.
+
+## 6. Docs, gates and PR completion
+
+- [ ] Update AGENTS.md and CLAUDE.md (action controls, facing, sprite layouts, hold/movement, effects and fixture toggle); update README gameplay/presentation as applicable. HPA-1281 remains a separate sound ticket; no new art/SFX or new settings.
+- [ ] Run `./tools/verify-clean.sh` on committed HEAD; repo script uses git archive. Run existing GdUnit4 unit and godot-e2e lanes as defined in `.github/workflows/unit-tests.yml` and `.github/workflows/e2e-tests.yml`; use bootstrap-gdunit and existing runner configuration. Confirm export pack smoke, CI, no import drift, no Godot errors. Use current pinned Godot version (main 4.7.1 at planning, pending #73 for 4.7.2).
+- [ ] Review diff for exact command/hold/clock/persistence invariants, no duplicated state, stale ToolFx or duplicate PRs. Document implementation verification, MCP screenshot comparison and timing diagnostics in this same PR. Mark ready only after evidence and CI pass; do not claim this plan-only commit passes runtime acceptance.
+
+## Acceptance traceability
+
+| Requirement | Verification |
+| --- | --- |
+| 8 actions, 4 facings, correct body/tool/idle | deterministic controller/shell tests, sheet contract smoke, MCP screenshots |
+| Freeze and unlock without jumping, one atomic command | physics + shell tests and live E2E |
+| Held farming stage/row and hills hits | GUT, enabled godot-e2e real input, MCP held gesture |
+| Refusal/interruptions and ground FX | shell tests, E2E refusal, MCP capture |
+| Clock and pacing preserved | clock-on/clock-off tests and MCP tour diagnostic |
+| Import/export and CI | clean verifier, both GdUnit4 lanes, export smoke |
