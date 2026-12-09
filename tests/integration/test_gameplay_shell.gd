@@ -52,9 +52,13 @@ func _world() -> WorldShell:
 
 ## HPA-1276: the shared fixture opts animations out; pose tests opt back in
 ## before the world's first work dispatch, like the dedicated pose fixtures.
+## The settled frames flush the acknowledged prologue's deferred effect
+## frees, so pose tests add no GUT orphans on top of the fixture baseline.
 func _animated_world() -> WorldShell:
     var world := _world()
     world.action_animations_enabled = true
+    await get_tree().process_frame
+    await get_tree().process_frame
     return world
 
 func _settings_world() -> WorldShell:
@@ -5085,7 +5089,7 @@ func _assert_action_pose(
         assert_eq(overlay.frame, sprite.frame, "overlay shares the body frame")
 
 func test_action_pose_success_dispatch_poses_and_mutates_once() -> void:
-    var world := _animated_world()
+    var world := await _animated_world()
     world.player.set_physics_process(false)
     var session := world._session
     var cells := WorldContract.farm_cells()
@@ -5118,7 +5122,7 @@ func test_action_pose_success_dispatch_poses_and_mutates_once() -> void:
     assert_false(world.player.player_sprite.region_enabled, "idle restores the walk sheet")
 
 func test_action_pose_refused_dispatch_starts_no_pose() -> void:
-    var world := _animated_world()
+    var world := await _animated_world()
     world.player.set_physics_process(false)
     var session := world._session
     var cells := WorldContract.farm_cells()
@@ -5140,7 +5144,7 @@ func test_action_pose_refused_dispatch_starts_no_pose() -> void:
     assert_true(session.snapshot()["farm"][0]["crop"]["watered_today"])
 
 func test_action_pose_held_repress_dispatches_once_after_unlock() -> void:
-    var world := _animated_world()
+    var world := await _animated_world()
     world.player.set_physics_process(false)
     var session := world._session
     var cells := WorldContract.farm_cells()
@@ -5183,7 +5187,7 @@ func test_action_pose_held_repress_dispatches_once_after_unlock() -> void:
     _push_use_action(world, false)
 
 func test_action_pose_tap_release_during_lock_queues_nothing() -> void:
-    var world := _animated_world()
+    var world := await _animated_world()
     world.player.set_physics_process(false)
     var session := world._session
     var cells := WorldContract.farm_cells()
@@ -5210,7 +5214,7 @@ func test_action_pose_tap_release_during_lock_queues_nothing() -> void:
     assert_eq(int(session.snapshot()["stamina"]), stamina - 3, "only the first till spent")
 
 func test_action_pose_gesture_never_switches_farm_stage() -> void:
-    var world := _animated_world()
+    var world := await _animated_world()
     world.player.set_physics_process(false)
     var session := world._session
     var cells := WorldContract.farm_cells()
@@ -5234,7 +5238,7 @@ func test_action_pose_gesture_never_switches_farm_stage() -> void:
     _push_use_action(world, false)
 
 func test_action_pose_reload_clears_pose_and_hold_without_ghost_work() -> void:
-    var world := _animated_world()
+    var world := await _animated_world()
     world.player.set_physics_process(false)
     var session := world._session
     var cells := WorldContract.farm_cells()
@@ -5244,6 +5248,9 @@ func test_action_pose_reload_clears_pose_and_hold_without_ghost_work() -> void:
     assert_true(world._action_hold_active)
 
     world.load_map()
+    # Flush the retired map's deferred free before ending the test.
+    await get_tree().process_frame
+    await get_tree().process_frame
 
     assert_false(world.player.is_action_playing(), "map entry cancels the pose")
     assert_false(world.player.player_sprite.region_enabled, "idle walk sheet restored")
@@ -5263,7 +5270,7 @@ func test_action_pose_reload_clears_pose_and_hold_without_ghost_work() -> void:
     _push_use_action(world, false)
 
 func test_action_pose_blocking_modal_clears_pose_and_hold() -> void:
-    var world := _animated_world()
+    var world := await _animated_world()
     world.player.set_physics_process(false)
     var session := world._session
     var cells := WorldContract.farm_cells()
@@ -5292,7 +5299,7 @@ func test_action_pose_blocking_modal_clears_pose_and_hold() -> void:
     _push_use_action(world, false)
 
 func test_action_pose_travel_clears_pose_and_hold_on_arrival() -> void:
-    var world := _animated_world()
+    var world := await _animated_world()
     world.player.set_physics_process(false)
     var session := world._session
     var cells := WorldContract.farm_cells()
@@ -5302,16 +5309,47 @@ func test_action_pose_travel_clears_pose_and_hold_on_arrival() -> void:
     assert_true(world._action_hold_active)
 
     _set_target(world, WorldContract.TRUCK_CELL, WorldMath.Facing.RIGHT)
-    _drive_from_card(world, GameRules.MapId.TOWN)
+    _drive_from_card(world, GameRules.MapId.HILLS)
 
-    assert_eq(session.snapshot()["location"], GameRules.MapId.TOWN)
-    assert_not_null(world.get_node_or_null("TownMap"))
+    assert_eq(session.snapshot()["location"], GameRules.MapId.HILLS)
+    assert_not_null(world.get_node_or_null("HillsMap"))
     assert_false(world.player.is_action_playing(), "travel clears the pose")
     assert_false(world._action_hold_active, "travel clears the hold")
     assert_eq(world.player.facing, WorldMath.Facing.DOWN, "arrival resets facing")
 
+    # Flush the retired FarmMap's deferred free, then prove the pre-travel
+    # hold leaves no ghost repeat on the arrival map: a live gather preview
+    # cannot dispatch — no mutation, no pose — without a fresh press.
+    await get_tree().process_frame
+    await get_tree().process_frame
+    var spot := Vector2i(20, 6)
+    var preview := _hold_preview(world, spot)
+    assert_eq(preview["action"], GameRules.FarmingAction.MINE)
+    var stamina := int(session.snapshot()["stamina"])
+    assert_false(world._advance_action_hold(1.0, spot, preview))
+    assert_false(world._advance_action_hold(1.0, spot, preview))
+    assert_false(world.player.is_action_playing(), "no ghost pose")
+    assert_eq(
+        int(session.snapshot()["bag"].get(&"stone", 0)), 0, "no ghost gather"
+    )
+    assert_eq(int(session.snapshot()["stamina"]), stamina, "no ghost gather cost")
+
+    # A fresh press on the arrival map gathers and poses normally.
+    world.player.global_position = WorldMath.grid_to_world(Vector2(20.5, 7.25))
+    world.player.facing = WorldMath.Facing.UP
+    world.player.velocity = Vector2.ZERO
+    await get_tree().physics_frame
+    world._process(0.0)
+    assert_eq(world._work_target(), spot)
+    _push_use_action(world, true)
+    assert_eq(
+        int(session.snapshot()["bag"].get(&"stone", 0)), 1, "fresh press gathers"
+    )
+    assert_true(world.player.is_action_playing(), "fresh press poses")
+    _push_use_action(world, false)
+
 func test_action_pose_session_refresh_does_not_restart_the_pose() -> void:
-    var world := _animated_world()
+    var world := await _animated_world()
     world.player.set_physics_process(false)
     var cells := WorldContract.farm_cells()
     _set_target(world, cells[0])
@@ -5329,7 +5367,7 @@ func test_action_pose_session_refresh_does_not_restart_the_pose() -> void:
     assert_eq(world.player.player_sprite.frame, frame, "same column after refresh")
 
 func test_action_pose_passive_clock_keeps_ticking_while_posing() -> void:
-    var world := _animated_world()
+    var world := await _animated_world()
     world.player.set_physics_process(false)
     world.clock_running = true
     var session := world._session
