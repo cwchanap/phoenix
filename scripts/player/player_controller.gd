@@ -47,14 +47,7 @@ func enter_map(spawn: Vector2, camera_bounds: Rect2, map_size: Vector2i) -> void
     _update_visuals()
     camera.zoom = Vector2.ONE * WorldContract.CAMERA_ZOOM
     _set_camera_limits(camera_bounds)
-    # The Player subtree is physics-interpolated (player.tscn) so it moves every
-    # rendered frame on high-refresh displays; a map entry is a teleport, not a
-    # glide. An interpolated Camera2D only re-reads its target inside the
-    # interpolation reset, so reset, drop the smoothing lag, then reset again
-    # to snap both interpolation ends to the new position.
-    reset_physics_interpolation()
-    camera.reset_smoothing()
-    reset_physics_interpolation()
+    _snap_camera()
     refresh_target()
 
 ## Pins the camera on `view` (world pixels, one screen across at `zoom`)
@@ -64,12 +57,22 @@ func enter_map(spawn: Vector2, camera_bounds: Rect2, map_size: Vector2i) -> void
 func frame_camera(view: Rect2, zoom: float) -> void:
     camera.zoom = Vector2.ONE * zoom
     _set_camera_limits(view)
-    camera.reset_smoothing()
+    _snap_camera()
 
 func unframe_camera() -> void:
     camera.zoom = Vector2.ONE * WorldContract.CAMERA_ZOOM
     _set_camera_limits(_camera_bounds)
+    _snap_camera()
+
+## The Player subtree is physics-interpolated (player.tscn) so it moves every
+## rendered frame on high-refresh displays; a map entry or a decorate framing
+## is a jump, not a glide. An interpolated Camera2D only re-reads its target
+## inside the interpolation reset, so reset, drop the smoothing lag, then
+## reset again to snap both interpolation ends to the new view.
+func _snap_camera() -> void:
+    reset_physics_interpolation()
     camera.reset_smoothing()
+    reset_physics_interpolation()
 
 ## Whole-pixel limits that never cut into `bounds`.
 func _set_camera_limits(bounds: Rect2) -> void:
