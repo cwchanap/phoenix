@@ -2,29 +2,17 @@ class_name FarmActionEffects
 extends Node2D
 ## Transient success presentation for the four farming commands.
 ##
-## Cell FX live under this non-Y-sorted direct FarmMap child (z_index 5), tool
-## overlays under the Player root, and the harvest pop under the Entities
-## Y-sort owner. Owns no gameplay state and no action framework: WorldShell
-## hands over one captured success context per dispatch, transient sprites and
-## tweens free themselves on completion, and _exit_tree() clears the rest.
+## Cell FX live under this non-Y-sorted direct FarmMap child (z_index 5) and
+## the harvest pop under the Entities Y-sort owner. Owns no gameplay state
+## and no action framework: WorldShell hands over one captured success
+## context per dispatch, transient sprites and tweens free themselves on
+## completion, and _exit_tree() clears the rest.
 
-const HOE_TEXTURE: Texture2D = preload("res://assets/sprites/polish/hoe-overlay.png")
-const CAN_TEXTURE: Texture2D = preload("res://assets/sprites/polish/watering-can-overlay.png")
 const SOIL_IMPACT_TEXTURE: Texture2D = preload("res://assets/sprites/polish/soil-impact.png")
 const WATER_SPLASH_TEXTURE: Texture2D = preload("res://assets/sprites/polish/water-splash.png")
 const SEED_TEXTURE: Texture2D = preload("res://assets/sprites/polish/planting-seed.png")
 const SPARKLE_TEXTURE: Texture2D = preload("res://assets/sprites/polish/harvest-sparkle.png")
 
-# tests/visual/hpa-458/README.md tool-facing contract, encoded exactly once.
-const TOOL_FACING := {
-    WorldMath.Facing.UP: {"frame": 1, "flip": false, "anchor": Vector2(6, -16)},
-    WorldMath.Facing.RIGHT: {"frame": 2, "flip": false, "anchor": Vector2(10, -15)},
-    WorldMath.Facing.DOWN: {"frame": 0, "flip": false, "anchor": Vector2(10, -12)},
-    WorldMath.Facing.LEFT: {"frame": 2, "flip": true, "anchor": Vector2(-10, -15)},
-}
-
-const TOOL_MOTION_SECONDS := 0.15
-const TOOL_DIP := Vector2(2, 3)
 const SEED_DROP_SECONDS := 0.2
 const SEED_DROP_HEIGHT := 20.0
 # tests/visual/hpa-458/README.md one-shot strip timing: soil ~7 fps,
@@ -34,14 +22,11 @@ const WATER_SPLASH_SECONDS := 3.0 / 9.0
 const SPARKLE_SECONDS := 3.0 / 8.0
 const HARVEST_POP_SECONDS := 0.3
 
-var _player: PlayerController
 var _entities: FarmView
 var _tweens: Array[Tween] = []
-var _tool_tween: Tween
 var _external_nodes: Array[Node] = []
 
-func setup(player: PlayerController, entities: FarmView) -> void:
-    _player = player
+func setup(entities: FarmView) -> void:
     _entities = entities
 
 func _exit_tree() -> void:
@@ -58,50 +43,17 @@ func play_success(
     code: GameRules.CommandCode,
     preview: Dictionary,
     cell: Vector2i,
-    facing: int,
     player_position: Vector2,
 ) -> void:
     match code:
         GameRules.CommandCode.SOIL_TILLED:
-            _play_tool(HOE_TEXTURE, facing)
             _play_cell_strip(cell, SOIL_IMPACT_TEXTURE, "SoilFx", SOIL_IMPACT_SECONDS)
         GameRules.CommandCode.CROP_PLANTED:
             _play_seed(cell)
         GameRules.CommandCode.CROP_WATERED:
-            _play_tool(CAN_TEXTURE, facing)
             _play_cell_strip(cell, WATER_SPLASH_TEXTURE, "SplashFx", WATER_SPLASH_SECONDS)
         GameRules.CommandCode.CROP_HARVESTED:
             _play_harvest(cell, preview["crop"], player_position)
-
-func _play_tool(texture: Texture2D, facing: int) -> void:
-    # Replacing a live overlay must retire its tween too: a surviving trailing
-    # _release would fire on the freed node ("previously freed instance").
-    if _tool_tween != null and _tool_tween.is_valid():
-        _tool_tween.kill()
-    var previous := _player.get_node_or_null("ToolFx")
-    if previous != null:
-        _external_nodes.erase(previous)
-        # Free immediately so the replacement reuses the ToolFx name.
-        previous.free()
-    var entry: Dictionary = TOOL_FACING[facing]
-    var tool := Sprite2D.new()
-    tool.name = "ToolFx"
-    tool.texture = texture
-    tool.hframes = 3
-    tool.frame = entry["frame"]
-    tool.flip_h = entry["flip"]
-    tool.position = entry["anchor"]
-    # The Player subtree is physics-interpolated; this idle-tweened overlay
-    # opts out so its dip is not resampled per physics tick.
-    tool.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-    _player.add_child(tool)
-    _external_nodes.append(tool)
-    # Small Player-local dip around the HPA-458 anchor; never touches the
-    # CharacterBody2D root or its collision.
-    var tween := _track(create_tween())
-    _tool_tween = tween
-    tween.tween_property(tool, "position", entry["anchor"] + TOOL_DIP, TOOL_MOTION_SECONDS)
-    tween.tween_callback(_release.bind(tool))
 
 func _play_cell_strip(cell: Vector2i, texture: Texture2D, prefix: String, seconds: float) -> void:
     var fx := Sprite2D.new()

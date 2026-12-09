@@ -153,9 +153,6 @@ func load_map(arrival: GameMap.Arrival = GameMap.Arrival.SPAWN) -> void:
     entities.move_child(player, 0)
     player.owner = self
     player.enter_map(map.spawn_position(arrival), map.camera_bounds(), map.map_size())
-    var farm := _map as FarmMap
-    if farm != null:
-        farm.bind_player(player)
     _refresh_from_session(snapshot)
 
 func _process(delta: float) -> void:
@@ -469,7 +466,7 @@ func _attempt_target_action(target_cell: Variant, preview: Dictionary) -> void:
     var succeeded := FARM_ACTION_SUCCESS_CODES.has(code)
     var farm := _map as FarmMap
     if succeeded and farm != null:
-        farm.effects.play_success(code, preview, target_cell, facing, player_position)
+        farm.effects.play_success(code, preview, target_cell, player_position)
     # The pose follows the pre-mutation action, not the result code: every
     # hills gather shares MATERIAL_GATHERED. Farm and hills both pose; cell
     # FX stay farm-only above.

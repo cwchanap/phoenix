@@ -98,8 +98,6 @@ const EXPECTED_ASSETS := [
     {"path": "res://assets/sprites/world-v2/ground/road-phases.png", "size": Vector2i(256, 32)},
     {"path": "res://assets/sprites/villagers-2x.png", "size": Vector2i(192, 96), "hframes": 3},
     {"path": "res://assets/sprites/proof-shadow.png", "size": Vector2i(16, 8)},
-    {"path": "res://assets/sprites/polish/hoe-overlay.png", "size": Vector2i(72, 24), "hframes": 3},
-    {"path": "res://assets/sprites/polish/watering-can-overlay.png", "size": Vector2i(72, 24), "hframes": 3},
     {"path": "res://assets/sprites/polish/soil-impact.png", "size": Vector2i(96, 32), "hframes": 3},
     {"path": "res://assets/sprites/polish/planting-seed.png", "size": Vector2i(8, 8)},
     {"path": "res://assets/sprites/polish/water-splash.png", "size": Vector2i(192, 32), "hframes": 3},
