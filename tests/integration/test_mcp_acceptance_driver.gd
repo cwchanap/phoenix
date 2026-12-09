@@ -306,7 +306,7 @@ func test_driver_buttons_decorate_the_farmhouse_and_the_log_names_it() -> void:
     if started == null:
         return
     var world: WorldShell = driver._world()
-    for button in ["Decorate", "Flip", "PickUp", "TabLeft", "TabRight", "Enter", "Up", "Down", "Left", "Right"]:
+    for button in ["Decorate", "Flip", "PickUp", "TabLeft", "TabRight", "Enter", "Up", "Down", "Left", "Right", "PushDown"]:
         assert_not_null(driver.get_node_or_null("DriverLayer/DriverPanel/Rows/%s" % button), "%s is a button" % button)
     var state := world._session.state()
     state["bag"] = {&"low_table": 1, &"floor_cushion": 1}
