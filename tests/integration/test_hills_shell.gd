@@ -186,6 +186,64 @@ func test_space_gathers_the_faced_spot_by_contact_and_holding_keeps_working() ->
     world.use_target_action()
     assert_eq(world.hud.toast_text(), "That is used up for now.")
 
+func test_space_gather_pose_and_held_repeat_on_a_multi_hit_spot() -> void:
+    # HPA-1276: animations stay enabled here so the pose proves which action a
+    # MATERIAL_GATHERED result actually ran — every gather shares that code.
+    var world := _world()
+    world.action_animations_enabled = true
+    await _to_hills(world)
+    var session := world._session
+    var cell := Vector2i(20, 6)
+    world.player.set_physics_process(false)
+    await _stand(world, Vector2(20.5, 7.25), WorldMath.Facing.UP)
+    assert_eq(world._work_target(), cell)
+
+    var press := InputEventAction.new()
+    press.action = &"use_action"
+    press.pressed = true
+    world.get_viewport().push_input(press)
+
+    # Hit 1: the boulder resolves MINE, shown as Swing + pickaxe — CHOP, CUT
+    # and DIG would share the MATERIAL_GATHERED code but not this pose.
+    assert_eq(int(session.snapshot()["bag"][&"stone"]), 1, "the fresh press hits once")
+    assert_true(world.player.is_action_playing())
+    assert_eq(world.player.facing, WorldMath.Facing.UP)
+    assert_eq(world.player.player_sprite.region_rect, Rect2(0, 0, 256, 384), "Swing pose block")
+    var overlay := world.player.tool_overlay
+    assert_true(overlay.visible)
+    assert_eq(overlay.region_rect, Rect2(512, 0, 256, 384), "pickaxe tool block")
+    assert_eq(overlay.frame, world.player.player_sprite.frame)
+
+    # Dwell satisfied under the pose still cannot dispatch; after the pose
+    # the held gesture lands hit 2 on the stable target.
+    var preview := session.preview_target_action(cell)
+    assert_false(world._advance_action_hold(0.5, cell, preview))
+    assert_eq(int(session.snapshot()["bag"][&"stone"]), 1)
+    for _i in 20:
+        world.player._physics_process(1.0 / Engine.physics_ticks_per_second)
+    assert_false(world.player.is_action_playing())
+    assert_true(world._advance_action_hold(0.01, cell, preview))
+    assert_eq(int(session.snapshot()["bag"][&"stone"]), 2, "hit 2 after the pose unlocks")
+    assert_true(world.player.is_action_playing())
+
+    # Hit 3 repeats the same way; the used-up spot then refuses with no pose.
+    for _i in 20:
+        world.player._physics_process(1.0 / Engine.physics_ticks_per_second)
+    preview = session.preview_target_action(cell)
+    assert_true(world._advance_action_hold(0.5, cell, preview))
+    assert_eq(int(session.snapshot()["bag"][&"stone"]), 3)
+    for _i in 20:
+        world.player._physics_process(1.0 / Engine.physics_ticks_per_second)
+    preview = session.preview_target_action(cell)
+    assert_false(world._advance_action_hold(0.5, cell, preview), "a used-up spot refuses")
+    assert_eq(int(session.snapshot()["bag"][&"stone"]), 3)
+    assert_false(world.player.is_action_playing())
+
+    var release := InputEventAction.new()
+    release.action = &"use_action"
+    release.pressed = false
+    world.get_viewport().push_input(release)
+
 func test_space_off_a_spot_says_nothing_to_gather_and_shows_no_prompt() -> void:
     var world := _world()
     await _to_hills(world)

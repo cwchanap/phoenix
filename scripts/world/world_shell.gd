@@ -455,15 +455,26 @@ func cycle_seed() -> void:
     ))
 
 func _attempt_target_action(target_cell: Variant, preview: Dictionary) -> void:
+    # One pose lock covers the fresh press, the held repeat and the one-shot
+    # path alike: while the farmer is mid-pose no new work dispatches.
+    if action_animations_enabled and player.is_action_playing():
+        return
     # Capture the presentation facts that mutation could destroy (notably the
     # harvest crop kind) before dispatching the authoritative command.
+    var action: Variant = preview["action"]
     var facing := player.facing
     var player_position := player.global_position
     var code := _session.apply_target_action(target_cell)
     _finish_command(code)
+    var succeeded := FARM_ACTION_SUCCESS_CODES.has(code)
     var farm := _map as FarmMap
-    if FARM_ACTION_SUCCESS_CODES.has(code) and farm != null:
+    if succeeded and farm != null:
         farm.effects.play_success(code, preview, target_cell, facing, player_position)
+    # The pose follows the pre-mutation action, not the result code: every
+    # hills gather shares MATERIAL_GATHERED. Farm and hills both pose; cell
+    # FX stay farm-only above.
+    if succeeded and action_animations_enabled and action != null:
+        player.play_action(action, facing)
 
 func _cancel_action_hold() -> void:
     _action_hold_active = false
@@ -488,6 +499,11 @@ func _advance_action_hold(delta: float, target: Variant, preview: Dictionary) ->
     if not FARM_ACTION_SUCCESS_CODES.has(preview["code"]):
         return false
     if preview["action"] != _action_hold_action:
+        return false
+    # A playing pose suppresses the repeat but not the dwell: stable-target
+    # dwell overlaps the pose, so a held press fires once right after unlock
+    # with no extra delay, while a released tap never queued anything.
+    if action_animations_enabled and player.is_action_playing():
         return false
     # A hills spot answers the same action several hits running, so each
     # hit waits out a fresh dwell instead of firing every frame.
