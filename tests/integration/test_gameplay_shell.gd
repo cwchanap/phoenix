@@ -5248,15 +5248,19 @@ func test_action_pose_reload_clears_pose_and_hold_without_ghost_work() -> void:
     assert_true(world._action_hold_active)
 
     world.load_map()
-    # Flush the retired map's deferred free before ending the test.
-    await get_tree().process_frame
-    await get_tree().process_frame
 
+    # Cancellation is proven synchronously: load_map itself must reset the
+    # pose and drop the hold before any frame can process them.
     assert_false(world.player.is_action_playing(), "map entry cancels the pose")
     assert_false(world.player.player_sprite.region_enabled, "idle walk sheet restored")
     assert_false(world._action_hold_active, "reload drops the held gesture")
     assert_null(world._action_hold_target)
     assert_null(world._action_hold_action)
+
+    # Only now let real frames run — the hold is already cancelled, so they
+    # cannot dispatch, and they flush the retired map's deferred free.
+    await get_tree().process_frame
+    await get_tree().process_frame
 
     # No ghost repeat: dwelling on a fresh cell does nothing until a new press.
     _set_target(world, cells[1])
@@ -5302,39 +5306,14 @@ func test_action_pose_travel_clears_pose_and_hold_on_arrival() -> void:
     var world := await _animated_world()
     world.player.set_physics_process(false)
     var session := world._session
-    var cells := WorldContract.farm_cells()
-    _set_target(world, cells[0])
-    _push_use_action(world, true)
-    assert_true(world.player.is_action_playing())
-    assert_true(world._action_hold_active)
 
+    # Farm -> hills, then a MINE press binds the hold to the boulder spot.
     _set_target(world, WorldContract.TRUCK_CELL, WorldMath.Facing.RIGHT)
     _drive_from_card(world, GameRules.MapId.HILLS)
-
     assert_eq(session.snapshot()["location"], GameRules.MapId.HILLS)
     assert_not_null(world.get_node_or_null("HillsMap"))
-    assert_false(world.player.is_action_playing(), "travel clears the pose")
-    assert_false(world._action_hold_active, "travel clears the hold")
-    assert_eq(world.player.facing, WorldMath.Facing.DOWN, "arrival resets facing")
 
-    # Flush the retired FarmMap's deferred free, then prove the pre-travel
-    # hold leaves no ghost repeat on the arrival map: a live gather preview
-    # cannot dispatch — no mutation, no pose — without a fresh press.
-    await get_tree().process_frame
-    await get_tree().process_frame
     var spot := Vector2i(20, 6)
-    var preview := _hold_preview(world, spot)
-    assert_eq(preview["action"], GameRules.FarmingAction.MINE)
-    var stamina := int(session.snapshot()["stamina"])
-    assert_false(world._advance_action_hold(1.0, spot, preview))
-    assert_false(world._advance_action_hold(1.0, spot, preview))
-    assert_false(world.player.is_action_playing(), "no ghost pose")
-    assert_eq(
-        int(session.snapshot()["bag"].get(&"stone", 0)), 0, "no ghost gather"
-    )
-    assert_eq(int(session.snapshot()["stamina"]), stamina, "no ghost gather cost")
-
-    # A fresh press on the arrival map gathers and poses normally.
     world.player.global_position = WorldMath.grid_to_world(Vector2(20.5, 7.25))
     world.player.facing = WorldMath.Facing.UP
     world.player.velocity = Vector2.ZERO
@@ -5342,8 +5321,68 @@ func test_action_pose_travel_clears_pose_and_hold_on_arrival() -> void:
     world._process(0.0)
     assert_eq(world._work_target(), spot)
     _push_use_action(world, true)
+    assert_eq(int(session.snapshot()["bag"].get(&"stone", 0)), 1, "hit 1 lands")
+    assert_true(world.player.is_action_playing(), "the gather poses")
+    assert_true(world._action_hold_active)
+    assert_eq(world._action_hold_target, spot)
+    assert_eq(world._action_hold_action, GameRules.FarmingAction.MINE)
+
+    # Hills -> farm -> hills while the pose plays and the hold stays armed.
+    # The truck card's modal gate would cancel the hold before load_map ever
+    # ran, so these legs take the same session.travel + load_map seam the
+    # travel overlay's mid-beat callback calls — the ONLY cancellation left
+    # between the press and the probe is load_map's own reset.
     assert_eq(
-        int(session.snapshot()["bag"].get(&"stone", 0)), 1, "fresh press gathers"
+        session.travel(HillsContract.TRUCK_CELL, GameRules.MapId.FARM),
+        GameRules.CommandCode.TRAVELLED,
+    )
+    world.load_map(GameMap.Arrival.TRUCK)
+    assert_eq(session.snapshot()["location"], GameRules.MapId.FARM)
+    assert_not_null(world.get_node_or_null("FarmMap"))
+    # Cancellation is proven synchronously: load_map itself must reset the
+    # pose and drop the hold before any frame can process them.
+    assert_false(world.player.is_action_playing(), "travel clears the pose")
+    assert_false(world._action_hold_active, "travel clears the hold")
+    assert_eq(world.player.facing, WorldMath.Facing.DOWN, "arrival resets facing")
+    # Only now let real frames run — the hold is already cancelled, so they
+    # cannot dispatch, and they flush the two retired maps' deferred frees.
+    await get_tree().process_frame
+    await get_tree().process_frame
+
+    assert_eq(
+        session.travel(WorldContract.TRUCK_CELL, GameRules.MapId.HILLS),
+        GameRules.CommandCode.TRAVELLED,
+    )
+    world.load_map(GameMap.Arrival.TRUCK)
+    assert_eq(session.snapshot()["location"], GameRules.MapId.HILLS)
+    assert_not_null(world.get_node_or_null("HillsMap"))
+    await get_tree().process_frame
+    await get_tree().process_frame
+
+    # The probe is not vacuous: the hold was bound to MINE on this exact
+    # spot, which still previews MINE with hits left — a surviving hold
+    # WOULD dispatch on the first dwell-satisfied frame (no stage lock or
+    # target mismatch can save it). Advancing the shell on it must do
+    # nothing without a fresh press.
+    world.player.global_position = WorldMath.grid_to_world(Vector2(20.5, 7.25))
+    world.player.facing = WorldMath.Facing.UP
+    world.player.velocity = Vector2.ZERO
+    await get_tree().physics_frame
+    world._process(0.0)
+    assert_eq(world._work_target(), spot)
+    var preview := _hold_preview(world, spot)
+    assert_eq(preview["action"], GameRules.FarmingAction.MINE)
+    var stamina := int(session.snapshot()["stamina"])
+    world._process(0.5)
+    world._process(0.5)
+    assert_false(world.player.is_action_playing(), "no ghost pose")
+    assert_eq(int(session.snapshot()["bag"].get(&"stone", 0)), 1, "no ghost gather")
+    assert_eq(int(session.snapshot()["stamina"]), stamina, "no ghost gather cost")
+
+    # Fresh-press control: the same spot is genuinely workable.
+    _push_use_action(world, true)
+    assert_eq(
+        int(session.snapshot()["bag"].get(&"stone", 0)), 2, "fresh press gathers"
     )
     assert_true(world.player.is_action_playing(), "fresh press poses")
     _push_use_action(world, false)
