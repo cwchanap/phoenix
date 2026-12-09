@@ -582,8 +582,10 @@ There is no JavaScript or Tauri runtime in the current checkout.
   `AppRoot` opts out, `Player` opts in (its `Camera2D` runs on the
   physics callback), so the player moves every rendered frame on
   high-refresh displays while UI and FX tweens stay uninterpolated;
-  `enter_map()` resets interpolation around `reset_smoothing()` so a map
-  entry snaps, and idle-tweened children of the Player (`ToolFx`) opt out.
+  `enter_map()`, `frame_camera()` and `unframe_camera()` share
+  `_snap_camera()`, which resets interpolation around `reset_smoothing()`
+  so a map entry or a decorate framing snaps, and idle-tweened children of
+  the Player (`ToolFx`) opt out.
   The renderer Y-sorts the interpolated, snapped player, so front-face sort
   proxies sort `WorldShell.FRONT_SORT_MARGIN` (3 px) above the physics
   pose, clearing a full physics tick of movement plus snap.
