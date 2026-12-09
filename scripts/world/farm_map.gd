@@ -17,6 +17,7 @@ static var _cached_terrain_rects: Array[Rect2] = []
 
 func _ready() -> void:
     _install_sort_proxies($Entities as Node2D, WorldContract.multi_cell_occluders())
+    effects.setup(entities)
     var static_collision := $StaticCollision as StaticBody2D
     _fill_collision(static_collision, "HouseCollision", WorldContract.HOUSE_FOOTPRINT)
     _fill_collision(static_collision, "ShippingCollision", WorldContract.SHIPPING_FOOTPRINT)
@@ -60,9 +61,6 @@ static func _terrain_collision_rects() -> Array[Rect2]:
                 start = -1
     _cached_terrain_rects = rects
     return _cached_terrain_rects
-
-func bind_player(player: PlayerController) -> void:
-    effects.setup(player, entities)
 
 func spawn_position(arrival: Arrival = Arrival.SPAWN) -> Vector2:
     match arrival:
