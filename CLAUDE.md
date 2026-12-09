@@ -322,9 +322,12 @@ There is no JavaScript or Tauri runtime in the current checkout.
   corner; alone when nothing is chosen), and a translucent ghost of the piece, mirrored when flipped); closing
   the mode or swapping the map hides it. While it is open the farmer's own
   target highlight (`PlayerController.highlight_enabled`) and prompts are
-  hidden and the camera limits drop by `DecoratePanel.COVERED_HEIGHT` (the
-  screen pixels the tray and key hints cover) over `WorldContract.CAMERA_ZOOM`
-  (`PlayerController.set_camera_lift()`) so the room rises clear of the tray;
+  hidden and the camera zooms out to the whole-number
+  `HouseContract.DECORATE_ZOOM` (2) and pins on
+  `HouseContract.decorate_view(DecoratePanel.COVERED_HEIGHT)`
+  (`PlayerController.frame_camera()`; `unframe_camera()` puts the world zoom
+  and the room's limits back on close), so the whole room, back-wall pieces
+  included, shows centred above the tray and key hints;
   `GameHud` keeps its refusal toast above the same height. The "F Decorate"
   key pill in `HudChrome` (a `house_only` `KEY_PILLS` entry) shows only while
   `location == HOUSE`.

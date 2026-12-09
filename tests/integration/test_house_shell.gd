@@ -58,6 +58,23 @@ func _go_outside(world: WorldShell) -> void:
     world.interact()
     assert_eq(world._session.snapshot()["location"], GameRules.MapId.FARM)
 
+## Walks the farmer `frames` physics frames from `start` along `direction`
+## (grid axes) and returns where he stopped, in cells. His own
+## _physics_process would zero a velocity set from here (no keys held), so the
+## probe drives move_and_slide() itself, after one physics frame so newly built
+## collisions and the teleport are in the space.
+func _walk(world: WorldShell, start: Vector2, direction: Vector2, frames: int) -> Vector2:
+    world.player.set_physics_process(false)
+    world.player.global_position = WorldMath.grid_to_world(start)
+    await get_tree().physics_frame
+    var velocity := WorldMath.grid_delta_to_world(direction).normalized() * WorldContract.MOVE_SPEED
+    for _frame in frames:
+        world.player.velocity = velocity
+        world.player.move_and_slide()
+        await get_tree().physics_frame
+    world.player.set_physics_process(true)
+    return WorldMath.world_to_grid(world.player.global_position)
+
 func _house(world: WorldShell) -> HouseMap:
     return world.get_node("HouseMap") as HouseMap
 
@@ -215,18 +232,8 @@ func test_the_house_builds_its_room_from_the_contract() -> void:
     assert_eq(house.get_node("FlatPieces").get_child_count(), 0, "no furniture yet")
     assert_eq(house.get_node("FurnitureCollision").get_child_count(), 0)
 
-    # The futon is solid to the farmer; the open floor is not. The farmer's own
-    # _physics_process would zero a velocity set from here (no keys held), so
-    # the probe drives move_and_slide() itself, up the grid's y axis.
-    world.player.set_physics_process(false)
-    world.player.global_position = WorldMath.grid_to_world(Vector2(3.5, 1.6))
-    var north := WorldMath.grid_delta_to_world(Vector2(0.0, -1.0)).normalized() * WorldContract.MOVE_SPEED
-    for _frame in 30:
-        world.player.velocity = north
-        world.player.move_and_slide()
-        await get_tree().physics_frame
-    world.player.set_physics_process(true)
-    var grid := WorldMath.world_to_grid(world.player.global_position)
+    # The futon is solid to the farmer; the open floor is not.
+    var grid := await _walk(world, Vector2(3.5, 1.6), Vector2(0.0, -1.0), 30)
     assert_lt(grid.y, 1.3, "he walked up to the futon")
     assert_gte(grid.y, 1.0 + WorldContract.PLAYER_HALF_EXTENT - 0.02, "and stopped at its foot")
 
@@ -333,6 +340,43 @@ func test_placed_furniture_is_drawn_standing_in_entities_and_the_mat_flat() -> v
     )
     assert_eq(world._multi_cell_occluders["Furniture1"]["footprint"], Rect2(2, 2, 2, 1))
     assert_eq(world._multi_cell_occluders["Furniture3"]["footprint"], Rect2(7, 2, 1, 2))
+
+func test_the_farmer_walks_over_a_mat_but_not_through_a_table_until_it_is_picked_up() -> void:
+    var world := _world()
+    _seed(world, {TABLE: 1}, [_piece(TATAMI, Vector2i(2, 5))])
+    await _go_inside(world)
+    var east := Vector2(1.0, 0.0)
+    var south := Vector2(0.0, 1.0)
+    var stop := WorldContract.PLAYER_HALF_EXTENT
+    # A step is about 0.045 cells, so 90 frames cover about four cells.
+    var over := await _walk(world, Vector2(0.6, 6.0), east, 90)
+    assert_gt(over.x, 4.2, "he walks onto the mat and off its far side")
+
+    # A flipped table (1 x 2) placed through the session blocks him at its side.
+    assert_eq(
+        world._session.place_furniture(TABLE, Vector2i(5, 3), true, NOBODY),
+        GameRules.CommandCode.FURNITURE_PLACED,
+    )
+    world._refresh_from_session()
+    var blocked := await _walk(world, Vector2(3.0, 4.0), east, 60)
+    assert_gt(blocked.x, 4.5, "he walked up to the flipped table")
+    assert_lte(blocked.x, 5.0 - stop + 0.02, "and stopped at its side")
+
+    # Picked up, the table's cells are open floor again.
+    assert_eq(world._session.pick_up_furniture(Vector2i(5, 3)), GameRules.CommandCode.FURNITURE_PICKED_UP)
+    world._refresh_from_session()
+    var through := await _walk(world, Vector2(3.0, 4.0), east, 60)
+    assert_gt(through.x, 5.4, "he walks through where it stood")
+
+    # Unflipped (2 x 1), it blocks him walking south into its long side.
+    assert_eq(
+        world._session.place_furniture(TABLE, Vector2i(5, 5), false, NOBODY),
+        GameRules.CommandCode.FURNITURE_PLACED,
+    )
+    world._refresh_from_session()
+    var short := await _walk(world, Vector2(6.0, 3.0), south, 60)
+    assert_gt(short.y, 4.5, "he walked up to the table")
+    assert_lte(short.y, 5.0 - stop + 0.02, "and stopped at its edge")
 
 func test_the_house_redraws_only_when_the_layout_changes() -> void:
     var world := _world()

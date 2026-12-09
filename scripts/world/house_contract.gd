@@ -51,6 +51,21 @@ static func camera_bounds() -> Rect2:
     var size := room.size.max(WorldContract.VIEW_SIZE)
     return Rect2(room.get_center() - size * 0.5, size)
 
+## Decorate mode zooms out to this so the whole room, back-wall pieces and
+## all, shows above its tray: a whole number keeps the floor's
+## nearest-filtered pixels square, and at 2x the 360 px tall room takes 720 of
+## the screen pixels the tray leaves free.
+const DECORATE_ZOOM := 2.0
+
+## The world rect decorate mode frames at DECORATE_ZOOM: one screen across,
+## with the room centred in the part of it above the bottom `covered` screen
+## pixels (the tray and its key hints).
+static func decorate_view(covered: float) -> Rect2:
+    var size := WorldContract.VIEW_SIZE * WorldContract.CAMERA_ZOOM / DECORATE_ZOOM
+    var clear_height := size.y - covered / DECORATE_ZOOM
+    var centre := room_bounds().get_center()
+    return Rect2(Vector2(centre.x - size.x * 0.5, centre.y - clear_height * 0.5), size)
+
 ## E-interact regions in contract order: the bed, then the door.
 static func interact_regions() -> Array:
     return [
