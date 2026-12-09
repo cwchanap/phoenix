@@ -2647,6 +2647,7 @@ func test_passive_clock_rate_models_the_uat_reference_day() -> void:
     for action in GameRules.FarmingAction.values():
         var cost := CatalogRules.effective_action_cost(action, CatalogRules.tool_ids())
         var stamina := int(cost["stamina"])
+        assert_gt(stamina, 0, "every farming action costs positive stamina")
         if stamina > 0 and (min_stamina == 0 or stamina < min_stamina):
             min_stamina = stamina
     assert_gt(min_stamina, 0, "every farming action costs positive stamina")
