@@ -17,7 +17,7 @@ const WALL_LEFT := preload("res://assets/sprites/world-v2/house/wall-left.png")
 const DOOR_RIGHT := preload("res://assets/sprites/world-v2/house/door-right.png")
 const FUTON := preload("res://assets/sprites/world-v2/house/futon.png")
 ## World pixels the void reaches past the camera's bounds, so no seam shows at
-## its edge, not even when decorate mode lifts the view.
+## its edge, not even when decorate mode zooms out.
 const VOID_MARGIN := 192.0
 ## The decorate ghost's opacity, and the z_index (relative to Entities, so
 ## 6 in all) that lets a flat ghost lie over the floor but under the room.

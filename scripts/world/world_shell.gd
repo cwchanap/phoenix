@@ -588,8 +588,10 @@ func open_decorate() -> void:
         target = Vector2i(WorldMath.world_to_grid(player.global_position).floor())
     hud.open_decorate(target)
     if hud.is_decorating():
-        # The room rises clear of the tray, and the cursor is the only highlight.
-        player.set_camera_lift(ceilf(DecoratePanel.COVERED_HEIGHT / WorldContract.CAMERA_ZOOM))
+        # The whole room shows above the tray, and the cursor is the only highlight.
+        player.frame_camera(
+            HouseContract.decorate_view(DecoratePanel.COVERED_HEIGHT), HouseContract.DECORATE_ZOOM
+        )
         player.highlight_enabled = false
 
 ## The floor cells under the farmer's feet: a standing piece may not go there.
@@ -616,7 +618,7 @@ func _on_decorate_pick_up_requested(cell: Vector2i) -> void:
     _finish_command(_session.pick_up_furniture(cell))
 
 func _on_decorate_closed() -> void:
-    player.set_camera_lift(0.0)
+    player.unframe_camera()
     player.highlight_enabled = true
     var house := _map as HouseMap
     if house != null:
