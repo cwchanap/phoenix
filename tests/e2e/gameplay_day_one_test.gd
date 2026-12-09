@@ -138,14 +138,27 @@ func _drive_from_card(game) -> void:
 	await _tap_key(game, KEY_ENTER, false)
 
 
+# HPA-1276: a use_action press landing while the farmer's pose still plays
+# is dropped silently by WorldShell's pose lock, so every real-input tap must
+# first wait the previous pose out. Bounded: a stuck pose fails the wait
+# rather than hanging the test.
+func _wait_for_pose_idle(game, timeout := 2.0) -> bool:
+	var playing: Variant = await _wait_for_call_value(
+		game, PLAYER, "is_action_playing", false, timeout
+	)
+	return playing == false
+
+
 # Successes raise no HUD text (only refusals toast), so each caller asserts
 # the world change itself; a refusal toast here means the action failed.
 # Transport errors surface via is_failure().
 func _use_action(game) -> void:
+	assert_bool(await _wait_for_pose_idle(game)).is_true()
 	await _tap_key(game, KEY_SPACE)
 	if is_failure():
 		return
 	assert_str(await game.call_method(GAME_HUD, "toast_text")).is_equal("")
+	assert_bool(await _wait_for_pose_idle(game)).is_true()
 
 
 func _wait_for_call_value(game, path: String, method: String, expected: Variant, timeout := 5.0) -> Variant:
@@ -332,6 +345,9 @@ func test_day_one_held_row_works_three_cells() -> void:
 		await game.wait_for_property(_soil_path(cells[0]), "visible", true, 5.0)
 	).is_true()
 	for cell in tail:
+		# HPA-1276: let the current cell's pose finish before moving the
+		# stand, while the Space hold stays down for the next dwell.
+		assert_bool(await _wait_for_pose_idle(game)).is_true()
 		await _stand_at_target(game, cell, UP)
 		assert_bool(await game.wait_seconds(hold_wait)).is_true()
 		assert_bool(await game.get_property(_soil_path(cell), "visible")).is_true()
@@ -343,6 +359,7 @@ func test_day_one_held_row_works_three_cells() -> void:
 			await game.get_property(_crop_path(cell) + "/Sprite2D", "visible")
 		).is_false()
 	assert_bool(await game.input_action("use_action", false)).is_true()
+	assert_bool(await _wait_for_pose_idle(game)).is_true()
 	if is_failure():
 		return
 
@@ -355,12 +372,14 @@ func test_day_one_held_row_works_three_cells() -> void:
 		)
 	).is_true()
 	for cell in tail:
+		assert_bool(await _wait_for_pose_idle(game)).is_true()
 		await _stand_at_target(game, cell, UP)
 		assert_bool(await game.wait_seconds(hold_wait)).is_true()
 		assert_bool(
 			await game.get_property(_crop_path(cell) + "/Sprite2D", "visible")
 		).is_true()
 	assert_bool(await game.input_action("use_action", false)).is_true()
+	assert_bool(await _wait_for_pose_idle(game)).is_true()
 	if is_failure():
 		return
 
@@ -368,9 +387,11 @@ func test_day_one_held_row_works_three_cells() -> void:
 	await _stand_at_target(game, cells[2], UP)
 	assert_bool(await game.input_action("use_action", true)).is_true()
 	for cell in [cells[1], cells[0]]:
+		assert_bool(await _wait_for_pose_idle(game)).is_true()
 		await _stand_at_target(game, cell, UP)
 		assert_bool(await game.wait_seconds(hold_wait)).is_true()
 	assert_bool(await game.input_action("use_action", false)).is_true()
+	assert_bool(await _wait_for_pose_idle(game)).is_true()
 	if is_failure():
 		return
 
@@ -468,6 +489,9 @@ func test_hills_trip_works_a_boulder_with_held_space() -> void:
 	assert_bool(await game.input_key(KEY_SPACE, true, true)).is_true()
 	await _assert_stamina(game, GameRules.MAX_STAMINA - 6)
 	assert_bool(await game.input_key(KEY_SPACE, false, true)).is_true()
+	# HPA-1276: the third hit's pose outlives the release; let it finish
+	# before the bag key and any reposition.
+	assert_bool(await _wait_for_pose_idle(game)).is_true()
 	assert_bool(
 		await game.call_method(
 			WORLD + "/HillsMap", "spot_shows_used_up", [HillsContract.spot_at(boulder)]
@@ -1449,6 +1473,92 @@ func test_decorate_the_farmhouse_and_the_layout_survives_continue() -> void:
 	assert_str(await game.call_method(panel, "count_text")).is_equal("1 piece to place")
 	assert_str(str(await game.call_method(panel, "selected_item"))).is_equal("low_table")
 	await _capture(game, "decorate-04-after-continue")
+
+
+# HPA-1276 in-flight pose observation: a real Space tap on a farm cell while
+# move_right stays held. The observer's while clause is the body sprite's
+# region_enabled — true for the whole pose, Crouch included — so every sample
+# lands inside the lock: the position must not change and is_action_playing()
+# must stay true, while the held move only walks again after the pose ends.
+func test_action_pose_locks_the_farmer_while_held_move_waits() -> void:
+	var game = await _start_new_game()
+	if game == null or is_failure():
+		return
+	assert_bool(await game.set_property(WORLD, "clock_running", false)).is_true()
+	var farm_cell: Vector2i = WorldContract.FARM_PATCH.position + Vector2i(4, 3)
+	var soil_path := _soil_path(farm_cell)
+	await _stand_at_target(game, farm_cell, UP)
+
+	var sprite_path := PLAYER + "/Sprite2D"
+	var observe_result = await game.send_command(
+		"observe",
+		{
+			"while": {"path": sprite_path, "property": "region_enabled", "value": true},
+			"arm_frames": 300,
+			"max_frames": 1200,
+			"samples": [
+				{"name": "pos", "path": PLAYER, "property": "global_position"},
+				{"name": "playing", "path": PLAYER, "method": "is_action_playing"},
+				{"name": "frame", "path": sprite_path, "property": "frame"},
+				{"name": "region", "path": sprite_path, "property": "region_enabled"},
+			],
+		}
+	)
+	assert_bool(observe_result.ok).is_true()
+
+	# The work tap goes first so the dispatch lands on the stood cell; the
+	# held move press follows in the same sequence and stays down through
+	# the pose.
+	await _send_specs(
+		game,
+		_phys_tap(KEY_SPACE) + [
+			{"type": "action", "action_name": "move_right", "pressed": true},
+		]
+	)
+
+	var observed: Dictionary = {}
+	var observe_deadline := Time.get_ticks_msec() + 10000
+	while Time.get_ticks_msec() < observe_deadline:
+		await game.wait_seconds(0.2)
+		var poll = await game.send_command("observe_result")
+		if poll.ok and bool(poll.value.get("done", false)):
+			observed = poll.value
+			break
+	# Release the held move before asserting or repositioning — on failure
+	# too, so no stray walk bleeds into the next beat.
+	await game.input_action("move_right", false)
+	assert_bool(observed.get("done", false)).is_true()
+	assert_bool(observed.get("active", false)).is_true()
+	var frames_data: Array = observed.get("data", [])
+	# The observer polls once per rendered frame while region_enabled holds
+	# (~0.333 s of pose); under software rendering that can be only a couple
+	# of frames, so require the two-sample floor that still proves the lock
+	# held across distinct frames rather than a fixed count.
+	assert_int(frames_data.size()).is_greater_equal(2)
+
+	# The work mutation landed: the cell tilled and stamina dropped 20 -> 17.
+	assert_bool(
+		await game.wait_for_property(soil_path, "visible", true, 5.0)
+	).is_true()
+	await _assert_stamina(game, GameRules.MAX_STAMINA - 3)
+
+	var last_pos: Variant = null
+	var pos_changes := 0
+	var not_playing := 0
+	var not_region := 0
+	for record in frames_data:
+		if record.get("playing") != true:
+			not_playing += 1
+		if record.get("region") != true:
+			not_region += 1
+		var pos_now = record.get("pos", null)
+		if pos_now != null:
+			if last_pos != null and pos_now != last_pos:
+				pos_changes += 1
+			last_pos = pos_now
+	assert_int(not_playing).is_equal(0)
+	assert_int(not_region).is_equal(0)
+	assert_int(pos_changes).is_equal(0)
 
 
 func test_observe_rejects_malformed_specs_and_keeps_the_armed_observer() -> void:
