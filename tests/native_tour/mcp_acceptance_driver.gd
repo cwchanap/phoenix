@@ -26,6 +26,25 @@ const MOVE_ACTIONS: Array[StringName] = [
 const FACE_ACTIONS: Array[StringName] = [
 	&"move_up", &"move_right", &"move_down", &"move_left",
 ]
+# HPA-1276 pose captures: each shot walks to a real work stance, presses the
+# real use_action once from idle, waits for the pose's column-2 frame and
+# saves the rendered viewport inside the same step. Farm shots name the
+# target cell and facing (the stand is one TARGET_OFFSETS step off it);
+# hills shots name the spot and reuse _spot_pose's nearest open side. The
+# pour and crouch cells are pre-tilled/planted in the seeded playtest save.
+const CAPTURE_DIR := "res://test_output/mcp_acceptance/captures"
+const CAPTURE_POSE_COLUMN := 2
+const CAPTURE_WAIT_TICKS := 90
+const CAPTURE_SHOTS: Array = [
+	{"label": "hoe_up", "map": "farm", "cell": Vector2i(18, 21), "facing": WorldMath.Facing.UP, "action": GameRules.FarmingAction.HOE},
+	{"label": "hoe_right", "map": "farm", "cell": Vector2i(18, 20), "facing": WorldMath.Facing.RIGHT, "action": GameRules.FarmingAction.HOE},
+	{"label": "hoe_down", "map": "farm", "cell": Vector2i(17, 21), "facing": WorldMath.Facing.DOWN, "action": GameRules.FarmingAction.HOE},
+	{"label": "hoe_left", "map": "farm", "cell": Vector2i(16, 21), "facing": WorldMath.Facing.LEFT, "action": GameRules.FarmingAction.HOE},
+	{"label": "pour_can", "map": "farm", "cell": Vector2i(17, 22), "facing": WorldMath.Facing.UP, "action": GameRules.FarmingAction.WATERING_CAN},
+	{"label": "crouch_plant", "map": "farm", "cell": Vector2i(19, 22), "facing": WorldMath.Facing.UP, "action": GameRules.FarmingAction.SEEDS},
+	{"label": "swing_axe", "map": "hills", "spot": Vector2i(3, 7), "footprint": Rect2(3, 7, 1, 1), "action": GameRules.FarmingAction.CHOP},
+	{"label": "swing_pickaxe", "map": "hills", "spot": Vector2i(20, 6), "footprint": Rect2(20, 6, 1, 1), "action": GameRules.FarmingAction.MINE},
+]
 
 var app: Node
 var log_file: FileAccess
@@ -34,6 +53,7 @@ var panel: PanelContainer
 var status: Label
 var state: Node
 var _busy := false
+var _capture_index := 0
 var _playtest_save_path := PLAYTEST_SAVE_PATH
 var _playtest_settings_path := PLAYTEST_SETTINGS_PATH
 
@@ -88,7 +108,7 @@ func _build_ui() -> void:
 	status.text = "MCP acceptance driver"
 	box.add_child(status)
 	for action_name in [
-		"EnglishUI", "SkipIntro", "DismissTutorial", "ClockOff", "ToggleUI", "Cancel", "Enter", "Calendar", "Interact", "Action",
+		"EnglishUI", "SkipIntro", "DismissTutorial", "ClockOff", "ToggleUI", "Cancel", "Enter", "Calendar", "Interact", "Action", "CaptureAction",
 		"Up", "Down", "Seed", "HoldAction", "Bag",
 		"Left", "Right", "Max", "SpaceKey", "TabLeft", "TabRight", "Decorate", "Flip", "PickUp", "WalkWorkbench",
 		"WalkHillsTruck", "WalkCedar", "WalkBoulder", "WalkOreVein", "WalkBambooSpot",
@@ -145,6 +165,8 @@ func _on_button(action_name: String) -> void:
 			_tap(&"interact")
 		"Action":
 			_tap(&"use_action")
+		"CaptureAction":
+			_capture_action()
 		# W/S move a shop or shipping row; 2 cycles the held seed (HPA-1272).
 		"Up":
 			_tap(&"move_up")
@@ -617,6 +639,184 @@ func _set_move(action: StringName, pressed: bool) -> void:
 func _release_moves() -> void:
 	for action in MOVE_ACTIONS:
 		Input.action_release(action)
+
+
+## HPA-1276 test-only capture step: one queued shot per press. Starts from
+## idle, walks to the shot's stance, verifies the faced work target and the
+## previewed action, taps the real use_action once, then saves the rendered
+## viewport on the pose's column-2 frame — all inside this busy section, so
+## no MCP round trip can land mid-pose. A missed column, a refused press or
+## a wrong target logs capture_failed and keeps the queue index for a retry;
+## only a saved PNG advances it. Busy and move state always clear on exit.
+func _capture_action() -> void:
+	_begin_operation()
+	_release_moves()
+	var world := _world()
+	if world == null or player() == null:
+		_log("capture_failed", {"reason": "no_world"})
+		_set_state("Error")
+		_end_operation()
+		return
+	if _capture_index >= CAPTURE_SHOTS.size():
+		_log("capture_done", {"shots": CAPTURE_SHOTS.size()})
+		_set_state("CaptureDone")
+		_end_operation()
+		return
+	var shot: Dictionary = CAPTURE_SHOTS[_capture_index]
+	var label := String(shot["label"])
+	if _map_name() != String(shot["map"]):
+		_log("capture_wait_map", {"label": label, "need": shot["map"], "have": _map_name()})
+		_set_state("Awaiting_%s" % shot["map"])
+		_end_operation()
+		return
+	if await _capture_shot_body(shot):
+		_capture_index += 1
+		if _capture_index >= CAPTURE_SHOTS.size():
+			_set_state("CaptureDone")
+		else:
+			_set_state("Captured_%s" % label)
+	else:
+		_set_state("Error")
+	_release_moves()
+	_end_operation()
+
+
+func _capture_shot_body(shot: Dictionary) -> bool:
+	var world := _world()
+	var label := String(shot["label"])
+	var goal := _capture_goal(shot)
+	if not await _walk_to(goal["position"], label):
+		return false
+	if not await _face_via_input(int(goal["facing"])):
+		_log("capture_failed", {
+			"label": label, "reason": "facing",
+			"expected": goal["facing"], "actual": player().facing,
+		})
+		return false
+	var target: Variant = world._work_target()
+	if target != goal["cell"]:
+		_log("capture_failed", {"label": label, "reason": "target", "want": goal["cell"], "got": target})
+		return false
+	if not await _wait_pose_idle():
+		_log("capture_failed", {"label": label, "reason": "pose_stuck_before_press"})
+		return false
+	var preview: Dictionary = world._session.preview_target_action(target)
+	if preview.get("action") != shot["action"]:
+		_log("capture_failed", {
+			"label": label, "reason": "unexpected_action",
+			"expected": shot["action"], "actual": preview.get("action"),
+			"code": preview.get("code"), "cost": preview.get("cost"),
+		})
+		return false
+	await _tap(&"use_action")
+	return await _capture_pose_frame(label)
+
+
+## The stance for one shot: farm entries stand one TARGET_OFFSETS step off
+## the named cell; hills entries reuse the spot walk's nearest open side.
+func _capture_goal(shot: Dictionary) -> Dictionary:
+	var label := String(shot["label"])
+	if shot.has("spot"):
+		return _spot_pose(shot["spot"], shot["footprint"], label)
+	var offset: Vector2i = WorldMath.TARGET_OFFSETS[int(shot["facing"])]
+	var stand := Vector2i(shot["cell"]) - offset
+	# Stand ~0.3 cell toward the target, not on the cell centre: the raw
+	# probe then lands mid-cell instead of on the corner that the facing
+	# edge-rule resolves, so the 2.5 px walk tolerance cannot flip the
+	# target to a neighbour. Still well inside the stand cell.
+	var lead := Vector2(offset) * 0.3
+	return {
+		"cell": shot["cell"],
+		"label": label,
+		"position": WorldMath.grid_to_world(Vector2(stand) + Vector2(0.5, 0.5) + lead),
+		"facing": int(shot["facing"]),
+	}
+
+
+func _wait_pose_idle(timeout_ms := 2000) -> bool:
+	var deadline := Time.get_ticks_msec() + timeout_ms
+	while Time.get_ticks_msec() < deadline:
+		if _world() == null or player() == null:
+			return false
+		if not player().is_action_playing():
+			return true
+		await get_tree().physics_frame
+	return false
+
+
+## Waits for the pose's column-2 paint, then freezes the tree for exactly
+## one draw. Software rendering (llvmpipe) can run several physics ticks
+## per drawn frame, so column 2's ~83 ms window can pass between two draws
+## and never reach the screen; pausing on the physics_frame resume that
+## first sees column 2 stops the next _paint_action before it can advance,
+## and the paused state is what the next draw renders. frame_post_draw
+## still fires while paused, so the grab below always holds column 2 —
+## an idle or follow-through frame never saves. The wait is bounded;
+## every failure is logged and keeps the queue.
+func _capture_pose_frame(label: String) -> bool:
+	var sprite := player().player_sprite
+	var ticks := CAPTURE_WAIT_TICKS
+	var column_seen := false
+	while ticks > 0:
+		await get_tree().physics_frame
+		ticks -= 1
+		if not player().is_action_playing():
+			_log("capture_failed", {
+				"label": label, "reason": "pose_ended_before_column",
+				"last_frame": sprite.frame,
+			})
+			return false
+		if sprite.frame % sprite.hframes == CAPTURE_POSE_COLUMN:
+			column_seen = true
+			break
+	if not column_seen:
+		_log("capture_failed", {
+			"label": label, "reason": "column_missed",
+			"last_frame": sprite.frame, "playing": player().is_action_playing(),
+		})
+		return false
+	get_tree().paused = true
+	await RenderingServer.frame_post_draw
+	get_tree().paused = false
+	var drawn_column := sprite.frame % sprite.hframes
+	if not player().is_action_playing() or drawn_column != CAPTURE_POSE_COLUMN:
+		_log("capture_failed", {
+			"label": label, "reason": "drawn_frame_not_column_2",
+			"drawn_column": drawn_column, "frame": sprite.frame,
+			"playing": player().is_action_playing(),
+		})
+		return false
+	var failure := _save_capture_frame(label, sprite)
+	if failure != "":
+		_log("capture_failed", {"label": label, "reason": failure})
+		return false
+	return true
+
+
+## Grabs the just-drawn viewport and writes the PNG. Returns "" on success
+## (logging the capture event itself) or the failure reason.
+func _save_capture_frame(label: String, sprite: Sprite2D) -> String:
+	var image := get_viewport().get_texture().get_image()
+	if image == null or image.is_empty():
+		return "empty_frame"
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(CAPTURE_DIR))
+	var path := CAPTURE_DIR.path_join("%s.png" % label)
+	var err := image.save_png(path)
+	if err != OK:
+		return "save_png"
+	_log("capture", {
+		"label": label,
+		"path": path,
+		"frame": sprite.frame,
+		"column": sprite.frame % sprite.hframes,
+		"facing": player().facing,
+		"region_rect": sprite.region_rect,
+		"pose_playing": player().is_action_playing(),
+		"region_enabled": sprite.region_enabled,
+		"target": _world()._work_target(),
+		"map": _map_name(),
+	})
+	return ""
 
 
 func _world() -> WorldShell:
