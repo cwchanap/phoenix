@@ -445,9 +445,11 @@ There is no JavaScript or Tauri runtime in the current checkout.
   the logical root stays on its contracted ground contact.
 - `scripts/world/farm_action_effects.gd` (`FarmActionEffects`, a direct
   non-Y-sorted `FarmMap` child at z=5) renders transient farming success FX —
-  tool overlays under the Player root, cell strips under itself, the harvest
-  pop under `Entities`. It owns no gameplay state; sprites/tweens free on
-  completion.
+  cell strips under itself, the seed drop, the harvest pop under `Entities`.
+  HPA-1276 retired the floating `ToolFx` sprites that rode the Player root;
+  the action pose carries the tool now. `FarmMap._ready()` binds its
+  `FarmView` via `effects.setup(entities)` — there is no `bind_player`.
+  It owns no gameplay state; sprites/tweens free on completion.
 - `scripts/ui/game_hud.gd` and `scenes/ui/game_hud.tscn` own presentation and
   modal state only. The HUD emits request signals and renders snapshots; it
   never touches `GameSession`.
@@ -539,7 +541,16 @@ There is no JavaScript or Tauri runtime in the current checkout.
   using a newly resolved action on that same hold. While a gesture is locked,
   a farm tile resolving a different action previews neutral with no hint —
   the preview must never advertise work the hold will not do.
-  Seed/focus/modal/day changes cancel the hold immediately.
+  Seed/focus/modal/day changes cancel the hold immediately. HPA-1276 poses
+  pace that cadence: one dispatch guard at the top of
+  `_attempt_target_action()` covers the fresh press, the held repeat and the
+  one-shot, so the ~0.333 s pose freezes movement, facing and new work until
+  it ends. The press still arms the gesture during a pose — a press held
+  through unlock dispatches once after the normal dwell (stable-target dwell
+  accumulates under the pose, uncapped, checked only after the bound-action
+  check in `_advance_action_hold()`), while a released tap never queues.
+  Modal disable, `load_map()` and travel clear pose and hold together; the
+  passive clock keeps ticking under a pose.
 - `WorldShell` runs the HPA-263 passive day clock: `_process` calls
   `_advance_passive_clock(minf(delta, CLOCK_DELTA_CLAMP))` only while
   `clock_running` and the window-focus flag hold — the flag seeds from
@@ -584,11 +595,33 @@ There is no JavaScript or Tauri runtime in the current checkout.
   high-refresh displays while UI and FX tweens stay uninterpolated;
   `enter_map()`, `frame_camera()` and `unframe_camera()` share
   `_snap_camera()`, which resets interpolation around `reset_smoothing()`
-  so a map entry or a decorate framing snaps, and idle-tweened children of
-  the Player (`ToolFx`) opt out.
+  so a map entry or a decorate framing snaps.
   The renderer Y-sorts the interpolated, snapped player, so front-face sort
   proxies sort `WorldShell.FRONT_SORT_MARGIN` (3 px) above the physics
   pose, clearing a full physics tick of movement plus snap.
+- HPA-1276 action poses extend that sprite: `play_action(action,
+  action_facing)` assigns the one existing `facing` field (no duplicate
+  pose-facing), zeroes velocity/walk grace and paints column 0; while
+  `_pose_block >= 0`, `_physics_process` advances columns 0..3 at
+  `ACTION_FPS` (12, ~0.333 s) and returns before input sampling, facing
+  updates and `move_and_slide()` (the target highlight still refreshes).
+  `is_action_playing()` reports the lock;
+  `cancel_action()` restores the walk texture, disables the body region,
+  hides `ToolOverlay` and repaints idle through `_update_visuals()` —
+  completion, `set_input_enabled(false)` and `enter_map()` all funnel
+  through it, and a repeated `set_input_enabled(true)` never restarts a
+  pose. The sheets are `player-actions-2x.png` (768x384: Swing|Pour|Crouch
+  256x384 blocks) and `tool-overlays-2x.png` (1024x384: hoe|axe|pickaxe|can);
+  each block is its own 4x4 grid of 64x96 frames in the walk sheet's facing
+  order, selected by `region_rect = Rect2(256*block, 0, 256, 384)` while
+  `hframes`/`vframes` stay 4, so body and the hidden `ToolOverlay` sibling
+  Sprite2D (same position/offset/scale/filter, no y-sort or collision
+  change) share `frame = int(facing) * 4 + column`. `ACTION_POSES` is a
+  total const table over `GameRules.FarmingAction` to [pose block, tool
+  block] (`-1` = bare hands); a missing entry `push_error`s rather than
+  falling back. `WorldShell.action_animations_enabled` is the fixture
+  opt-out like `clock_running`: false skips only the pose and its dispatch
+  lock — dispatch, feedback and cell FX are unchanged.
 - scripts/app/app_root.gd owns title/load/launch lifecycle and one concrete SaveRepository.
 - There is no result screen or completed run (HPA-1271): Continue always
   enters the world, and a report morning reopens the month report in game.
@@ -751,8 +784,13 @@ unblocked focused play, pauses on modals and focus-out, and clamps at the
 estimate from the 15 Nov UAT: ~48.5 active UAT farming seconds plus a
 town round trip give a stated 75-second active-play assumption over a
 ~240-action, 60-travel-minute day, landing at a modeled 19:20 inside the
-18:00–22:00 window. `tests/native_tour/hpa_775_day_tour.gd` records a
-scripted day's real timing and focus flags as diagnostics only —
+18:00–22:00 window. HPA-1276's ~0.333 s action poses keep the clock
+running and stay inside that model: stamina caps the poses at
+`MAX_STAMINA`/minimum-cost (~20), adding at most ~45 modeled minutes, so
+the reference bedtime stays ≤ 20:05 — pinned by the extended
+`test_passive_clock_rate_models_the_uat_reference_day`.
+`tests/native_tour/hpa_775_day_tour.gd` records a scripted day's real
+timing and focus flags as diagnostics only —
 automation cannot prove subjective human pacing, so the constant is not
 iterated to match any bot's wall-clock speed. An earlier agent-operated
 native playtest (see below) observed ticking, modal freeze, the cutoff,
@@ -905,6 +943,9 @@ Sprite-isometric art contract
   `.gdignore`d, export-excluded `assets/sprites/provenance/`. No runtime file
   may reference either folder.
 - `player-walk-2x.png` is the active player sprite (a 4x4 walk-cycle sheet);
+  `player-actions-2x.png`/`tool-overlays-2x.png` are the HPA-1276 pose and
+  tool sheets (256x384 blocks of the same 64x96 frames, region-selected per
+  the PlayerController bullet);
   `proof-shadow.png` remains the shared ground-shadow texture;
   `villagers-2x.png` renders the three town residents; `kei-truck.png` renders both trucks.
   Only provably unreferenced proof/starting-farm resources were deleted.
