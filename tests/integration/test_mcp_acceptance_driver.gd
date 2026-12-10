@@ -781,6 +781,30 @@ func test_capture_log_failure_retries_original_metadata_after_log_recovers() -> 
         assert_eq(int(captures[0]["frame"]), int(original_metadata["frame"]))
 
 
+## HPA-1276: a short stdio write can already be on disk when close() discards
+## the remaining buffered bytes. Rolling back to the entry start keeps the
+## retried record parseable instead of concatenating it onto that fragment.
+func test_failed_log_write_rolls_back_partial_line_before_retry() -> void:
+    var started := await _start_driver()
+    if started == null:
+        return
+    driver.log_file.flush()
+    var start := int(driver.log_file.get_position())
+    driver.log_file.store_string('{"event":"capture","data":{"label"')
+    driver.log_file.flush()
+
+    driver._truncate_failed_log_write(start)
+    assert_not_null(driver.log_file, "the log must reopen after rollback")
+    if driver.log_file == null:
+        return
+    assert_eq(int(driver.log_file.get_length()), start, "the fragment is rolled back")
+    assert_eq(driver._log("capture", {"probe": "rollback"}), OK, "the retried record writes cleanly")
+    var captures := _log_events("capture")
+    assert_eq(captures.size(), 1, "the log contains one parseable capture record")
+    if captures.size() == 1:
+        assert_eq(captures[0]["probe"], "rollback")
+
+
 ## HPA-1276: a capture run without its evidence log must fail visibly before
 ## the first capture press, including the path the driver could not open.
 func test_capture_action_stops_when_log_cannot_open() -> void:
