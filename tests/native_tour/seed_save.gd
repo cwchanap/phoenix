@@ -1,9 +1,13 @@
 extends SceneTree
-## Headless helper: seeds a schema-v4 save with a forced weather through the
-## real GameSession/SaveRepository so the native rain tour can Continue into
-## rainy or sunny weather deterministically. Env: TOUR_WEATHER, and
-## PHOENIX_SAVE_PATH pointing at the tour's isolated save file.
-## Evidence-only one-off companion of the rain tours; not run in CI.
+## Headless helper: seeds a current-schema save with a forced weather through
+## the real GameSession/SaveRepository so the native rain tour can Continue
+## into rainy or sunny weather deterministically. Env: TOUR_WEATHER, and
+## PHOENIX_SAVE_PATH pointing at the tour's isolated save file. Set
+## TOUR_CAPTURE_CELLS=1 for the HPA-1276 MCP acceptance save: pour_can gets
+## one immature, unwatered crop and crouch_plant gets a separate tilled,
+## empty cell. Evidence-only companion of the native tours; not run in CI.
+
+const CaptureDriverScript := preload("res://tests/native_tour/mcp_acceptance_driver.gd")
 
 func _initialize() -> void:
 	var save_path := OS.get_environment("PHOENIX_SAVE_PATH")
@@ -22,6 +26,12 @@ func _initialize() -> void:
 	state["weather"] = "rainy" if rainy else "sunny"
 	state["weather_history"] = ["sunny", state["weather"]]
 	state["intro_acknowledged"] = true
+	if OS.get_environment("TOUR_CAPTURE_CELLS") == "1":
+		var capture_error := _seed_capture_cells(state)
+		if capture_error != "":
+			push_error("Capture seed invalid: %s" % capture_error)
+			quit(1)
+			return
 	var error := SessionStateValidator.state_error(state)
 	if error != "":
 		push_error("Seeded state invalid: %s" % error)
@@ -29,5 +39,45 @@ func _initialize() -> void:
 		return
 	var repository := SaveRepository.new(save_path)
 	var save_error := repository.save(state)
-	print("SEED weather=%s save_error=%d" % [state["weather"], save_error])
+	print("SEED weather=%s capture_cells=%s save_error=%d" % [
+		state["weather"], str(OS.get_environment("TOUR_CAPTURE_CELLS") == "1"), save_error,
+	])
 	quit(0 if save_error == OK else 1)
+
+
+static func _seed_capture_cells(state: Dictionary) -> String:
+	var pour := _capture_shot("pour_can")
+	var crouch := _capture_shot("crouch_plant")
+	if pour.is_empty() or crouch.is_empty():
+		return "pour_can/crouch_plant missing from the capture shot list"
+	var pour_cell: Vector2i = pour["cell"]
+	var crouch_cell: Vector2i = crouch["cell"]
+	var pour_found := false
+	var crouch_found := false
+	for tile_value in state["farm"]:
+		var tile: Dictionary = tile_value
+		if tile["cell"] == pour_cell:
+			tile["tilled"] = true
+			tile["crop"] = {
+				"kind": &"turnip",
+				"growth": 0,
+				"dry_nights": 0,
+				"watered_today": false,
+			}
+			pour_found = true
+		elif tile["cell"] == crouch_cell:
+			tile["tilled"] = true
+			tile["crop"] = null
+			crouch_found = true
+	if not pour_found or not crouch_found:
+		return "capture cells are outside the farm save state"
+	state["bag"][&"turnip_seeds"] = max(1, int(state["bag"].get(&"turnip_seeds", 0)))
+	return ""
+
+
+static func _capture_shot(label: String) -> Dictionary:
+	for shot_value in CaptureDriverScript.CAPTURE_SHOTS:
+		var shot: Dictionary = shot_value
+		if String(shot.get("label", "")) == label:
+			return shot
+	return {}
