@@ -1055,9 +1055,9 @@ func _capture_gate_failure(shot: Dictionary, facing: int) -> String:
 
 
 ## Per-boot capture-session id. Startup ticks alone can repeat across
-## launches, so the id carries a random component and the directory probe
-## below keeps it exclusive: a collision can never mix this session's PNGs
-## with a previous run's evidence.
+## launches, so the id carries a random component and _unique_capture_session
+## reserves the directory name at mint time: a collision can never mix this
+## session's PNGs with a previous run's evidence.
 func _mint_capture_session() -> String:
 	return _unique_capture_session(
 		"s%d-%s" % [
@@ -1067,14 +1067,26 @@ func _mint_capture_session() -> String:
 	)
 
 
+## Returns a session name whose directory is already created, so the name
+## is reserved from this moment: make_dir_absolute fails with
+## ERR_ALREADY_EXISTS on a taken name and the next suffix is tried. The old
+## dir_exists probe left a TOCTOU window where two simultaneous boots could
+## pick the same free name and share or overwrite each other's evidence.
 func _unique_capture_session(base: String) -> String:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(CAPTURE_DIR))
 	var session := base
 	var suffix := 1
-	while DirAccess.dir_exists_absolute(
-		ProjectSettings.globalize_path(CAPTURE_DIR.path_join(session))
-	):
-		session = "%s-%d" % [base, suffix]
-		suffix += 1
+	var err := ERR_ALREADY_EXISTS
+	while err == ERR_ALREADY_EXISTS:
+		err = DirAccess.make_dir_absolute(
+			ProjectSettings.globalize_path(CAPTURE_DIR.path_join(session))
+		)
+		if err == ERR_ALREADY_EXISTS:
+			session = "%s-%d" % [base, suffix]
+			suffix += 1
+	# OK means this boot now owns the name. Any other error (permissions,
+	# missing parent) fails every candidate the same way, so stop probing
+	# and let the save path report the real error instead of looping.
 	return session
 
 
