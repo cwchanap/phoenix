@@ -35,6 +35,9 @@ const FACE_ACTIONS: Array[StringName] = [
 const CAPTURE_DIR := "res://test_output/mcp_acceptance/captures"
 const CAPTURE_POSE_COLUMN := 2
 const CAPTURE_WAIT_TICKS := 90
+## Pose/tool sheets are 4 facing rows x 4 column frames; the gate refuses
+## any sprite not on that grid so frame math can never misread a sheet.
+const CAPTURE_SPRITE_GRID := 4
 const CAPTURE_SHOTS: Array = [
 	{"label": "hoe_up", "map": "farm", "cell": Vector2i(18, 21), "facing": WorldMath.Facing.UP, "action": GameRules.FarmingAction.HOE},
 	{"label": "hoe_right", "map": "farm", "cell": Vector2i(18, 20), "facing": WorldMath.Facing.RIGHT, "action": GameRules.FarmingAction.HOE},
@@ -75,6 +78,12 @@ var status: Label
 var state: Node
 var _busy := false
 var _capture_index := 0
+var _capture_saved := 0
+var _capture_missed := 0
+## Per-boot id scoping this session's PNGs into captures/<session>/, so a
+## stale file from an earlier run can never be mistaken for this session's
+## evidence. Old captures at the directory root are left untouched.
+var _capture_session := ""
 var _playtest_save_path := PLAYTEST_SAVE_PATH
 var _playtest_settings_path := PLAYTEST_SETTINGS_PATH
 
@@ -104,7 +113,8 @@ func _ready() -> void:
 	)
 	add_child(app)
 	_set_state("Idle")
-	_log("boot", {"log_path": log_path})
+	_capture_session = "s%d" % int(Time.get_ticks_msec())
+	_log("boot", {"log_path": log_path, "capture_session": _capture_session})
 
 
 func _build_ui() -> void:
@@ -751,7 +761,11 @@ func _capture_action() -> void:
 		_end_operation()
 		return
 	if _capture_index >= CAPTURE_SHOTS.size():
-		_log("capture_done", {"shots": CAPTURE_SHOTS.size()})
+		_log("capture_done", {
+			"shots": CAPTURE_SHOTS.size(),
+			"saved": _capture_saved,
+			"missed": _capture_missed,
+		})
 		_set_state("CaptureDone")
 		_end_operation()
 		return
@@ -767,12 +781,27 @@ func _capture_action() -> void:
 		_set_state("Error")
 	else:
 		_capture_index += 1
-		if _capture_index >= CAPTURE_SHOTS.size():
-			_set_state("CaptureDone")
-		elif outcome == CaptureResult.SAVED:
-			_set_state("Captured_%s" % label)
+		if outcome == CaptureResult.SAVED:
+			_capture_saved += 1
+			if _capture_index < CAPTURE_SHOTS.size():
+				_set_state("Captured_%s" % label)
 		else:
-			_set_state("Missed_%s" % label)
+			_capture_missed += 1
+			if _capture_index < CAPTURE_SHOTS.size():
+				_set_state("Missed_%s" % label)
+		if _capture_index >= CAPTURE_SHOTS.size():
+			# Missed shots must stay visible at the end: the summary event
+			# and the terminal state both carry the count, so a partially
+			# captured queue can never read as a clean CaptureDone.
+			_log("capture_summary", {
+				"saved": _capture_saved,
+				"missed": _capture_missed,
+				"session": _capture_session,
+			})
+			_set_state(
+				"CaptureDone" if _capture_missed == 0
+				else "CaptureDone_missed%d" % _capture_missed
+			)
 	_release_moves()
 	_end_operation()
 
@@ -827,7 +856,7 @@ func _capture_target_cell(shot: Dictionary) -> Variant:
 		return null
 	var session := world._session
 	var wanted: Variant = shot.get("cell", shot.get("spot"))
-	if _capture_preview_ok(session, wanted, shot["action"]):
+	if _capture_preview_ok(session, wanted, shot["action"]) and _capture_stance_reachable(shot, wanted):
 		return wanted
 	if not shot.has("cell"):
 		return null
@@ -837,10 +866,30 @@ func _capture_target_cell(shot: Dictionary) -> Variant:
 			var cell := Vector2i(x, y)
 			if cell == wanted:
 				continue
-			if _capture_preview_ok(session, cell, shot["action"]):
-				_log("capture_retarget", {"label": shot["label"], "from": wanted, "to": cell})
-				return cell
+			if not _capture_preview_ok(session, cell, shot["action"]):
+				continue
+			if not _capture_stance_reachable(shot, cell):
+				continue
+			_log("capture_retarget", {"label": shot["label"], "from": wanted, "to": cell})
+			return cell
 	return null
+
+
+## A resolved farm cell only counts if its stance — one TARGET_OFFSETS
+## step off along the shot's facing — is open ground the walker can path
+## to from where the farmer stands. A preview-valid cell behind a fence
+## (e.g. a DOWN-facing retry whose stance lands on a fence cell) would
+## otherwise wedge the queue on walk_error forever.
+func _capture_stance_reachable(shot: Dictionary, cell: Variant) -> bool:
+	if shot.has("spot") or player() == null:
+		return true
+	var offset: Vector2i = WorldMath.TARGET_OFFSETS[int(shot["facing"])]
+	var stand := Vector2i(cell) - offset
+	if _blocked(stand, _footprints()):
+		return false
+	return not _path(
+		WorldMath.grid_cell_at_world(player().global_position), stand
+	).is_empty()
 
 
 func _capture_preview_ok(session: GameSession, cell: Variant, action: Variant) -> bool:
@@ -923,15 +972,20 @@ func _capture_pose_frame(shot: Dictionary, facing: int) -> int:
 	var on_draw := func() -> void: drew["v"] = true
 	RenderingServer.frame_post_draw.connect(on_draw, CONNECT_ONE_SHOT)
 	var deadline := Time.get_ticks_msec() + CAPTURE_DRAW_TIMEOUT_MS
+	# ignore_time_scale keeps the wall-clock bound honest even if a test or
+	# fixture ever slows Engine.time_scale; process_always stays default so
+	# the timer still ticks while the tree is paused.
 	while not drew["v"] and Time.get_ticks_msec() < deadline:
-		await get_tree().create_timer(CAPTURE_DRAW_POLL_SEC).timeout
+		await get_tree().create_timer(CAPTURE_DRAW_POLL_SEC, true, false, true).timeout
 	if RenderingServer.frame_post_draw.is_connected(on_draw):
 		RenderingServer.frame_post_draw.disconnect(on_draw)
 	get_tree().paused = false
 	if not drew["v"]:
 		_release_moves()
+		# A stalled renderer is a missed capture, not a retry: the press
+		# already landed, so the cell is consumed and the shot advances.
 		_log("capture_failed", {"label": label, "reason": "draw_wait_timeout"})
-		return CaptureResult.RETRY
+		return CaptureResult.MISSED
 	var gate := _capture_gate_failure(shot, facing)
 	if gate != "":
 		_log("capture_failed", {"label": label, "reason": gate})
@@ -956,10 +1010,20 @@ func _capture_gate_failure(shot: Dictionary, facing: int) -> String:
 		return "pose_not_playing"
 	if player().facing != facing:
 		return "facing_mismatch"
+	# Effective visibility, not just the flag: a sprite hidden by itself or
+	# any ancestor would save an empty actor even with a perfect region.
+	if not sprite.is_visible_in_tree():
+		return "pose_not_visible"
 	if not sprite.region_enabled:
 		return "pose_region_disabled"
 	if sprite.texture != PlayerController.ACTION_POSE_TEXTURE:
 		return "pose_texture_mismatch"
+	# Both sprites must sit on the sheets' 4x4 grid, or the facing/column
+	# frame math the gate just verified would not match the pixels saved.
+	if sprite.hframes != CAPTURE_SPRITE_GRID or sprite.vframes != CAPTURE_SPRITE_GRID:
+		return "pose_grid_mismatch"
+	if overlay.hframes != CAPTURE_SPRITE_GRID or overlay.vframes != CAPTURE_SPRITE_GRID:
+		return "tool_grid_mismatch"
 	var entry: Array = PlayerController.ACTION_POSES.get(shot["action"], [])
 	if entry.is_empty():
 		return "no_pose_mapping"
@@ -970,14 +1034,14 @@ func _capture_gate_failure(shot: Dictionary, facing: int) -> String:
 		return "frame_mismatch"
 	var tool_block := int(entry[1])
 	if tool_block >= 0:
-		if not overlay.visible or not overlay.region_enabled:
+		if not overlay.is_visible_in_tree() or not overlay.region_enabled:
 			return "tool_overlay_missing"
 		if overlay.texture != PlayerController.TOOL_OVERLAY_TEXTURE:
 			return "tool_texture_mismatch"
 		var tool_region := Rect2(Vector2(256 * tool_block, 0), Vector2(256, 384))
 		if overlay.region_rect != tool_region or overlay.frame != sprite.frame:
 			return "tool_region_mismatch"
-	elif overlay.visible:
+	elif overlay.is_visible_in_tree():
 		return "unexpected_tool_overlay"
 	return ""
 
@@ -988,14 +1052,16 @@ func _save_capture_frame(label: String, sprite: Sprite2D) -> String:
 	var image := get_viewport().get_texture().get_image()
 	if image == null or image.is_empty():
 		return "empty_frame"
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(CAPTURE_DIR))
-	var path := CAPTURE_DIR.path_join("%s.png" % label)
+	var session_dir := CAPTURE_DIR.path_join(_capture_session)
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(session_dir))
+	var path := session_dir.path_join("%s.png" % label)
 	var err := image.save_png(path)
 	if err != OK:
 		return "save_png"
 	_log("capture", {
 		"label": label,
 		"path": path,
+		"session": _capture_session,
 		"frame": sprite.frame,
 		"column": sprite.frame % sprite.hframes,
 		"facing": player().facing,
