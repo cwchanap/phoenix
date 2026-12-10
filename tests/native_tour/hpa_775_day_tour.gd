@@ -121,6 +121,14 @@ func _stand_at(stand: Vector2, action: String, facing: WorldMath.Facing) -> void
 	_world.player.global_position = WorldMath.grid_to_world(stand)
 	await _frames(3)
 
+func _work_key() -> void:
+	# HPA-1276: Space inside the ~0.333 s action pose is dropped, so let it end first.
+	var waited := 0
+	while _world.player.is_action_playing() and waited < 120:
+		await _frames(1)
+		waited += 1
+	await _key(KEY_SPACE)
+
 func _work_cell(cell: Vector2i, farm_index: int) -> void:
 	await _stand_at(
 		_stand_facing(cell, WorldMath.Facing.DOWN, Vector2(0.5, 0.5)),
@@ -133,7 +141,7 @@ func _work_cell(cell: Vector2i, farm_index: int) -> void:
 			% [str(cell), str(_world.player.current_target_cell())]
 		)
 		return
-	await _key(KEY_SPACE)
+	await _work_key()
 	var tile: Dictionary = _world._session.snapshot()["farm"][farm_index]
 	if tile["cell"] != cell:
 		_failures.append(
@@ -147,7 +155,7 @@ func _work_cell(cell: Vector2i, farm_index: int) -> void:
 			% [str(cell), _world.hud.toast_text()]
 		)
 		return
-	await _key(KEY_SPACE)
+	await _work_key()
 	tile = _world._session.snapshot()["farm"][farm_index]
 	if tile["crop"] == null:
 		_failures.append(
@@ -155,7 +163,7 @@ func _work_cell(cell: Vector2i, farm_index: int) -> void:
 			% [str(cell), _world.hud.toast_text()]
 		)
 		return
-	await _key(KEY_SPACE)
+	await _work_key()
 	tile = _world._session.snapshot()["farm"][farm_index]
 	if not bool(tile["crop"]["watered_today"]):
 		_failures.append(
