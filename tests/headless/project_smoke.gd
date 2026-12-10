@@ -6,8 +6,8 @@ func _fail(message: String) -> void:
 
 func _init() -> void:
     var version := Engine.get_version_info()
-    if version["major"] != 4 or version["minor"] != 7 or version["patch"] != 1:
-        _fail("Phoenix requires Godot 4.7.1")
+    if version["major"] != 4 or version["minor"] != 7 or version["patch"] != 2:
+        _fail("Phoenix requires Godot 4.7.2")
         return
     if ProjectSettings.get_setting("application/run/main_scene") != "res://scenes/app/app.tscn":
         _fail("main scene must be the HPA-598 app root")

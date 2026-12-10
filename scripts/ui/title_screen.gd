@@ -164,7 +164,7 @@ func _build() -> void:
     choose.size_flags_vertical = Control.SIZE_SHRINK_CENTER
     footer.add_child(choose)
     var version := UiStyle.label(
-        "Godot 4.7.1 · 1080p", 16, Color(1.0, 1.0, 1.0, 0.7), 700
+        "Godot 4.7.2 · 1080p", 16, Color(1.0, 1.0, 1.0, 0.7), 700
     )
     version.name = "Version"
     version.size_flags_vertical = Control.SIZE_SHRINK_CENTER
