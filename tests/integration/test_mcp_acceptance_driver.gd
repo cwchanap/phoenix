@@ -7,6 +7,7 @@ extends GutTest
 
 const DriverScene := preload("res://tests/native_tour/mcp_acceptance_driver.tscn")
 const DriverScript := preload("res://tests/native_tour/mcp_acceptance_driver.gd")
+const SeedSaveScript := preload("res://tests/native_tour/seed_save.gd")
 const TEST_STORAGE_DIR := "res://test_output/mcp_acceptance_driver_gut"
 const TEST_SAVE_PATH := TEST_STORAGE_DIR + "/playtest-save.json"
 const TEST_SETTINGS_PATH := TEST_STORAGE_DIR + "/playtest-settings.cfg"
@@ -641,6 +642,117 @@ func test_capture_session_ids_are_unique_and_reserved() -> void:
         foreign + "-2",
         "pre-reserved names must be skipped until a free one is found",
     )
+
+
+## The capture seed is a gameplay fixture, not just edited JSON: after a real
+## restore, the pour cell previews one immature unwatered crop and the crouch
+## cell previews planting, while both remain the driver's named cells.
+func test_capture_seed_save_previews_pour_and_crouch_cells() -> void:
+    var state := GameSession.new().state()
+    assert_eq(SeedSaveScript._seed_capture_cells(state), "")
+    assert_eq(SessionStateValidator.state_error(state), "")
+    var session := GameSession.new()
+    assert_true(session.restore_state(state))
+
+    var pour_shot := SeedSaveScript._capture_shot("pour_can")
+    var crouch_shot := SeedSaveScript._capture_shot("crouch_plant")
+    assert_false(pour_shot.is_empty())
+    assert_false(crouch_shot.is_empty())
+    if pour_shot.is_empty() or crouch_shot.is_empty():
+        return
+    assert_eq(pour_shot["cell"], Vector2i(17, 22))
+    assert_eq(crouch_shot["cell"], Vector2i(19, 22))
+
+    var pour: Dictionary = session.preview_target_action(pour_shot["cell"])
+    assert_eq(pour["action"], GameRules.FarmingAction.WATERING_CAN)
+    assert_eq(pour["code"], GameRules.CommandCode.CROP_WATERED)
+    var crouch: Dictionary = session.preview_target_action(crouch_shot["cell"])
+    assert_eq(crouch["action"], GameRules.FarmingAction.SEEDS)
+    assert_eq(crouch["code"], GameRules.CommandCode.CROP_PLANTED)
+
+
+## HPA-1276: once a validated pose frame fails only its PNG write, the next
+## capture attempt must retry those exact bytes before any target scan, walk,
+## or work input — the consumed action is never repeated for evidence.
+func test_capture_write_failure_retries_pending_bytes_before_action() -> void:
+    var started := await _start_driver()
+    if started == null:
+        return
+    var shot: Dictionary = DriverScript.CAPTURE_SHOTS[0]
+    var label := String(shot["label"])
+    var path := DriverScript.CAPTURE_DIR.path_join(driver._capture_session).path_join("%s.png" % label)
+    var absolute := ProjectSettings.globalize_path(path)
+    assert_eq(DirAccess.make_dir_absolute(absolute), OK, "the probe path must start blocked")
+
+    var image := Image.create(2, 2, false, Image.FORMAT_RGBA8)
+    image.fill(Color(0.25, 0.5, 1.0))
+    var failure: String = driver._save_capture_image(label, driver.player().player_sprite, image)
+    assert_eq(failure, "save_png_open", "the blocked path must fail before any bytes are published")
+    assert_false(driver._pending_capture_write.is_empty(), "the validated frame stays pending")
+    assert_eq(_log_events("capture").size(), 0, "an unverified write must not publish capture evidence")
+    if driver._pending_capture_write.is_empty():
+        DirAccess.remove_absolute(absolute)
+        return
+    var expected: PackedByteArray = driver._pending_capture_write["bytes"]
+    assert_true(expected.size() > 0, "the pending frame keeps encoded PNG bytes")
+    assert_eq(DirAccess.remove_absolute(absolute), OK, "the retry probe must unblock the path")
+
+    # Even with no stamina for another action, the pending write alone can
+    # complete the shot: reaching the target scan would instead miss it.
+    driver._world()._session._stamina = 0
+    assert_eq(
+        await driver._capture_shot_body(shot),
+        DriverScript.CaptureResult.SAVED,
+        "the retry must write the pending frame without repeating work",
+    )
+    assert_true(driver._pending_capture_write.is_empty(), "a verified write clears the retry state")
+    var written := FileAccess.get_file_as_bytes(path)
+    assert_eq(written.size(), expected.size())
+    assert_true(written == expected, "the closed PNG bytes match the encoded frame exactly")
+    var captures := _log_events("capture")
+    assert_eq(captures.size(), 1, "the capture event publishes only after verification")
+    if captures.size() == 1:
+        assert_eq(captures[0]["label"], label)
+        assert_eq(captures[0]["path"], path)
+    if FileAccess.file_exists(path):
+        DirAccess.remove_absolute(absolute)
+
+
+## The verifier is a byte-for-byte readback of the closed file: a truncated or
+## otherwise corrupted tail can never count as saved capture evidence.
+func test_capture_file_verification_compares_closed_bytes() -> void:
+    var started := await _start_driver()
+    if started == null:
+        return
+    var path := "user://mcp-capture-write-%d.bin" % OS.get_process_id()
+    var absolute := ProjectSettings.globalize_path(path)
+    var bytes := PackedByteArray([1, 2, 3, 4, 5])
+    assert_eq(driver._write_capture_bytes(path, bytes), "")
+    assert_true(driver._capture_file_matches(path, bytes))
+    var rewrite := FileAccess.open(path, FileAccess.WRITE)
+    assert_not_null(rewrite)
+    if rewrite != null:
+        rewrite.store_buffer(PackedByteArray([1, 2]))
+        rewrite.close()
+    assert_false(driver._capture_file_matches(path, bytes))
+    if FileAccess.file_exists(path):
+        DirAccess.remove_absolute(absolute)
+
+
+## HPA-1276: a capture run without its evidence log must fail visibly before
+## the first capture press, including the path the driver could not open.
+func test_capture_action_stops_when_log_cannot_open() -> void:
+    var started := await _start_driver()
+    if started == null:
+        return
+    driver.log_file.close()
+    driver.log_file = null
+    driver._capture_action()
+    await _wait_frames(2)
+    assert_not_null(driver.state.get_node_or_null("CaptureError_log_open"))
+    assert_eq(driver._capture_index, 0, "the queue must not advance without evidence logging")
+    assert_true(driver.status.text.contains(TEST_LOG_PATH), "the visible error carries the log path")
+    assert_false(driver._busy, "the failed press releases the busy lock")
 
 
 ## HPA-1276: a boot whose session mint failed owns no evidence directory,
