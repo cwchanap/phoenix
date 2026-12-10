@@ -739,6 +739,48 @@ func test_capture_file_verification_compares_closed_bytes() -> void:
         DirAccess.remove_absolute(absolute)
 
 
+## HPA-1276: the PNG may survive while the evidence-log write fails. That
+## capture is not saved evidence yet: keep the original bytes/metadata pending,
+## then publish exactly those after the log recovers without repeating work.
+func test_capture_log_failure_retries_original_metadata_after_log_recovers() -> void:
+    var started := await _start_driver()
+    if started == null:
+        return
+    var shot: Dictionary = DriverScript.CAPTURE_SHOTS[0]
+    var label := String(shot["label"])
+    var image := Image.create(2, 2, false, Image.FORMAT_RGBA8)
+    image.fill(Color(0.8, 0.4, 0.2))
+
+    driver.log_file.close()
+    driver.log_file = FileAccess.open(TEST_LOG_PATH, FileAccess.READ)
+    assert_not_null(driver.log_file, "the probe log must reopen read-only")
+    if driver.log_file == null:
+        return
+    var failure: String = driver._save_capture_image(label, driver.player().player_sprite, image)
+    assert_eq(failure, "log_write", "an unlogged capture must not count as saved")
+    assert_false(driver._pending_capture_write.is_empty(), "the original frame metadata stays pending")
+    assert_eq(_log_events("capture").size(), 0, "a failed evidence write must not publish capture metadata")
+    if driver._pending_capture_write.is_empty():
+        return
+    var original_metadata: Dictionary = driver._pending_capture_write["metadata"]
+
+    driver.log_file.close()
+    driver.log_file = FileAccess.open(TEST_LOG_PATH, FileAccess.WRITE)
+    driver._world()._session._stamina = 0
+    assert_eq(
+        await driver._capture_shot_body(shot),
+        DriverScript.CaptureResult.SAVED,
+        "the retry must publish the pending frame without repeating work",
+    )
+    assert_true(driver._pending_capture_write.is_empty(), "successful logging clears the retry state")
+    var captures := _log_events("capture")
+    assert_eq(captures.size(), 1, "the recovered log receives exactly one capture record")
+    if captures.size() == 1:
+        assert_eq(captures[0]["label"], label)
+        assert_eq(captures[0]["path"], original_metadata["path"])
+        assert_eq(int(captures[0]["frame"]), int(original_metadata["frame"]))
+
+
 ## HPA-1276: a capture run without its evidence log must fail visibly before
 ## the first capture press, including the path the driver could not open.
 func test_capture_action_stops_when_log_cannot_open() -> void:

@@ -885,12 +885,13 @@ func _retry_pending_capture_write() -> int:
 		String(_pending_capture_write["path"]),
 		_pending_capture_write["bytes"],
 	)
-	if failure != "":
-		_log("capture_failed", {"label": label, "reason": failure, "write_retry": true})
-		return CaptureResult.RETRY
-	_log("capture", _pending_capture_write["metadata"])
-	_pending_capture_write.clear()
-	return CaptureResult.SAVED
+	if failure == "" and _log("capture", _pending_capture_write["metadata"]) == OK:
+		_pending_capture_write.clear()
+		return CaptureResult.SAVED
+	if failure == "":
+		failure = "log_write"
+	_log("capture_failed", {"label": label, "reason": failure, "write_retry": true})
+	return CaptureResult.RETRY
 
 
 ## The cell this attempt will press. The shot's named cell wins while its
@@ -1168,6 +1169,8 @@ func _save_capture_image(label: String, sprite: Sprite2D, image: Image) -> Strin
 		"map": _map_name(),
 	}
 	var failure := _write_capture_bytes(path, png_bytes)
+	if failure == "" and _log("capture", metadata) != OK:
+		failure = "log_write"
 	if failure != "":
 		_pending_capture_write = {
 			"label": label,
@@ -1176,7 +1179,6 @@ func _save_capture_image(label: String, sprite: Sprite2D, image: Image) -> Strin
 			"metadata": metadata,
 		}
 		return failure
-	_log("capture", metadata)
 	return ""
 
 
@@ -1212,9 +1214,9 @@ func player() -> PlayerController:
 	return _world().player
 
 
-func _log(event_name: String, data: Dictionary) -> void:
+func _log(event_name: String, data: Dictionary) -> Error:
 	if log_file == null:
-		return
+		return ERR_FILE_CANT_WRITE
 	var world := _world()
 	var entry := {
 		"t_ms": Time.get_ticks_msec(),
@@ -1246,9 +1248,10 @@ func _log(event_name: String, data: Dictionary) -> void:
 			"owned_tools": snapshot["owned_tools"],
 			"pending_shipment": snapshot["pending_shipment"],
 		}
-	log_file.store_line(JSON.stringify(entry))
+	if not log_file.store_line(JSON.stringify(entry)):
+		return ERR_FILE_CANT_WRITE
 	log_file.flush()
-
+	return OK
 
 ## The decorate mode's cursor cell, chosen piece and flip while it is open.
 func _decorate_state(world: WorldShell) -> Variant:
