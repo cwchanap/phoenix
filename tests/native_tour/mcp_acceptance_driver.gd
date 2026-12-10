@@ -1248,10 +1248,37 @@ func _log(event_name: String, data: Dictionary) -> Error:
 			"owned_tools": snapshot["owned_tools"],
 			"pending_shipment": snapshot["pending_shipment"],
 		}
-	if not log_file.store_line(JSON.stringify(entry)):
+	var line := JSON.stringify(entry)
+	var start_position := int(log_file.get_position())
+	if not log_file.store_line(line):
+		_truncate_failed_log_write(start_position)
 		return ERR_FILE_CANT_WRITE
 	log_file.flush()
+	var expected_end := start_position + line.to_utf8_buffer().size() + 1
+	if int(log_file.get_length()) != expected_end:
+		_truncate_failed_log_write(start_position)
+		return ERR_FILE_CANT_WRITE
 	return OK
+
+
+## close() cannot recover a short write already on disk. Roll the log back
+## to the failed entry's start so a retry never concatenates JSON records.
+func _truncate_failed_log_write(start_position: int) -> void:
+	if log_file == null:
+		return
+	var path := log_file.get_path()
+	log_file.close()
+	var repaired := FileAccess.open(path, FileAccess.READ_WRITE)
+	if repaired == null:
+		log_file = null
+		return
+	var repair_position := mini(start_position, int(repaired.get_length()))
+	if repaired.resize(repair_position) != OK:
+		repaired.close()
+		log_file = null
+		return
+	repaired.seek_end()
+	log_file = repaired
 
 ## The decorate mode's cursor cell, chosen piece and flip while it is open.
 func _decorate_state(world: WorldShell) -> Variant:
