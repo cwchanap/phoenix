@@ -616,9 +616,10 @@ There is no JavaScript or Tauri runtime in the current checkout.
   order, selected by `region_rect = Rect2(256*block, 0, 256, 384)` while
   `hframes`/`vframes` stay 4, so body and the hidden `ToolOverlay` sibling
   Sprite2D (same position/offset/scale/filter, no y-sort or collision
-  change) share `frame = int(facing) * 4 + column`. `ACTION_POSES` is a
-  total const table over `GameRules.FarmingAction` to [pose block, tool
-  block] (`-1` = bare hands); a missing entry `push_error`s rather than
+  change) share `frame = int(facing) * 4 + column` when the overlay is
+  shown. `ACTION_POSES` is a total const table over
+  `GameRules.FarmingAction` to [pose block, tool block] (`-1` = bare
+  hands); a missing entry `push_error`s rather than
   falling back. `WorldShell.action_animations_enabled` is the fixture
   opt-out like `clock_running`: false skips only the pose and its dispatch
   lock — dispatch, feedback and cell FX are unchanged.
