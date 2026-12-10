@@ -16,6 +16,10 @@ const MOVE_ACTIONS: Array[StringName] = [
 ]
 
 var driver: Node
+## Capture-session directories this file's tests created — each driver's
+## boot mint plus any probe mints. after_each removes exactly these and
+## never a pre-existing captures/ entry.
+var _owned_capture_dirs: Array[String] = []
 
 
 func after_each() -> void:
@@ -24,10 +28,20 @@ func after_each() -> void:
     OS.unset_environment("PHOENIX_MCP_LOG")
     OS.unset_environment("PHOENIX_SAVE_PATH")
     OS.unset_environment("PHOENIX_SETTINGS_PATH")
-    if driver != null and driver.log_file != null:
-        driver.log_file.close()
-        driver.log_file = null
-    driver = null
+    if driver != null:
+        if driver.log_file != null:
+            driver.log_file.close()
+            driver.log_file = null
+        if driver._capture_session != "":
+            _owned_capture_dirs.append(driver._capture_session)
+        driver = null
+    for session in _owned_capture_dirs:
+        var absolute := ProjectSettings.globalize_path(
+            DriverScript.CAPTURE_DIR.path_join(session)
+        )
+        if DirAccess.dir_exists_absolute(absolute):
+            DirAccess.remove_absolute(absolute)
+    _owned_capture_dirs.clear()
     _clean_test_storage()
 
 
@@ -431,6 +445,22 @@ func test_capture_gate_rejects_mutated_pose_state() -> void:
     overlay.visible = false
     assert_eq(driver._capture_gate_failure(shot, WorldMath.Facing.UP), "tool_overlay_missing")
     overlay.visible = true
+    var good_overlay_texture: Texture2D = overlay.texture
+    overlay.texture = PlayerController.WALK_TEXTURE
+    assert_eq(driver._capture_gate_failure(shot, WorldMath.Facing.UP), "tool_texture_mismatch")
+    overlay.texture = good_overlay_texture
+    var good_overlay_region: Rect2 = overlay.region_rect
+    overlay.region_rect = Rect2()
+    assert_eq(driver._capture_gate_failure(shot, WorldMath.Facing.UP), "tool_region_mismatch")
+    overlay.region_rect = good_overlay_region
+    overlay.frame = sprite.frame + 1
+    assert_eq(driver._capture_gate_failure(shot, WorldMath.Facing.UP), "tool_region_mismatch")
+    overlay.frame = sprite.frame
+    assert_eq(
+        driver._capture_gate_failure(shot, WorldMath.Facing.UP),
+        "",
+        "restored overlay state must pass the gate again",
+    )
     player.cancel_action()
 
     var plant_shot: Dictionary = DriverScript.CAPTURE_SHOTS[5]
@@ -508,41 +538,85 @@ func test_capture_done_missed_state_survives_repress() -> void:
     assert_not_null(driver.state.get_node_or_null("CaptureDone"))
 
 
+## HPA-1276: a miss mid-queue advances the index and counts the tally
+## without ending the run — the terminal state only appears once the
+## queue drains, and it must then carry the running missed count.
+func test_capture_mid_queue_miss_counts_and_terminal_reflects_it() -> void:
+    var started := await _start_driver()
+    if started == null:
+        return
+    # Zero stamina fails every action's budget, so no farm cell can
+    # preview a successful action and the shot resolves to a miss
+    # without walking anywhere.
+    driver._world()._session._stamina = 0
+    driver._capture_index = 5  # crouch_plant: a farm shot, not the last
+    driver._capture_saved = 4
+    driver._capture_action()
+    await _wait_frames(3)
+    assert_eq(driver._capture_missed, 1, "the missed shot increments the tally")
+    assert_eq(driver._capture_index, 6, "a miss still advances the queue")
+    assert_not_null(driver.state.get_node_or_null("Missed_crouch_plant"))
+    assert_null(driver.state.get_node_or_null("CaptureDone"))
+    assert_null(driver.state.get_node_or_null("CaptureDone_missed1"))
+    # Drain the rest of the queue synthetically: the terminal state must
+    # now carry the missed count, never a clean CaptureDone.
+    driver._capture_index = DriverScript.CAPTURE_SHOTS.size()
+    driver._capture_action()
+    await _wait_frames(3)
+    assert_not_null(
+        driver.state.get_node_or_null("CaptureDone_missed1"),
+        "the drained terminal state must reflect the mid-queue miss",
+    )
+    assert_null(driver.state.get_node_or_null("CaptureDone"))
+    assert_false(driver._busy, "the terminal re-press releases the busy lock")
+
+
 ## HPA-1276: capture session ids must be unique per mint and their PNG
-## directories exclusively reserved — startup ticks alone can repeat across
-## launches.
+## directories reserved on disk at mint time — startup ticks alone can
+## repeat across launches, and a probe-then-create gap let two boots pick
+## the same free name. Only directories this test created are removed.
 func test_capture_session_ids_are_unique_and_reserved() -> void:
     var started := await _start_driver()
     if started == null:
         return
     var first: String = driver._mint_capture_session()
     var second: String = driver._mint_capture_session()
+    _owned_capture_dirs.append_array([first, second])
     assert_ne(first, second, "each mint must produce a fresh session id")
-    assert_true(first.begins_with("s"), "session ids keep the s<pid>-<rand> shape")
-    var probe := "gut_probe"
-    var occupied := DriverScript.CAPTURE_DIR.path_join(probe)
-    var suffixed := DriverScript.CAPTURE_DIR.path_join(probe + "-1")
-    for path in [occupied, suffixed]:
-        var absolute := ProjectSettings.globalize_path(path)
-        if DirAccess.dir_exists_absolute(absolute):
-            DirAccess.remove_absolute(absolute)
-    DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(occupied))
+    assert_true(first.begins_with("s"), "session ids keep the s<ticks>-<rand> shape")
+    for session in [first, second, driver._capture_session]:
+        assert_true(
+            DirAccess.dir_exists_absolute(
+                ProjectSettings.globalize_path(
+                    DriverScript.CAPTURE_DIR.path_join(session)
+                )
+            ),
+            "minted session %s must already own its directory" % session,
+        )
+    # A second mint on a forced same base must skip the name the first
+    # mint reserved — the TOCTOU the old probe-only version allowed.
+    var base := "gut_probe_%d_%d" % [OS.get_process_id(), Time.get_ticks_msec()]
+    var bare: String = driver._unique_capture_session(base)
+    _owned_capture_dirs.append(bare)
+    assert_eq(bare, base, "the first mint reserves the bare name")
+    var bumped: String = driver._unique_capture_session(base)
+    _owned_capture_dirs.append(bumped)
+    assert_eq(bumped, base + "-1", "the second mint skips the reserved name")
+    # Names taken before this mint ran — here simulated by directories
+    # this test created itself — are skipped until a free one is found.
+    var foreign := "%s_foreign" % base
+    for name in [foreign, foreign + "-1"]:
+        DirAccess.make_dir_recursive_absolute(
+            ProjectSettings.globalize_path(DriverScript.CAPTURE_DIR.path_join(name))
+        )
+        _owned_capture_dirs.append(name)
+    var skipped: String = driver._unique_capture_session(foreign)
+    _owned_capture_dirs.append(skipped)
     assert_eq(
-        driver._unique_capture_session(probe),
-        probe + "-1",
-        "an occupied directory name must be skipped",
+        skipped,
+        foreign + "-2",
+        "pre-reserved names must be skipped until a free one is found",
     )
-    DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(suffixed))
-    assert_eq(
-        driver._unique_capture_session(probe),
-        probe + "-2",
-        "the probe must keep skipping until a free name is found",
-    )
-    DirAccess.remove_absolute(ProjectSettings.globalize_path(occupied))
-    DirAccess.remove_absolute(ProjectSettings.globalize_path(suffixed))
-    var third := DriverScript.CAPTURE_DIR.path_join(probe + "-2")
-    if DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(third)):
-        DirAccess.remove_absolute(ProjectSettings.globalize_path(third))
 
 
 ## The `state` of every action line written so far.
