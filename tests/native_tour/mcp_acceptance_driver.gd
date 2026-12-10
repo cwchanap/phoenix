@@ -60,6 +60,10 @@ const CAPTURE_SUCCESS_CODES: Array = [
 ## stay paused/busy forever.
 const CAPTURE_DRAW_TIMEOUT_MS := 5000
 const CAPTURE_DRAW_POLL_SEC := 0.05
+## Session-name reservation retries are bounded: on platforms that map
+## unrelated mkdir failures onto ERR_ALREADY_EXISTS an unwritable captures
+## dir would otherwise suffix forever.
+const CAPTURE_SESSION_MAX_ATTEMPTS := 100
 ## _capture_shot_body outcomes: RETRY keeps the queue index, SAVED and
 ## MISSED both advance it (a missed shot is logged, never retried forever).
 enum CaptureResult { RETRY, SAVED, MISSED }
@@ -820,6 +824,13 @@ func _capture_action() -> void:
 func _capture_shot_body(shot: Dictionary) -> int:
 	var world := _world()
 	var label := String(shot["label"])
+	# An empty session means the boot's mint failed: there is no directory
+	# this boot owns, so the shot misses honestly instead of letting a
+	# later save land in — or create — evidence another session may own.
+	# The id is per-boot, so a failed mint stays failed for this boot.
+	if _capture_session.is_empty():
+		_log("capture_failed", {"label": label, "reason": "session_unreserved"})
+		return CaptureResult.MISSED
 	var target_cell: Variant = _capture_target_cell(shot)
 	if target_cell == null:
 		_log("capture_failed", {"label": label, "reason": "no_valid_target", "action": shot["action"]})
@@ -1054,10 +1065,9 @@ func _capture_gate_failure(shot: Dictionary, facing: int) -> String:
 	return ""
 
 
-## Per-boot capture-session id. Startup ticks alone can repeat across
-## launches, so the id carries a random component and _unique_capture_session
-## reserves the directory name at mint time: a collision can never mix this
-## session's PNGs with a previous run's evidence.
+## Per-boot capture-session id, or "" when no directory name could be
+## reserved — an invalid session makes every capture miss rather than
+## write evidence into a directory this boot does not own.
 func _mint_capture_session() -> String:
 	return _unique_capture_session(
 		"s%d-%s" % [
@@ -1067,32 +1077,33 @@ func _mint_capture_session() -> String:
 	)
 
 
-## Returns a session name whose directory is already created, so the name
-## is reserved from this moment: make_dir_absolute fails with
-## ERR_ALREADY_EXISTS on a taken name and the next suffix is tried. The old
-## dir_exists probe left a TOCTOU window where two simultaneous boots could
-## pick the same free name and share or overwrite each other's evidence.
+## Returns a session name whose directory this boot created — and therefore
+## owns — or "" when reservation failed. make_dir_absolute is the
+## reservation: OK means the name is ours from that instant, and the old
+## dir_exists probe's TOCTOU window is gone. ERR_ALREADY_EXISTS only counts
+## as a taken name when the directory is really there (some platforms map
+## unrelated mkdir failures onto it), so anything else fails fast instead
+## of suffixing forever; the attempt cap bounds even a genuinely crowded
+## name space.
 func _unique_capture_session(base: String) -> String:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(CAPTURE_DIR))
 	var session := base
-	var suffix := 1
-	var err := ERR_ALREADY_EXISTS
-	while err == ERR_ALREADY_EXISTS:
-		err = DirAccess.make_dir_absolute(
-			ProjectSettings.globalize_path(CAPTURE_DIR.path_join(session))
-		)
-		if err == ERR_ALREADY_EXISTS:
-			session = "%s-%d" % [base, suffix]
-			suffix += 1
-	# OK means this boot now owns the name. Any other error (permissions,
-	# missing parent) fails every candidate the same way, so stop probing
-	# and let the save path report the real error instead of looping.
-	return session
+	for attempt in CAPTURE_SESSION_MAX_ATTEMPTS:
+		var absolute := ProjectSettings.globalize_path(CAPTURE_DIR.path_join(session))
+		var err := DirAccess.make_dir_absolute(absolute)
+		if err == OK:
+			return session
+		if err != ERR_ALREADY_EXISTS or not DirAccess.dir_exists_absolute(absolute):
+			return ""
+		session = "%s-%d" % [base, attempt + 1]
+	return ""
 
 
 ## Grabs the just-drawn viewport and writes the PNG. Returns "" on success
 ## (logging the capture event itself) or the failure reason.
 func _save_capture_frame(label: String, sprite: Sprite2D) -> String:
+	if _capture_session.is_empty():
+		return "session_unreserved"
 	var image := get_viewport().get_texture().get_image()
 	if image == null or image.is_empty():
 		return "empty_frame"
