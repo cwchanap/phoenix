@@ -113,7 +113,7 @@ func _ready() -> void:
 	)
 	add_child(app)
 	_set_state("Idle")
-	_capture_session = "s%d" % int(Time.get_ticks_msec())
+	_capture_session = _mint_capture_session()
 	_log("boot", {"log_path": log_path, "capture_session": _capture_session})
 
 
@@ -766,7 +766,15 @@ func _capture_action() -> void:
 			"saved": _capture_saved,
 			"missed": _capture_missed,
 		})
-		_set_state("CaptureDone")
+		# One boot is one capture session and the queue is a fixed
+		# checklist, so a drained queue has nothing left to run: re-pressing
+		# re-asserts the same terminal state. CaptureDone must only ever
+		# appear when this session's missed tally is zero — a re-press can
+		# never launder a missed capture into a clean terminal state.
+		_set_state(
+			"CaptureDone" if _capture_missed == 0
+			else "CaptureDone_missed%d" % _capture_missed
+		)
 		_end_operation()
 		return
 	var shot: Dictionary = CAPTURE_SHOTS[_capture_index]
@@ -1044,6 +1052,30 @@ func _capture_gate_failure(shot: Dictionary, facing: int) -> String:
 	elif overlay.is_visible_in_tree():
 		return "unexpected_tool_overlay"
 	return ""
+
+
+## Per-boot capture-session id. Startup ticks alone can repeat across
+## launches, so the id carries a random component and the directory probe
+## below keeps it exclusive: a collision can never mix this session's PNGs
+## with a previous run's evidence.
+func _mint_capture_session() -> String:
+	return _unique_capture_session(
+		"s%d-%s" % [
+			int(Time.get_ticks_msec()),
+			Crypto.new().generate_random_bytes(8).hex_encode(),
+		]
+	)
+
+
+func _unique_capture_session(base: String) -> String:
+	var session := base
+	var suffix := 1
+	while DirAccess.dir_exists_absolute(
+		ProjectSettings.globalize_path(CAPTURE_DIR.path_join(session))
+	):
+		session = "%s-%d" % [base, suffix]
+		suffix += 1
+	return session
 
 
 ## Grabs the just-drawn viewport and writes the PNG. Returns "" on success
