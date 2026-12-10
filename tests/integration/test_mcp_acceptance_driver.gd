@@ -375,6 +375,176 @@ func test_driver_buttons_decorate_the_farmhouse_and_the_log_names_it() -> void:
     assert_null(logged[-1]["decorate"], "a closed decorate mode logs null")
 
 
+## HPA-1276: the capture save gate refuses hidden, wrong-grid or mismatched
+## pose/overlay state — exercised branch-by-branch against a real pose. All
+## assertions run synchronously after play_action so no physics tick can
+## advance the pose column mid-check.
+func test_capture_gate_rejects_mutated_pose_state() -> void:
+    var started := await _start_driver()
+    if started == null:
+        return
+    var player: PlayerController = driver.player()
+    var shot: Dictionary = DriverScript.CAPTURE_SHOTS[0]
+    var sprite: Sprite2D = player.player_sprite
+    var overlay: Sprite2D = player.tool_overlay
+    assert_eq(
+        driver._capture_gate_failure(shot, WorldMath.Facing.UP),
+        "pose_not_playing",
+        "an idle farmer must fail the gate immediately",
+    )
+    player.play_action(GameRules.FarmingAction.HOE, WorldMath.Facing.UP)
+    sprite.frame = int(player.facing) * sprite.hframes + DriverScript.CAPTURE_POSE_COLUMN
+    overlay.frame = sprite.frame
+    assert_eq(
+        driver._capture_gate_failure(shot, WorldMath.Facing.UP),
+        "",
+        "a live column-2 pose with its tool overlay must pass the gate",
+    )
+    assert_eq(
+        driver._capture_gate_failure(shot, WorldMath.Facing.DOWN),
+        "facing_mismatch",
+    )
+    var good_texture: Texture2D = sprite.texture
+    var good_region: Rect2 = sprite.region_rect
+    var good_frame: int = sprite.frame
+    sprite.visible = false
+    assert_eq(driver._capture_gate_failure(shot, WorldMath.Facing.UP), "pose_not_visible")
+    sprite.visible = true
+    sprite.region_enabled = false
+    assert_eq(driver._capture_gate_failure(shot, WorldMath.Facing.UP), "pose_region_disabled")
+    sprite.region_enabled = true
+    sprite.texture = PlayerController.WALK_TEXTURE
+    assert_eq(driver._capture_gate_failure(shot, WorldMath.Facing.UP), "pose_texture_mismatch")
+    sprite.texture = good_texture
+    sprite.hframes = 3
+    assert_eq(driver._capture_gate_failure(shot, WorldMath.Facing.UP), "pose_grid_mismatch")
+    sprite.hframes = 4
+    overlay.hframes = 3
+    assert_eq(driver._capture_gate_failure(shot, WorldMath.Facing.UP), "tool_grid_mismatch")
+    overlay.hframes = 4
+    sprite.region_rect = Rect2()
+    assert_eq(driver._capture_gate_failure(shot, WorldMath.Facing.UP), "pose_region_mismatch")
+    sprite.region_rect = good_region
+    sprite.frame = good_frame + 1
+    assert_eq(driver._capture_gate_failure(shot, WorldMath.Facing.UP), "frame_mismatch")
+    sprite.frame = good_frame
+    overlay.visible = false
+    assert_eq(driver._capture_gate_failure(shot, WorldMath.Facing.UP), "tool_overlay_missing")
+    overlay.visible = true
+    player.cancel_action()
+
+    var plant_shot: Dictionary = DriverScript.CAPTURE_SHOTS[5]
+    player.play_action(GameRules.FarmingAction.SEEDS, WorldMath.Facing.UP)
+    sprite.frame = int(player.facing) * sprite.hframes + DriverScript.CAPTURE_POSE_COLUMN
+    assert_eq(
+        driver._capture_gate_failure(plant_shot, WorldMath.Facing.UP),
+        "",
+        "the NO_TOOL crouch pose must pass with the overlay hidden",
+    )
+    overlay.visible = true
+    assert_eq(
+        driver._capture_gate_failure(plant_shot, WorldMath.Facing.UP),
+        "unexpected_tool_overlay",
+    )
+    overlay.visible = false
+    player.cancel_action()
+
+
+## HPA-1276: a resolved capture cell is only usable when its stance is open
+## ground the walker can path to — a DOWN-facing cell whose stance lands on
+## the (7,18)-(21,18) fence run must be rejected, and the retarget scan must
+## skip it for a reachable valid cell instead of wedging on walk_error.
+func test_capture_stance_reachability_skips_fence_cells() -> void:
+    var started := await _start_driver()
+    if started == null:
+        return
+    var down_shot := {"facing": WorldMath.Facing.DOWN}
+    assert_false(
+        driver._capture_stance_reachable(down_shot, Vector2i(15, 19)),
+        "(15,19) facing DOWN resolves stance (14,18), a fence cell",
+    )
+    var up_shot := {"facing": WorldMath.Facing.UP}
+    assert_true(
+        driver._capture_stance_reachable(up_shot, Vector2i(18, 21)),
+        "(18,21) facing UP resolves open stance (19,22)",
+    )
+    var wanted: Vector2i = Vector2i(15, 19)
+    var probe := {
+        "label": "stance_probe",
+        "map": "farm",
+        "cell": wanted,
+        "facing": WorldMath.Facing.DOWN,
+        "action": GameRules.FarmingAction.HOE,
+    }
+    var resolved: Variant = driver._capture_target_cell(probe)
+    assert_true(resolved is Vector2i, "a reachable HOE cell must still resolve")
+    assert_ne(resolved, wanted, "the fence-stance wanted cell must be skipped")
+    assert_true(
+        driver._capture_stance_reachable(probe, resolved),
+        "the retarget must land on a reachable stance",
+    )
+
+
+## HPA-1276: once the queue drains, CaptureAction re-presses re-assert the
+## session's terminal state — a missed tally can never be overwritten into
+## a clean CaptureDone.
+func test_capture_done_missed_state_survives_repress() -> void:
+    var started := await _start_driver()
+    if started == null:
+        return
+    driver._capture_index = DriverScript.CAPTURE_SHOTS.size()
+    driver._capture_saved = 6
+    driver._capture_missed = 2
+    driver._capture_action()
+    assert_not_null(
+        driver.state.get_node_or_null("CaptureDone_missed2"),
+        "a drained queue with misses must keep its missed terminal state",
+    )
+    assert_null(driver.state.get_node_or_null("CaptureDone"))
+    assert_eq(driver._capture_missed, 2, "the tally is preserved across re-presses")
+    assert_false(driver._busy, "the re-press releases the busy lock")
+    driver._capture_missed = 0
+    driver._capture_action()
+    assert_not_null(driver.state.get_node_or_null("CaptureDone"))
+
+
+## HPA-1276: capture session ids must be unique per mint and their PNG
+## directories exclusively reserved — startup ticks alone can repeat across
+## launches.
+func test_capture_session_ids_are_unique_and_reserved() -> void:
+    var started := await _start_driver()
+    if started == null:
+        return
+    var first: String = driver._mint_capture_session()
+    var second: String = driver._mint_capture_session()
+    assert_ne(first, second, "each mint must produce a fresh session id")
+    assert_true(first.begins_with("s"), "session ids keep the s<pid>-<rand> shape")
+    var probe := "gut_probe"
+    var occupied := DriverScript.CAPTURE_DIR.path_join(probe)
+    var suffixed := DriverScript.CAPTURE_DIR.path_join(probe + "-1")
+    for path in [occupied, suffixed]:
+        var absolute := ProjectSettings.globalize_path(path)
+        if DirAccess.dir_exists_absolute(absolute):
+            DirAccess.remove_absolute(absolute)
+    DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(occupied))
+    assert_eq(
+        driver._unique_capture_session(probe),
+        probe + "-1",
+        "an occupied directory name must be skipped",
+    )
+    DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(suffixed))
+    assert_eq(
+        driver._unique_capture_session(probe),
+        probe + "-2",
+        "the probe must keep skipping until a free name is found",
+    )
+    DirAccess.remove_absolute(ProjectSettings.globalize_path(occupied))
+    DirAccess.remove_absolute(ProjectSettings.globalize_path(suffixed))
+    var third := DriverScript.CAPTURE_DIR.path_join(probe + "-2")
+    if DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(third)):
+        DirAccess.remove_absolute(ProjectSettings.globalize_path(third))
+
+
 ## The `state` of every action line written so far.
 func _log_states() -> Array[Dictionary]:
     driver.log_file.flush()
