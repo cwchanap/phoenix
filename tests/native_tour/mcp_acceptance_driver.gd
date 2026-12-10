@@ -30,8 +30,9 @@ const FACE_ACTIONS: Array[StringName] = [
 # real use_action once from idle, waits for the pose's column-2 frame and
 # saves the rendered viewport inside the same step. Farm shots name the
 # target cell and facing (the stand is one TARGET_OFFSETS step off it);
-# hills shots name the spot and reuse _spot_pose's nearest open side. The
-# pour and crouch cells are pre-tilled/planted in the seeded playtest save.
+# hills shots name the spot and reuse _spot_pose's nearest open side. Seed the
+# playtest save first with TOUR_CAPTURE_CELLS=1 in
+# tests/native_tour/seed_save.gd.
 const CAPTURE_DIR := "res://test_output/mcp_acceptance/captures"
 const CAPTURE_POSE_COLUMN := 2
 const CAPTURE_WAIT_TICKS := 90
@@ -88,6 +89,10 @@ var _capture_missed := 0
 ## stale file from an earlier run can never be mistaken for this session's
 ## evidence. Old captures at the directory root are left untouched.
 var _capture_session := ""
+## A validated frame whose write/verify failed after its work action already
+## consumed the target. The next CaptureAction retries this write before any
+## walking or input, so the consumed action is never repeated for evidence.
+var _pending_capture_write := {}
 var _playtest_save_path := PLAYTEST_SAVE_PATH
 var _playtest_settings_path := PLAYTEST_SETTINGS_PATH
 
@@ -758,6 +763,12 @@ func _hold_farm_walk() -> void:
 func _capture_action() -> void:
 	_begin_operation()
 	_release_moves()
+	if log_file == null:
+		_set_state("CaptureError_log_open")
+		_end_operation()
+		if status != null:
+			status.text = "MCP acceptance: CaptureError_log_open (%s)" % log_path
+		return
 	var world := _world()
 	if world == null or player() == null:
 		_log("capture_failed", {"reason": "no_world"})
@@ -831,6 +842,8 @@ func _capture_shot_body(shot: Dictionary) -> int:
 	if _capture_session.is_empty():
 		_log("capture_failed", {"label": label, "reason": "session_unreserved"})
 		return CaptureResult.MISSED
+	if not _pending_capture_write.is_empty():
+		return _retry_pending_capture_write()
 	var target_cell: Variant = _capture_target_cell(shot)
 	if target_cell == null:
 		_log("capture_failed", {"label": label, "reason": "no_valid_target", "action": shot["action"]})
@@ -861,6 +874,23 @@ func _capture_shot_body(shot: Dictionary) -> int:
 		return CaptureResult.RETRY
 	await _tap(&"use_action")
 	return await _capture_pose_frame(shot, int(goal["facing"]))
+
+
+## Retries only the write/verify step for a frame whose action already
+## landed. Success publishes the original capture metadata and advances the
+## queue; failure leaves the pending write intact for the next press.
+func _retry_pending_capture_write() -> int:
+	var label := String(_pending_capture_write["label"])
+	var failure := _write_capture_bytes(
+		String(_pending_capture_write["path"]),
+		_pending_capture_write["bytes"],
+	)
+	if failure != "":
+		_log("capture_failed", {"label": label, "reason": failure, "write_retry": true})
+		return CaptureResult.RETRY
+	_log("capture", _pending_capture_write["metadata"])
+	_pending_capture_write.clear()
+	return CaptureResult.SAVED
 
 
 ## The cell this attempt will press. The shot's named cell wins while its
@@ -1099,21 +1129,32 @@ func _unique_capture_session(base: String) -> String:
 	return ""
 
 
-## Grabs the just-drawn viewport and writes the PNG. Returns "" on success
-## (logging the capture event itself) or the failure reason.
+## Grabs the just-drawn viewport, encodes it once and writes the PNG. Returns
+## "" on success (logging the capture event itself) or the failure reason. A
+## write/verify failure keeps the encoded bytes and metadata pending so the
+## next CaptureAction retries the write without repeating the work action.
 func _save_capture_frame(label: String, sprite: Sprite2D) -> String:
 	if _capture_session.is_empty():
 		return "session_unreserved"
 	var image := get_viewport().get_texture().get_image()
 	if image == null or image.is_empty():
 		return "empty_frame"
+	return _save_capture_image(label, sprite, image)
+
+
+## Headless GUT cannot read the dummy viewport texture, so the write/verify
+## pipeline sits behind this image-in helper; MCP captures always use
+## _save_capture_frame above.
+func _save_capture_image(label: String, sprite: Sprite2D, image: Image) -> String:
+	if _capture_session.is_empty():
+		return "session_unreserved"
+	var png_bytes := image.save_png_to_buffer()
+	if png_bytes.is_empty():
+		return "encode_png"
 	var session_dir := CAPTURE_DIR.path_join(_capture_session)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(session_dir))
 	var path := session_dir.path_join("%s.png" % label)
-	var err := image.save_png(path)
-	if err != OK:
-		return "save_png"
-	_log("capture", {
+	var metadata := {
 		"label": label,
 		"path": path,
 		"session": _capture_session,
@@ -1125,8 +1166,42 @@ func _save_capture_frame(label: String, sprite: Sprite2D) -> String:
 		"region_enabled": sprite.region_enabled,
 		"target": _world()._work_target(),
 		"map": _map_name(),
-	})
+	}
+	var failure := _write_capture_bytes(path, png_bytes)
+	if failure != "":
+		_pending_capture_write = {
+			"label": label,
+			"path": path,
+			"bytes": png_bytes,
+			"metadata": metadata,
+		}
+		return failure
+	_log("capture", metadata)
 	return ""
+
+
+## Writes the complete encoded PNG, closes it, then reads the closed file back
+## before success. Image.save_png() can miss a buffered close failure on Unix;
+## comparing the bytes on disk is the evidence boundary that matters here.
+func _write_capture_bytes(path: String, bytes: PackedByteArray) -> String:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		return "save_png_open"
+	file.store_buffer(bytes)
+	var write_error := file.get_error()
+	file.flush()
+	var flush_error := file.get_error()
+	file.close()
+	if write_error != OK or flush_error != OK:
+		return "save_png_write"
+	if not _capture_file_matches(path, bytes):
+		return "save_png_verify"
+	return ""
+
+
+func _capture_file_matches(path: String, bytes: PackedByteArray) -> bool:
+	return FileAccess.get_file_as_bytes(path) == bytes
 
 
 func _world() -> WorldShell:

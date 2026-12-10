@@ -140,9 +140,9 @@ func _drive_from_card(game) -> void:
 
 # HPA-1276: a use_action press landing while the farmer's pose still plays
 # is dropped silently by WorldShell's pose lock, so every real-input tap must
-# first wait the previous pose out. Bounded: a stuck pose fails the wait
-# rather than hanging the test.
-func _wait_for_pose_idle(game, timeout := 2.0) -> bool:
+# first wait the previous pose out. The five-second bound is CI/xvfb dilation
+# margin, not gameplay timing; a stuck pose still fails instead of hanging.
+func _wait_for_pose_idle(game, timeout := 5.0) -> bool:
 	var playing: Variant = await _wait_for_call_value(
 		game, PLAYER, "is_action_playing", false, timeout
 	)
@@ -153,7 +153,10 @@ func _wait_for_pose_idle(game, timeout := 2.0) -> bool:
 # the world change itself; a refusal toast here means the action failed.
 # Transport errors surface via is_failure().
 func _use_action(game) -> void:
-	assert_bool(await _wait_for_pose_idle(game)).is_true()
+	var idle := await _wait_for_pose_idle(game)
+	assert_bool(idle).is_true()
+	if not idle:
+		return
 	await _tap_key(game, KEY_SPACE)
 	if is_failure():
 		return
@@ -161,12 +164,37 @@ func _use_action(game) -> void:
 	assert_bool(await _wait_for_pose_idle(game)).is_true()
 
 
+# A held-row loop must not reposition while Space is down after a stuck pose:
+# release the gesture before stopping the branch, then let the recorded
+# assertion end the test without piling on unrelated input failures.
+func _require_pose_idle_or_release(game) -> bool:
+	var idle := await _wait_for_pose_idle(game)
+	assert_bool(idle).is_true()
+	if idle:
+		return true
+	assert_bool(await game.input_action("use_action", false)).is_true()
+	return false
+
+
 func _wait_for_call_value(game, path: String, method: String, expected: Variant, timeout := 5.0) -> Variant:
 	var deadline_msec := Time.get_ticks_msec() + int(timeout * 1000.0)
-	var value: Variant = await game.call_method(path, method)
-	while value != expected and Time.get_ticks_msec() < deadline_msec:
+	var value: Variant = null
+	while Time.get_ticks_msec() < deadline_msec:
+		var remaining := float(deadline_msec - Time.get_ticks_msec()) / 1000.0
+		var result = await game.send_command(
+			"call_method",
+			{"path": path, "method": method, "args": []},
+			remaining,
+		)
+		if not result.ok:
+			assert_bool(result.ok).is_true()
+			return value
+		if Time.get_ticks_msec() > deadline_msec:
+			break
+		value = result.value.get("result", null) if result.value is Dictionary else null
+		if value == expected:
+			return value
 		await game.wait_seconds(0.1)
-		value = await game.call_method(path, method)
 	return value
 
 
@@ -355,7 +383,8 @@ func test_day_one_held_row_works_three_cells() -> void:
 	for cell in tail:
 		# HPA-1276: let the current cell's pose finish before moving the
 		# stand, while the Space hold stays down for the next dwell.
-		assert_bool(await _wait_for_pose_idle(game)).is_true()
+		if not await _require_pose_idle_or_release(game):
+			return
 		await _stand_at_target(game, cell, UP)
 		assert_bool(await game.wait_seconds(hold_wait)).is_true()
 		assert_bool(await game.get_property(_soil_path(cell), "visible")).is_true()
@@ -380,7 +409,8 @@ func test_day_one_held_row_works_three_cells() -> void:
 		)
 	).is_true()
 	for cell in tail:
-		assert_bool(await _wait_for_pose_idle(game)).is_true()
+		if not await _require_pose_idle_or_release(game):
+			return
 		await _stand_at_target(game, cell, UP)
 		assert_bool(await game.wait_seconds(hold_wait)).is_true()
 		assert_bool(
@@ -395,7 +425,8 @@ func test_day_one_held_row_works_three_cells() -> void:
 	await _stand_at_target(game, cells[2], UP)
 	assert_bool(await game.input_action("use_action", true)).is_true()
 	for cell in [cells[1], cells[0]]:
-		assert_bool(await _wait_for_pose_idle(game)).is_true()
+		if not await _require_pose_idle_or_release(game):
+			return
 		await _stand_at_target(game, cell, UP)
 		assert_bool(await game.wait_seconds(hold_wait)).is_true()
 	assert_bool(await game.input_action("use_action", false)).is_true()
@@ -1503,12 +1534,13 @@ func test_action_pose_locks_the_farmer_while_held_move_waits() -> void:
 	assert_bool(_observe_v2_position(pre_pos)).is_true()
 
 	var sprite_path := PLAYER + "/Sprite2D"
+	var observe_max_frames := 1200
 	var observe_result = await game.send_command(
 		"observe",
 		{
 			"while": {"path": sprite_path, "property": "region_enabled", "value": true},
 			"arm_frames": 300,
-			"max_frames": 1200,
+			"max_frames": observe_max_frames,
 			"samples": [
 				{"name": "pos", "path": PLAYER, "property": "global_position"},
 				{"name": "playing", "path": PLAYER, "method": "is_action_playing"},
@@ -1540,8 +1572,12 @@ func test_action_pose_locks_the_farmer_while_held_move_waits() -> void:
 	# Release the held move before asserting or repositioning — on failure
 	# too, so no stray walk bleeds into the next beat.
 	await game.input_action("move_right", false)
+	assert_bool(await _wait_for_pose_idle(game)).is_true()
 	assert_bool(observed.get("done", false)).is_true()
 	assert_bool(observed.get("active", false)).is_true()
+	# A max-frame observer stop is not a pose exit: done only counts when the
+	# live sample counter stayed inside the cap, and the farmer is really idle.
+	assert_int(int(observed.get("frames", 0))).is_less_equal(observe_max_frames)
 	var frames_data: Array = observed.get("data", [])
 	# The observer polls once per rendered frame while region_enabled holds
 	# (~0.333 s of pose); under software rendering that can be only a couple
