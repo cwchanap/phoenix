@@ -36,6 +36,8 @@ func after_each() -> void:
             _owned_capture_dirs.append(driver._capture_session)
         driver = null
     for session in _owned_capture_dirs:
+        if session.is_empty():
+            continue
         var absolute := ProjectSettings.globalize_path(
             DriverScript.CAPTURE_DIR.path_join(session)
         )
@@ -538,19 +540,19 @@ func test_capture_done_missed_state_survives_repress() -> void:
     assert_not_null(driver.state.get_node_or_null("CaptureDone"))
 
 
-## HPA-1276: a miss mid-queue advances the index and counts the tally
-## without ending the run — the terminal state only appears once the
-## queue drains, and it must then carry the running missed count.
-func test_capture_mid_queue_miss_counts_and_terminal_reflects_it() -> void:
+## HPA-1276: misses advance the index and count the tally without ending
+## the run, and a miss on the FINAL shot drains the queue through the
+## normal path — capture_summary plus a CaptureDone_missed<N> terminal,
+## never a clean CaptureDone.
+func test_capture_misses_progress_and_terminal_reflects_them() -> void:
     var started := await _start_driver()
     if started == null:
         return
-    # Zero stamina fails every action's budget, so no farm cell can
-    # preview a successful action and the shot resolves to a miss
-    # without walking anywhere.
+    # Zero stamina fails every action's budget, so no cell can preview a
+    # successful action and each shot resolves to a miss without walking.
     driver._world()._session._stamina = 0
     driver._capture_index = 5  # crouch_plant: a farm shot, not the last
-    driver._capture_saved = 4
+    driver._capture_saved = 5
     driver._capture_action()
     await _wait_frames(3)
     assert_eq(driver._capture_missed, 1, "the missed shot increments the tally")
@@ -558,17 +560,34 @@ func test_capture_mid_queue_miss_counts_and_terminal_reflects_it() -> void:
     assert_not_null(driver.state.get_node_or_null("Missed_crouch_plant"))
     assert_null(driver.state.get_node_or_null("CaptureDone"))
     assert_null(driver.state.get_node_or_null("CaptureDone_missed1"))
-    # Drain the rest of the queue synthetically: the terminal state must
-    # now carry the missed count, never a clean CaptureDone.
-    driver._capture_index = DriverScript.CAPTURE_SHOTS.size()
+    # The last queued shot lives on the hills map: move there through the
+    # same load_map path travel uses, then let the real final-shot miss
+    # produce the terminal state and summary — no synthetic index skip.
+    driver._world()._session._location = GameRules.MapId.HILLS
+    driver._world().load_map()
+    await _wait_frames(2)
+    assert_eq(driver._map_name(), "hills", "the session location must load the hills map")
+    driver._capture_index = DriverScript.CAPTURE_SHOTS.size() - 1
     driver._capture_action()
     await _wait_frames(3)
+    assert_eq(driver._capture_missed, 2, "the final-shot miss counts too")
+    assert_eq(
+        driver._capture_index,
+        DriverScript.CAPTURE_SHOTS.size(),
+        "the final miss drains the queue",
+    )
     assert_not_null(
-        driver.state.get_node_or_null("CaptureDone_missed1"),
-        "the drained terminal state must reflect the mid-queue miss",
+        driver.state.get_node_or_null("CaptureDone_missed2"),
+        "the drained terminal state must reflect both misses",
     )
     assert_null(driver.state.get_node_or_null("CaptureDone"))
-    assert_false(driver._busy, "the terminal re-press releases the busy lock")
+    assert_false(driver._busy, "the terminal press releases the busy lock")
+    var summaries := _log_events("capture_summary")
+    assert_eq(summaries.size(), 1, "the drain must log exactly one summary")
+    if summaries.size() == 1:
+        assert_eq(int(summaries[0]["saved"]), 5)
+        assert_eq(int(summaries[0]["missed"]), 2)
+        assert_eq(summaries[0]["session"], driver._capture_session)
 
 
 ## HPA-1276: capture session ids must be unique per mint and their PNG
@@ -584,6 +603,7 @@ func test_capture_session_ids_are_unique_and_reserved() -> void:
     _owned_capture_dirs.append_array([first, second])
     assert_ne(first, second, "each mint must produce a fresh session id")
     assert_true(first.begins_with("s"), "session ids keep the s<ticks>-<rand> shape")
+    assert_false(second.is_empty(), "a failed reservation must surface as an empty id")
     for session in [first, second, driver._capture_session]:
         assert_true(
             DirAccess.dir_exists_absolute(
@@ -604,12 +624,16 @@ func test_capture_session_ids_are_unique_and_reserved() -> void:
     assert_eq(bumped, base + "-1", "the second mint skips the reserved name")
     # Names taken before this mint ran — here simulated by directories
     # this test created itself — are skipped until a free one is found.
+    # Each probe dir is created exclusively and only successful creations
+    # are registered for cleanup, so a foreign directory is never removed.
     var foreign := "%s_foreign" % base
     for name in [foreign, foreign + "-1"]:
-        DirAccess.make_dir_recursive_absolute(
+        var err := DirAccess.make_dir_absolute(
             ProjectSettings.globalize_path(DriverScript.CAPTURE_DIR.path_join(name))
         )
-        _owned_capture_dirs.append(name)
+        assert_eq(err, OK, "probe dir %s must be created before minting past it" % name)
+        if err == OK:
+            _owned_capture_dirs.append(name)
     var skipped: String = driver._unique_capture_session(foreign)
     _owned_capture_dirs.append(skipped)
     assert_eq(
@@ -617,6 +641,93 @@ func test_capture_session_ids_are_unique_and_reserved() -> void:
         foreign + "-2",
         "pre-reserved names must be skipped until a free one is found",
     )
+
+
+## HPA-1276: a boot whose session mint failed owns no evidence directory,
+## so every shot must miss with the distinct session_unreserved reason —
+## never walk, press or save into a directory the boot does not own.
+func test_capture_session_unreserved_misses_without_saving() -> void:
+    var started := await _start_driver()
+    if started == null:
+        return
+    # Keep the boot-minted dir registered for cleanup, then simulate the
+    # failed-mint state the guard must handle.
+    _owned_capture_dirs.append(driver._capture_session)
+    driver._capture_session = ""
+    driver._capture_index = 0  # hoe_up: a farm shot, the map already matches
+    driver._capture_action()
+    await _wait_frames(3)
+    assert_eq(driver._capture_missed, 1, "an unreserved session misses the shot")
+    assert_eq(driver._capture_index, 1, "the miss still advances the queue")
+    assert_not_null(driver.state.get_node_or_null("Missed_hoe_up"))
+    var unreserved := _log_events("capture_failed").filter(
+        func(entry): return entry.get("reason") == "session_unreserved"
+    )
+    assert_eq(unreserved.size(), 1, "the miss must log the distinct reason")
+    assert_eq(
+        driver._save_capture_frame("probe", driver.player().player_sprite),
+        "session_unreserved",
+        "the save path itself must refuse an unreserved session",
+    )
+
+
+## HPA-1276: reservation failure returns "" — a file squatting on the
+## candidate name is not a reservable directory, and a genuinely crowded
+## name space exhausts the bounded retry cap instead of looping forever.
+func test_capture_session_reservation_failures_return_empty() -> void:
+    var started := await _start_driver()
+    if started == null:
+        return
+    var tag := "gut_%d_%d" % [OS.get_process_id(), Time.get_ticks_msec()]
+    # A plain file where the directory would go: mkdir reports a
+    # collision-style error but dir_exists says no directory owns the
+    # name, so the mint must fail rather than claim or skip it.
+    var squat := tag + "_squat"
+    var squat_path := ProjectSettings.globalize_path(
+        DriverScript.CAPTURE_DIR.path_join(squat)
+    )
+    var squat_file := FileAccess.open(squat_path, FileAccess.WRITE)
+    assert_not_null(squat_file, "the squat file must be created")
+    if squat_file != null:
+        squat_file.close()
+    assert_eq(
+        driver._unique_capture_session(squat),
+        "",
+        "a file-blocked name cannot be reserved",
+    )
+    DirAccess.remove_absolute(squat_path)
+    # Every candidate genuinely occupied: the retry cap must bound the
+    # search and report failure.
+    DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DriverScript.CAPTURE_DIR))
+    var cap := tag + "_cap"
+    for i in DriverScript.CAPTURE_SESSION_MAX_ATTEMPTS:
+        var name := cap if i == 0 else "%s-%d" % [cap, i]
+        var err := DirAccess.make_dir_absolute(
+            ProjectSettings.globalize_path(DriverScript.CAPTURE_DIR.path_join(name))
+        )
+        assert_eq(err, OK, "cap probe dir %s must be created" % name)
+        if err == OK:
+            _owned_capture_dirs.append(name)
+    assert_eq(
+        driver._unique_capture_session(cap),
+        "",
+        "the retry cap must bound a fully occupied name space",
+    )
+
+
+## The `data` payload of every logged event named `event_name`, in order.
+func _log_events(event_name: String) -> Array[Dictionary]:
+    driver.log_file.flush()
+    var events: Array[Dictionary] = []
+    var reader := FileAccess.open(TEST_LOG_PATH, FileAccess.READ)
+    while reader != null and not reader.eof_reached():
+        var line := reader.get_line()
+        if line.is_empty():
+            continue
+        var entry: Dictionary = JSON.parse_string(line)
+        if entry.get("event") == event_name:
+            events.append(entry["data"])
+    return events
 
 
 ## The `state` of every action line written so far.
