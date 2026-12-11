@@ -30,14 +30,14 @@ const NO_TOOL := -1
 ## [pose block, tool block] per FarmingAction. Every enum value must appear:
 ## a missing entry is a programmer error, never a silent fallback.
 const ACTION_POSES := {
-	GameRules.FarmingAction.HOE: [POSE_SWING, TOOL_HOE],
-	GameRules.FarmingAction.SEEDS: [POSE_CROUCH, NO_TOOL],
-	GameRules.FarmingAction.WATERING_CAN: [POSE_POUR, TOOL_CAN],
-	GameRules.FarmingAction.HANDS: [POSE_CROUCH, NO_TOOL],
-	GameRules.FarmingAction.CHOP: [POSE_SWING, TOOL_AXE],
-	GameRules.FarmingAction.MINE: [POSE_SWING, TOOL_PICKAXE],
-	GameRules.FarmingAction.CUT: [POSE_CROUCH, NO_TOOL],
-	GameRules.FarmingAction.DIG: [POSE_CROUCH, NO_TOOL],
+    GameRules.FarmingAction.HOE: [POSE_SWING, TOOL_HOE],
+    GameRules.FarmingAction.SEEDS: [POSE_CROUCH, NO_TOOL],
+    GameRules.FarmingAction.WATERING_CAN: [POSE_POUR, TOOL_CAN],
+    GameRules.FarmingAction.HANDS: [POSE_CROUCH, NO_TOOL],
+    GameRules.FarmingAction.CHOP: [POSE_SWING, TOOL_AXE],
+    GameRules.FarmingAction.MINE: [POSE_SWING, TOOL_PICKAXE],
+    GameRules.FarmingAction.CUT: [POSE_CROUCH, NO_TOOL],
+    GameRules.FarmingAction.DIG: [POSE_CROUCH, NO_TOOL],
 }
 
 const ACTION_FPS := 12.0
@@ -208,6 +208,7 @@ func _paint_action(column: int) -> void:
         tool_overlay.visible = true
     else:
         tool_overlay.visible = false
+        tool_overlay.region_enabled = false
 
 func _physics_process(delta: float) -> void:
     if _pose_block >= 0:
