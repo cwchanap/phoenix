@@ -26,15 +26,22 @@ runs:
       shell: bash
       run: |
         [ -f .dvc/config ] || { echo "::error::.dvc/config is missing; cannot compute the DVC cache key."; exit 1; }
-        pointer_count="$(find . -name '*.dvc' -not -path './.git/*' | wc -l)"
+        pointer_count="$(find . -type f -name '*.dvc' -not -path './.git/*' | wc -l)"
         [ "$pointer_count" -ge 1 ] || { echo "::error::No .dvc pointers found; cannot restore assets."; exit 1; }
         echo "DVC pointers: $pointer_count"
+    # Compute the key once, before checkout: re-evaluating hashFiles after
+    # assets materialize is nondeterministic (Phase 3 warm evidence), so a
+    # save-time hash never matches the restore key.
+    - name: Compute DVC cache key
+      id: cache-key
+      shell: bash
+      run: echo "key=dvc-cache-v1-${{ hashFiles('**/*.dvc', '.dvc/config') }}" >> "$GITHUB_OUTPUT"
     - name: Restore DVC cache
       id: dvc-cache
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: .dvc/cache
-        key: dvc-cache-v1-${{ hashFiles('**/*.dvc', '.dvc/config') }}
+        key: ${{ steps.cache-key.outputs.key }}
         restore-keys: |
           dvc-cache-v1-
     - name: Checkout assets from cache
@@ -96,4 +103,4 @@ runs:
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: .dvc/cache
-        key: dvc-cache-v1-${{ hashFiles('**/*.dvc', '.dvc/config') }}
+        key: ${{ steps.cache-key.outputs.key }}
