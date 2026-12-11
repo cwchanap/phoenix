@@ -295,6 +295,21 @@ func test_enter_map_cancels_the_pose_and_resets_facing_down() -> void:
 	_assert_idle(player, int(WorldMath.Facing.DOWN))
 	assert_eq(player.global_position, WorldMath.grid_to_world(Vector2(20, 20)))
 
+func test_restart_from_tool_to_bare_hands_clears_overlay_region() -> void:
+	var player := _player()
+	if player == null:
+		return
+	player.play_action(GameRules.FarmingAction.HOE, WorldMath.Facing.DOWN)
+	assert_true(player.tool_overlay.region_enabled, "the tool pose enables the overlay region")
+
+	player.play_action(GameRules.FarmingAction.SEEDS, WorldMath.Facing.DOWN)
+
+	assert_false(player.tool_overlay.visible, "the bare-hands pose hides the overlay")
+	assert_false(
+		player.tool_overlay.region_enabled,
+		"the bare-hands pose clears the stale tool region"
+	)
+
 func test_play_action_assigns_the_given_facing() -> void:
 	var player := _player()
 	if player == null:

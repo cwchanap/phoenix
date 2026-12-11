@@ -2,6 +2,7 @@ extends "res://tests/native_tour/rain_tour_base.gd"
 
 const SEEDED_DAY := 1
 const FARM_CELLS := 3
+const POSE_IDLE_TIMEOUT_MSEC := 5000
 
 var _out_dir: String
 var _t0 := -1
@@ -121,13 +122,22 @@ func _stand_at(stand: Vector2, action: String, facing: WorldMath.Facing) -> void
 	_world.player.global_position = WorldMath.grid_to_world(stand)
 	await _frames(3)
 
-func _work_key() -> void:
-	# HPA-1276: Space inside the ~0.333 s action pose is dropped, so let it end first.
-	var waited := 0
-	while _world.player.is_action_playing() and waited < 120:
-		await _frames(1)
-		waited += 1
+func _wait_work_pose_idle(phase: String) -> bool:
+	var deadline_msec := Time.get_ticks_msec() + POSE_IDLE_TIMEOUT_MSEC
+	while _world.player.is_action_playing() and Time.get_ticks_msec() < deadline_msec:
+		await physics_frame
+	if not _world.player.is_action_playing():
+		return true
+	_failures.append("farm: action pose still playing %s" % phase)
+	return false
+
+func _work_key(phase: String) -> bool:
+	# HPA-1276: Space inside the ~0.333 s action pose is dropped, so bracket
+	# each press with bounded idle waits.
+	if not await _wait_work_pose_idle("%s before Space" % phase):
+		return false
 	await _key(KEY_SPACE)
+	return await _wait_work_pose_idle("%s after Space" % phase)
 
 func _work_cell(cell: Vector2i, farm_index: int) -> void:
 	await _stand_at(
@@ -141,7 +151,8 @@ func _work_cell(cell: Vector2i, farm_index: int) -> void:
 			% [str(cell), str(_world.player.current_target_cell())]
 		)
 		return
-	await _work_key()
+	if not await _work_key("till %s" % str(cell)):
+		return
 	var tile: Dictionary = _world._session.snapshot()["farm"][farm_index]
 	if tile["cell"] != cell:
 		_failures.append(
@@ -155,7 +166,8 @@ func _work_cell(cell: Vector2i, farm_index: int) -> void:
 			% [str(cell), _world.hud.toast_text()]
 		)
 		return
-	await _work_key()
+	if not await _work_key("plant %s" % str(cell)):
+		return
 	tile = _world._session.snapshot()["farm"][farm_index]
 	if tile["crop"] == null:
 		_failures.append(
@@ -163,7 +175,8 @@ func _work_cell(cell: Vector2i, farm_index: int) -> void:
 			% [str(cell), _world.hud.toast_text()]
 		)
 		return
-	await _work_key()
+	if not await _work_key("water %s" % str(cell)):
+		return
 	tile = _world._session.snapshot()["farm"][farm_index]
 	if not bool(tile["crop"]["watered_today"]):
 		_failures.append(

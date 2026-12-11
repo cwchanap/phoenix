@@ -179,12 +179,14 @@ func _require_pose_idle_or_release(game) -> bool:
 func _wait_for_call_value(game, path: String, method: String, expected: Variant, timeout := 5.0) -> Variant:
 	var deadline_msec := Time.get_ticks_msec() + int(timeout * 1000.0)
 	var value: Variant = null
-	while Time.get_ticks_msec() < deadline_msec:
-		var remaining := float(deadline_msec - Time.get_ticks_msec()) / 1000.0
+	while true:
+		var remaining_msec := deadline_msec - Time.get_ticks_msec()
+		if remaining_msec <= 0:
+			break
 		var result = await game.send_command(
 			"call_method",
 			{"path": path, "method": method, "args": []},
-			remaining,
+			float(remaining_msec) / 1000.0,
 		)
 		if not result.ok:
 			assert_bool(result.ok).is_true()
