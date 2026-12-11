@@ -21,7 +21,7 @@ runs:
         uv venv --python 3.12 "$RUNNER_TEMP/phoenix-dvc-venv"
         uv pip install --python "$RUNNER_TEMP/phoenix-dvc-venv/bin/python" -r requirements-dvc.txt
         echo "$RUNNER_TEMP/phoenix-dvc-venv/bin" >> "$GITHUB_PATH"
-        dvc --version
+        "$RUNNER_TEMP/phoenix-dvc-venv/bin/dvc" --version
     - name: Verify DVC metadata
       shell: bash
       run: |
