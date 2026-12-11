@@ -833,11 +833,79 @@ and late interactions end to end on the pre-seeding build.
   capture folder. Old `24x20` saves are rejected by farm-cell validation,
   with no migration.
 
+## DVC assets
+
+Binary assets under `assets/` (PNG/WebP/WAV/TTF, 356 files at migration)
+live in DVC, not Git: each file has an explicit per-file `.dvc` pointer next
+to its tracked `.import` sidecar, and the bytes sit in the `gdrive_storage`
+remote (`.dvc/config`). A fresh checkout has pointer stubs until assets are
+restored. Text, `.import`/`.uid` sidecars, prompts, JSON and licenses stay
+tracked in Git; curated evidence under `docs/` and `tests/visual/` also
+stays in Git.
+
+Install the pinned tooling once per machine (never `pip`; uv only):
+
+```bash
+uv venv --python 3.12 "$HOME/.cache/phoenix/dvc-venv"
+uv pip install --python "$HOME/.cache/phoenix/dvc-venv/bin/python" -r requirements-dvc.txt
+export PATH="$HOME/.cache/phoenix/dvc-venv/bin:$PATH"   # optional, for interactive dvc
+```
+
+Recreate/reinstall the venv when the pins in `requirements-dvc.txt` change.
+The venv and the shared cache below live outside every Git worktree; never
+commit them, and never copy auth files (`.dvc/config.local`, OAuth caches)
+into Git.
+
+In the primary checkout **and every new clean worktree**, from the repo
+root:
+
+```bash
+dvc cache dir --local "$HOME/.cache/phoenix/dvc-cache"
+dvc checkout
+```
+
+Worktrees share the venv and this one cache, but never a writable asset
+workspace: DVC's default reflink/copy cache type keeps each worktree's
+files isolated (no hardlinks/symlinks). The first checkout seeds the cache
+with an authorized `dvc pull -j 4` (developer OAuth is configured locally
+with `dvc remote modify --local ...`, never committed). On a cache miss in
+a later worktree, restore from cache needs no credentials; if objects are
+missing, configure local OAuth in that worktree — or fetch the revision
+from an authorized checkout — and pull only after `dvc status` shows no
+pending edits that a pull/checkout would lose. Git status cannot see asset
+edits, so check `dvc status` before any restore. In active development:
+intentional edits can be previewed with a direct Godot launch; otherwise
+`dvc add <file>`, commit the pointer sidecars, and `dvc push` the bytes
+**before** pushing the Git pointers.
+
+`just run` preflights with a read-only `dvc status -q` (PATH `dvc` first,
+else the venv fallback above): `dvc not installed; see CLAUDE.md` when
+neither executable exists, and `DVC assets missing or out of sync; see
+CLAUDE.md (direct Godot launch for intentional edits)` when status is
+nonzero — that includes intentional pending edits, which are reported,
+never overwritten, pulled over, or auto-added.
+
+**No developer/shared-cache GC.** `dvc gc` against the shared cache can
+destroy unpushed objects another worktree created, so local GC is
+prohibited; only CI garbage-collects its disposable runner-local cache.
+Remote GC is likewise prohibited: every retained revision stays
+restorable.
+
+Troubleshooting: a missing cache directory or checkout failure names the
+cache and asks you to fetch the committed revision into it (see above);
+`tools/verify-clean.sh` never pulls from Drive or forces a checkout over
+your worktree. In CI, a fork PR with a cold cache fails at restore — forks
+cannot read repository secrets — and passes once the default-branch cache
+is warm. Cache keys are immutable (`dvc-cache-v1-<hash>`): if an exact-hit
+cache entry is corrupt and fallback only repaired a single run, delete
+that one cache entry (GitHub Actions caches UI or `gh cache delete`) and
+rerun so a fresh entry is saved.
+
 ## Headless workflow
 
 Godot's `user://` data is shared across Phoenix checkouts. Tests can write
 the default `phoenix-settings.cfg` and remove fixture files there.
-`tools/verify-clean.sh` isolates `HOME` inside its temporary archive so the
+`tools/verify-clean.sh` isolates `HOME` inside its temporary clone so the
 verifier never touches real player files. When running Godot test commands
 directly on macOS, set `HOME` to a separate temporary directory to protect
 the real player settings and saves.
@@ -848,11 +916,17 @@ Run the one clean Godot verifier from the repository root:
 ./tools/verify-clean.sh
 ```
 
-It archives committed `HEAD`, then runs exactly:
+It clones committed `HEAD` (`--shared --no-checkout`, then a detached
+checkout of the captured SHA — never the worktree, never the caller's
+`.dvc/config.local`), runs the tracked-binary guard over the clone's
+`assets/` (any tracked media binary fails closed), points the clone's
+cache at the caller's absolute parent cache resolved from the source
+repo, and restores assets with a local `dvc checkout` verified by a clean
+`dvc status --json` — no Drive pull, no GC. Then, with `HOME` isolated, it
+runs exactly:
 
 ```bash
-git archive HEAD              # verifier archives committed state, not the worktree
-curl -fsSL .../Gut/v9.7.1.tar.gz   # fetched into the archive + sha256-verified; GUT lives in no git tree
+curl -fsSL .../Gut/v9.7.1.tar.gz   # fetched into the temp clone + sha256-verified; GUT lives in no git tree
 godot --headless --path . --editor --quit
 godot --headless --path . -s addons/gut/gut_cmdln.gd \
   -gdir=res://tests/unit,res://tests/integration -gexit
@@ -863,13 +937,16 @@ godot --headless --path . --script res://tests/headless/world_shell_smoke.gd
 python3 tools/check_audio_sources.py
 ```
 
-GUT 9.7.1 is not committed: `tools/verify-clean.sh` downloads the tagged
-upstream tarball into its temp archive before running the suite, so clean
-verifications need network access. Only the `.godot/` import cache is
-ignored; the source-adjacent `.import` and `.uid` sidecars are committed so
-asset import settings and resource UIDs survive clean clones and CI. Git
-history and historical `docs/superpowers/` documents are the behavior
-reference; no dormant second runtime or TypeScript rules tree is maintained.
+Run the verifier on committed `HEAD` before pushing to catch binary
+re-entry under `assets/`; staged-only binaries are intentionally invisible
+to it because it tests the committed tree only. GUT 9.7.1 is not committed:
+`tools/verify-clean.sh` downloads the tagged upstream tarball into its temp
+clone before running the suite, so clean verifications need network access.
+Only the `.godot/` import cache is ignored; the source-adjacent `.import`
+and `.uid` sidecars are committed so asset import settings and resource
+UIDs survive clean clones and CI. Git history and historical
+`docs/superpowers/` documents are the behavior reference; no dormant second
+runtime or TypeScript rules tree is maintained.
 
 ## Release gates
 

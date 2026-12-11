@@ -4,15 +4,75 @@ set -euo pipefail
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
+# Resolve the absolute repo root, committed HEAD, and a DVC executable before
+# HOME is isolated (the per-machine venv fallback lives under the real HOME).
+root="$(git rev-parse --show-toplevel)"
+root="$(python3 -c 'import os,sys; print(os.path.abspath(sys.argv[1]))' "$root")"
+head="$(git -C "$root" rev-parse HEAD)"
+dvc_bin="$(command -v dvc || true)"
+if [ ! -x "$dvc_bin" ]; then dvc_bin="$HOME/.cache/phoenix/dvc-venv/bin/dvc"; fi
+[ -x "$dvc_bin" ] || { echo 'dvc not installed; see CLAUDE.md' >&2; exit 1; }
+dvc_bin="$(python3 -c 'import os,sys; print(os.path.abspath(sys.argv[1]))' "$dvc_bin")"
+
+# Query the cache from the source repo (checked assignment), then normalize
+# to absolute against the root: handles both the relative .dvc/cache output
+# and an already-absolute shared cache identically.
+cache_value="$(cd "$root" && "$dvc_bin" cache dir)"
+[ -n "$cache_value" ] || { echo 'DVC cache path is empty' >&2; exit 1; }
+parent_cache="$(python3 -c 'import os,sys; print(os.path.abspath(os.path.join(sys.argv[1],sys.argv[2])))' "$root" "$cache_value")"
+[ -d "$parent_cache" ] || { echo "DVC cache missing: $parent_cache; restore committed assets first" >&2; exit 1; }
+
+# Disposable committed-HEAD clone: never copies uncommitted files or the
+# developer's .dvc/config.local into what gets tested.
+git clone --shared --no-checkout "$root" "$tmp/repo"
+git -C "$tmp/repo" checkout --detach "$head"
+
+# Fail-closed tracked-binary guard (stdlib python3 only, no DVC dependency):
+# any tracked media binary under assets/ in committed HEAD fails the run.
+(
+  cd "$tmp/repo"
+  python3 - <<'PYEOF'
+import subprocess
+import sys
+
+MEDIA_EXTENSIONS = {
+    ".png", ".webp", ".wav", ".ttf", ".otf", ".ogg", ".mp3", ".m4a",
+    ".jpg", ".jpeg", ".gif", ".flac", ".bmp", ".tif", ".tiff", ".avif",
+    ".mp4", ".webm", ".glb",
+}
+try:
+    out = subprocess.check_output(["git", "ls-files", "-z", "--", "assets/"])
+except (OSError, subprocess.CalledProcessError) as exc:
+    print(f"tracked-binary guard: git ls-files failed: {exc}", file=sys.stderr)
+    sys.exit(1)
+paths = [p for p in out.decode("utf-8", "surrogateescape").split("\0") if p]
+bad = [p for p in paths if any(p.lower().endswith(ext) for ext in MEDIA_EXTENSIONS)]
+if bad:
+    print("tracked-binary guard: binaries tracked under assets/ (use DVC instead):", file=sys.stderr)
+    for path in bad:
+        print(f"  {path}", file=sys.stderr)
+    sys.exit(1)
+PYEOF
+)
+
+# Restore committed assets from the parent cache only: no Drive pull, no GC,
+# never the caller's local config. Default reflink/copy cache type is kept.
+(cd "$tmp/repo" && "$dvc_bin" cache dir --local "$parent_cache")
+if ! (cd "$tmp/repo" && "$dvc_bin" checkout); then
+  echo "DVC checkout failed; required objects may be missing from cache: $parent_cache. Fetch the committed revision (see CLAUDE.md) and retry." >&2
+  exit 1
+fi
+status_json="$(cd "$tmp/repo" && "$dvc_bin" status --json)"
+[ "$status_json" = "{}" ] || { echo "DVC status is not clean after checkout: $status_json" >&2; exit 1; }
+
 # Godot resolves user:// saves/settings under HOME: isolate it so the suite
 # never reads or wipes the real player files.
 export HOME="$tmp/home"
 unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME
 mkdir -p "$HOME"
 
-git archive --format=tar HEAD | tar -xf - -C "$tmp"
 (
-  cd "$tmp"
+  cd "$tmp/repo"
   mkdir -p addons/gut
   curl -fsSL https://github.com/bitwes/Gut/archive/refs/tags/v9.7.1.tar.gz -o gut.tgz
   echo "6da99c4e9228d9bec3fb4bd1730a487770a989f0f511dac82a2897a964613385  gut.tgz" \

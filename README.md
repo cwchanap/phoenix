@@ -11,8 +11,28 @@ farmhouse interior, where the bed now is and where furniture is placed.
 ## Prerequisite
 
 - Godot 4.7.2, standard non-.NET edition
+- uv, to install the pinned per-machine DVC venv (see below)
 
 ## Open and run
+
+Binary assets under `assets/` live in DVC, not Git, so a fresh checkout
+first needs its assets restored. Install the pinned tooling once per
+machine, then point this checkout at the shared cache and check assets
+out — in the primary checkout and in every new clean worktree:
+
+```bash
+uv venv --python 3.12 "$HOME/.cache/phoenix/dvc-venv"
+uv pip install --python "$HOME/.cache/phoenix/dvc-venv/bin/python" -r requirements-dvc.txt
+export PATH="$HOME/.cache/phoenix/dvc-venv/bin:$PATH"   # optional, for interactive dvc
+dvc cache dir --local "$HOME/.cache/phoenix/dvc-cache"
+dvc checkout
+```
+
+The venv and shared cache live outside Git; developer OAuth stays in the
+gitignored `.dvc/config.local`. See `CLAUDE.md` ("DVC assets") for cache
+misses, edits/`dvc add`/`dvc push`, the no-local-GC rule, and
+troubleshooting. `just run` fails fast when assets are missing or out of
+sync; a direct Godot launch still previews intentional uncommitted edits.
 
 Open this repository as a project in Godot 4.7.2. The main scene is
 `scenes/app/app.tscn`; press **Play** to run it. From a terminal, the same
@@ -378,7 +398,10 @@ every month, and its report is an in-game panel instead of a result screen.
 
 ## Verification
 
-The clean verifier archives committed `HEAD` and runs the Godot-only import,
+The clean verifier clones committed `HEAD` into a temporary checkout
+(never the worktree), fails on any tracked binary re-entering `assets/`,
+restores committed assets from the parent DVC cache with a local
+`dvc checkout` (no Drive pull or GC), and then runs the Godot-only import,
 test, and headless smoke checks:
 
 ```bash
