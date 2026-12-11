@@ -1,0 +1,5 @@
+outs:
+- md5: 09e6f5f2053dcf15de2cacee64728acc
+  size: 18333
+  hash: md5
+  path: workbench.png

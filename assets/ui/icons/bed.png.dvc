@@ -1,0 +1,5 @@
+outs:
+- md5: 02770d20a55d94fc0d976df4f0b1a94a
+  size: 6950
+  hash: md5
+  path: bed.png

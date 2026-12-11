@@ -1,0 +1,5 @@
+outs:
+- md5: 48c19d2ee1bf6ec30a67d8635d62e3af
+  size: 9899
+  hash: md5
+  path: soil-phases.png

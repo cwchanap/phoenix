@@ -1,0 +1,5 @@
+outs:
+- md5: 4967daf79f56e36a77dae3b1eac17b6b
+  size: 9304
+  hash: md5
+  path: flowers.png

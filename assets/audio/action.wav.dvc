@@ -1,0 +1,5 @@
+outs:
+- md5: b48d3360b449786d73004c9d37234e58
+  size: 5336
+  hash: md5
+  path: action.wav

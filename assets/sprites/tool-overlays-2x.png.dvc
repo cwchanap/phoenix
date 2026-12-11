@@ -1,0 +1,5 @@
+outs:
+- md5: ca978a11d9878f13674dc170c843d975
+  size: 69914
+  hash: md5
+  path: tool-overlays-2x.png

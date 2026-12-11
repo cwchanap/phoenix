@@ -1,0 +1,5 @@
+outs:
+- md5: 0d6ae97446264614a786fbebc42ebd79
+  size: 42050
+  hash: md5
+  path: door-right.png

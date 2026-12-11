@@ -1,0 +1,5 @@
+outs:
+- md5: 0bbb47e1d87a2b19637d3e64e8469ff3
+  size: 59528
+  hash: md5
+  path: multi-junctions.png

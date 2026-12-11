@@ -1,0 +1,5 @@
+outs:
+- md5: 9e8830f6308a1b63e1ce188779b1a98f
+  size: 9439
+  hash: md5
+  path: road-phases.png

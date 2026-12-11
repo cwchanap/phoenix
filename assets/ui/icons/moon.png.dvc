@@ -1,0 +1,5 @@
+outs:
+- md5: 123036e279f2e8441ae9e1d9ddd1e51f
+  size: 6727
+  hash: md5
+  path: moon.png

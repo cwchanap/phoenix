@@ -1,0 +1,5 @@
+outs:
+- md5: 5b77c51ec163be43a55a16f03939fee2
+  size: 38828
+  hash: md5
+  path: door-left.png

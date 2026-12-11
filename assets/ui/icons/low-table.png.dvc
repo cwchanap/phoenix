@@ -1,0 +1,5 @@
+outs:
+- md5: 708a22bd1630f51ddbdf2b6e34d90b79
+  size: 3436
+  hash: md5
+  path: low-table.png

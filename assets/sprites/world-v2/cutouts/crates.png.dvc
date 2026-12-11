@@ -1,0 +1,5 @@
+outs:
+- md5: 7f662705123a4692a26383dc302a5b1e
+  size: 14698
+  hash: md5
+  path: crates.png

@@ -1,0 +1,5 @@
+outs:
+- md5: c8257934177c2c909a6ed4807335e403
+  size: 8862
+  hash: md5
+  path: confirm.wav

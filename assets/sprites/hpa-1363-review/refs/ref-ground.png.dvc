@@ -1,0 +1,5 @@
+outs:
+- md5: eb2b23531ca9d2587817a62471779d1b
+  size: 68155
+  hash: md5
+  path: ref-ground.png

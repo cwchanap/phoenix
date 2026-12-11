@@ -1,0 +1,5 @@
+outs:
+- md5: 9945d40b35a8e59f9eba98d97de6ca55
+  size: 9495
+  hash: md5
+  path: yard-phases.png

@@ -1,0 +1,5 @@
+outs:
+- md5: a97fcb0d0b01b247a0f0fd5e63e282c8
+  size: 4080
+  hash: md5
+  path: daikon.png

@@ -1,0 +1,5 @@
+outs:
+- md5: c41d880e764277a7da1dc893b906bed4
+  size: 180597
+  hash: md5
+  path: gen.png

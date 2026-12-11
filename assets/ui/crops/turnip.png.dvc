@@ -1,0 +1,5 @@
+outs:
+- md5: b0a19616fd8f390ec999124da4385be3
+  size: 10999
+  hash: md5
+  path: turnip.png
