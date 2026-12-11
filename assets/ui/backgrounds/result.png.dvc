@@ -1,0 +1,5 @@
+outs:
+- md5: 3ebabb5dedaf7152768d461610549942
+  size: 1615084
+  hash: md5
+  path: result.png

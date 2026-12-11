@@ -1,0 +1,5 @@
+outs:
+- md5: 015d5b0419bce5236a34371b8c6ba1e2
+  size: 11149
+  hash: md5
+  path: sandbox.png

@@ -1,0 +1,5 @@
+outs:
+- md5: f8d72851ff5e7996d37a249fd5353f20
+  size: 4343
+  hash: md5
+  path: paper-lantern.png

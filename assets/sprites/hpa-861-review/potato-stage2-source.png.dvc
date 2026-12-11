@@ -1,0 +1,5 @@
+outs:
+- md5: ef48cb42cb483af091b8af33be6d63ec
+  size: 256339
+  hash: md5
+  path: potato-stage2-source.png

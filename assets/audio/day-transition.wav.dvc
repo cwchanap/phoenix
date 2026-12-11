@@ -1,0 +1,5 @@
+outs:
+- md5: 614dd21b94cc40c891007c842a1af61e
+  size: 10628
+  hash: md5
+  path: day-transition.wav

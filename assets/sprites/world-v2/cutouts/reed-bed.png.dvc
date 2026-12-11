@@ -1,0 +1,5 @@
+outs:
+- md5: be10fd0fa85e3686a787c8a47899ce5b
+  size: 15302
+  hash: md5
+  path: reed-bed.png

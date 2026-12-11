@@ -1,0 +1,5 @@
+outs:
+- md5: 0d86a3af433d56c19e10e16181f3a2c4
+  size: 10156
+  hash: md5
+  path: barrel.png

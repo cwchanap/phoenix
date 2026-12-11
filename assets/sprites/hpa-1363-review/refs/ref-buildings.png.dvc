@@ -1,0 +1,5 @@
+outs:
+- md5: f8e17f3ecac1963befb10d29c4968d8d
+  size: 667129
+  hash: md5
+  path: ref-buildings.png

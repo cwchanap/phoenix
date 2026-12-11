@@ -1,0 +1,5 @@
+outs:
+- md5: bb5fe0253bc51d579dcdcd52031f8ec5
+  size: 16248
+  hash: md5
+  path: vending-machine.png

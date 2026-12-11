@@ -1,0 +1,5 @@
+outs:
+- md5: fe02faf0ce89f18894932d1d8abc75ec
+  size: 73118
+  hash: md5
+  path: tool-shed.png

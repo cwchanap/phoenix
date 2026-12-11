@@ -1,0 +1,5 @@
+outs:
+- md5: 9c45e21cf36cbfaa5f507e098dbd4eb2
+  size: 25328
+  hash: md5
+  path: bus-stop.png

@@ -1,0 +1,5 @@
+outs:
+- md5: 93c4c04ede924f578e6139d0c74cb3c2
+  size: 6906
+  hash: md5
+  path: curve-mirror.png

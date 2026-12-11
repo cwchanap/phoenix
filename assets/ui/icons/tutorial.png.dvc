@@ -1,0 +1,5 @@
+outs:
+- md5: 5646c2be2e72637c08c24b359c91183a
+  size: 7232
+  hash: md5
+  path: tutorial.png

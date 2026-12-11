@@ -1,0 +1,5 @@
+outs:
+- md5: ba8941fe032fae7913a60e4a6cb35633
+  size: 17235
+  hash: md5
+  path: build-board.png

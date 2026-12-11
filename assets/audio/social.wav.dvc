@@ -1,0 +1,5 @@
+outs:
+- md5: dc1af8710ff7f2f063ae01a4ef384e56
+  size: 10628
+  hash: md5
+  path: social.wav

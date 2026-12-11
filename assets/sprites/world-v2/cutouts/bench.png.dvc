@@ -1,0 +1,5 @@
+outs:
+- md5: abdc973c304530cf2f5751c231a5043b
+  size: 7623
+  hash: md5
+  path: bench.png
