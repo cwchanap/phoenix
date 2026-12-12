@@ -763,7 +763,9 @@ func _sfx_for_code(code: GameRules.CommandCode) -> AudioStream:
 
 ## One successful hills gathering hit: the sound of the spot kind just worked.
 func play_gather_sfx(kind: GatherRules.SpotKind) -> void:
-    _play_sfx(GATHER_SFX[kind])
+    var sfx: AudioStream = GATHER_SFX.get(kind)
+    if sfx != null:
+        _play_sfx(sfx)
 
 func _build_audio() -> void:
     _sfx_player = _add_audio_player(&"SfxPlayer", null, -8.0)

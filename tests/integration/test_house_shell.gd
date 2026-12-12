@@ -264,13 +264,18 @@ func test_rain_the_weather_tint_and_the_season_stay_outdoors() -> void:
 func test_the_farmhouse_plays_its_own_music_at_every_hour() -> void:
     var world := _world()
     var music := world.hud.get_node("MusicPlayer") as AudioStreamPlayer
+    var sfx := world.hud.get_node("SfxPlayer") as AudioStreamPlayer
     await _go_inside(world)
     assert_eq(music.stream, GameHud.MUSIC_HOUSE)
+    # The door sound survives the map swap that follows it.
+    assert_eq(sfx.stream, GameHud.DOOR_SFX, "the door slides going in")
     var snapshot := world._session.snapshot()
     snapshot["time_minutes"] = GameHud.NIGHT_MUSIC_START_MINUTES
     assert_eq(GameHud.music_for(snapshot), GameHud.MUSIC_HOUSE, "no night loop indoors")
+    sfx.stream = null
     await _go_outside(world)
     assert_eq(music.stream, GameHud.MUSIC_FARM_DAY)
+    assert_eq(sfx.stream, GameHud.DOOR_SFX, "and coming out")
 
 # --- furniture ------------------------------------------------------------------------
 

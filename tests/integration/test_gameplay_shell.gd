@@ -1958,20 +1958,31 @@ func test_the_season_jingle_plays_once_when_a_season_s_first_summary_opens() -> 
     var hud := _hud(world)
     var sfx := hud.get_node("SfxPlayer") as AudioStreamPlayer
 
-    # An ordinary morning opens its summary in silence.
-    assert_eq(HouseFixture.sleep(world._session), GameRules.CommandCode.DAY_ADVANCED)
-    world._refresh_from_session()
+    # The Season card's one condition: a season's first morning, never Day 1.
+    assert_false(MorningSummaryPanel.shows_season(1), "Day 1 has no summary card")
+    assert_true(MorningSummaryPanel.shows_season(SeasonFixture.SUMMER_START))
+    assert_false(MorningSummaryPanel.shows_season(SeasonFixture.SUMMER_START + 1))
+    assert_true(MorningSummaryPanel.shows_season(366), "Year 2's first spring morning")
+
+    # An ordinary morning, slept through the real bed hand-off: only the
+    # overnight transition sounds, never the jingle.
+    await _go_to_bed(world)
+    hud.sleep_requested.emit()
+    assert_eq(int(world._session.snapshot()["day"]), 2)
     assert_true(_panel(hud, "MorningSummaryPanel").visible)
-    assert_null(sfx.stream)
+    assert_eq(sfx.stream, GameHud.DAY_TRANSITION_SFX)
     hud.morning_summary_acknowledged.emit()
 
     # The night before summer is a market night: the report opens first with
-    # its own fanfare, and its silent close leaves the jingle to play out.
+    # its own fanfare over the overnight sound, and its silent close leaves
+    # the jingle to play out.
     var state := world._session.state()
     SeasonFixture.on_day(state, SeasonFixture.SUMMER_START - 1)
     assert_true(world._session.restore_state(state))
-    assert_eq(HouseFixture.sleep(world._session), GameRules.CommandCode.DAY_ADVANCED)
-    world._refresh_from_session()
+    world.load_map(GameMap.Arrival.SPAWN)
+    await _go_to_bed(world)
+    hud.sleep_requested.emit()
+    assert_eq(int(world._session.snapshot()["day"]), SeasonFixture.SUMMER_START)
     assert_true(_panel(hud, "MonthReportPanel").visible)
     assert_false(_panel(hud, "MorningSummaryPanel").visible)
     assert_eq(sfx.stream, GameHud.FINALE_SFX)
