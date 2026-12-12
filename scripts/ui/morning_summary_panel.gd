@@ -151,11 +151,16 @@ func _render_shipment_row(row: Dictionary, shipment: Dictionary, dense := false)
 	(row["amount"] as Label).visible = not dense
 	(row["icon"] as TextureRect).texture = load(ItemRules.icon_path(item_id)) as Texture2D
 
+## Whether the morning of `next_day` opens a new season: it shows the Season
+## card and plays the season jingle. Day 1 starts spring but has no summary.
+static func shows_season(next_day: int) -> bool:
+	return next_day > 1 and CalendarRules.is_season_start(next_day)
+
 ## The season card shows only on a season's first morning (HPA-1272): the
 ## new season, the crops now in stock at either store, and how many of last
 ## season's crops withered overnight.
 func _render_season(completed_day: int, next_day: int, withered: int) -> void:
-	_season_card.visible = next_day > 1 and CalendarRules.is_season_start(next_day)
+	_season_card.visible = shows_season(next_day)
 	if not _season_card.visible:
 		return
 	_season_headline.text = tr("{season} begins").format({"season": DateText.season(next_day)})

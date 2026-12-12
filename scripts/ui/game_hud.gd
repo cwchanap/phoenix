@@ -45,6 +45,28 @@ const FARM_PLANT_SFX := preload("res://assets/audio/farm-plant.wav")
 const FARM_WATER_SFX := preload("res://assets/audio/farm-water.wav")
 const FARM_HARVEST_SFX := preload("res://assets/audio/farm-harvest.wav")
 const COMMERCE_SFX := preload("res://assets/audio/commerce.wav")
+const GATHER_CHOP_SFX := preload("res://assets/audio/gather-chop.wav")
+const GATHER_PICKAXE_SFX := preload("res://assets/audio/gather-pickaxe.wav")
+const GATHER_BAMBOO_SFX := preload("res://assets/audio/gather-bamboo.wav")
+const GATHER_REED_SFX := preload("res://assets/audio/gather-reed.wav")
+const GATHER_CLAY_SFX := preload("res://assets/audio/gather-clay.wav")
+## Every hills spot kind answers one gathering hit with its own sound.
+const GATHER_SFX := {
+    GatherRules.SpotKind.CEDAR: GATHER_CHOP_SFX,
+    GatherRules.SpotKind.BOULDER: GATHER_PICKAXE_SFX,
+    GatherRules.SpotKind.ORE_VEIN: GATHER_PICKAXE_SFX,
+    GatherRules.SpotKind.BAMBOO: GATHER_BAMBOO_SFX,
+    GatherRules.SpotKind.REED_BED: GATHER_REED_SFX,
+    GatherRules.SpotKind.CLAY_BANK: GATHER_CLAY_SFX,
+}
+const CRAFT_DONE_SFX := preload("res://assets/audio/craft-done.wav")
+const FURNITURE_PLACE_SFX := preload("res://assets/audio/furniture-place.wav")
+const FURNITURE_PICKUP_SFX := preload("res://assets/audio/furniture-pickup.wav")
+const WAREHOUSE_SEND_SFX := preload("res://assets/audio/warehouse-send.wav")
+const BAG_FULL_SFX := preload("res://assets/audio/bag-full.wav")
+const DOOR_SFX := preload("res://assets/audio/door.wav")
+## The jingle for a season's first morning, under the summary's Season card.
+const SEASON_CHANGE_SFX := preload("res://assets/audio/season-change.wav")
 const ACTION_ICONS: Array[Texture2D] = [
     preload("res://assets/ui/icons/hoe.png"),
     preload("res://assets/ui/icons/seeds.png"),
@@ -65,6 +87,8 @@ const FINALE_SFX := preload("res://assets/audio/finale.wav")
 const MUSIC_FARM_DAY := preload("res://assets/audio/music-farm-day.wav")
 const MUSIC_FARM_NIGHT := preload("res://assets/audio/music-farm-night.wav")
 const MUSIC_TOWN := preload("res://assets/audio/music-town.wav")
+const MUSIC_HILLS := preload("res://assets/audio/music-hills.wav")
+const MUSIC_HOUSE := preload("res://assets/audio/music-house.wav")
 const MUSIC_PROLOGUE := preload("res://assets/audio/music-prologue.wav")
 const MUSIC_SILENT_DB := -80.0
 ## The prologue loop fades in under the opening, then hands over to the
@@ -301,6 +325,9 @@ func render(snapshot: Dictionary) -> void:
     var summary: Variant = snapshot["pending_morning_summary"]
     var report_due: bool = summary != null and summary.get("month_shipped") != null
     var report_opening := report_due and not _month_report_panel.visible
+    var summary_opening: bool = (
+        summary != null and not report_due and not _morning_summary_panel.visible
+    )
     _set_session_modal_visible(_month_report_panel, report_due)
     _set_session_modal_visible(_morning_summary_panel, summary != null and not report_due)
     if summary == null:
@@ -311,6 +338,10 @@ func render(snapshot: Dictionary) -> void:
             _play_sfx(FINALE_SFX)
     elif summary != null:
         _morning_summary_panel.present(summary)
+        # Once, as the summary opens: on a season's first morning that is right
+        # after the month report closes, whose close is silent.
+        if summary_opening and MorningSummaryPanel.shows_season(int(summary.get("next_day", 0))):
+            _play_sfx(SEASON_CHANGE_SFX)
     _sleep_panel.present(snapshot)
 
 func has_blocking_modal() -> bool:
@@ -680,19 +711,26 @@ func show_feedback(code: GameRules.CommandCode) -> void:
 func _sfx_for_code(code: GameRules.CommandCode) -> AudioStream:
     match code:
         GameRules.CommandCode.SEED_SELECTED, \
-        GameRules.CommandCode.TRAVELLED, \
-        GameRules.CommandCode.ITEMS_STORED, \
-        GameRules.CommandCode.ITEMS_TAKEN, \
-        GameRules.CommandCode.DOOR_USED, \
-        GameRules.CommandCode.FURNITURE_PLACED, \
-        GameRules.CommandCode.FURNITURE_PICKED_UP:
+        GameRules.CommandCode.TRAVELLED:
             return ACTION_SFX
-        # Gathering and crafting borrow the hoe thud until HPA-1281 adds
-        # their own sounds.
-        GameRules.CommandCode.SOIL_TILLED, \
-        GameRules.CommandCode.MATERIAL_GATHERED, \
-        GameRules.CommandCode.ITEM_CRAFTED:
+        GameRules.CommandCode.SOIL_TILLED:
             return FARM_HOE_SFX
+        GameRules.CommandCode.ITEM_CRAFTED:
+            return CRAFT_DONE_SFX
+        GameRules.CommandCode.FURNITURE_PLACED:
+            return FURNITURE_PLACE_SFX
+        GameRules.CommandCode.FURNITURE_PICKED_UP:
+            return FURNITURE_PICKUP_SFX
+        # The Bag app's transfer sounds the same in both directions.
+        GameRules.CommandCode.ITEMS_STORED, \
+        GameRules.CommandCode.ITEMS_TAKEN:
+            return WAREHOUSE_SEND_SFX
+        GameRules.CommandCode.DOOR_USED:
+            return DOOR_SFX
+        # Both refusals mean "no room"; they still raise their toast.
+        GameRules.CommandCode.BAG_FULL, \
+        GameRules.CommandCode.STORAGE_FULL:
+            return BAG_FULL_SFX
         GameRules.CommandCode.CROP_PLANTED:
             return FARM_PLANT_SFX
         GameRules.CommandCode.CROP_WATERED:
@@ -710,7 +748,10 @@ func _sfx_for_code(code: GameRules.CommandCode) -> AudioStream:
         GameRules.CommandCode.DAY_ADVANCED, \
         GameRules.CommandCode.DAY_STARTED:
             return DAY_TRANSITION_SFX
-        # The month report plays the market fanfare as it opens.
+        # The month report plays the market fanfare as it opens. A gathering
+        # hit sounds by its spot kind, which only the caller knows:
+        # `play_gather_sfx()`.
+        GameRules.CommandCode.MATERIAL_GATHERED, \
         GameRules.CommandCode.MARKET_HELD, \
         GameRules.CommandCode.MONTH_REPORT_CLOSED, \
         GameRules.CommandCode.INTRO_ACKNOWLEDGED, \
@@ -718,6 +759,10 @@ func _sfx_for_code(code: GameRules.CommandCode) -> AudioStream:
             return null
         _:
             return CANCEL_SFX
+
+## One successful hills gathering hit: the sound of the spot kind just worked.
+func play_gather_sfx(kind: GatherRules.SpotKind) -> void:
+    _play_sfx(GATHER_SFX[kind])
 
 func _build_audio() -> void:
     _sfx_player = _add_audio_player(&"SfxPlayer", null, -8.0)
@@ -728,11 +773,16 @@ func _build_audio() -> void:
     _river_ambience_player = _add_audio_player(&"RiverAmbience", RIVER_AMBIENCE, -80.0, true)
     _rain_ambience_player = _add_audio_player(&"RainAmbience", RAIN_AMBIENCE, -80.0)
 
-## The background loop for the live map and time of day. The hills and the
-## farmhouse borrow the farm loops until HPA-1281 adds their own.
+## The background loop for the live map. The farm swaps to its night loop at
+## 18:00; the town, the hills and the farmhouse each keep one loop all day.
 static func music_for(snapshot: Dictionary) -> AudioStream:
-    if snapshot["location"] == GameRules.MapId.TOWN:
-        return MUSIC_TOWN
+    match snapshot["location"]:
+        GameRules.MapId.TOWN:
+            return MUSIC_TOWN
+        GameRules.MapId.HILLS:
+            return MUSIC_HILLS
+        GameRules.MapId.HOUSE:
+            return MUSIC_HOUSE
     if int(snapshot["time_minutes"]) >= NIGHT_MUSIC_START_MINUTES:
         return MUSIC_FARM_NIGHT
     return MUSIC_FARM_DAY

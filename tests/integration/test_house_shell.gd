@@ -261,14 +261,16 @@ func test_rain_the_weather_tint_and_the_season_stay_outdoors() -> void:
     assert_eq(weather_tint.color, GameHud.RAINY_TINT)
     assert_eq(season_tint.color, season_colour)
 
-func test_the_farmhouse_plays_the_farm_music() -> void:
-    var farm_snapshot := GameSession.new().snapshot()
-    var house_snapshot := farm_snapshot.duplicate(true)
-    house_snapshot["location"] = GameRules.MapId.HOUSE
-    assert_eq(GameHud.music_for(house_snapshot), GameHud.music_for(farm_snapshot))
-    var night := house_snapshot.duplicate(true)
-    night["time_minutes"] = GameHud.NIGHT_MUSIC_START_MINUTES
-    assert_eq(GameHud.music_for(night), GameHud.MUSIC_FARM_NIGHT)
+func test_the_farmhouse_plays_its_own_music_at_every_hour() -> void:
+    var world := _world()
+    var music := world.hud.get_node("MusicPlayer") as AudioStreamPlayer
+    await _go_inside(world)
+    assert_eq(music.stream, GameHud.MUSIC_HOUSE)
+    var snapshot := world._session.snapshot()
+    snapshot["time_minutes"] = GameHud.NIGHT_MUSIC_START_MINUTES
+    assert_eq(GameHud.music_for(snapshot), GameHud.MUSIC_HOUSE, "no night loop indoors")
+    await _go_outside(world)
+    assert_eq(music.stream, GameHud.MUSIC_FARM_DAY)
 
 # --- furniture ------------------------------------------------------------------------
 
