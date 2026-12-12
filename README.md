@@ -25,7 +25,7 @@ uv venv --python 3.12 "$HOME/.cache/phoenix/dvc-venv"
 uv pip install --python "$HOME/.cache/phoenix/dvc-venv/bin/python" -r requirements-dvc.txt
 export PATH="$HOME/.cache/phoenix/dvc-venv/bin:$PATH"   # optional, for interactive dvc
 dvc cache dir --local "$HOME/.cache/phoenix/dvc-cache"
-dvc checkout
+dvc checkout   # first machine: configure local OAuth and use `dvc pull -j 4` instead; see CLAUDE.md
 ```
 
 The venv and shared cache live outside Git; developer OAuth stays in the

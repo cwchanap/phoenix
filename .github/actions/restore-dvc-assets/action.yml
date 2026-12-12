@@ -35,7 +35,10 @@ runs:
     - name: Compute DVC cache key
       id: cache-key
       shell: bash
-      run: echo "key=dvc-cache-v1-${{ hashFiles('**/*.dvc', '.dvc/config') }}" >> "$GITHUB_OUTPUT"
+      run: |
+        digest="${{ hashFiles('**/*.dvc', '.dvc/config') }}"
+        [ -n "$digest" ] || { echo "::error::DVC cache key digest is empty."; exit 1; }
+        echo "key=dvc-cache-v1-${digest}" >> "$GITHUB_OUTPUT"
     - name: Restore DVC cache
       id: dvc-cache
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -72,18 +75,38 @@ runs:
       shell: bash
       env:
         GDRIVE_CREDENTIALS_DATA: ${{ inputs.gdrive_credentials_data }}
+        CACHE_HIT: ${{ steps.dvc-cache.outputs.cache-hit }}
       run: |
         if [ -z "$GDRIVE_CREDENTIALS_DATA" ]; then
           echo "::error::DVC restore failed and no Drive credentials are available. Fork PRs cannot access repository secrets, so a cold or incomplete cache cannot be repaired here; see CLAUDE.md (DVC assets) for the remediation."
           exit 1
         fi
         echo "DVC restore: cold/incomplete cache; pulling from Drive with service account."
+        trap 'dvc remote modify --local -u gdrive_storage gdrive_use_service_account >/dev/null 2>&1 || true' EXIT
         dvc remote modify --local gdrive_storage gdrive_use_service_account true
-        dvc pull -j 4
-        dvc checkout
-        status_json="$(dvc status --json)"
-        [ "$status_json" = "{}" ] || { echo "::error::DVC status is not clean after fallback pull: $status_json"; exit 1; }
-        dvc remote modify --local -u gdrive_storage gdrive_use_service_account
+
+        pull_and_verify() {
+          dvc pull -j 4 -f || return 1
+          status_json="$(dvc status --json)" || return 1
+          [ "$status_json" = "{}" ]
+        }
+        fail_fallback() {
+          final_status="$(dvc status --json 2>&1 || true)"
+          echo "::error::DVC status is not clean after fallback pull: $final_status"
+          exit 1
+        }
+
+        if [ "$CACHE_HIT" = "true" ]; then
+          echo "Exact cache hit failed validation; clearing runner-local DVC cache before repair."
+          rm -rf .dvc/cache
+        fi
+
+        if ! pull_and_verify; then
+          [ "$CACHE_HIT" != "true" ] || fail_fallback
+          echo "Fallback pull did not produce a clean status; clearing runner-local DVC cache and retrying once."
+          rm -rf .dvc/cache
+          pull_and_verify || fail_fallback
+        fi
         echo "restored=true" >> "$GITHUB_OUTPUT"
     - name: Garbage-collect runner-local DVC cache
       if: >-
