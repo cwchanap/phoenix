@@ -1,0 +1,5 @@
+outs:
+- md5: 02e567a873c49dd6e0fe1d8d3cd08bd1
+  size: 51084
+  hash: md5
+  path: furniture-pickup.wav
