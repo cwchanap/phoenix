@@ -22,6 +22,13 @@ cache_value="$(cd "$root" && "$dvc_bin" cache dir)"
 parent_cache="$(python3 -c 'import os,sys; print(os.path.abspath(os.path.join(sys.argv[1],sys.argv[2])))' "$root" "$cache_value")"
 [ -d "$parent_cache" ] || { echo "DVC cache missing: $parent_cache; restore committed assets first" >&2; exit 1; }
 
+# Godot resolves user:// saves/settings under HOME, and DVC reads global config
+# there: isolate both before entering the temp clone so the suite never reads
+# or writes the real player files or caller DVC config.
+export HOME="$tmp/home"
+unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME
+mkdir -p "$HOME"
+
 # Disposable committed-HEAD clone: never copies uncommitted files or the
 # developer's .dvc/config.local into what gets tested.
 git clone --shared --no-checkout "$root" "$tmp/repo"
@@ -64,12 +71,6 @@ if ! (cd "$tmp/repo" && "$dvc_bin" checkout); then
 fi
 status_json="$(cd "$tmp/repo" && "$dvc_bin" status --json)"
 [ "$status_json" = "{}" ] || { echo "DVC status is not clean after checkout: $status_json" >&2; exit 1; }
-
-# Godot resolves user:// saves/settings under HOME: isolate it so the suite
-# never reads or wipes the real player files.
-export HOME="$tmp/home"
-unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME
-mkdir -p "$HOME"
 
 (
   cd "$tmp/repo"

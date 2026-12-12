@@ -918,12 +918,12 @@ Run the one clean Godot verifier from the repository root:
 
 It clones committed `HEAD` (`--shared --no-checkout`, then a detached
 checkout of the captured SHA — never the worktree, never the caller's
-`.dvc/config.local`), runs the tracked-binary guard over the clone's
-`assets/` (any tracked media binary fails closed), points the clone's
-cache at the caller's absolute parent cache resolved from the source
-repo, and restores assets with a local `dvc checkout` verified by a clean
-`dvc status --json` — no Drive pull, no GC. Then, with `HOME` isolated, it
-runs exactly:
+`.dvc/config.local`) after isolating `HOME`/XDG, runs the tracked-binary
+guard over the clone's `assets/` (any tracked media binary fails closed),
+points the clone's cache at the caller's absolute parent cache resolved
+from the source repo, and restores assets with a local `dvc checkout`
+verified by a clean `dvc status --json` — no Drive pull, no GC. With that
+same isolated `HOME`, it runs exactly:
 
 ```bash
 curl -fsSL .../Gut/v9.7.1.tar.gz   # fetched into the temp clone + sha256-verified; GUT lives in no git tree
