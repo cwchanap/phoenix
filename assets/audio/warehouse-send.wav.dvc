@@ -1,0 +1,5 @@
+outs:
+- md5: f1360a5810376f25979453f4808ee3ad
+  size: 70604
+  hash: md5
+  path: warehouse-send.wav

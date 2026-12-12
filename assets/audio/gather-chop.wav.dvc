@@ -1,0 +1,5 @@
+outs:
+- md5: e6acdd4e8e4dc1086110f52547775afc
+  size: 26174
+  hash: md5
+  path: gather-chop.wav

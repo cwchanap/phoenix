@@ -1,0 +1,5 @@
+outs:
+- md5: 9301fd7c17de4feea126a0d9d77d8b67
+  size: 72856
+  hash: md5
+  path: door.wav
