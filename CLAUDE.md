@@ -922,7 +922,10 @@ checkout of the captured SHA — never the worktree, never the caller's
 guard over the clone's `assets/` (any tracked media binary fails closed),
 points the clone's cache at the caller's absolute parent cache resolved
 from the source repo, and restores assets with a local `dvc checkout`
-verified by a clean `dvc status --json` — no Drive pull, no GC. With that
+verified by a clean `dvc status --json` plus `tools/check_dvc_hashes.py`
+(every materialized file hashed against its pointer's `md5`, since DVC
+trusts a corrupt object at its MD5 cache path and can report a clean
+status over wrong bytes) — no Drive pull, no GC. With that
 same isolated `HOME`, it runs exactly:
 
 ```bash
