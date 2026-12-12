@@ -130,6 +130,7 @@ func test_new_game_propagates_settings_and_tutorial_toggle_to_world_hud() -> voi
     assert_eq(hud._settings, settings)
     assert_eq((hud.get_node("MusicPlayer") as AudioStreamPlayer).volume_db, -80.0)
     assert_eq((hud.get_node("SfxPlayer") as AudioStreamPlayer).volume_db, 0.0)
+    assert_eq((hud.get_node("JinglePlayer") as AudioStreamPlayer).volume_db, 0.0, "the season jingle follows Sound")
     var river := hud.get_node_or_null("RiverAmbience") as AudioStreamPlayer
     var rain := hud.get_node_or_null("RainAmbience") as AudioStreamPlayer
     assert_not_null(river)

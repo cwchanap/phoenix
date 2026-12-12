@@ -1957,6 +1957,7 @@ func test_the_season_jingle_plays_once_when_a_season_s_first_summary_opens() -> 
     var world := _world()
     var hud := _hud(world)
     var sfx := hud.get_node("SfxPlayer") as AudioStreamPlayer
+    var jingle := hud.get_node("JinglePlayer") as AudioStreamPlayer
 
     # The Season card's one condition: a season's first morning, never Day 1.
     assert_false(MorningSummaryPanel.shows_season(1), "Day 1 has no summary card")
@@ -1971,6 +1972,7 @@ func test_the_season_jingle_plays_once_when_a_season_s_first_summary_opens() -> 
     assert_eq(int(world._session.snapshot()["day"]), 2)
     assert_true(_panel(hud, "MorningSummaryPanel").visible)
     assert_eq(sfx.stream, GameHud.DAY_TRANSITION_SFX)
+    assert_false(jingle.playing, "an ordinary morning has no jingle")
     hud.morning_summary_acknowledged.emit()
 
     # The night before summer is a market night: the report opens first with
@@ -1988,13 +1990,22 @@ func test_the_season_jingle_plays_once_when_a_season_s_first_summary_opens() -> 
     assert_eq(sfx.stream, GameHud.FINALE_SFX)
     hud.month_report_acknowledged.emit()
     assert_true(_panel(hud, "MorningSummaryPanel").visible)
-    assert_eq(sfx.stream, GameHud.SEASON_CHANGE_SFX)
+    assert_eq(jingle.stream, GameHud.SEASON_CHANGE_SFX)
+    assert_true(jingle.playing, "the jingle plays as the Season card opens")
+    var playback := jingle.get_stream_playback()
 
-    # Later refreshes of the same summary stay quiet.
-    sfx.stream = null
+    # Later refreshes of the same summary never restart it.
     world._refresh_from_session()
     hud.render(world._session.snapshot())
-    assert_null(sfx.stream)
+    assert_eq(jingle.get_stream_playback(), playback)
+
+    # Dismissing the summary at once plays the day-start sound on the shared
+    # player, and the jingle keeps going on its own.
+    hud.morning_summary_acknowledged.emit()
+    assert_false(_panel(hud, "MorningSummaryPanel").visible)
+    assert_eq(sfx.stream, GameHud.DAY_TRANSITION_SFX)
+    assert_true(jingle.playing, "an immediate dismissal does not cut the jingle")
+    assert_eq(jingle.get_stream_playback(), playback)
 
 func test_inventory_escape_closes_one_surface_and_morning_summary_guard_wins() -> void:
     var world := _world()
