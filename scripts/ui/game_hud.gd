@@ -149,6 +149,9 @@ var _pause_panel: PausePanel
 var _settings_panel: SettingsPanel
 var _travel_overlay: TravelOverlay
 var _sfx_player: AudioStreamPlayer
+## The season jingle has its own player, so the day-start sound that follows
+## a quick summary dismissal on the shared SfxPlayer never cuts it short.
+var _jingle_player: AudioStreamPlayer
 var _music_player: AudioStreamPlayer
 var _prologue_music_player: AudioStreamPlayer
 var _music_fade: Tween
@@ -228,7 +231,7 @@ func configure(settings: UiSettings = null) -> void:
     apply_settings()
 
 func apply_settings() -> void:
-    if _settings == null or _music_player == null or _sfx_player == null:
+    if _settings == null or _music_player == null or _sfx_player == null or _jingle_player == null:
         return
     # Only a Music change settles a fade in flight at the new level; Sound,
     # Window, Tips and Language updates leave the transition running.
@@ -242,6 +245,7 @@ func apply_settings() -> void:
         _prologue_music_player.volume_db = music_db
     var sound_db := _settings.db_for_level(_settings.sound)
     _sfx_player.volume_db = sound_db
+    _jingle_player.volume_db = sound_db
     var ambience_db := maxf(sound_db + AMBIENCE_HEADROOM_DB, -80.0)
     _river_ambience_player.volume_db = ambience_db
     _rain_ambience_player.volume_db = ambience_db
@@ -341,7 +345,8 @@ func render(snapshot: Dictionary) -> void:
         # Once, as the summary opens: on a season's first morning that is right
         # after the month report closes, whose close is silent.
         if summary_opening and MorningSummaryPanel.shows_season(int(summary.get("next_day", 0))):
-            _play_sfx(SEASON_CHANGE_SFX)
+            if is_inside_tree():
+                _jingle_player.play()
     _sleep_panel.present(snapshot)
 
 func has_blocking_modal() -> bool:
@@ -769,6 +774,7 @@ func play_gather_sfx(kind: GatherRules.SpotKind) -> void:
 
 func _build_audio() -> void:
     _sfx_player = _add_audio_player(&"SfxPlayer", null, -8.0)
+    _jingle_player = _add_audio_player(&"JinglePlayer", SEASON_CHANGE_SFX, -8.0)
     # Neither loop starts here: render() starts the prologue loop or the
     # in-game loop, so nothing plays for a frame before the right one.
     _music_player = _add_audio_player(&"MusicPlayer", null, -20.0)

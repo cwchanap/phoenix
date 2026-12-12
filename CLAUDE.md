@@ -427,7 +427,9 @@ There is no JavaScript or Tauri runtime in the current checkout.
   Season card shows on each season's first morning with the crops now in
   season; `MorningSummaryPanel.shows_season()` is that one condition, and
   `GameHud.render()` plays `season-change.wav` once as the summary opens with
-  the card (right after the month report closes, whose close is silent).
+  the card (right after the month report closes, whose close is silent), on
+  its own `JinglePlayer` at the Sound level, so dismissing the summary at once
+  (the day-start sound on the shared `SfxPlayer`) never cuts it short.
   Tomorrow's weather rolls against `GameRules.RAIN_CHANCES` for
   tomorrow's season. Calendar readiness markers stop at the crop's season
   end. `GameHud` lays a light `SeasonTint` (`SEASON_TINTS`) over the world.
