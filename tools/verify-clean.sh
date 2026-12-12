@@ -82,9 +82,9 @@ status_json="$(cd "$tmp/repo" && "$dvc_bin" status --json)"
   gut_sha=aeb5d4f3f7f0a6c9b5e178876d6c99b791fda605
   git init -q "$tmp/gut"
   git -C "$tmp/gut" remote add origin https://github.com/bitwes/Gut
-  GIT_LFS_SKIP_SMUDGE=1 git -C "$tmp/gut" fetch -q --depth 1 origin "$gut_sha"
-  git -C "$tmp/gut" checkout -q FETCH_HEAD
-  [ "$(git -C "$tmp/gut" rev-parse HEAD)" = "$gut_sha" ] || { echo "GUT pin mismatch" >&2; exit 1; }
+  GIT_TERMINAL_PROMPT=0 git -C "$tmp/gut" fetch -q --depth 1 --no-tags origin "$gut_sha"
+  [ "$(git -C "$tmp/gut" rev-parse FETCH_HEAD)" = "$gut_sha" ] || { echo "GUT pin mismatch" >&2; exit 1; }
+  GIT_LFS_SKIP_SMUDGE=1 git -C "$tmp/gut" checkout -q "$gut_sha"
   mkdir -p addons
   cp -R "$tmp/gut/addons/gut" addons/gut
   godot --headless --path . --editor --quit
