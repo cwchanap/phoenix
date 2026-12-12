@@ -320,7 +320,7 @@ There is no JavaScript or Tauri runtime in the current checkout.
   the farmer's `HouseContract.standing_cells()`) and tells
   `HouseMap.show_decorate_cursor()` whether the piece fits, while place and
   pick-up requests become `place_furniture()`/`pick_up_furniture()` through
-  `_finish_command()` (refusals toast, successes are silent) and the map
+  `_finish_command()` (refusals toast, successes show no toast) and the map
   redraws. The room draws the cursor (`DecorateCursor`: grid lines and the
   footprint filled green or red under the room, the footprint's outline over
   it at absolute z 30 so the futon or a piece never hides it, a dashed
@@ -473,8 +473,8 @@ There is no JavaScript or Tauri runtime in the current checkout.
   and `toast_text()` are the test seams. Only refusals raise the red toast,
   the last `HudRoot` child so it shows over modals; successes show no HUD
   text. The toast comes from `feedback_text()` alone, never from the sound:
-  most refusals play CANCEL_SFX, while `BAG_FULL` and `STORAGE_FULL` ("no
-  room") play `bag-full.wav` and still toast.
+  most refusals play CANCEL_SFX, while `BAG_FULL`, `STORAGE_FULL` and
+  `WAREHOUSE_FULL` ("no room") play `bag-full.wav` and still toast.
 - `UiStyle` is the City Pop design system: the mockup's tokens plus one
   hue per HUD widget (night clock card, mint stamina, pink money, blue
   market, green bin, per-crop seed card, coloured keycaps), rounded
@@ -1045,8 +1045,9 @@ Sprite-isometric art contract
 
 Audio generation convention
 - New Phoenix audio assets are generated through the ElevenLabs MCP
-  sound-effects tool `eleven_text_to_sound_v2`, not hand-written synthesis
-  scripts. Background music is the exception: the seven `music-*.wav` loops
+  sound-effects tools (`eleven_text_to_sound_v2`, or v3 where a v2 round
+  failed), not hand-written synthesis
+  scripts. Background music is the exception: the `music-*.wav` loops
   come from Eleven Music (`POST /v1/music`, `music_v2_5`), which has no loop
   option, so each take is cut on a whole bar at 30 s with the next bar
   crossfaded into the opening (recipe in `assets/audio/README.md`).

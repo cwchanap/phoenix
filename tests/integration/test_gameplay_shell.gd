@@ -3400,6 +3400,7 @@ func test_workbench_bag_house_door_and_no_room_codes_play_their_own_sounds() -> 
         GameRules.CommandCode.DOOR_USED: "door",
         GameRules.CommandCode.BAG_FULL: "bag-full",
         GameRules.CommandCode.STORAGE_FULL: "bag-full",
+        GameRules.CommandCode.WAREHOUSE_FULL: "bag-full",
     }
     for code: GameRules.CommandCode in expected:
         assert_eq(
@@ -3410,7 +3411,11 @@ func test_workbench_bag_house_door_and_no_room_codes_play_their_own_sounds() -> 
     # A gathering hit is silent here: its sound follows the spot kind.
     assert_null(hud._sfx_for_code(GameRules.CommandCode.MATERIAL_GATHERED))
     # No room is still a refusal: it keeps its red toast under the new sound.
-    for code in [GameRules.CommandCode.BAG_FULL, GameRules.CommandCode.STORAGE_FULL]:
+    for code in [
+        GameRules.CommandCode.BAG_FULL,
+        GameRules.CommandCode.STORAGE_FULL,
+        GameRules.CommandCode.WAREHOUSE_FULL,
+    ]:
         hud.show_feedback(code)
         assert_ne(hud.toast_text(), "", "code %d" % code)
     assert_eq(hud._sfx_for_code(GameRules.CommandCode.SOIL_TILLED), GameHud.FARM_HOE_SFX)

@@ -727,9 +727,10 @@ func _sfx_for_code(code: GameRules.CommandCode) -> AudioStream:
             return WAREHOUSE_SEND_SFX
         GameRules.CommandCode.DOOR_USED:
             return DOOR_SFX
-        # Both refusals mean "no room"; they still raise their toast.
+        # These refusals all mean "no room"; they still raise their toast.
         GameRules.CommandCode.BAG_FULL, \
-        GameRules.CommandCode.STORAGE_FULL:
+        GameRules.CommandCode.STORAGE_FULL, \
+        GameRules.CommandCode.WAREHOUSE_FULL:
             return BAG_FULL_SFX
         GameRules.CommandCode.CROP_PLANTED:
             return FARM_PLANT_SFX
