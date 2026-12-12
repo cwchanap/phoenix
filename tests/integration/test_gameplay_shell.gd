@@ -1953,6 +1953,38 @@ func test_market_day_confirmation_cancel_restores_identical_state() -> void:
     assert_true(_panel(hud, "MonthReportPanel").visible, "the month report opens")
     assert_false(world._world_input_enabled)
 
+func test_the_season_jingle_plays_once_when_a_season_s_first_summary_opens() -> void:
+    var world := _world()
+    var hud := _hud(world)
+    var sfx := hud.get_node("SfxPlayer") as AudioStreamPlayer
+
+    # An ordinary morning opens its summary in silence.
+    assert_eq(HouseFixture.sleep(world._session), GameRules.CommandCode.DAY_ADVANCED)
+    world._refresh_from_session()
+    assert_true(_panel(hud, "MorningSummaryPanel").visible)
+    assert_null(sfx.stream)
+    hud.morning_summary_acknowledged.emit()
+
+    # The night before summer is a market night: the report opens first with
+    # its own fanfare, and its silent close leaves the jingle to play out.
+    var state := world._session.state()
+    SeasonFixture.on_day(state, SeasonFixture.SUMMER_START - 1)
+    assert_true(world._session.restore_state(state))
+    assert_eq(HouseFixture.sleep(world._session), GameRules.CommandCode.DAY_ADVANCED)
+    world._refresh_from_session()
+    assert_true(_panel(hud, "MonthReportPanel").visible)
+    assert_false(_panel(hud, "MorningSummaryPanel").visible)
+    assert_eq(sfx.stream, GameHud.FINALE_SFX)
+    hud.month_report_acknowledged.emit()
+    assert_true(_panel(hud, "MorningSummaryPanel").visible)
+    assert_eq(sfx.stream, GameHud.SEASON_CHANGE_SFX)
+
+    # Later refreshes of the same summary stay quiet.
+    sfx.stream = null
+    world._refresh_from_session()
+    hud.render(world._session.snapshot())
+    assert_null(sfx.stream)
+
 func test_inventory_escape_closes_one_surface_and_morning_summary_guard_wins() -> void:
     var world := _world()
     if world == null:
@@ -3357,6 +3389,32 @@ func test_farming_success_codes_resolve_to_four_distinct_streams() -> void:
         "failures keep the shared cancel cue",
     )
 
+func test_workbench_bag_house_door_and_no_room_codes_play_their_own_sounds() -> void:
+    var hud := _world().hud
+    var expected := {
+        GameRules.CommandCode.ITEM_CRAFTED: "craft-done",
+        GameRules.CommandCode.FURNITURE_PLACED: "furniture-place",
+        GameRules.CommandCode.FURNITURE_PICKED_UP: "furniture-pickup",
+        GameRules.CommandCode.ITEMS_STORED: "warehouse-send",
+        GameRules.CommandCode.ITEMS_TAKEN: "warehouse-send",
+        GameRules.CommandCode.DOOR_USED: "door",
+        GameRules.CommandCode.BAG_FULL: "bag-full",
+        GameRules.CommandCode.STORAGE_FULL: "bag-full",
+    }
+    for code: GameRules.CommandCode in expected:
+        assert_eq(
+            hud._sfx_for_code(code).resource_path,
+            "res://assets/audio/%s.wav" % expected[code],
+            "code %d" % code,
+        )
+    # A gathering hit is silent here: its sound follows the spot kind.
+    assert_null(hud._sfx_for_code(GameRules.CommandCode.MATERIAL_GATHERED))
+    # No room is still a refusal: it keeps its red toast under the new sound.
+    for code in [GameRules.CommandCode.BAG_FULL, GameRules.CommandCode.STORAGE_FULL]:
+        hud.show_feedback(code)
+        assert_ne(hud.toast_text(), "", "code %d" % code)
+    assert_eq(hud._sfx_for_code(GameRules.CommandCode.SOIL_TILLED), GameHud.FARM_HOE_SFX)
+
 func _open_dialogue(world: WorldShell, villager_id: int) -> void:
     if world._session.snapshot()["location"] != GameRules.MapId.TOWN:
         await _drive_to_town(world)
@@ -4414,6 +4472,10 @@ func test_music_follows_map_and_evening() -> void:
     assert_eq(GameHud.music_for(evening), GameHud.MUSIC_FARM_NIGHT)
     evening["location"] = GameRules.MapId.TOWN
     assert_eq(GameHud.music_for(evening), GameHud.MUSIC_TOWN)
+    evening["location"] = GameRules.MapId.HILLS
+    assert_eq(GameHud.music_for(evening), GameHud.MUSIC_HILLS)
+    evening["time_minutes"] = GameHud.NIGHT_MUSIC_START_MINUTES - 1
+    assert_eq(GameHud.music_for(evening), GameHud.MUSIC_HILLS, "no night loop in the hills")
 
     await _drive_to_town(world)
     assert_eq(music.stream, GameHud.MUSIC_TOWN)
@@ -4597,7 +4659,7 @@ func test_hud_audio_players_and_representative_feedback_streams() -> void:
     assert_eq(music.stream.resource_path, "res://assets/audio/music-farm-day.wav")
     for stream: AudioStreamWAV in [
         GameHud.MUSIC_FARM_DAY, GameHud.MUSIC_FARM_NIGHT, GameHud.MUSIC_TOWN,
-        GameHud.MUSIC_PROLOGUE, AppRoot.MUSIC_TITLE,
+        GameHud.MUSIC_HILLS, GameHud.MUSIC_HOUSE, GameHud.MUSIC_PROLOGUE, AppRoot.MUSIC_TITLE,
     ]:
         assert_eq(stream.loop_mode, AudioStreamWAV.LOOP_FORWARD, stream.resource_path)
         assert_eq(stream.loop_begin, 0, stream.resource_path)
@@ -8950,7 +9012,7 @@ func test_bag_send_and_take_chain_through_the_hud() -> void:
     assert_eq(after["time_minutes"], before["time_minutes"], "sending costs no clock")
     assert_eq(hud.toast_text(), "")
     var sfx := hud.get_node("SfxPlayer") as AudioStreamPlayer
-    assert_eq(sfx.stream.resource_path, "res://assets/audio/action.wav")
+    assert_eq(sfx.stream.resource_path, "res://assets/audio/warehouse-send.wav")
 
     await _press_panel_action(&"panel_tab_right")
     assert_eq(bag.selected_tab(), BagPanel.Tab.WAREHOUSE)

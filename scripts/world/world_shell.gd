@@ -463,6 +463,12 @@ func _attempt_target_action(target_cell: Variant, preview: Dictionary) -> void:
     var player_position := player.global_position
     var code := _session.apply_target_action(target_cell)
     _finish_command(code)
+    # Every gather shares MATERIAL_GATHERED, so the HUD sounds the hit by the
+    # kind of the spot the preview named. Like the farming sounds it plays at
+    # the commit, as the pose starts.
+    if code == GameRules.CommandCode.MATERIAL_GATHERED:
+        var kind: GatherRules.SpotKind = preview["spot"]["kind"]
+        hud.play_gather_sfx(kind)
     var succeeded := FARM_ACTION_SUCCESS_CODES.has(code)
     var farm := _map as FarmMap
     if succeeded and farm != null:

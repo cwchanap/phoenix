@@ -244,6 +244,41 @@ func test_space_gather_pose_and_held_repeat_on_a_multi_hit_spot() -> void:
     release.pressed = false
     world.get_viewport().push_input(release)
 
+func test_each_gathering_hit_plays_the_sound_of_its_spot_kind() -> void:
+    var expected := {
+        GatherRules.SpotKind.CEDAR: "gather-chop",
+        GatherRules.SpotKind.BOULDER: "gather-pickaxe",
+        GatherRules.SpotKind.ORE_VEIN: "gather-pickaxe",
+        GatherRules.SpotKind.BAMBOO: "gather-bamboo",
+        GatherRules.SpotKind.REED_BED: "gather-reed",
+        GatherRules.SpotKind.CLAY_BANK: "gather-clay",
+    }
+    assert_eq(GameHud.GATHER_SFX.size(), GatherRules.SpotKind.size(), "every kind has a sound")
+    var world := _world()
+    await _to_hills(world)
+    var sfx := world.hud.get_node("SfxPlayer") as AudioStreamPlayer
+    var offset: Vector2i = WorldMath.TARGET_OFFSETS[WorldMath.Facing.RIGHT]
+    var cell := Vector2i.ZERO
+    for kind: GatherRules.SpotKind in expected:
+        assert_eq(
+            (GameHud.GATHER_SFX[kind] as AudioStream).resource_path,
+            "res://assets/audio/%s.wav" % expected[kind],
+            "kind %d" % kind,
+        )
+        for index in HillsContract.spot_count():
+            if HillsContract.spot_kind(index) == kind:
+                cell = HillsContract.spot_cell(index)
+                break
+        await _stand(world, Vector2(cell - offset) + Vector2(0.5, 0.5), WorldMath.Facing.RIGHT)
+        assert_eq(world._work_target(), cell)
+        sfx.stream = null
+        world.use_target_action()
+        assert_eq(sfx.stream, GameHud.GATHER_SFX[kind], "kind %d" % kind)
+    # The last spot was a one-hit clay bank: a refusal keeps the cancel cue.
+    world.use_target_action()
+    assert_eq(world.hud.toast_text(), "That is used up for now.")
+    assert_eq(sfx.stream.resource_path, "res://assets/audio/cancel.wav")
+
 func test_space_off_a_spot_says_nothing_to_gather_and_shows_no_prompt() -> void:
     var world := _world()
     await _to_hills(world)

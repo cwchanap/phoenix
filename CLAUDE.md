@@ -106,7 +106,12 @@ There is no JavaScript or Tauri runtime in the current checkout.
   answers; the farm stays tile-exact. Farming and
   the bin refuse off the farm as before, and the bed works only in the
   farmhouse. The quarry `Cliff` draws
-  at z 15, over `TargetHighlight` and rain and under `Entities`.
+  at z 15, over `TargetHighlight` and rain and under `Entities`. Every
+  gathering hit shares `MATERIAL_GATHERED`, which `_sfx_for_code()` leaves
+  silent: `WorldShell._attempt_target_action()` passes the previewed spot's
+  kind to `GameHud.play_gather_sfx()` after `_finish_command()`, and
+  `GameHud.GATHER_SFX` (one entry per `SpotKind`) picks the stream. Like the
+  farming sounds it plays at the command commit, as the pose starts.
 - `scenes/world/farm_map.tscn` and `scripts/world/farm_map.gd` (`FarmMap`)
   own the authored 48x40 farm map: the stamped `Ground`/`Backdrop`
   `TileMapLayer`s, `FarmSoil`, `FarmActionEffects`, `HomesteadAmbience`
@@ -165,11 +170,12 @@ There is no JavaScript or Tauri runtime in the current checkout.
   after every refresh because placing or picking up changes them at
   runtime. The shared prop helper (`_prop()`, `_art_sprite()`, the shadow)
   lives on `GameMap`. The house shows no rain streaks (`RainLayer` hides
-  while `location == HOUSE`), no weather or season tint, and plays the farm
-  music. `scripts/game/game_rules.gd` gives `MapId` a fourth value `HOUSE`
-  that no truck lists (`TRUCK_MAPS` are the three truck maps and
-  `travel_destinations()` is empty for the house) and `is_home()` (farm or
-  house), which opens the warehouse for taking items out.
+  while `location == HOUSE`), no weather or season tint, and plays its own
+  `music-house.wav` loop at every hour. `scripts/game/game_rules.gd` gives
+  `MapId` a fourth value `HOUSE` that no truck lists (`TRUCK_MAPS` are the
+  three truck maps and `travel_destinations()` is empty for the house) and
+  `is_home()` (farm or house), which opens the warehouse for taking items
+  out.
 - `WorldShell.load_map(arrival)` is the only map load/replace path, and it reads
   the destination exclusively from `GameSession.snapshot()["location"]`
   (no independent map ID): the shell binds `player.target_highlight`
@@ -419,7 +425,10 @@ There is no JavaScript or Tauri runtime in the current checkout.
   field that does not grow in it, mature or not, counted as
   `season_withered` in the morning summary (a 12th summary key), whose
   Season card shows on each season's first morning with the crops now in
-  season. Tomorrow's weather rolls against `GameRules.RAIN_CHANCES` for
+  season; `MorningSummaryPanel.shows_season()` is that one condition, and
+  `GameHud.render()` plays `season-change.wav` once as the summary opens with
+  the card (right after the month report closes, whose close is silent).
+  Tomorrow's weather rolls against `GameRules.RAIN_CHANCES` for
   tomorrow's season. Calendar readiness markers stop at the crop's season
   end. `GameHud` lays a light `SeasonTint` (`SEASON_TINTS`) over the world.
 - Both routes to tomorrow share `GameSession._end_day()`: sleeping, or on a
@@ -461,9 +470,11 @@ There is no JavaScript or Tauri runtime in the current checkout.
   (`show_farming_prompt`/`show_blocked_prompt`/`show_interact_prompt`/
   `hide_prompt`) and passes the target cell centre in screen coordinates;
   GameHud owns the copy. `prompt_text()`, `prompt_icon()`, `action_icon()`,
-  and `toast_text()` are the test seams. Only refusals (codes that play
-  CANCEL_SFX) raise the red toast, the last `HudRoot` child so it shows over
-  modals; successes show no HUD text.
+  and `toast_text()` are the test seams. Only refusals raise the red toast,
+  the last `HudRoot` child so it shows over modals; successes show no HUD
+  text. The toast comes from `feedback_text()` alone, never from the sound:
+  most refusals play CANCEL_SFX, while `BAG_FULL` and `STORAGE_FULL` ("no
+  room") play `bag-full.wav` and still toast.
 - `UiStyle` is the City Pop design system: the mockup's tokens plus one
   hue per HUD widget (night clock card, mint stamina, pink money, blue
   market, green bin, per-crop seed card, coloured keycaps), rounded
@@ -1035,12 +1046,13 @@ Sprite-isometric art contract
 Audio generation convention
 - New Phoenix audio assets are generated through the ElevenLabs MCP
   sound-effects tool `eleven_text_to_sound_v2`, not hand-written synthesis
-  scripts. Background music is the exception: the five `music-*.wav` loops
+  scripts. Background music is the exception: the seven `music-*.wav` loops
   come from Eleven Music (`POST /v1/music`, `music_v2_5`), which has no loop
   option, so each take is cut on a whole bar at 30 s with the next bar
   crossfaded into the opening (recipe in `assets/audio/README.md`).
-  `GameHud.music_for()` picks farm day/night (18:00) or town from the
-  snapshot (the hills and the farmhouse borrow the farm loops); `AppRoot` plays the title loop on the title screen;
+  `GameHud.music_for()` picks farm day/night (18:00), town, hills or farmhouse
+  from the snapshot (the last three keep one loop at every hour); `AppRoot`
+  plays the title loop on the title screen;
   `GameHud` plays `music-prologue.wav` under the opening prologue.
   The committed WAV is the artifact of record; record the prompt,
   model id, plan tier/license terms, and any loop post-processing in
