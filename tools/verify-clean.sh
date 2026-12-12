@@ -71,6 +71,9 @@ if ! (cd "$tmp/repo" && "$dvc_bin" checkout); then
 fi
 status_json="$(cd "$tmp/repo" && "$dvc_bin" status --json)"
 [ "$status_json" = "{}" ] || { echo "DVC status is not clean after checkout: $status_json" >&2; exit 1; }
+# DVC trusts a cache object at its MD5 path, so status can stay {} over
+# wrong bytes; verify every materialized file against its pointer instead.
+(cd "$tmp/repo" && python3 tools/check_dvc_hashes.py) || { echo "DVC hash check failed in clean clone; parent cache objects do not match committed pointers (see CLAUDE.md)." >&2; exit 1; }
 
 (
   cd "$tmp/repo"

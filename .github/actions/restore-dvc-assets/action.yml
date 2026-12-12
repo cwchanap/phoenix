@@ -58,6 +58,9 @@ runs:
         if [ "$restored" = true ]; then
           status_json="$(dvc status --json)" || restored=false
           [ "$status_json" = "{}" ] || restored=false
+          # A corrupt object at its MD5 cache path checks out wrong bytes
+          # with a clean status; hash every file against its pointer.
+          python3 tools/check_dvc_hashes.py || restored=false
         fi
         if [ "$restored" = true ]; then
           if [ "$CACHE_HIT" = true ]; then
@@ -88,7 +91,8 @@ runs:
         pull_and_verify() {
           dvc pull -j 4 -f || return 1
           status_json="$(dvc status --json)" || return 1
-          [ "$status_json" = "{}" ]
+          [ "$status_json" = "{}" ] || return 1
+          python3 tools/check_dvc_hashes.py
         }
         fail_fallback() {
           final_status="$(dvc status --json 2>&1 || true)"
