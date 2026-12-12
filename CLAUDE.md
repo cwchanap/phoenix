@@ -929,7 +929,7 @@ status over wrong bytes) — no Drive pull, no GC. With that
 same isolated `HOME`, it runs exactly:
 
 ```bash
-curl -fsSL .../Gut/v9.7.1.tar.gz   # fetched into the temp clone + sha256-verified; GUT lives in no git tree
+git fetch --depth 1 .../bitwes/Gut aeb5d4f   # GUT v9.7.1 by pinned commit into the temp clone; GUT lives in no git tree
 godot --headless --path . --editor --quit
 godot --headless --path . -s addons/gut/gut_cmdln.gd \
   -gdir=res://tests/unit,res://tests/integration -gexit
@@ -943,8 +943,9 @@ python3 tools/check_audio_sources.py
 Run the verifier on committed `HEAD` before pushing to catch binary
 re-entry under `assets/`; staged-only binaries are intentionally invisible
 to it because it tests the committed tree only. GUT 9.7.1 is not committed:
-`tools/verify-clean.sh` downloads the tagged upstream tarball into its temp
-clone before running the suite, so clean verifications need network access.
+`tools/verify-clean.sh` fetches the pinned upstream commit (v9.7.1) with git into
+its temp clone before running the suite, so clean verifications need network
+access.
 Only the `.godot/` import cache is ignored; the source-adjacent `.import`
 and `.uid` sidecars are committed so asset import settings and resource
 UIDs survive clean clones and CI. Git history and historical

@@ -77,11 +77,16 @@ status_json="$(cd "$tmp/repo" && "$dvc_bin" status --json)"
 
 (
   cd "$tmp/repo"
-  mkdir -p addons/gut
-  curl -fsSL https://github.com/bitwes/Gut/archive/refs/tags/v9.7.1.tar.gz -o gut.tgz
-  echo "6da99c4e9228d9bec3fb4bd1730a487770a989f0f511dac82a2897a964613385  gut.tgz" \
-    | shasum -a 256 -c -
-  tar -xzf gut.tgz --strip-components=3 -C addons/gut "Gut-9.7.1/addons/gut"
+  # GUT v9.7.1, fetched by pinned commit over git (tarball downloads are
+  # refused in cloud sessions; the commit hash is the integrity check).
+  gut_sha=aeb5d4f3f7f0a6c9b5e178876d6c99b791fda605
+  git init -q "$tmp/gut"
+  git -C "$tmp/gut" remote add origin https://github.com/bitwes/Gut
+  GIT_LFS_SKIP_SMUDGE=1 git -C "$tmp/gut" fetch -q --depth 1 origin "$gut_sha"
+  git -C "$tmp/gut" checkout -q FETCH_HEAD
+  [ "$(git -C "$tmp/gut" rev-parse HEAD)" = "$gut_sha" ] || { echo "GUT pin mismatch" >&2; exit 1; }
+  mkdir -p addons
+  cp -R "$tmp/gut/addons/gut" addons/gut
   godot --headless --path . --editor --quit
   godot --headless --path . -s addons/gut/gut_cmdln.gd \
     -gdir=res://tests/unit,res://tests/integration -gexit
