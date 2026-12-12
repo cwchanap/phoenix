@@ -275,6 +275,7 @@ func test_each_gathering_hit_plays_the_sound_of_its_spot_kind() -> void:
         world.use_target_action()
         assert_eq(sfx.stream, GameHud.GATHER_SFX[kind], "kind %d" % kind)
     # The last spot was a one-hit clay bank: a refusal keeps the cancel cue.
+    assert_eq(GatherRules.hits(GatherRules.SpotKind.CLAY_BANK), 1, "clay banks take one hit")
     world.use_target_action()
     assert_eq(world.hud.toast_text(), "That is used up for now.")
     assert_eq(sfx.stream.resource_path, "res://assets/audio/cancel.wav")
