@@ -60,6 +60,16 @@ func _to_hills(world: WorldShell) -> void:
     _drive(world, GameRules.MapId.HILLS)
     assert_eq(world._session.snapshot()["location"], GameRules.MapId.HILLS)
 
+func test_the_hills_play_their_own_music_after_the_drive() -> void:
+    var world := _world()
+    var music := world.hud.get_node("MusicPlayer") as AudioStreamPlayer
+    assert_eq(music.stream, GameHud.MUSIC_FARM_DAY)
+    await _to_hills(world)
+    assert_eq(music.stream, GameHud.MUSIC_HILLS)
+    var snapshot := world._session.snapshot()
+    snapshot["time_minutes"] = GameHud.NIGHT_MUSIC_START_MINUTES
+    assert_eq(GameHud.music_for(snapshot), GameHud.MUSIC_HILLS, "no night loop in the hills")
+
 func test_the_truck_card_lists_the_two_other_places_and_each_drive_takes_thirty_minutes() -> void:
     var world := _world()
     var session := world._session
