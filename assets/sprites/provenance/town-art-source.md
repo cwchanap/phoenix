@@ -31,6 +31,11 @@ in HPA-863 cleanup. Runtime now uses:
 - `kei-truck.png`: two 96×96 cells, front view on the left and rear on the
   right.
 
+HPA-1364 retired `town_tileset.tres` and the `station`, `seed-shop` and `cafe`
+cutouts: the town now stamps the shared `terrain_tileset.tres` and draws the
+HPA-1363 `world-v2/town/*.png` art (`cutouts/market.png` stays as the produce
+stall).
+
 Props and trucks are centred in their cells with their visible ground contact
 on the bottom row. Use nearest filtering and place them under the existing
 Y-sort owner with a separate ground-plane child shadow. Frames were reduced
