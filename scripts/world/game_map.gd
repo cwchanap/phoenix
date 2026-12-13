@@ -7,6 +7,7 @@ extends Node2D
 enum Arrival { SPAWN, TRUCK, DOOR }
 
 const SHADOW_TEXTURE := preload("res://assets/sprites/proof-shadow.png")
+const TRUCK_TEXTURE := preload("res://assets/sprites/kei-truck.png")
 ## Shadow scale for a prop wider than one cell, as on the farm.
 const WIDE_SHADOW_SCALE := 9.0
 
@@ -85,6 +86,25 @@ func _prop(
 	root.add_child(sprite)
 	return root
 
+## The parked kei truck on its footprint's ground anchor (1x art, facing +x).
+func _truck(footprint: Rect2) -> Node2D:
+	var root := Node2D.new()
+	root.name = "Truck"
+	root.add_to_group("player_occluder")
+	root.position = WorldMath.footprint_ground_anchor(footprint)
+	var shadow := Sprite2D.new()
+	shadow.name = "Shadow"
+	shadow.texture = SHADOW_TEXTURE
+	root.add_child(shadow)
+	var sprite := Sprite2D.new()
+	sprite.name = "Sprite2D"
+	sprite.texture = TRUCK_TEXTURE
+	sprite.offset = Vector2(0.0, -48.0)
+	sprite.hframes = 2
+	sprite.flip_h = true
+	root.add_child(sprite)
+	return root
+
 static func _art_sprite(texture: Texture2D) -> Sprite2D:
 	var sprite := Sprite2D.new()
 	sprite.texture = texture
@@ -119,3 +139,12 @@ func _add_collisions(
 		collision.name = "%s%d" % [prefix, index]
 		collision.polygon = WorldMath.footprint_to_polygon(rects[index])
 		body.add_child(collision)
+
+## Blocking terrain as collision runs over the map's resolved material grid;
+## `blocks` answers whether one cell blocks movement.
+func _add_terrain_collisions(
+	body: StaticBody2D,
+	size: Vector2i,
+	blocks: Callable,
+) -> void:
+	_add_collisions(body, TerrainTable.collision_rects(size, blocks), "TerrainCollision")

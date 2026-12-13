@@ -203,15 +203,7 @@ static func interact_regions() -> Array:
 static func material_at(cell: Vector2i) -> String:
     if cell.y < 0 or cell.y >= MAP_SIZE.y:
         return "grass"
-    var clamped := Vector2i(
-        clampi(cell.x, 0, MAP_SIZE.x - 1),
-        clampi(cell.y, 0, MAP_SIZE.y - 1),
-    )
-    var material := "grass"
-    for entry in TERRAIN_RECTS:
-        if entry["rect"].has_point(clamped):
-            material = entry["material"]
-    return material
+    return TerrainTable.material_at(TERRAIN_RECTS, MAP_SIZE, cell)
 
 static func blocks_movement(cell: Vector2i) -> bool:
     return TERRAIN_BLOCKING_MATERIALS.has(material_at(cell))

@@ -10,7 +10,6 @@ extends GameMap
 const SPAWN := Vector2(HillsContract.TRUCK_ARRIVAL) + Vector2(0.5, 0.5)
 const MAP_SIZE := HillsContract.MAP_SIZE
 const CUTOUT_DIR := "res://assets/sprites/world-v2/cutouts/"
-const TRUCK_TEXTURE := preload("res://assets/sprites/kei-truck.png")
 const CLIFF_LEFT := preload("res://assets/sprites/world-v2/cutouts/cliff-left.png")
 const CLIFF_MID := preload("res://assets/sprites/world-v2/cutouts/cliff-mid.png")
 const CLIFF_RIGHT := preload("res://assets/sprites/world-v2/cutouts/cliff-right.png")
@@ -30,7 +29,7 @@ func _ready() -> void:
     var entities := $Entities as Node2D
     _build_spots(entities)
     _build_scenery(entities)
-    _build_truck(entities)
+    entities.add_child(_truck(HillsContract.TRUCK_FOOTPRINT))
     _install_sort_proxies(entities, HillsContract.multi_cell_occluders())
     _build_collisions($StaticCollision as StaticBody2D)
 
@@ -134,28 +133,10 @@ func _build_scenery(entities: Node2D) -> void:
         )
         entities.add_child(root)
 
-func _build_truck(entities: Node2D) -> void:
-    var root := Node2D.new()
-    root.name = "Truck"
-    root.add_to_group("player_occluder")
-    root.position = WorldMath.footprint_ground_anchor(HillsContract.TRUCK_FOOTPRINT)
-    var shadow := Sprite2D.new()
-    shadow.name = "Shadow"
-    shadow.texture = SHADOW_TEXTURE
-    root.add_child(shadow)
-    var sprite := Sprite2D.new()
-    sprite.name = "Sprite2D"
-    sprite.texture = TRUCK_TEXTURE
-    sprite.offset = Vector2(0.0, -48.0)
-    sprite.hframes = 2
-    sprite.flip_h = true
-    root.add_child(sprite)
-    entities.add_child(root)
-
 func _build_collisions(body: StaticBody2D) -> void:
     _add_collisions(body, WorldContract.perimeter_footprints(MAP_SIZE), "PerimeterCollision")
     _add_collisions(body, [HillsContract.CLIFF_FOOTPRINT], "CliffCollision")
-    _add_collisions(body, _terrain_collision_rects(), "TerrainCollision")
+    _add_terrain_collisions(body, MAP_SIZE, Callable(HillsContract, "blocks_movement"))
     var spot_rects: Array[Rect2] = []
     for index in HillsContract.spot_count():
         spot_rects.append(HillsContract.spot_footprint(index))
@@ -164,17 +145,3 @@ func _build_collisions(body: StaticBody2D) -> void:
     for entry in HillsContract.blocking_props():
         prop_rects.append(entry["footprint"])
     _add_collisions(body, prop_rects, "PropCollision")
-
-## Blocking terrain (the pond) as horizontal runs of the resolved grid.
-static func _terrain_collision_rects() -> Array[Rect2]:
-    var rects: Array[Rect2] = []
-    for y in MAP_SIZE.y:
-        var start := -1
-        for x in MAP_SIZE.x + 1:
-            var blocking := x < MAP_SIZE.x and HillsContract.blocks_movement(Vector2i(x, y))
-            if blocking and start < 0:
-                start = x
-            elif not blocking and start >= 0:
-                rects.append(Rect2(start, y, x - start, 1))
-                start = -1
-    return rects
