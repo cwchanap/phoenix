@@ -16,6 +16,7 @@ var _failed := false
 
 func _initialize() -> void:
 	_check_tileset()
+	_check_manifest()
 	_check_layers()
 	_check_other_maps()
 	_check_fixtures()
@@ -67,6 +68,16 @@ func _check_tileset() -> void:
 		for tile in tiles:
 			_expect(source.has_tile(tile), "source %d is missing tile %s" % [id, tile])
 	_expect(total == TILE_COUNT, "TileSet must hold %d tiles, got %d" % [TILE_COUNT, total])
+
+## The per-map checks iterate the manifest, so a descriptor dropped from it
+## would be skipped silently: each of the three maps must appear exactly once.
+func _check_manifest() -> void:
+	var paths: Array[String] = []
+	for map_info in Stamper.stamped_maps():
+		paths.append(map_info["path"])
+	_expect(paths.size() == 3, "manifest must list exactly three maps, got %s" % [paths])
+	for path in [Stamper.FARM_MAP_PATH, Stamper.HILLS_MAP_PATH, Stamper.TOWN_MAP_PATH]:
+		_expect(paths.count(path) == 1, "manifest must list %s exactly once" % path)
 
 func _check_layers() -> void:
 	var scene := load(MAP_PATH) as PackedScene

@@ -315,7 +315,18 @@ func _stamp_map(map_path: String, layers: Dictionary, tileset: TileSet) -> void:
 			layer.set_cell(entry[0], tile.x, Vector2i(tile.y, tile.z))
 		layer_data[layer_name] = layer.tile_map_data
 		layer.free()
-	_write(map_path, _drop_unused_ext_resources(_patch_layers(text, layer_data, tileset_id)))
+	# A scene whose Ground or Backdrop was renamed, removed or duplicated would
+	# otherwise be rewritten unchanged and reported as stamped.
+	var patched: Array[String] = []
+	var patched_text := _patch_layers(text, layer_data, tileset_id, patched)
+	for layer_name in FARM_LAYERS:
+		if patched.count(layer_name) != 1:
+			_fail(
+				"%s must hold exactly one %s layer, found %d"
+				% [map_path, layer_name, patched.count(layer_name)]
+			)
+			return
+	_write(map_path, _drop_unused_ext_resources(patched_text))
 
 func _resource_id(text: String, path: String) -> String:
 	var path_re := RegEx.new()
@@ -332,8 +343,11 @@ func _resource_id(text: String, path: String) -> String:
 	return ""
 
 ## Replaces the two ground properties of each stamped layer in place so the
-## scene diff stays cells-only instead of a full Godot re-save.
-func _patch_layers(text: String, layer_data: Dictionary, tileset_id: String) -> String:
+## scene diff stays cells-only instead of a full Godot re-save. Each layer it
+## patches is appended to `patched`, so the caller can require exactly one each.
+func _patch_layers(
+	text: String, layer_data: Dictionary, tileset_id: String, patched: Array[String]
+) -> String:
 	var out := PackedStringArray()
 	var block := PackedStringArray()
 	var layer := ""
@@ -341,6 +355,7 @@ func _patch_layers(text: String, layer_data: Dictionary, tileset_id: String) -> 
 		if line.begins_with("["):
 			if layer != "":
 				_flush_layer(out, block, layer, layer_data, tileset_id)
+				patched.append(layer)
 			block = PackedStringArray()
 			layer = ""
 			for name in layer_data:
@@ -357,6 +372,7 @@ func _patch_layers(text: String, layer_data: Dictionary, tileset_id: String) -> 
 			block.append(line)
 	if layer != "":
 		_flush_layer(out, block, layer, layer_data, tileset_id)
+		patched.append(layer)
 	return "\n".join(out)
 
 func _flush_layer(

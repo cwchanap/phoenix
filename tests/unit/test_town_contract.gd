@@ -22,8 +22,11 @@ const APRON_TOLERANCE := 0.015
 ## beside the blocking terrain, the truck and the blocking props' collision
 ## rects (aprons included, so a gap an apron leaves narrower than he is closes),
 ## then the three villagers (one cell each). `with_aprons` false builds the same
-## set from the authored art footprints alone.
-func _blockers(with_aprons := true) -> Dictionary:
+## set from the authored art footprints alone. `stand_points` (a dictionary the
+## caller owns) receives, for each walkable cell whose centre the farmer's box
+## cannot occupy, the nearest point in the cell where it fits: the walking
+## graph's node there, so no route is timed to an occupied point.
+func _blockers(with_aprons := true, stand_points := {}) -> Dictionary:
     var rects: Array = []
     if with_aprons:
         rects = TownContract.blocking_props()
@@ -48,28 +51,41 @@ func _blockers(with_aprons := true) -> Dictionary:
                 reaching[cell].append(entry)
     var blocked := {}
     for cell in reaching:
-        if not _farmer_fits_in(cell, reaching[cell]):
+        var point: Variant = _standing_point(cell, reaching[cell])
+        if point == null:
             blocked[cell] = reaching[cell][0]["node"]
+        elif point != _cell_centre(cell):
+            stand_points[cell] = point
     for index in TownContract.VILLAGER_CELLS.size():
         blocked[TownContract.VILLAGER_CELLS[index]] = TownContract.VILLAGER_NODE_NAMES[index]
     return blocked
 
-## True when the farmer's box fits somewhere with its centre in the cell (a five
-## by five sample) clear of the rects.
-func _farmer_fits_in(cell: Vector2i, entries: Array) -> bool:
+## The point nearest the cell centre (a five by five sample, the centre being
+## one of them) where the farmer's box is clear of the rects, or null when it
+## fits nowhere in the cell.
+func _standing_point(cell: Vector2i, entries: Array) -> Variant:
     var half := Vector2.ONE * WorldContract.PLAYER_HALF_EXTENT
+    var best: Variant = null
+    var best_distance := INF
     for i in 5:
         for j in 5:
-            var centre := Vector2(cell) + Vector2(0.1 + 0.2 * i, 0.1 + 0.2 * j)
-            var box := Rect2(centre - half, half * 2.0)
+            var point := Vector2(cell) + Vector2(0.1 + 0.2 * i, 0.1 + 0.2 * j)
+            var distance := point.distance_to(_cell_centre(cell))
+            if distance >= best_distance:
+                continue
+            var box := Rect2(point - half, half * 2.0)
             var clear := true
             for entry in entries:
                 if box.intersects(entry["footprint"]):
                     clear = false
                     break
             if clear:
-                return true
-    return false
+                best = point
+                best_distance = distance
+    return best
+
+func _cell_centre(cell: Vector2i) -> Vector2:
+    return Vector2(cell) + Vector2(0.5, 0.5)
 
 func _walkable(blocked: Dictionary, cell: Vector2i) -> bool:
     return (
@@ -78,15 +94,18 @@ func _walkable(blocked: Dictionary, cell: Vector2i) -> bool:
     )
 
 ## Eight-way walking graph over the walkable cells, edge cost the screen
-## distance between cell centres. A diagonal step never cuts a blocked corner.
-func _walking_graph(blocked: Dictionary) -> AStar2D:
+## distance between their nodes: the cell centre, or its `stand_points` entry
+## where the centre is occupied. A diagonal step never cuts a blocked corner.
+func _walking_graph(blocked: Dictionary, stand_points: Dictionary) -> AStar2D:
     var graph := AStar2D.new()
     var size := TownContract.MAP_SIZE
     for y in size.y:
         for x in size.x:
             var cell := Vector2i(x, y)
             if _walkable(blocked, cell):
-                graph.add_point(y * size.x + x, WorldMath.grid_to_world(Vector2(cell) + Vector2(0.5, 0.5)))
+                graph.add_point(
+                    y * size.x + x, WorldMath.grid_to_world(stand_points.get(cell, _cell_centre(cell)))
+                )
     for y in size.y:
         for x in size.x:
             var cell := Vector2i(x, y)
@@ -446,9 +465,42 @@ func test_decals_cover_the_rail_bed_and_the_crosswalks_lie_on_road() -> void:
         if cell.y == TownContract.RAIL_BED.position.y:
             assert_true(track_xs.has(cell.x), "track under the overdraw column %d" % cell.x)
 
+## The walk-time budget is measured over this graph, so each node must be a
+## point the farmer can occupy: the two door cells the aprons partly cover
+## (their centres overlap the grown collision) get a clear point instead.
+func test_every_walking_graph_node_is_a_point_the_farmer_fits() -> void:
+    var stand_points := {}
+    var blocked := _blockers(true, stand_points)
+    for door in [TownContract.SHOP_CELL, TownContract.MARKET_CELL]:
+        assert_true(stand_points.has(door), "the door cell %s is walkable only off its centre" % door)
+        assert_true(
+            Rect2(door, Vector2.ONE).has_point(stand_points.get(door, Vector2(-1, -1))),
+            "the door cell %s node stays in its cell" % door,
+        )
+    var rects: Array[Rect2] = []
+    for entry in TownContract.blocking_props():
+        rects.append(entry["footprint"])
+    rects.append_array(
+        TerrainTable.collision_rects(TownContract.MAP_SIZE, Callable(TownContract, "blocks_movement"))
+    )
+    var half := Vector2.ONE * WorldContract.PLAYER_HALF_EXTENT
+    for rect in rects:
+        var reach := rect.grow(half.x)
+        for y in range(floori(reach.position.y), ceili(reach.end.y)):
+            for x in range(floori(reach.position.x), ceili(reach.end.x)):
+                var cell := Vector2i(x, y)
+                if not _walkable(blocked, cell):
+                    continue
+                var node: Vector2 = stand_points.get(cell, _cell_centre(cell))
+                assert_false(
+                    Rect2(node - half, half * 2.0).intersects(rect),
+                    "the node of %s overlaps collision %s" % [cell, rect],
+                )
+
 func test_every_interact_region_is_reachable_from_the_truck_arrival() -> void:
-    var blocked := _blockers()
-    var graph := _walking_graph(blocked)
+    var stand_points := {}
+    var blocked := _blockers(true, stand_points)
+    var graph := _walking_graph(blocked, stand_points)
     for region in TownContract.interact_regions():
         var seconds := _best_stop_seconds(blocked, graph, region["cell"])
         assert_lt(seconds, INF, "region %s is reachable from the arrival" % region["cell"])
@@ -457,8 +509,9 @@ func test_every_interact_region_is_reachable_from_the_truck_arrival() -> void:
 ## line north of the rail bed and the far bank south of the river may be
 ## walkable but out of reach, so no pocket of the town is walled off.
 func test_every_walkable_cell_between_the_rail_and_the_river_is_reachable_from_the_arrival() -> void:
-    var blocked := _blockers()
-    var graph := _walking_graph(blocked)
+    var stand_points := {}
+    var blocked := _blockers(true, stand_points)
+    var graph := _walking_graph(blocked, stand_points)
     var width := TownContract.MAP_SIZE.x
     var start := TownContract.TRUCK_ARRIVAL.y * width + TownContract.TRUCK_ARRIVAL.x
     var reached := {start: true}
@@ -477,8 +530,9 @@ func test_every_walkable_cell_between_the_rail_and_the_river_is_reachable_from_t
     assert_eq(cut_off, [] as Array[Vector2i], "walkable cells the arrival cannot reach")
 
 func test_every_daily_stop_is_a_short_walk_from_the_truck() -> void:
-    var blocked := _blockers()
-    var graph := _walking_graph(blocked)
+    var stand_points := {}
+    var blocked := _blockers(true, stand_points)
+    var graph := _walking_graph(blocked, stand_points)
     var seconds := {}
     for region in TownContract.interact_regions():
         var cell: Vector2i = region["cell"]

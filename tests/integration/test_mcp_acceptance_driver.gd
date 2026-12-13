@@ -316,6 +316,48 @@ func test_driver_walks_through_the_house_door_to_the_bed_and_back() -> void:
     assert_eq(driver._map_name(), "farm", "E at the inside door walks back out")
 
 
+## HPA-1364: the town's collision aprons cover the centres of the Seed Shop
+## door cell (22,9) and the market door cell (25,18), though the contact poses
+## in them are clear. Both walks must still route (through a clear neighbour
+## cell), and the second one must start from the first one's solid-centre cell.
+func test_driver_walks_to_the_shop_and_market_doors_despite_the_aprons() -> void:
+    var started := await _start_driver()
+    if started == null:
+        return
+    var world: WorldShell = driver._world()
+    assert_eq(
+        world._session.travel(WorldContract.TRUCK_CELL, GameRules.MapId.TOWN),
+        GameRules.CommandCode.TRAVELLED,
+    )
+    world.load_map(GameMap.Arrival.TRUCK)
+    await _wait_frames(3)
+    assert_eq(driver._map_name(), "town")
+    var footprints: Array[Rect2] = driver._footprints()
+    for door in [TownContract.SHOP_CELL, TownContract.MARKET_CELL]:
+        assert_true(
+            driver._blocked(door, footprints),
+            "the apron must cover the door cell centre %s (else this guards nothing)" % door,
+        )
+    for goal in [["WalkShop", "At_shop"], ["WalkMarket", "At_market"]]:
+        driver._on_button(goal[0])
+        var frames := 0
+        while (
+            driver.state.get_node_or_null(goal[1]) == null
+            and driver.state.get_node_or_null("Error") == null
+            and frames < 2400
+        ):
+            await get_tree().physics_frame
+            frames += 1
+        assert_not_null(driver.state.get_node_or_null(goal[1]), "%s must reach its door" % goal[0])
+        assert_null(driver.state.get_node_or_null("Error"), "%s must not fail" % goal[0])
+        assert_false(
+            driver._box_blocked(
+                WorldMath.world_to_grid(driver.player().global_position), footprints
+            ),
+            "%s must stand where the farmer fits" % goal[0],
+        )
+
+
 ## HPA-1275: every decorate-mode step is a button, and the action log names
 ## the location, the furniture layout and the open decorate mode.
 func test_driver_buttons_decorate_the_farmhouse_and_the_log_names_it() -> void:
