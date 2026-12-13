@@ -359,8 +359,9 @@ func test_driver_walks_to_the_shop_and_market_doors_despite_the_aprons() -> void
 
 
 ## HPA-1364 daily stops: from the truck arrival each villager walk ends on a
-## faced contact that E resolves to that villager, and WalkTownArrival brings
-## the farmer back to the exact arrival point.
+## faced contact that E resolves to that villager, walks the runs the driver
+## planned without sliding along a blocker, and logs its walking time;
+## WalkTownArrival brings the farmer back to the arrival point.
 func test_driver_walks_from_the_truck_arrival_to_each_villager() -> void:
     var started := await _start_driver()
     if started == null:
@@ -372,29 +373,69 @@ func test_driver_walks_from_the_truck_arrival_to_each_villager() -> void:
     )
     world.load_map(GameMap.Arrival.TRUCK)
     await _wait_frames(3)
+    var arrival := WorldMath.grid_to_world(TownMap.SPAWN)
     for goal in [
         ["WalkSato", "At_sato", VillagerRules.VillagerId.SHOPKEEPER],
         ["WalkGen", "At_gen", VillagerRules.VillagerId.FARMER],
         ["WalkHana", "At_hana", VillagerRules.VillagerId.RESIDENT],
     ]:
-        for step in [["WalkTownArrival", "At_town_arrival"], [goal[0], goal[1]]]:
-            driver._on_button(step[0])
-            var frames := 0
-            while (
-                driver.state.get_node_or_null(step[1]) == null
-                and driver.state.get_node_or_null("Error") == null
-                and frames < 2400
-            ):
-                await get_tree().physics_frame
-                frames += 1
-            assert_not_null(driver.state.get_node_or_null(step[1]), "%s must arrive" % step[0])
-            assert_null(driver.state.get_node_or_null("Error"), "%s must not fail" % step[0])
+        assert_true(await _press_and_wait("WalkTownArrival", "At_town_arrival"))
+        assert_lte(driver.player().global_position.distance_to(arrival), driver.ARRIVE_PX)
+        var slides: int = await _press_and_wait(goal[0], goal[1], true)
+        assert_lte(slides, 3, "%s must walk its runs, not slide along blockers" % goal[0])
         var resolved: Dictionary = world._resolve_interactable()
         assert_eq(
             resolved.get("cell"),
             TownContract.villager_cell(goal[2]),
             "%s must end facing that villager" % goal[0],
         )
+        var walk := _last_walk()
+        assert_eq(walk.get("goal"), goal[1].trim_prefix("At_"))
+        assert_gt(float(walk.get("walk_seconds", 0.0)), 0.0, "%s must log its walking time" % goal[0])
+
+
+## A long straightened run must still clear the yard fence's end: the L the
+## keys walk, not the straight line, is what has to be free.
+func test_driver_walks_from_the_bamboo_to_the_bin_around_the_fence() -> void:
+    var started := await _start_driver()
+    if started == null:
+        return
+    assert_true(await _press_and_wait("WalkBambooB", "At_bamboo_b"))
+    assert_true(await _press_and_wait("WalkBin", "At_bin"))
+
+
+## Presses a driver button and waits for its state marker. Returns whether it
+## arrived, or with `count_slides` the frames the farmer slid along a blocker
+## (-1 when it never arrived).
+func _press_and_wait(button: String, marker: String, count_slides := false) -> Variant:
+    driver._on_button(button)
+    var frames := 0
+    var slides := 0
+    while (
+        driver.state.get_node_or_null(marker) == null
+        and driver.state.get_node_or_null("Error") == null
+        and frames < 2400
+    ):
+        await get_tree().physics_frame
+        frames += 1
+        if driver.player().get_slide_collision_count() > 0:
+            slides += 1
+    var arrived := driver.state.get_node_or_null(marker) != null
+    assert_true(arrived, "%s must arrive" % button)
+    if count_slides:
+        return slides if arrived else -1
+    return arrived
+
+
+func _last_walk() -> Dictionary:
+    driver.log_file.flush()
+    var last := {}
+    var file := FileAccess.open(TEST_LOG_PATH, FileAccess.READ)
+    while file != null and not file.eof_reached():
+        var line := file.get_line()
+        if line.find('"event":"walk"') != -1:
+            last = (JSON.parse_string(line) as Dictionary)["data"]
+    return last
 
 
 ## HPA-1275: every decorate-mode step is a button, and the action log names
