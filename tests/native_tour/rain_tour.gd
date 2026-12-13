@@ -100,7 +100,9 @@ func _phase_town_full() -> void:
 	await _shot("21-town-east-edge")
 	_observe("town-edge")
 	# Back along the road's middle row, then north to the shop door and stop
-	# DOOR_STAND_GAP south of its contact slice, clear of the apron.
+	# DOOR_STAND_GAP south of its contact slice, clear of the apron. x is 0.6,
+	# not 0.5, into the cell: at 0.5 the UP probe sits on the x = 22 cell edge
+	# and the raw target turns into the next cell.
 	await _walk_line_to_grid(Vector2(TownContract.SHOP_CELL.x + 0.5, 13.5))
 	await _walk_line_to_grid(Vector2(
 		TownContract.SHOP_CELL.x + 0.6,
@@ -136,7 +138,8 @@ func _phase_town_full() -> void:
 	await _close_modals()
 	# Down the road to the market hall's open front, then south along the street
 	# that runs past its door slice (DOOR_STAND_GAP east of it, clear of the
-	# apron).
+	# apron). y is 0.4 into the door cell, not 0.5, so the LEFT probe stays
+	# off the cell edge in the same way.
 	var market_x := TownContract.market_contact_footprint().end.x + DOOR_STAND_GAP
 	await _walk_line_to_grid(Vector2(hana_cell.x + 1.45, 13.5))
 	await _walk_line_to_grid(Vector2(market_x, 13.5))
