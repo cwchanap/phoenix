@@ -21,6 +21,11 @@ const PLAYTEST_SAVE_PATH := "res://test_output/mcp_acceptance/playtest-save.json
 const PLAYTEST_SETTINGS_PATH := "res://test_output/mcp_acceptance/playtest-settings.cfg"
 const STANDOFF_PX := 8.0
 const ARRIVE_PX := 2.5
+## `_seek` holds a direction key only while the remaining offset on its axis
+## is wider than this, so an axis already on target never dithers.
+const SEEK_DEADZONE_PX := 1.0
+## Sample spacing, in cells, of the straight-line check in `_straighten()`.
+const STRAIGHTEN_STEP := 0.05
 const WALK_TIMEOUT_MS := 45000
 const MOVE_ACTIONS: Array[StringName] = [
 	&"move_left", &"move_right", &"move_up", &"move_down",
@@ -515,17 +520,15 @@ func _walk_to(target: Vector2, label: String, timeout_ms := WALK_TIMEOUT_MS) -> 
 		_release_moves()
 		_set_state("Error")
 		return false
+	var points: Array[Vector2] = []
 	for cell in path:
-		if not await _seek(
-			WorldMath.grid_to_world(Vector2(cell) + Vector2(0.5, 0.5)),
-			label,
-			timeout_ms,
-		):
+		points.append(Vector2(cell) + Vector2(0.5, 0.5))
+	points.append(WorldMath.world_to_grid(target))
+	var waypoints := _straighten(WorldMath.world_to_grid(player().global_position), points)
+	for point in waypoints:
+		if not await _seek(WorldMath.grid_to_world(point), label, timeout_ms):
 			_set_state("Error")
 			return false
-	if not await _seek(target, label, timeout_ms):
-		_set_state("Error")
-		return false
 	_release_moves()
 	_log("walk", {
 		"goal": label,
@@ -534,6 +537,7 @@ func _walk_to(target: Vector2, label: String, timeout_ms := WALK_TIMEOUT_MS) -> 
 		"end_position": player().global_position,
 		"route_cells": path.size(),
 		"route": path,
+		"waypoints": waypoints,
 		# Physics time the walk took, so a slow software-rendered rig still
 		# reports the seconds a 60 Hz player would walk.
 		"walk_seconds": float(Engine.get_physics_frames() - start_tick)
@@ -552,10 +556,10 @@ func _seek(target: Vector2, label: String, timeout_ms: int) -> bool:
 			_release_moves()
 			return false
 		var offset := target - player().global_position
-		_set_move(&"move_left", offset.x < 0.0)
-		_set_move(&"move_right", offset.x > 0.0)
-		_set_move(&"move_up", offset.y < 0.0)
-		_set_move(&"move_down", offset.y > 0.0)
+		_set_move(&"move_left", offset.x < -SEEK_DEADZONE_PX)
+		_set_move(&"move_right", offset.x > SEEK_DEADZONE_PX)
+		_set_move(&"move_up", offset.y < -SEEK_DEADZONE_PX)
+		_set_move(&"move_down", offset.y > SEEK_DEADZONE_PX)
 		await get_tree().physics_frame
 		if player().global_position.distance_to(last) < 0.1:
 			stuck_frames += 1
@@ -567,6 +571,39 @@ func _seek(target: Vector2, label: String, timeout_ms: int) -> bool:
 			stuck_frames = 0
 			last = player().global_position
 	_release_moves()
+	return true
+
+
+# The A* route steps cell centre to cell centre in grid metric, which
+# stair-steps on the isometric screen. Walk it as straight runs instead: from
+# each point on to the furthest following point the farmer's box reaches in
+# a clear straight line, so a walk takes about as long as a person's would.
+func _straighten(start: Vector2, points: Array[Vector2]) -> Array[Vector2]:
+	var footprints := _footprints()
+	var result: Array[Vector2] = []
+	var anchor := start
+	var index := 0
+	while index < points.size():
+		var furthest := index
+		while furthest + 1 < points.size() and _line_clear(anchor, points[furthest + 1], footprints):
+			furthest += 1
+		result.append(points[furthest])
+		anchor = points[furthest]
+		index = furthest + 1
+	return result
+
+
+# Whether the farmer's box fits at every STRAIGHTEN_STEP along a grid segment.
+func _line_clear(from: Vector2, to: Vector2, footprints: Array[Rect2]) -> bool:
+	var reach := Rect2(from, Vector2.ZERO).expand(to).grow(WorldContract.PLAYER_HALF_EXTENT)
+	var near: Array[Rect2] = []
+	for footprint in footprints:
+		if footprint.intersects(reach):
+			near.append(footprint)
+	var steps := maxi(1, ceili(from.distance_to(to) / STRAIGHTEN_STEP))
+	for step in range(1, steps + 1):
+		if _box_blocked(from.lerp(to, float(step) / steps), near):
+			return false
 	return true
 
 
