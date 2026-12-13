@@ -328,7 +328,7 @@ accessories through `app_header_accessory()`, add footer controls through
 | Farm workbench | cell `(27,10)`, full-cell footprint `(27,10,1,1)` |
 | Farm truck | cell `(33,12)`, arrival `(32,13)` |
 | Town truck | cell `(23,12)`, arrival `(23,11)` |
-| Town shop / market doors | walkable cells `(22,9)` / `(25,18)`, contact slices `(22,8.75,1,0.25)` / `(24.75,18,0.25,1)` |
+| Town shop / market doors | walkable cells `(22,9)` / `(25,18)`, contact slices `(22,9.15,1,0.25)` / `(25.1,18,0.25,1)` |
 | Town residents | Sato-san `(25,10)`, Gen-san `(28,19)`, Hana `(28,9)` |
 | Hills truck | cell `(16,21)`, arrival `(17,22)` |
 | Camera padding | `96` projected pixels above the map |
