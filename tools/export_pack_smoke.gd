@@ -13,15 +13,11 @@ const SCENES: Array[String] = [
 	"res://scenes/world/town_map.tscn",
 	"res://scenes/world/hills_map.tscn",
 	"res://scenes/world/terrain_tileset.tres",
-	"res://scenes/world/town_tileset.tres",
 ]
 const TEXTURES := {
 	"res://assets/sprites/world-v2/crops.png": Vector2i(256, 1152),
 	"res://assets/sprites/world-v2/soil.png": Vector2i(128, 32),
 	"res://assets/sprites/world-v2/cutouts/shipping-bin.png": Vector2i(192, 192),
-	"res://assets/sprites/world-v2/cutouts/station.png": Vector2i(192, 192),
-	"res://assets/sprites/world-v2/cutouts/seed-shop.png": Vector2i(192, 192),
-	"res://assets/sprites/world-v2/cutouts/cafe.png": Vector2i(192, 192),
 	"res://assets/sprites/world-v2/cutouts/market.png": Vector2i(192, 192),
 	"res://assets/sprites/world-v2/ground/grass-phases.png": Vector2i(256, 32),
 	"res://assets/sprites/world-v2/ground/paving-phases.png": Vector2i(256, 32),
