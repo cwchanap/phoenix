@@ -126,17 +126,46 @@ There is no JavaScript or Tauri runtime in the current checkout.
   ordered `WorldContract.TERRAIN_RECTS` table, so the camera corners show
   continuous grass/water/road rather than grey. The parked kei truck stands
   at `TRUCK_CELL`/`TRUCK_ARRIVAL`.
+- `scripts/world/terrain_table.gd` (`TerrainTable`, HPA-1364) is the one
+  stateless terrain helper the three map contracts share: `material_at(rects,
+  map_size, cell)` is the ordered last-writer lookup (clamping every queried
+  cell to the map edge, defaulting to grass) behind `WorldContract`,
+  `HillsContract` and `TownContract` `.material_at()`, and
+  `collision_rects(map_size, blocks)` merges a map's blocking cells into
+  horizontal runs for `GameMap._add_terrain_collisions()`. A contract still
+  owns its own `TERRAIN_RECTS` and its blocking-material set.
 - `scenes/world/town_map.tscn` and `scripts/world/town_map.gd` (`TownMap`)
-  own the authored 16x12 town: a `Backdrop` `TileMapLayer` and the
-  paved/road `Ground` `TileMapLayer`, both stamped from the standalone
-  `town_tileset.tres` (grass, paving, road four-phase sources; no farm
-  source-ID dependency), the `TownContract`-derived `StaticCollision` bodies
-  (station, seed shop, cafe, market, truck, the three villager footprints,
-  and the four perimeter bands), and its own `Entities` Y-sort root holding
-  the town props, the three residents, and the parked truck at
-  `TownContract.TRUCK_CELL`/`TRUCK_ARRIVAL`. `TownContract` is the single
-  source for the town map size, truck/shop/market cells, villager cells and
-  footprints, and town camera bounds — parallel constants stay banned.
+  own the authored 64x52 town (HPA-1364, layout draft 2: the station plaza on
+  the railway, a street grid with sidewalks, the market square, the
+  shotengai, the children's park, the school, the riverside cherry park, the
+  shrine grove and the east rice paddies). Its `Backdrop` and `Ground`
+  `TileMapLayer`s are stamped from `TownContract.TERRAIN_RECTS` onto the
+  shared `terrain_tileset.tres`, a `Decals` node (z 5, below actors) draws
+  the railway track and the two crosswalks from `TownContract.decals()`, and
+  its own `Entities` Y-sort root holds one root per `TownContract.PROPS` row
+  (270 of them: id, art, footprint, blocks, flip), the three residents and
+  the parked truck (`GameMap._truck()`, shared with the hills) at
+  `TownContract.TRUCK_CELL`/`TRUCK_ARRIVAL`. `TownMap` builds all of it, and
+  its `StaticCollision` (terrain blockers, props, the truck, the three
+  `0.6x0.6` villager footprints and the perimeter bands), at `_ready()` from
+  the tables; every prop wider or deeper than a cell gets a
+  `<Id>SortProxy` through `multi_cell_occluders()`, and every prop except the
+  low `LOW_ART` (benches, bushes, crates...) joins `player_occluder`.
+  `TownContract` is the single source for the map size, terrain (blocking
+  `paddy`, `rail` and `water`), props, decals, the truck and door cells, the
+  villager cells and footprints, and the derived camera bounds — parallel
+  constants stay banned. The shop and the market hall are entered like the
+  farmhouse door: `SHOP_CELL` `(22,9)` and `MARKET_CELL` `(25,18)` are
+  walkable door cells in front of their building, and their E contact
+  footprints are thin slices of the building face
+  (`WorldContract.door_contact_footprint()`, the helper the farm door slice
+  uses too).
+- `tools/stamp_farm_ground.gd` stamps all three maps in one pass
+  (`stamped_maps()`: farm, hills, town), onto the one 36-source
+  `terrain_tileset.tres` (12 four-phase materials, 23 transitions, the
+  multi-junction atlas; `paving` joined the materials and `rail` aliases
+  `gravel`), and fails on any cell of any `Ground` or camera `Backdrop` that
+  resolves to no tile, so a town ground hole cannot be committed.
 - HPA-1275 farmhouse: `scripts/world/house_contract.gd` (`HouseContract`)
   is the single source for the 10x8 room (cell (0,0) is its north corner,
   the same projection as every map), the two-cell door bay `DOOR_CELLS`
@@ -730,16 +759,21 @@ The retired `TREE_*`, `BUILDING_*`, `PATH_ROW`, `path_cells()`, seed-box,
 farm-market, `BACKDROP_*`, and `GameMap._fill_backdrop()` representations
 must not return.
 
-The town is `TownContract`: `16x12` logical cells on the same projection,
-camera bounds `Rect2(384,-96,896,544)`, and footprint-derived collisions
-matching the farm model. Its interactable cells are the Seed Shop `(7,4)`,
-the Harvest Market `(13,7)`, the truck `(2,9)` with arrival `(3,8)`, and
-the villager cells `(9,4)`/`(5,7)`/`(11,6)` for Sato-san, Gen-san, and Hana.
-Station `(1.85,3.85,1.3,1.3)`, shop `(6.85,2.85,1.3,1.3)`, cafe
-`(10.85,2.85,1.3,1.3)`, market `(12.85,5.85,1.3,1.3)`, truck `(2,9,1,1)`,
-and the three `0.6x0.6` villager footprints block movement. Both town
-`Ground` and `Backdrop` use the standalone `town_tileset.tres`, whose
-grass/paving/road four-phase sources are `world-v2/ground/*-phases.png`.
+The town is `TownContract`: `64x52` logical cells on the same projection,
+camera bounds `Rect2(-896,-96,3712,1952)` (derived through
+`WorldMath.map_camera_bounds()`), and table-derived collisions matching the
+farm model. Its interactable cells are the Seed Shop door `(22,9)` (contact
+slice `(22,8.75,1,0.25)` of the `Rect2i(21,6,3,3)` building), the Harvest
+Market door `(25,18)` (slice `(24.75,18,0.25,1)` of the `Rect2i(22,16,3,4)`
+hall), the truck `(23,12)` with arrival `(23,11)` on the county road, and the
+villager cells `(25,10)`/`(28,19)`/`(28,9)` for Sato-san, Gen-san, and Hana.
+Blocking terrain is `paddy`, `rail` and `water`; 270 props, the truck and the
+three `0.6x0.6` villager footprints block movement unless a prop row says it
+does not. The ground is stamped on the shared `terrain_tileset.tres` and the
+railway track and crosswalks are `Decals`. `tests/unit/test_town_contract.gd`
+pins the key cells, that no blocking footprint overlaps another or covers a
+door, the arrival or a villager, that every E region is reachable from the
+arrival, and that every daily stop is at most 3.5 s of walking from it.
 
 Farm camera bounds are `Rect2(-512,-96,2816,1504)` with `96` pixels of top
 padding. The hills are `HillsContract`: `34x28` cells on the same
@@ -778,7 +812,9 @@ enforced at the session: farm commands refuse in town and town
 commerce/social/market commands refuse on the farm. HPA-1275 added the
 farmhouse as a fourth location behind the farm door: the bed lives there,
 sleeping works only there, and F opens decorate mode to place, flip and
-pick up the furniture that decorates it. HPA-860 moved rain
+pick up the furniture that decorates it. HPA-1364 grew the town into a
+64x52 small Japanese town (station plaza, shotengai, market square, park,
+school, shrine and paddies) with the same six E targets. HPA-860 moved rain
 streaks into the shell-owned `RainLayer`, so rainy weather renders over the
 town too; the river ripples stay farm-only in `HomesteadAmbience`, and town
 weather still reads through the HUD rainy tint plus the existing rain/river
@@ -830,7 +866,11 @@ and late interactions end to end on the pre-seeding build.
   the session, Player/Camera2D, or HUD. HPA-686 owns the delivered
   town/travel/location system: `TownContract`, the authored `TownMap`, the
   30-minute truck drive, town commerce/social/market cells, and transient
-  `location` semantics.
+  `location` semantics. HPA-1364 replaced its 16x12 proof with the 64x52
+  table-driven town (props, decals and ground from `TownContract`, the shared
+  `TerrainTable`, one stamper and tileset for all three maps) and changed
+  nothing else: the six E targets, the economy, dialogue, villager behaviour
+  and the save schema are untouched.
 - HPA-682 rebuilt every non-HUD surface natively — title, result, intro,
   Pause, Settings, Bag, Almanac, Calendar, Sleep, morning summary, Shop,
   Shipping, and Dialogue — with the seven phone apps on the shared
@@ -1029,7 +1069,9 @@ Sprite-isometric art contract
   the linear filter at `PROP_ART_SCALE`, which is 1.5 screen pixels per texel.
 - Accepted world-v2 runtime art lives under `assets/sprites/world-v2/`:
   `ground/*-phases.png`, `ground/<a>-to-<b>.png`,
-  `ground/multi-junctions.png`, `cutouts/*.png`, `crops.png`, and `soil.png`.
+  `ground/multi-junctions.png`, `cutouts/*.png`, `town/*.png` (HPA-1363, the
+  town's buildings, street props and the track and crosswalk decals; the
+  decals stay 1x), `crops.png`, and `soil.png`.
   `assets/sprites/world-v2/README.md` records the phase/corner/frame
   contract. The HPA-861 generation sources and prompt record remain in the
   `.gdignore`d, export-excluded `assets/sprites/hpa-861-review/` folder; the

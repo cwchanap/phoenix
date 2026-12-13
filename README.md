@@ -126,8 +126,8 @@ missing translation, a placeholder mismatch, or an untranslated rules string.
 
 The target diamond is hidden when the faced cell is outside the map.
 Standing in near contact with the farm house door cell `(23,10)`, shipping cell
-`(22,19)`, or truck cell `(33,12)`, the town shop cell `(7,4)`, market
-cell `(13,7)`, truck cell `(2,9)`, or a villager, or the hills truck cell
+`(22,19)`, or truck cell `(33,12)`, the town shop door cell `(22,9)`, market
+door cell `(25,18)`, truck cell `(23,12)`, or a villager, or the hills truck cell
 `(16,21)`, and facing it shows a contextual interaction hint (for example
 `[E] Seed Shop` or `[E] Kei truck`). When an interactable is within reach but not faced,
 E refuses with "Nothing to interact with." instead of falling back to a
@@ -175,9 +175,10 @@ renders when a town resident is the E target.
 3. **Drive to town.** Face the farm truck cell `(33,12)` and press E: a card
    lists the other two places (town and the hills); W/S pick one, Enter
    drives and Esc stays. Every drive takes thirty minutes. Town is the
-   authored `16x12` map with its truck at `(2,9)`; the hills are a `34x28`
-   map with their truck at `(16,21)`. Any truck drives to either of the
-   other two places. The Seed Shop `(7,4)` sells the season's two town
+   authored `64x52` map with its truck on the county road at `(23,12)`; the
+   hills are a `34x28` map with their truck at `(16,21)`. Any truck drives to
+   either of the other two places. The Seed Shop (door cell `(22,9)`, a few
+   steps from the town truck) sells the season's two town
    seeds (Turnip and Potato in spring, Tomato and Corn in summer, Sweet
    potato and Pumpkin in autumn, Daikon and Napa cabbage in winter) plus the
    200G Efficient Can upgrade on the last row, which makes every watering
@@ -310,7 +311,7 @@ accessories through `app_header_accessory()`, add footer controls through
 | Contract | Value |
 | --- | --- |
 | Farm map | `48x40` logical cells |
-| Town map | `16x12` logical cells |
+| Town map | `64x52` logical cells |
 | Hills map | `34x28` logical cells |
 | Ground diamond | `64x32` |
 | Projection origin | `(768, 0)` |
@@ -326,22 +327,25 @@ accessories through `app_header_accessory()`, add footer controls through
 | Farm shipping bin | cell `(22,19)`, full-cell footprint `(22,19,1,1)` |
 | Farm workbench | cell `(27,10)`, full-cell footprint `(27,10,1,1)` |
 | Farm truck | cell `(33,12)`, arrival `(32,13)` |
-| Town truck | cell `(2,9)`, arrival `(3,8)` |
+| Town truck | cell `(23,12)`, arrival `(23,11)` |
+| Town shop / market doors | walkable cells `(22,9)` / `(25,18)`, contact slices `(22,8.75,1,0.25)` / `(24.75,18,0.25,1)` |
+| Town residents | Sato-san `(25,10)`, Gen-san `(28,19)`, Hana `(28,9)` |
 | Hills truck | cell `(16,21)`, arrival `(17,22)` |
 | Camera padding | `96` projected pixels above the map |
 | Farm camera bounds | `Rect2(-512, -96, 2816, 1504)` |
-| Town camera bounds | `Rect2(384, -96, 896, 544)` |
+| Town camera bounds | `Rect2(-896, -96, 3712, 1952)` |
 
-Both maps author their ground at build time instead of painting a runtime
-backdrop. `tools/stamp_farm_ground.gd` writes the farm's one ordered
-35-source/1,542-tile `terrain_tileset.tres` and stamps its `48x40` `Ground`
-and camera `Backdrop` cells from the last-writer `WorldContract.TERRAIN_RECTS`
-table. The town has its own `town_tileset.tres` with grass, paving, and road
-four-phase sources and stamps its `16x12` `Ground` plus the camera `Backdrop`
-from `WorldMath.backdrop_cells()`; it has no farm source-ID dependency.
-Phases use `posmod(x,2) + 2*posmod(y,2)`, multi-material corners choose the
-indexed `multi-junctions` tile, and `WorldContract.material_at()` clamps every
-queried cell to the map edge so overdraw never invents a shore or grass rim.
+The farm, the town and the hills author their ground at build time instead of
+painting a runtime backdrop. `tools/stamp_farm_ground.gd` writes the one
+ordered 36-source/1,546-tile `terrain_tileset.tres` and stamps every map's
+`Ground` and camera `Backdrop` cells from its contract's last-writer terrain
+table (`WorldContract`, `TownContract` and `HillsContract` `.TERRAIN_RECTS`,
+read through the shared `TerrainTable` helper), failing on any cell that
+resolves to no tile. The town's `64x52` `Ground` and camera `Backdrop` use the
+same tileset as the farm. Phases use `posmod(x,2) + 2*posmod(y,2)`,
+multi-material corners choose the indexed `multi-junctions` tile, and each
+contract's `material_at()` clamps every queried cell to the map edge so
+overdraw never invents a shore or grass rim.
 Scenery and player roots use bottom-center ground-contact positions. Collision
 polygons are projected from the logical house, blocking props, 12 fence runs,
 truck, town buildings, villager, and perimeter geometry; Godot's
@@ -379,7 +383,7 @@ the Sato-san, Gen-san, and Hana identities, the talk/gift relationship
 rules above, dialogue and finale lines — with `VillagerRules`/`GameSession`
 holding the frozen content and mutable relationship state. HPA-683 then
 emptied the farm ahead of HPA-686's town social play, and HPA-686 landed it:
-the authored `16x12` town map carries the three residents, the Seed Shop,
+the authored town map carries the three residents, the Seed Shop,
 and the Harvest Market, with the truck driving between the maps for 30
 minutes each way and every farm-owned command refusing to run while the
 player is in town (and vice versa). The shell-owned `RainLayer` (`z_index = 6`)

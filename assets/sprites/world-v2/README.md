@@ -52,7 +52,10 @@ export-excluded; nothing under it may be referenced at runtime).
   faces the lower right (+x face). `house-*` and `shop-house-*` also work
   mirrored (`flip_h`, same square footprint and anchor). Small overhangs
   outside the footprint are art, not footprint: the cafe's hanging sign, the
-  market hall's eaves and the station's track-side canopy.
+  market hall's eaves and the station's track-side canopy. `TownContract.PROPS`
+  places them and `TownMap` builds them at `_ready()`; the earlier
+  `cutouts/station.png`, `cafe.png` and `seed-shop.png` placeholders are gone,
+  and `cutouts/market.png` stays as the produce stall.
 
   | Sprite | Footprint (x × y) | Frame |
   | --- | --- | --- |
@@ -141,5 +144,6 @@ generation source sheets, the prompt record and `.gdignore` remain there.
 The legacy starting-farm and town source sheets/prompt record moved to
 `assets/sprites/provenance/`, which is also `.gdignore`d and export-excluded.
 Nothing under either provenance folder may be referenced at runtime.
-`tools/stamp_farm_ground.gd` is the only writer of the farm ground TileSet
-and cell data; `town_tileset.tres` carries the standalone town sources.
+`tools/stamp_farm_ground.gd` is the only writer of the one ground TileSet
+(`scenes/world/terrain_tileset.tres`, 36 sources) and of the farm, hills and
+town `Ground`/`Backdrop` cell data; the town has no tileset of its own.
