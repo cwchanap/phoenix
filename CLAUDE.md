@@ -774,8 +774,9 @@ three `0.6x0.6` villager footprints block movement unless a prop row says it
 does not. The ground is stamped on the shared `terrain_tileset.tres` and the
 railway track and crosswalks are `Decals`. `tests/unit/test_town_contract.gd`
 pins the key cells, that no blocking footprint overlaps another or covers a
-door, the arrival or a villager, that every E region is reachable from the
-arrival, and that every daily stop is at most 3.5 s of walking from it.
+door, the arrival or a villager, that every E region and every walkable cell
+between the rail bed and the river is reachable from the arrival, and that
+every daily stop is at most 3.5 s of walking from it.
 
 Farm camera bounds are `Rect2(-512,-96,2816,1504)` with `96` pixels of top
 padding. The hills are `HillsContract`: `34x28` cells on the same
