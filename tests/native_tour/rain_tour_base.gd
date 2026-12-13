@@ -7,6 +7,14 @@ extends SceneTree
 ## inspects live scene-tree state via WorldShell/GameHud/GameSession seams.
 
 const APP_SCENE := preload("res://scenes/app/app.tscn")
+## The longest hop `_walk_line_to_grid()` aims at, in grid cells.
+const WALK_STEP_CELLS := 1.0
+## `_walk_to_grid()` counts as arrived within this many world px on each axis
+## (and presses keys only while farther than this less 2 px). That is up to a
+## quarter cell off the aim, so `_walk_line_to_grid()` ends on the tighter one:
+## E at a door or truck needs the farmer within 14 px of its contact slice.
+const WALK_ARRIVE_PX := 8.0
+const WALK_PRECISE_ARRIVE_PX := 3.0
 
 var _app: Node
 var _world: WorldShell
@@ -50,6 +58,14 @@ func _stand_facing(
 ) -> Vector2:
 	var offset: Vector2i = WorldMath.TARGET_OFFSETS[facing]
 	return Vector2(target_cell - offset) + cell_offset
+
+## E at a truck needs the farmer within 14 px of its one-cell footprint and
+## facing it: stop 0.22 cells off the side face that `facing` (RIGHT or LEFT)
+## looks at, so the walk-in ends 6 px from the truck.
+func _truck_stand(truck_cell: Vector2i, facing: WorldMath.Facing) -> Vector2:
+	if facing == WorldMath.Facing.RIGHT:
+		return Vector2(truck_cell) + Vector2(-0.22, 0.72)
+	return Vector2(truck_cell) + Vector2(1.22, 0.28)
 
 func _live_rain_layer() -> RainLayer:
 	if _world == null:
@@ -138,16 +154,18 @@ func _wait_map_location(farm_expected: bool) -> bool:
 	_failures.append("map swap to %s timed out" % ("farm" if farm_expected else "town"))
 	return false
 
-func _walk_to_grid(grid_target: Vector2, on_mid_step: Callable = Callable()) -> void:
+func _walk_to_grid(
+	grid_target: Vector2, on_mid_step: Callable = Callable(), arrive_px: float = WALK_ARRIVE_PX
+) -> void:
 	var world_target := WorldMath.grid_to_world(grid_target)
 	var elapsed := 0.0
 	var captured := 0
 	while elapsed < 30.0:
 		var position: Vector2 = _world.player.global_position
 		var delta := world_target - position
-		if absf(delta.x) < 8.0 and absf(delta.y) < 8.0:
+		if absf(delta.x) < arrive_px and absf(delta.y) < arrive_px:
 			break
-		_press_movement(delta)
+		_press_movement(delta, arrive_px - 2.0)
 		await process_frame
 		elapsed += 1.0 / 60.0
 		if on_mid_step.is_valid() and captured < 5 and elapsed > 2.0 + 2.0 * captured:
@@ -160,17 +178,40 @@ func _walk_to_grid(grid_target: Vector2, on_mid_step: Callable = Callable()) -> 
 	_log("walk done grid=%s target=%s" % [
 		str(WorldMath.world_to_grid(_world.player.global_position)), str(grid_target),
 	])
-	if absf(final_delta.x) >= 8.0 or absf(final_delta.y) >= 8.0:
+	if absf(final_delta.x) >= arrive_px or absf(final_delta.y) >= arrive_px:
 		_failures.append("walk to %s did not arrive; final grid=%s" % [
 			str(grid_target),
 			str(WorldMath.world_to_grid(_world.player.global_position)),
 		])
 
-func _press_movement(delta: Vector2) -> void:
-	_set_action("move_right", delta.x > 6.0)
-	_set_action("move_left", delta.x < -6.0)
-	_set_action("move_down", delta.y > 6.0)
-	_set_action("move_up", delta.y < -6.0)
+## Walks the straight grid line from the farmer's position to `grid_target` as
+## waypoints at most WALK_STEP_CELLS apart, each through `_walk_to_grid()`.
+## One long hop presses screen keys, so it runs a 45 degree screen line, which
+## is a 1:3 slope on the grid and drifts off an axis-aligned road; re-aiming
+## every cell keeps the drift under one cell, and the last hop ends within
+## WALK_PRECISE_ARRIVE_PX of `grid_target`. `on_mid_step` fires after 2 s, 4 s...
+## of walking (up to five times, keys released) like in `_walk_to_grid()`.
+func _walk_line_to_grid(grid_target: Vector2, on_mid_step: Callable = Callable()) -> void:
+	var start := WorldMath.world_to_grid(_world.player.global_position)
+	var steps := maxi(1, ceili(start.distance_to(grid_target) / WALK_STEP_CELLS))
+	var first_frame := Engine.get_process_frames()
+	var captured := 0
+	for step in range(1, steps + 1):
+		await _walk_to_grid(
+			start.lerp(grid_target, float(step) / steps),
+			Callable(),
+			WALK_PRECISE_ARRIVE_PX if step == steps else WALK_ARRIVE_PX,
+		)
+		var walked := float(Engine.get_process_frames() - first_frame) / 60.0
+		if on_mid_step.is_valid() and step < steps and captured < 5 and walked > 2.0 + 2.0 * captured:
+			captured += 1
+			await on_mid_step.call(captured)
+
+func _press_movement(delta: Vector2, dead_zone: float) -> void:
+	_set_action("move_right", delta.x > dead_zone)
+	_set_action("move_left", delta.x < -dead_zone)
+	_set_action("move_down", delta.y > dead_zone)
+	_set_action("move_up", delta.y < -dead_zone)
 
 func _set_action(action: String, want: bool) -> void:
 	if want:

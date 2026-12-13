@@ -13,6 +13,11 @@ extends "res://tests/native_tour/rain_tour_base.gd"
 ## in CI; uses direct node inspection seams the headless suite never touches.
 ## Rerun directions live in the validation note.
 
+## How far past a door's contact slice the farmer is sent. The slice is cut from
+## the apron-grown building face, so the gap must hold the farmer's half extent
+## (0.18); the walk ends within 3 px of it, well inside E's 14 px reach.
+const DOOR_STAND_GAP := 0.2
+
 var _rainy: bool
 var _label: String
 var _out_dir: String
@@ -73,9 +78,7 @@ func _phase_farm() -> void:
 	await _frames(10)
 	await _shot("13-farm-door-house-depth")
 	_observe("farm-door")
-	await _walk_to_grid(
-		_stand_facing(WorldContract.TRUCK_CELL, WorldMath.Facing.RIGHT, Vector2(0.4, 0.3))
-	)
+	await _walk_line_to_grid(_truck_stand(WorldContract.TRUCK_CELL, WorldMath.Facing.RIGHT))
 	await _face("move_right", WorldMath.Facing.RIGHT)
 	await _frames(10)
 	await _shot("14-farm-truck-prompt")
@@ -93,13 +96,16 @@ func _phase_travel_to_town() -> void:
 func _phase_town_full() -> void:
 	# Camera-edge walk with mid-walk captures: rain must track smoothly. The
 	# county road runs east to the town perimeter band (2 cells inside the edge).
-	await _walk_to_grid(Vector2(TownContract.MAP_SIZE.x - 2.8, 13.5), _capture_walk_sample)
+	await _walk_line_to_grid(Vector2(TownContract.MAP_SIZE.x - 2.8, 13.5), _capture_walk_sample)
 	await _shot("21-town-east-edge")
 	_observe("town-edge")
-	# Back along the road's middle row, then north to the shop door cell, where
-	# the shop's front slice is 0.3 cells ahead.
-	await _walk_to_grid(Vector2(TownContract.SHOP_CELL.x + 0.5, 13.5))
-	await _walk_to_grid(Vector2(TownContract.SHOP_CELL) + Vector2(0.5, 0.3))
+	# Back along the road's middle row, then north to the shop door and stop
+	# DOOR_STAND_GAP south of its contact slice, clear of the apron.
+	await _walk_line_to_grid(Vector2(TownContract.SHOP_CELL.x + 0.5, 13.5))
+	await _walk_line_to_grid(Vector2(
+		TownContract.SHOP_CELL.x + 0.6,
+		TownContract.shop_contact_footprint().end.y + DOOR_STAND_GAP,
+	))
 	await _face("move_up", WorldMath.Facing.UP)
 	await _frames(10)
 	await _shot("22-shop-prompt")
@@ -112,13 +118,12 @@ func _phase_town_full() -> void:
 	_observe("town-shop-modal")
 	await _close_modals()
 	# Villager footprints block straight hops: route south of Sato-san along
-	# the sidewalk, then up to Hana's south-east side.
+	# the sidewalk, then up to just below and east of Hana's footprint corner.
 	var hana_cell := TownContract.villager_cell(VillagerRules.VillagerId.RESIDENT)
-	await _walk_to_grid(Vector2(TownContract.SHOP_CELL.x + 0.5, 11.5))
-	await _walk_to_grid(Vector2(hana_cell.x + 1.45, 11.5))
-	await _walk_to_grid(
-		_stand_facing(hana_cell, WorldMath.Facing.UP, Vector2(0.45, 0.4))
-	)
+	await _walk_line_to_grid(Vector2(TownContract.SHOP_CELL.x + 0.5, 11.5))
+	await _walk_line_to_grid(Vector2(hana_cell.x + 1.45, 11.5))
+	var hana_corner := TownContract.villager_footprint(VillagerRules.VillagerId.RESIDENT).end
+	await _walk_line_to_grid(hana_corner + Vector2(0.3, 0.1))
 	await _face("move_up", WorldMath.Facing.UP)
 	await _frames(10)
 	await _shot("24-hana-prompt")
@@ -129,11 +134,13 @@ func _phase_town_full() -> void:
 		_failures.append("hana dialogue did not open (target %s)" % str(_world.player.current_target_cell()))
 	_observe("town-dialogue")
 	await _close_modals()
-	# Down the road to the market hall's open front, 0.3 cells from its door
-	# slice.
-	await _walk_to_grid(Vector2(hana_cell.x + 1.45, 13.5))
-	await _walk_to_grid(Vector2(TownContract.MARKET_CELL.x + 0.3, 13.5))
-	await _walk_to_grid(Vector2(TownContract.MARKET_CELL) + Vector2(0.3, 0.5))
+	# Down the road to the market hall's open front, then south along the street
+	# that runs past its door slice (DOOR_STAND_GAP east of it, clear of the
+	# apron).
+	var market_x := TownContract.market_contact_footprint().end.x + DOOR_STAND_GAP
+	await _walk_line_to_grid(Vector2(hana_cell.x + 1.45, 13.5))
+	await _walk_line_to_grid(Vector2(market_x, 13.5))
+	await _walk_line_to_grid(Vector2(market_x, TownContract.MARKET_CELL.y + 0.4))
 	await _face("move_left", WorldMath.Facing.LEFT)
 	await _frames(10)
 	await _interact()
@@ -143,25 +150,21 @@ func _phase_town_full() -> void:
 		_failures.append("market refusal toast missing: '%s'" % _world.hud.toast_text())
 	_observe("town-market-refusal")
 	await _frames(60)
-	# Back up the market column to the road, then to the truck's north-east side.
-	await _walk_to_grid(Vector2(TownContract.MARKET_CELL.x + 1.5, 13.5))
-	await _walk_to_grid(Vector2(TownContract.MARKET_CELL.x + 1.5, 11.5))
-	await _walk_to_grid(
-		_stand_facing(TownContract.TRUCK_CELL, WorldMath.Facing.LEFT, Vector2(0.4, 0.3))
-	)
+	# Back up the market column to the road, then to the truck's east face.
+	await _walk_line_to_grid(Vector2(TownContract.MARKET_CELL.x + 1.5, 13.5))
+	await _walk_line_to_grid(Vector2(TownContract.MARKET_CELL.x + 1.5, 11.5))
+	await _walk_line_to_grid(_truck_stand(TownContract.TRUCK_CELL, WorldMath.Facing.LEFT))
 	await _face("move_left", WorldMath.Facing.LEFT)
 	await _frames(10)
 	await _shot("27-town-truck-prompt")
 	_observe("town-truck")
 
 func _phase_town_quick() -> void:
-	await _walk_to_grid(Vector2(TownContract.MAP_SIZE.x - 2.8, 13.5), _capture_walk_sample)
+	await _walk_line_to_grid(Vector2(TownContract.MAP_SIZE.x - 2.8, 13.5), _capture_walk_sample)
 	await _shot("21-town-east-edge")
 	_observe("town-edge")
-	await _walk_to_grid(Vector2(TownContract.TRUCK_CELL.x + 3.5, 11.5))
-	await _walk_to_grid(
-		_stand_facing(TownContract.TRUCK_CELL, WorldMath.Facing.LEFT, Vector2(0.4, 0.3))
-	)
+	await _walk_line_to_grid(Vector2(TownContract.TRUCK_CELL.x + 3.5, 11.5))
+	await _walk_line_to_grid(_truck_stand(TownContract.TRUCK_CELL, WorldMath.Facing.LEFT))
 	await _face("move_left", WorldMath.Facing.LEFT)
 	await _frames(10)
 	await _shot("27-town-truck-prompt")

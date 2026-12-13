@@ -368,15 +368,18 @@ func _run_beat(
 func _phase_travel() -> void:
 	await _run_beat(
 		WorldContract.TRUCK_CELL,
-		_stand_facing(WorldContract.TRUCK_CELL, WorldMath.Facing.RIGHT, Vector2(0.4, 0.3)),
+		_truck_stand(WorldContract.TRUCK_CELL, WorldMath.Facing.RIGHT),
 		"move_right",
 		WorldMath.Facing.RIGHT,
 		true,
 		"B1-driving-to-town",
 	)
+	# The truck's east face is reached from the road: the straight line from the
+	# arrival cell clips the truck's corner.
+	await _walk_line_to_grid(Vector2(TownContract.TRUCK_CELL.x + 3.5, 11.5))
 	await _run_beat(
 		TownContract.TRUCK_CELL,
-		_stand_facing(TownContract.TRUCK_CELL, WorldMath.Facing.LEFT, Vector2(0.4, 0.3)),
+		_truck_stand(TownContract.TRUCK_CELL, WorldMath.Facing.LEFT),
 		"move_left",
 		WorldMath.Facing.LEFT,
 		false,
@@ -389,7 +392,7 @@ func _phase_travel() -> void:
 	)
 	await _run_beat(
 		WorldContract.TRUCK_CELL,
-		_stand_facing(WorldContract.TRUCK_CELL, WorldMath.Facing.RIGHT, Vector2(0.4, 0.3)),
+		_truck_stand(WorldContract.TRUCK_CELL, WorldMath.Facing.RIGHT),
 		"move_right",
 		WorldMath.Facing.RIGHT,
 		true,
