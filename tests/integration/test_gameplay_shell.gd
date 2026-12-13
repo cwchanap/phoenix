@@ -1930,7 +1930,7 @@ func test_market_day_confirmation_cancel_restores_identical_state() -> void:
     world._refresh_from_session()
 
     await _drive_to_town(world)
-    await _place_target(world, TownContract.MARKET_CELL)
+    await _place_target(world, TownContract.MARKET_CELL, WorldMath.Facing.UP)
     var before := world._session.snapshot()
     world.interact()
 
@@ -3060,7 +3060,7 @@ func test_market_target_hint_and_before_market_day_routing() -> void:
     if hud == null:
         return
     await _drive_to_town(world)
-    await _place_target(world, TownContract.MARKET_CELL)
+    await _place_target(world, TownContract.MARKET_CELL, WorldMath.Facing.UP)
     # WorldShell._process refreshes the hint after the process_frame signal
     # fires, so a single frame can still observe the pre-placement hint.
     await get_tree().process_frame
@@ -5678,7 +5678,7 @@ func test_passive_clock_ticks_pauses_and_keeps_late_day_interactive() -> void:
     hud.close_shop()
     assert_true(world._world_input_enabled)
 
-    await _place_target(world, TownContract.MARKET_CELL)
+    await _place_target(world, TownContract.MARKET_CELL, WorldMath.Facing.UP)
     var market_before := session.snapshot()
     world.interact()
     assert_eq(hud.toast_text(), "The Harvest Market opens on the last day of the month.")
@@ -6136,7 +6136,7 @@ func test_truck_round_trip_swaps_maps_preserving_player_session_and_hud() -> voi
             camera.limit_right - camera.limit_left,
             camera.limit_bottom - camera.limit_top,
         ),
-        TownContract.CAMERA_BOUNDS,
+        TownContract.camera_bounds(),
         "town camera bounds applied",
     )
     assert_eq(world.get_child_count(), 4, "World keeps exactly four children in town")
@@ -6317,7 +6317,7 @@ func test_farm_market_dispatch_survives_truck_round_trip_on_market_day() -> void
 
     await _drive_to_town(world)
 
-    await _place_target(world, TownContract.MARKET_CELL)
+    await _place_target(world, TownContract.MARKET_CELL, WorldMath.Facing.UP)
     world._process(0.0)
     assert_eq(hud.prompt_text(), "[E] Harvest Market")
     world.interact()
@@ -6995,8 +6995,7 @@ func test_close_modals_preserves_opening() -> void:
 #     within reach.
 #
 # Review round 1 (finding 5): no two regions on either map ever sit within
-# 2x reach of each other (closest pair shop–Sato / market–Hana at 30.05px >
-# the 28px budget), so no legal pose can make two regions simultaneously
+# 2x reach of each other (the 28px budget), so no legal pose can make two regions simultaneously
 # eligible — competing-candidate and equal-distance fixtures are physically
 # impossible and nearest selection can never bind. The
 # test_regions_stay_out_of_each_others_near_contact_reach guard pins that
@@ -7047,13 +7046,16 @@ func _collider_footprints(map_id: GameRules.MapId) -> Array:
             farm_rects.append(entry["footprint"])
         farm_rects.append_array(WorldContract.fence_footprints())
         return farm_rects + WorldContract.perimeter_footprints(WorldContract.MAP_SIZE)
-    return [
-        TownContract.STATION_FOOTPRINT,
-        TownContract.SHOP_FOOTPRINT,
-        TownContract.CAFE_FOOTPRINT,
-        TownContract.MARKET_FOOTPRINT,
-        TownContract.TRUCK_FOOTPRINT,
-    ] + TownContract.VILLAGER_FOOTPRINTS + WorldContract.perimeter_footprints(TownContract.MAP_SIZE)
+    var town_rects: Array = TerrainTable.collision_rects(
+        TownContract.MAP_SIZE, Callable(TownContract, "blocks_movement")
+    )
+    for entry in TownContract.blocking_props():
+        town_rects.append(entry["footprint"])
+    return (
+        town_rects
+        + TownContract.villager_footprints()
+        + WorldContract.perimeter_footprints(TownContract.MAP_SIZE)
+    )
 
 func _probe_collides(map_id: GameRules.MapId, position: Vector2) -> bool:
     var logical_center := WorldMath.world_to_grid(position)
@@ -7110,6 +7112,8 @@ func _face_rows(footprint: Rect2) -> Array:
                 negative.append(facing)
         rows.append({
             "side": sides[index],
+            "edge_start": edge_start,
+            "edge_end": edge_end,
             "midpoint": (edge_start + edge_end) * 0.5,
             "normal": normal,
             "positive": positive,
@@ -7142,6 +7146,12 @@ func _contact_stop(world: WorldShell, map_id: GameRules.MapId, footprint: Rect2,
         var stop: Vector2 = world.player.global_position
         var stop_contact := _closest_contact_point(footprint, stop)
         if stop.distance_to(stop_contact) > CONTACT_REACH_PX:
+            return {"ok": false}
+        # A slice set into a wall has no open side face: the push slides round
+        # the building and ends against another face, so only a stop that
+        # touches the pushed face itself counts for this row.
+        var face_contact := Geometry2D.get_closest_point_to_segment(stop, row["edge_start"], row["edge_end"])
+        if face_contact.distance_to(stop_contact) > 1.0:
             return {"ok": false}
         return {"ok": true, "stop": stop}
     return {"ok": false}
@@ -7243,9 +7253,9 @@ func _evidence_region_footprints(map_id: GameRules.MapId) -> Array:
         ]
     return [
         TownContract.TRUCK_FOOTPRINT,
-        TownContract.SHOP_FOOTPRINT,
-        TownContract.MARKET_FOOTPRINT,
-    ] + Array(TownContract.VILLAGER_FOOTPRINTS)
+        TownContract.shop_contact_footprint(),
+        TownContract.market_contact_footprint(),
+    ] + Array(TownContract.villager_footprints())
 
 ## Minimum distance between two projected footprint polygons, vertex to edge
 ## in both directions (exact for convex polygons).
@@ -7415,18 +7425,17 @@ func test_town_contact_table_covers_every_reachable_face() -> void:
     if world == null:
         return
     await _drive_to_town(world)
-    await _run_contact_table(world, GameRules.MapId.TOWN, 24)
+    await _run_contact_table(world, GameRules.MapId.TOWN, 16)
 
 func test_regions_stay_out_of_each_others_near_contact_reach() -> void:
     # Review-round-1 evidence for the nearest-candidate/tie request: no two
     # regions on either map ever sit within 2x reach of each other, so two
     # simultaneously eligible regions (nearest-wins or equal-distance tie
     # selection) are physically impossible and "nearest" cannot be
-    # distinguished from "first eligible" by any legal pose. The closest
-    # authored pair (shop–Sato, market–Hana) measures 30.05px against the
-    # 28px budget. This guard fails if a future region moves closer, which
-    # is the moment competing-candidate and equal-distance fixtures must be
-    # added.
+    # distinguished from "first eligible" by any legal pose. This guard
+    # fails if a future region moves within the 28px budget of another,
+    # which is the moment competing-candidate and equal-distance fixtures
+    # must be added.
     for map_id: GameRules.MapId in [GameRules.MapId.FARM, GameRules.MapId.TOWN]:
         var footprints := _evidence_region_footprints(map_id)
         for i in footprints.size():
@@ -7439,156 +7448,107 @@ func test_regions_stay_out_of_each_others_near_contact_reach() -> void:
                     ],
                 )
 
-func test_shop_east_contact_facing_down_never_resolves_sato_san() -> void:
-    # The pinned anti-through-wall case: beside the Seed Shop's east face
-    # (~12px, inside near-contact reach), facing DOWN, the raw grid target is
-    # Sato-san's cell across the path — but Sato-san sits roughly 22px away,
-    # outside near-contact reach, and DOWN is not an inward facing for the
-    # shop's east face, so E must refuse instead of talking through the wall.
+func test_shop_door_resolves_only_while_faced_and_never_leaks_to_a_far_villager() -> void:
+    # The shop's contact slice sits in its +y face beside the door cell. At the
+    # door the shop is the only region within reach: every inward facing opens
+    # it and every other facing refuses outright, even where the raw grid
+    # target is Sato-san's row (his cell is out of near-contact reach).
     var world := _world()
     var hud := world.hud
     await _drive_to_town(world)
-    var stop := WorldMath.grid_to_world(Vector2(8.5, 3.5))
-    assert_false(_probe_collides(GameRules.MapId.TOWN, stop), "probe start must be a free standing spot")
-    world.player.global_position = stop
-    world.player.facing = WorldMath.Facing.DOWN
-    world.player.velocity = Vector2.ZERO
-    world.player.refresh_target()
-    world._process(0.0)
-
-    var shop_contact := _closest_contact_point(TownContract.SHOP_FOOTPRINT, stop)
-    var shop_distance := stop.distance_to(shop_contact)
-    assert_lt(shop_distance, CONTACT_REACH_PX, "precondition: player is in near-contact reach of the shop")
-    var sato_contact := _closest_contact_point(TownContract.VILLAGER_FOOTPRINTS[0], stop)
-    assert_gt(
-        stop.distance_to(sato_contact), CONTACT_REACH_PX,
-        "precondition: Sato-san is beyond near-contact reach",
-    )
-    assert_eq(
-        world.player.current_target_cell(), TownContract.VILLAGER_CELLS[0],
-        "precondition: the raw grid target is Sato-san's cell",
-    )
-
-    var got: Variant = _resolver_cell(world)
-    assert_null(got, "no valid inward-facing region exists at this pose, so the resolver is empty")
-    # Single-region reach: turning UP faces the shop's east face, and the
-    # shop is the only region within reach (Sato-san's distance
-    # precondition above).
-    world.player.facing = WorldMath.Facing.UP
-    world.player.refresh_target()
-    world._process(0.0)
-    assert_eq(_resolver_cell(world), TownContract.SHOP_CELL)
-    # Restore the pinned DOWN pose before the refusal assertions: a
-    # compliant resolver would legally open the shop from the UP pose.
-    world.player.facing = WorldMath.Facing.DOWN
-    world.player.refresh_target()
-    world._process(0.0)
-
-    var before := world._session.snapshot()
-    world.interact()
-    assert_eq(world._session.snapshot(), before, "the through-wall E must not mutate the session")
-    assert_false(_panel(hud, "DialoguePanel").visible, "the through-wall E must not open Sato-san")
-    assert_eq(hud.toast_text(), "Nothing to interact with.")
-
-func test_market_hana_neighbors_turn_away_or_back_off_legally() -> void:
-    # Market/Hana neighbor collision: the gap between the market's west face
-    # and Hana is a single probe column, so a wrong-facing probe near one prop
-    # either refuses outright or legally answers with the neighbor.
-    var world := _world()
-    var hud := world.hud
-    await _drive_to_town(world)
-
-    # Pressed against Hana's east face, facing LEFT opens Hana herself.
-    var hana_footprint: Rect2 = TownContract.VILLAGER_FOOTPRINTS[2]
-    var hana_east: Dictionary = _face_rows(hana_footprint)[1]
-    var hana_stop_info := await _contact_stop(world, GameRules.MapId.TOWN, hana_footprint, hana_east)
-    assert_true(hana_stop_info["ok"], "Hana's east face must be physically reachable")
-    if not hana_stop_info["ok"]:
+    var shop_slice := TownContract.shop_contact_footprint()
+    var door_face: Dictionary = _face_rows(shop_slice)[2]
+    var stop_info := await _contact_stop(world, GameRules.MapId.TOWN, shop_slice, door_face)
+    assert_true(stop_info["ok"], "the shop door's street face must be physically reachable")
+    if not stop_info["ok"]:
         return
-    var hana_stop: Vector2 = hana_stop_info["stop"]
-    world.player.facing = WorldMath.Facing.LEFT
-    world.player.velocity = Vector2.ZERO
-    world.player.refresh_target()
-    world._process(0.0)
-    var got: Variant = _resolver_cell(world)
-    assert_eq(got, TownContract.VILLAGER_CELLS[2], "Hana's east face resolves Hana with LEFT")
-    world.interact()
-    assert_true(_panel(hud, "DialoguePanel").visible, "E at Hana's east face opens Hana")
-    hud.close_modals()
-    # Turning away (DOWN) leaves nothing within reach: full refusal even
-    # though the raw cell hits the empty path.
-    world.player.facing = WorldMath.Facing.DOWN
-    world.player.refresh_target()
-    world._process(0.0)
-    var away: Variant = _resolver_cell(world)
-    assert_ne(away, TownContract.VILLAGER_CELLS[2])
-    assert_null(away, "turning away from Hana with nothing else in reach refuses")
-
-    # Pressed against the market's west face (the Hana side), the market is
-    # within reach, so the resolver must answer only through near-contact:
-    # a calculated negative facing for this face refuses outright instead of
-    # raw-falling back, while the calculated positive facings (RIGHT/DOWN)
-    # legally resolve the market — the gap probe below pins one of those.
-    var market_west: Dictionary = _face_rows(TownContract.MARKET_FOOTPRINT)[3]
-    var market_stop_info := await _contact_stop(
-        world, GameRules.MapId.TOWN, TownContract.MARKET_FOOTPRINT, market_west
-    )
-    assert_true(market_stop_info["ok"], "the market's west face must be physically reachable")
-    if not market_stop_info["ok"]:
-        return
-    var market_stop: Vector2 = market_stop_info["stop"]
+    var stop: Vector2 = stop_info["stop"]
     assert_lt(
-        market_stop.distance_to(_closest_contact_point(TownContract.MARKET_FOOTPRINT, market_stop)),
-        CONTACT_REACH_PX,
-        "precondition: player is in near-contact reach of the market",
+        stop.distance_to(_closest_contact_point(shop_slice, stop)), CONTACT_REACH_PX,
+        "precondition: the farmer touches the shop front",
     )
-    # Full-refusal precondition: no other region (Hana) is within reach.
     assert_gt(
-        market_stop.distance_to(_closest_contact_point(TownContract.VILLAGER_FOOTPRINTS[2], market_stop)),
+        stop.distance_to(_closest_contact_point(TownContract.villager_footprint(0), stop)),
         CONTACT_REACH_PX,
-        "precondition: Hana is beyond near-contact reach at the market's west face",
+        "precondition: Sato-san is beyond near-contact reach of the door",
     )
-    var away_facing: WorldMath.Facing = market_west["negative"][0]
-    world.player.facing = away_facing
+    for facing: WorldMath.Facing in door_face["positive"]:
+        world.player.facing = facing
+        world.player.refresh_target()
+        world._process(0.0)
+        assert_eq(_resolver_cell(world), TownContract.SHOP_CELL, "an inward facing resolves the shop")
+    for facing: WorldMath.Facing in door_face["negative"]:
+        world.player.facing = facing
+        world.player.refresh_target()
+        world._process(0.0)
+        assert_null(_resolver_cell(world), "a facing away from the shop refuses at the door")
+        var before := world._session.snapshot()
+        world.interact()
+        assert_eq(world._session.snapshot(), before, "the wrong-facing E must not mutate the session")
+        assert_false(_panel(hud, "ShopPanel").visible)
+        assert_false(_panel(hud, "DialoguePanel").visible)
+        assert_eq(hud.toast_text(), "Nothing to interact with.")
+
+func test_hana_and_the_market_door_resolve_only_from_a_faced_contact() -> void:
+    # Hana stands on the open plaza: pressed against any reachable face of hers,
+    # an inward facing opens her and a facing away refuses (nothing else is in
+    # reach). The market hall's door slice answers the same way.
+    var world := _world()
+    var hud := world.hud
+    await _drive_to_town(world)
+
+    var hana_footprint := TownContract.villager_footprint(2)
+    var hana_face: Dictionary = {}
+    var hana_stop := Vector2.ZERO
+    for row: Dictionary in _face_rows(hana_footprint):
+        var info := await _contact_stop(world, GameRules.MapId.TOWN, hana_footprint, row)
+        if info["ok"]:
+            hana_face = row
+            hana_stop = info["stop"]
+            break
+    assert_false(hana_face.is_empty(), "one of Hana's faces must be physically reachable")
+    if hana_face.is_empty():
+        return
+    world.player.global_position = hana_stop
+    world.player.facing = hana_face["positive"][0]
     world.player.velocity = Vector2.ZERO
     world.player.refresh_target()
     world._process(0.0)
-    var market_away: Variant = _resolver_cell(world)
-    assert_null(market_away, "market within reach but faced away refuses instead of raw-falling back")
+    assert_eq(_resolver_cell(world), TownContract.VILLAGER_CELLS[2], "an inward facing resolves Hana")
+    world.interact()
+    assert_true(_panel(hud, "DialoguePanel").visible, "E at Hana's contact opens Hana")
+    hud.close_modals()
+    world.player.facing = hana_face["negative"][0]
+    world.player.refresh_target()
+    world._process(0.0)
+    assert_null(_resolver_cell(world), "turning away from Hana with nothing else in reach refuses")
+
+    var market_slice := TownContract.market_contact_footprint()
+    var market_face: Dictionary = _face_rows(market_slice)[1]
+    var market_info := await _contact_stop(world, GameRules.MapId.TOWN, market_slice, market_face)
+    assert_true(market_info["ok"], "the market door's open front must be physically reachable")
+    if not market_info["ok"]:
+        return
+    var market_stop: Vector2 = market_info["stop"]
+    for villager_index in 3:
+        assert_gt(
+            market_stop.distance_to(_closest_contact_point(TownContract.villager_footprint(villager_index), market_stop)),
+            CONTACT_REACH_PX,
+            "precondition: no resident is within reach of the market door",
+        )
+    world.player.facing = market_face["positive"][0]
+    world.player.refresh_target()
+    world._process(0.0)
+    assert_eq(_resolver_cell(world), TownContract.MARKET_CELL, "an inward facing resolves the market")
+    world.player.facing = market_face["negative"][0]
+    world.player.refresh_target()
+    world._process(0.0)
+    assert_null(_resolver_cell(world), "the market within reach but faced away refuses")
     var before := world._session.snapshot()
     world.interact()
     assert_eq(world._session.snapshot(), before, "the wrong-facing market E must not mutate the session")
     assert_false(_panel(hud, "MarketConfirmPanel").visible)
-    assert_false(_panel(hud, "DialoguePanel").visible)
     assert_eq(hud.toast_text(), "Nothing to interact with.")
-    world._process(0.0)
-
-    # One probe column over at the empty gap cell, facing DOWN legally
-    # answers with the market: the west face is within near-contact reach and
-    # DOWN faces it inward, while Hana stays out of reach.
-    var gap := WorldMath.grid_to_world(Vector2(12.5, 6.5))
-    assert_false(_probe_collides(GameRules.MapId.TOWN, gap))
-    world.player.global_position = gap
-    world.player.facing = WorldMath.Facing.DOWN
-    world.player.velocity = Vector2.ZERO
-    world.player.refresh_target()
-    world._process(0.0)
-    var gap_got: Variant = _resolver_cell(world)
-    # The raw target of this pose is MARKET_CELL itself, so the assertion only
-    # pins near-contact resolution when the market is provably within reach
-    # and faced — otherwise the raw-cell fallback would pass it too.
-    var gap_contact := _closest_contact_point(TownContract.MARKET_FOOTPRINT, gap)
-    assert_lt(
-        gap.distance_to(gap_contact),
-        CONTACT_REACH_PX,
-        "precondition: the market is in near-contact reach at the gap pose",
-    )
-    assert_gt(
-        _screen_direction(WorldMath.Facing.DOWN).dot(gap_contact - gap),
-        0.0,
-        "precondition: DOWN faces the market contact at the gap pose",
-    )
-    assert_eq(gap_got, TownContract.MARKET_CELL, "the gap probe legally resolves the market")
 
 func test_bin_contact_e_opens_shipping_while_space_keeps_the_raw_target() -> void:
     var world := _world()
@@ -7915,8 +7875,8 @@ func test_shop_contact_panel_submit_re_resolves_canonical_shop_cell() -> void:
     assert_true(session.restore_state(state))
     world._refresh_from_session()
     await _drive_to_town(world)
-    var shop_rows := _face_rows(TownContract.SHOP_FOOTPRINT)
-    var stop_info := await _contact_stop(world, GameRules.MapId.TOWN, TownContract.SHOP_FOOTPRINT, shop_rows[2])
+    var shop_slice := TownContract.shop_contact_footprint()
+    var stop_info := await _contact_stop(world, GameRules.MapId.TOWN, shop_slice, _face_rows(shop_slice)[2])
     assert_true(stop_info["ok"], "the shop's south face must be physically reachable")
     if not stop_info["ok"]:
         return
@@ -8090,9 +8050,9 @@ func test_market_day_contact_confirm_holds_the_market_and_saves_the_morning() ->
     assert_true(session.restore_state(state))
     world._refresh_from_session()
     await _drive_to_town(world)
-    var market_rows := _face_rows(TownContract.MARKET_FOOTPRINT)
-    var stop_info := await _contact_stop(world, GameRules.MapId.TOWN, TownContract.MARKET_FOOTPRINT, market_rows[2])
-    assert_true(stop_info["ok"], "the market's south face must be physically reachable")
+    var market_slice := TownContract.market_contact_footprint()
+    var stop_info := await _contact_stop(world, GameRules.MapId.TOWN, market_slice, _face_rows(market_slice)[1])
+    assert_true(stop_info["ok"], "the market's door face must be physically reachable")
     if not stop_info["ok"]:
         return
     world.player.facing = WorldMath.Facing.UP
@@ -8181,7 +8141,7 @@ const FARM_NON_OCCLUDER_NAMES := [
     "RockMeadow3",
     "Bush3",
 ]
-const TOWN_OCCLUDER_NAMES := ["Station", "SeedShop", "Cafe", "Market", "Truck"]
+const TOWN_OCCLUDER_NAMES := ["Station", "SeedShop", "Cafe", "MarketHall", "Truck"]
 const TOWN_NON_OCCLUDER_NAMES := [
     "VillagerShopkeeper",
     "VillagerFarmer",
@@ -8562,19 +8522,21 @@ func test_town_buildings_fade_and_travel_round_trip_restores_opacity_one() -> vo
     await _drive_to_town(world)
     var shop := _occluder_sprite(world, "SeedShop")
     assert_almost_eq(shop.self_modulate.a, 1.0, 0.001, "the new map must start opaque")
-    # Reachable strip north of the shop footprint, inside its drawn rectangle.
-    _set_pose(world, Vector2(840.0, 160.0))
+    # The plaza strip north of the shop, inside its drawn rectangle.
+    _set_pose(world, WorldMath.grid_to_world(Vector2(22.5, 5.5)))
     _assert_pose_overlaps(world, "SeedShop")
+    assert_lt(world.player.global_position.y, (shop.get_parent() as Node2D).global_position.y)
     world._process(1.0)
     assert_almost_eq(shop.self_modulate.a, 0.45, 0.001)
     # In-place restoration: south of the shop's southern-tip anchor the
     # player sorts in front and the sprite restores without any map swap.
-    _set_pose(world, Vector2(864.0, 216.0))
+    _set_pose(world, WorldMath.grid_to_world(Vector2(23.5, 10.5)))
     assert_gt(world.player.global_position.y, (shop.get_parent() as Node2D).global_position.y)
     world._process(1.0)
     assert_almost_eq(shop.self_modulate.a, 1.0, 0.001, "the town sprite restores in place")
     var station := _occluder_sprite(world, "Station")
-    _set_pose(world, Vector2(704.0, 80.0))
+    _set_pose(world, WorldMath.grid_to_world(Vector2(33.5, 4.5)))
+    _assert_pose_overlaps(world, "Station")
     world._process(1.0)
     assert_almost_eq(station.self_modulate.a, 0.45, 0.001)
     await _drive_home(world)
@@ -8655,21 +8617,12 @@ func test_crops_and_harvest_fx_are_never_occluders() -> void:
     )
 
 
-## ---- HPA-863: stamped static farm backdrop; town stays town-owned ----
+## ---- HPA-863/HPA-1364: stamped static backdrops; one shared tileset ----
 
 const FARM_TILESET_PATH := "res://scenes/world/terrain_tileset.tres"
 const Stamper := preload("res://tools/stamp_farm_ground.gd")
-const TOWN_TILESET_PATH := "res://scenes/world/town_tileset.tres"
-const TOWN_SOURCE_TEXTURES: Array[String] = [
-    "res://assets/sprites/world-v2/ground/grass-phases.png",
-    "res://assets/sprites/world-v2/ground/paving-phases.png",
-    "res://assets/sprites/world-v2/ground/road-phases.png",
-]
 
-func _town_phase(cell: Vector2i) -> int:
-    return posmod(cell.x, 2) + 2 * posmod(cell.y, 2)
-
-## Both farm layers are authored, static 35-source ground-v2 data: no runtime
+## Both farm layers are authored, static 36-source ground-v2 data: no runtime
 ## painter survives, and the map's own camera bounds drive the overdraw set.
 func _assert_static_farm_backdrop(world: WorldShell, label: String) -> void:
     var farm := world._map as FarmMap
@@ -8704,8 +8657,8 @@ func _assert_static_farm_backdrop(world: WorldShell, label: String) -> void:
         "%s: Ground and Backdrop share the committed farm tileset" % label,
     )
     assert_eq(
-        ground.tile_set.get_source_count(), 35,
-        "%s: the farm tileset keeps its 35-source manifest" % label,
+        ground.tile_set.get_source_count(), 36,
+        "%s: the shared tileset keeps its 36-source manifest" % label,
     )
     var expected := WorldMath.backdrop_cells(
         WorldMath.map_camera_bounds(WorldContract.MAP_SIZE), WorldContract.MAP_SIZE
@@ -8743,7 +8696,7 @@ func test_farm_ground_and_backdrop_are_stamped_static_layers() -> void:
         return
     _assert_static_farm_backdrop(world, "farm")
 
-func test_static_backdrops_survive_a_truck_round_trip_with_town_predicate_unchanged() -> void:
+func test_static_backdrops_survive_a_truck_round_trip_and_the_town_is_stamped_from_its_contract() -> void:
     var world := _world()
     if world == null:
         return
@@ -8753,40 +8706,26 @@ func test_static_backdrops_survive_a_truck_round_trip_with_town_predicate_unchan
     assert_not_null(town, "TownMap is the active map after driving to town")
     if town == null:
         return
-    assert_eq(town.camera_bounds(), TownContract.CAMERA_BOUNDS, "town camera bounds unchanged")
-    var market := town.get_node("StaticCollision/MarketCollision") as CollisionPolygon2D
     assert_eq(
-        market.polygon, WorldMath.footprint_to_polygon(TownContract.MARKET_FOOTPRINT),
-        "town market collision unchanged",
+        town.camera_bounds(), WorldMath.map_camera_bounds(TownContract.MAP_SIZE),
+        "town camera bounds derive from the 64x52 map",
     )
     var backdrop := town.get_node("Backdrop") as TileMapLayer
-    assert_not_null(backdrop, "TownMap Backdrop must exist")
-    if backdrop == null:
-        return
     var town_ground := town.get_node("Ground") as TileMapLayer
+    assert_not_null(backdrop, "TownMap Backdrop must exist")
     assert_not_null(town_ground, "TownMap Ground must exist")
-    if town_ground == null:
+    if backdrop == null or town_ground == null:
         return
-    var town_tileset := backdrop.tile_set
     assert_eq(
-        town_tileset.resource_path, TOWN_TILESET_PATH,
-        "town Backdrop uses the town-owned tileset",
+        backdrop.tile_set.resource_path, FARM_TILESET_PATH,
+        "the town stamps the one shared terrain tileset",
     )
     assert_true(
-        town_ground.tile_set == town_tileset,
-        "town Ground and Backdrop share the town-owned tileset",
+        town_ground.tile_set == backdrop.tile_set,
+        "town Ground and Backdrop share the tileset",
     )
-    for source_id in TOWN_SOURCE_TEXTURES.size():
-        var town_source := town_tileset.get_source(source_id) as TileSetAtlasSource
-        assert_not_null(town_source, "town source %d is an atlas" % source_id)
-        if town_source == null:
-            continue
-        assert_eq(
-            town_source.texture.resource_path, TOWN_SOURCE_TEXTURES[source_id],
-            "town source %d texture" % source_id,
-        )
-        assert_eq(town_source.get_tiles_count(), 4, "town source %d has four phases" % source_id)
-    var expected := WorldMath.backdrop_cells(TownContract.CAMERA_BOUNDS, TownContract.MAP_SIZE)
+    var material_at := Callable(TownContract, "material_at")
+    var expected := WorldMath.backdrop_cells(town.camera_bounds(), TownContract.MAP_SIZE)
     assert_gt(expected.size(), 0, "town camera overdraw has cells")
     var used := backdrop.get_used_cells()
     assert_eq(
@@ -8794,56 +8733,31 @@ func test_static_backdrops_survive_a_truck_round_trip_with_town_predicate_unchan
         "town Backdrop paints exactly the off-map camera cells",
     )
     var map_rect := Rect2i(Vector2i.ZERO, TownContract.MAP_SIZE)
-    # The authored layout is pinned literally, not through
-    # TownContract.is_backdrop_road — the same predicate the stamper calls:
-    # road row y == 9 continues both ways, plus a west-only row-10 stub for
-    # x <= 4 (off-map, that means the west edge only).
+    var wrong_backdrop := 0
     for cell in expected:
         assert_false(map_rect.has_point(cell), "town %s stays outside the playable map" % cell)
-        assert_true(used.has(cell), "town Backdrop missing cell %s" % cell)
-        var road_cell := cell.y == 9 or (cell.y == 10 and cell.x <= 4)
-        assert_eq(
-            backdrop.get_cell_source_id(cell), 2 if road_cell else 0,
-            "town Backdrop %s source" % cell,
-        )
-        assert_eq(
-            backdrop.get_cell_atlas_coords(cell),
-            Vector2i(_town_phase(cell), 0),
-            "town Backdrop %s phase" % cell,
-        )
-    # Representative pins on both sides of the row-10 cutoff.
-    assert_true(expected.has(Vector2i(-1, 10)), "town west row-10 road stub cell exists")
+        var tile: Vector3i = Stamper.tile_for(cell, material_at)
+        if (
+            backdrop.get_cell_source_id(cell) != tile.x
+            or backdrop.get_cell_atlas_coords(cell) != Vector2i(tile.y, tile.z)
+        ):
+            wrong_backdrop += 1
+    assert_eq(wrong_backdrop, 0, "every town Backdrop cell is the contract's authored tile")
     assert_eq(
-        backdrop.get_cell_source_id(Vector2i(-1, 9)), 2,
-        "the authored road continues west on row 9",
+        town_ground.get_used_cells().size(), TownContract.MAP_SIZE.x * TownContract.MAP_SIZE.y,
+        "town Ground has no holes",
     )
-    assert_eq(
-        backdrop.get_cell_source_id(Vector2i(16, 9)), 2,
-        "the authored road continues east on row 9",
-    )
-    assert_eq(
-        backdrop.get_cell_source_id(Vector2i(-1, 10)), 2,
-        "the authored road stub continues west on row 10",
-    )
-    assert_eq(
-        backdrop.get_cell_source_id(Vector2i(16, 10)), 0,
-        "east of the row-10 cutoff stays grass",
-    )
+    var wrong_ground := 0
     for y in TownContract.MAP_SIZE.y:
         for x in TownContract.MAP_SIZE.x:
             var ground_cell := Vector2i(x, y)
-            var ground_road := ground_cell.y == 9 or (
-                ground_cell.y == 10 and ground_cell.x <= 4
-            )
-            assert_eq(
-                town_ground.get_cell_source_id(ground_cell), 2 if ground_road else 1,
-                "town Ground %s source" % ground_cell,
-            )
-            assert_eq(
-                town_ground.get_cell_atlas_coords(ground_cell),
-                Vector2i(_town_phase(ground_cell), 0),
-                "town Ground %s phase" % ground_cell,
-            )
+            var ground_tile: Vector3i = Stamper.tile_for(ground_cell, material_at)
+            if (
+                town_ground.get_cell_source_id(ground_cell) != ground_tile.x
+                or town_ground.get_cell_atlas_coords(ground_cell) != Vector2i(ground_tile.y, ground_tile.z)
+            ):
+                wrong_ground += 1
+    assert_eq(wrong_ground, 0, "every town Ground cell is the contract's authored tile")
     await _drive_home(world)
     _assert_static_farm_backdrop(world, "returned farm")
 
@@ -8920,8 +8834,8 @@ func test_modal_submit_reuses_saved_interact_target_even_if_player_moves_or_turn
 
     # Shop buy + upgrade after moving/turning away while modal is open.
     await _drive_to_town(world)
-    var shop_rows := _face_rows(TownContract.SHOP_FOOTPRINT)
-    var shop_stop := await _contact_stop(world, GameRules.MapId.TOWN, TownContract.SHOP_FOOTPRINT, shop_rows[2])
+    var shop_slice := TownContract.shop_contact_footprint()
+    var shop_stop := await _contact_stop(world, GameRules.MapId.TOWN, shop_slice, _face_rows(shop_slice)[2])
     assert_true(shop_stop["ok"], "the shop's south face must be physically reachable")
     if not shop_stop["ok"]:
         return
@@ -8975,9 +8889,9 @@ func test_modal_submit_reuses_saved_interact_target_even_if_player_moves_or_turn
     assert_true(session.restore_state(market_state))
     world._refresh_from_session()
     await _drive_to_town(world)
-    var market_rows := _face_rows(TownContract.MARKET_FOOTPRINT)
-    var market_stop := await _contact_stop(world, GameRules.MapId.TOWN, TownContract.MARKET_FOOTPRINT, market_rows[2])
-    assert_true(market_stop["ok"], "the market's south face must be physically reachable")
+    var market_slice := TownContract.market_contact_footprint()
+    var market_stop := await _contact_stop(world, GameRules.MapId.TOWN, market_slice, _face_rows(market_slice)[1])
+    assert_true(market_stop["ok"], "the market's door face must be physically reachable")
     if not market_stop["ok"]:
         return
     world.player.facing = WorldMath.Facing.UP

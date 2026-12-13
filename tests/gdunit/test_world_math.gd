@@ -41,19 +41,20 @@ func test_expanded_map_edge_targeting() -> void:
 	assert_that(WorldMath.target_cell(Vector2(47.75, 39.75), WorldMath.Facing.DOWN, WorldContract.MAP_SIZE)).is_null()
 
 func test_town_map_size_targets_its_own_bounds() -> void:
-	assert_that(TownContract.MAP_SIZE).is_equal(Vector2i(16, 12))
-	assert_that(WorldMath.target_cell(Vector2(14.5, 10.5), WorldMath.Facing.DOWN, TownContract.MAP_SIZE)).is_equal(Vector2i(15, 11))
-	assert_that(WorldMath.target_cell(Vector2(22.5, 17.5), WorldMath.Facing.DOWN, TownContract.MAP_SIZE)).is_null()
+	assert_that(TownContract.MAP_SIZE).is_equal(Vector2i(64, 52))
+	assert_that(WorldMath.target_cell(Vector2(62.5, 50.5), WorldMath.Facing.DOWN, TownContract.MAP_SIZE)).is_equal(Vector2i(63, 51))
+	assert_that(WorldMath.target_cell(Vector2(70.5, 60.5), WorldMath.Facing.DOWN, TownContract.MAP_SIZE)).is_null()
 
 func test_derived_camera_bounds_match_the_approved_maps() -> void:
 	# The helper already includes the 96 px top padding exactly once.
 	assert_that(WorldMath.map_camera_bounds(WorldContract.MAP_SIZE)).is_equal(Rect2(-512.0, -96.0, 2816.0, 1504.0))
-	assert_that(WorldMath.map_camera_bounds(TownContract.MAP_SIZE)).is_equal(Rect2(384.0, -96.0, 896.0, 544.0))
+	assert_that(WorldMath.map_camera_bounds(TownContract.MAP_SIZE)).is_equal(Rect2(-896.0, -96.0, 3712.0, 1952.0))
+	assert_that(TownContract.camera_bounds()).is_equal(WorldMath.map_camera_bounds(TownContract.MAP_SIZE))
 
 func test_footprint_ground_anchor_matches_spec_anchors() -> void:
 	assert_that(WorldMath.footprint_ground_anchor(WorldContract.HOUSE_FOOTPRINT)).is_equal(Vector2(1248, 560))
-	assert_vector(WorldMath.footprint_ground_anchor(TownContract.SHOP_FOOTPRINT)).is_equal_approx(Vector2(896, 196.8), Vector2(0.0001, 0.0001))
-	assert_vector(WorldMath.footprint_ground_anchor(TownContract.MARKET_FOOTPRINT)).is_equal_approx(Vector2(992, 340.8), Vector2(0.0001, 0.0001))
+	assert_vector(WorldMath.footprint_ground_anchor(Rect2(TownContract.SHOP_BUILDING))).is_equal_approx(Vector2(1248, 528), Vector2(0.0001, 0.0001))
+	assert_vector(WorldMath.footprint_ground_anchor(Rect2(TownContract.MARKET_BUILDING))).is_equal_approx(Vector2(944, 720), Vector2(0.0001, 0.0001))
 
 # --- HPA-743: closest-contact seam ---
 
@@ -86,9 +87,9 @@ func test_closest_contact_matches_geometry2d_reference_on_contract_footprints() 
 		WorldContract.HOUSE_FOOTPRINT,
 		WorldContract.SHIPPING_FOOTPRINT,
 		WorldContract.TRUCK_FOOTPRINT,
-		TownContract.SHOP_FOOTPRINT,
-		TownContract.MARKET_FOOTPRINT,
-		TownContract.VILLAGER_FOOTPRINTS[0],
+		Rect2(TownContract.SHOP_BUILDING),
+		TownContract.market_contact_footprint(),
+		TownContract.villager_footprint(0),
 	]
 	for footprint: Rect2 in footprints:
 		var polygon := WorldMath.footprint_to_polygon(footprint)

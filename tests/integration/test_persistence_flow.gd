@@ -91,13 +91,13 @@ func _target_bed(world: WorldShell) -> void:
     world.player.refresh_target()
 
 func _target_market(world: WorldShell) -> void:
-    # Facing DOWN offsets the target by (+1, +1): stand one cell north-west of
-    # the authored town market cell.
-    var offset: Vector2i = WorldMath.TARGET_OFFSETS[WorldMath.Facing.DOWN]
+    # Facing UP offsets the target by (-1, -1): stand one cell south-east of
+    # the market's walkable door cell, outside the hall.
+    var offset: Vector2i = WorldMath.TARGET_OFFSETS[WorldMath.Facing.UP]
     world.player.global_position = WorldMath.grid_to_world(
         Vector2(TownContract.MARKET_CELL - offset) + Vector2(0.5, 0.5)
     )
-    world.player.facing = WorldMath.Facing.DOWN
+    world.player.facing = WorldMath.Facing.UP
     assert_eq(world.player.current_target_cell(), TownContract.MARKET_CELL)
 
 func _finish_travel(hud: GameHud) -> void:

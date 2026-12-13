@@ -1,14 +1,14 @@
 extends SceneTree
-## HPA-863 drift gate: the committed farm TileSet and both authored tile layers
-## must equal what tools/stamp_farm_ground.gd derives from the contract today.
+## HPA-863 drift gate: the committed shared TileSet and the Ground/Backdrop
+## layers of the farm, hills and town must equal what tools/stamp_farm_ground.gd
+## derives from each contract today, with no cell left without a tile.
 ## Run headless: godot --headless --path . --script res://tests/headless/terrain_stamp_smoke.gd
 ## This never writes: a contract or selector edit without a restamp fails here.
 
 const TILESET_PATH := "res://scenes/world/terrain_tileset.tres"
 const MAP_PATH := "res://scenes/world/farm_map.tscn"
-const HILLS_MAP_PATH := "res://scenes/world/hills_map.tscn"
-const SOURCE_COUNT := 35
-const TILE_COUNT := 1542
+const SOURCE_COUNT := 36
+const TILE_COUNT := 1546
 const GROUND_CELLS := 1920
 const Stamper := preload("res://tools/stamp_farm_ground.gd")
 
@@ -17,14 +17,14 @@ var _failed := false
 func _initialize() -> void:
 	_check_tileset()
 	_check_layers()
-	_check_hills_layers()
+	_check_other_maps()
 	_check_fixtures()
 	if _failed:
 		quit(1)
 		return
 	print(
-		"terrain_stamp_smoke: %d sources / %d tiles, %d ground + backdrop cells match tile_for"
-		% [SOURCE_COUNT, TILE_COUNT, GROUND_CELLS]
+		"terrain_stamp_smoke: %d sources / %d tiles, farm, hills and town layers match tile_for"
+		% [SOURCE_COUNT, TILE_COUNT]
 	)
 	quit(0)
 
@@ -105,37 +105,44 @@ func _check_layers() -> void:
 		_check_tile(backdrop, cell)
 	map.free()
 
-## HPA-1273: the hills reuse the farm TileSet; their Ground covers the
-## whole map and their Backdrop every camera-overdraw cell, both matching
-## tile_for over HillsContract, so the hills camera edges show no grey void.
-func _check_hills_layers() -> void:
-	var scene := load(HILLS_MAP_PATH) as PackedScene
-	if not _expect(scene != null, "%s must load" % HILLS_MAP_PATH):
+## HPA-1273 and HPA-1364: the hills and the town reuse the shared TileSet;
+## their Ground covers the whole map and their Backdrop every camera-overdraw
+## cell, both matching tile_for over that contract's material_at, so the
+## camera edges show no grey void and no ground cell is a hole.
+func _check_other_maps() -> void:
+	for map_info in Stamper.stamped_maps():
+		if map_info["path"] != MAP_PATH:
+			_check_map_layers(map_info)
+
+func _check_map_layers(map_info: Dictionary) -> void:
+	var path: String = map_info["path"]
+	var scene := load(path) as PackedScene
+	if not _expect(scene != null, "%s must load" % path):
 		return
 	var map := scene.instantiate()
 	var ground := map.get_node_or_null("Ground") as TileMapLayer
 	var backdrop := map.get_node_or_null("Backdrop") as TileMapLayer
-	if not _expect(ground != null and backdrop != null, "hills Ground and Backdrop must exist"):
+	if not _expect(ground != null and backdrop != null, "%s Ground and Backdrop must exist" % path):
 		map.free()
 		return
 	for layer in [ground, backdrop]:
 		_expect(
 			layer.tile_set != null and layer.tile_set.resource_path == TILESET_PATH,
-			"hills %s must use the farm TileSet" % layer.name,
+			"%s %s must use the shared TileSet" % [path, layer.name],
 		)
-	var material_at := Callable(HillsContract, "material_at")
-	var size := HillsContract.MAP_SIZE
+	var material_at: Callable = map_info["material_at"]
+	var size: Vector2i = map_info["size"]
 	_expect(
 		ground.get_used_cells().size() == size.x * size.y,
-		"hills Ground must paint all %d cells" % (size.x * size.y),
+		"%s Ground must paint all %d cells" % [path, size.x * size.y],
 	)
 	for y in size.y:
 		for x in size.x:
 			_check_tile(ground, Vector2i(x, y), material_at)
-	var cells: Array[Vector2i] = WorldMath.backdrop_cells(HillsContract.camera_bounds(), size)
+	var cells: Array[Vector2i] = WorldMath.backdrop_cells(map_info["camera_bounds"], size)
 	_expect(
 		backdrop.get_used_cells().size() == cells.size(),
-		"hills Backdrop must paint exactly %d camera-overdraw cells" % cells.size(),
+		"%s Backdrop must paint exactly %d camera-overdraw cells" % [path, cells.size()],
 	)
 	for cell in cells:
 		_check_tile(backdrop, cell, material_at)
@@ -171,7 +178,7 @@ func _check_fixtures() -> void:
 			"cell": Vector2i(1, 0),
 			"material": "water",
 			"blocked": true,
-			"source": 30,
+			"source": 31,
 			"atlas": Vector2i(5, 1),
 			"label": "north river",
 		},
@@ -179,7 +186,7 @@ func _check_fixtures() -> void:
 			"cell": Vector2i(42, 0),
 			"material": "road",
 			"blocked": false,
-			"source": 26,
+			"source": 27,
 			"atlas": Vector2i(5, 0),
 			"label": "road reopening the forest",
 		},
@@ -187,7 +194,7 @@ func _check_fixtures() -> void:
 			"cell": Vector2i(43, 2),
 			"material": "road",
 			"blocked": false,
-			"source": 28,
+			"source": 29,
 			"atlas": Vector2i(10, 1),
 			"label": "road/paddy edge",
 		},
@@ -203,7 +210,7 @@ func _check_fixtures() -> void:
 			"cell": Vector2i(23, 35),
 			"material": "pier",
 			"blocked": false,
-			"source": 29,
+			"source": 30,
 			"atlas": Vector2i(11, 3),
 			"label": "pier reopening the water",
 		},
@@ -211,7 +218,7 @@ func _check_fixtures() -> void:
 			"cell": Vector2i(24, 35),
 			"material": "pier",
 			"blocked": false,
-			"source": 29,
+			"source": 30,
 			"atlas": Vector2i(7, 2),
 			"label": "pier east cell",
 		},
@@ -219,7 +226,7 @@ func _check_fixtures() -> void:
 			"cell": Vector2i(3, 4),
 			"material": "bamboo",
 			"blocked": true,
-			"source": 34,
+			"source": 35,
 			"atlas": Vector2i(3, 1),
 			"label": "three-material forest/water/bamboo corner",
 		},
@@ -227,7 +234,7 @@ func _check_fixtures() -> void:
 			"cell": Vector2i(41, 5),
 			"material": "grass",
 			"blocked": false,
-			"source": 34,
+			"source": 35,
 			"atlas": Vector2i(5, 0),
 			"label": "three-material forest/road/grass corner",
 		},
@@ -235,7 +242,7 @@ func _check_fixtures() -> void:
 			"cell": Vector2i(15, 19),
 			"material": "field",
 			"blocked": false,
-			"source": 21,
+			"source": 22,
 			"atlas": Vector2i(8, 3),
 			"label": "field edge",
 		},
@@ -303,6 +310,48 @@ func _check_fixtures() -> void:
 		Stamper.tile_for(Vector2i(-1, -1)) == Vector3i(2, 3, 0),
 		"negative overdraw must use the clamped forest phase 3",
 	)
+	_check_town_fixtures()
+
+## Hand-derived anchors for the town (source ids follow FARM_MATERIALS, then
+## FARM_TRANSITIONS): pure paving, road and water cells, the rail bed's
+## grass/gravel edge and the sidewalk/road edge, and the clamped overdraw that
+## lets the county road, the railway and the river run on past the map.
+func _check_town_fixtures() -> void:
+	var fixtures := [
+		{"cell": Vector2i(30, 8), "material": "paving", "blocked": false, "tile": Vector3i(6, 0, 0)},
+		{"cell": Vector2i(10, 13), "material": "road", "blocked": false, "tile": Vector3i(8, 2, 0)},
+		{"cell": Vector2i(10, 47), "material": "water", "blocked": true, "tile": Vector3i(10, 2, 0)},
+		{"cell": Vector2i(10, 2), "material": "rail", "blocked": true, "tile": Vector3i(18, 12, 0)},
+		{"cell": Vector2i(10, 12), "material": "road", "blocked": false, "tile": Vector3i(26, 12, 0)},
+		{"cell": Vector2i(50, 18), "material": "paddy", "blocked": true, "tile": null},
+	]
+	for fixture in fixtures:
+		var cell: Vector2i = fixture["cell"]
+		_expect(
+			TownContract.material_at(cell) == fixture["material"],
+			"town material at %s" % cell,
+		)
+		_expect(
+			TownContract.blocks_movement(cell) == fixture["blocked"],
+			"town blocking at %s" % cell,
+		)
+		if fixture["tile"] != null:
+			_expect(
+				Stamper.tile_for(cell, Callable(TownContract, "material_at")) == fixture["tile"],
+				"town tile at %s must be %s" % [cell, fixture["tile"]],
+			)
+	for pair in [
+		[Vector2i(-6, 13), Vector2i(0, 13)],
+		[Vector2i(70, 13), Vector2i(63, 13)],
+		[Vector2i(-6, 2), Vector2i(0, 2)],
+		[Vector2i(70, 47), Vector2i(63, 47)],
+		[Vector2i(30, -4), Vector2i(30, 0)],
+		[Vector2i(30, 60), Vector2i(30, 51)],
+	]:
+		_expect(
+			TownContract.material_at(pair[0]) == TownContract.material_at(pair[1]),
+			"town overdraw %s must clamp to %s" % [pair[0], pair[1]],
+		)
 
 func _expect(condition: bool, message: String) -> bool:
 	if condition:

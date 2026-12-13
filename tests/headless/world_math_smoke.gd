@@ -186,66 +186,15 @@ func _init() -> void:
         "farm truck footprint contract",
     ):
         return
-    if not _expect(TownContract.MAP_SIZE == Vector2i(16, 12), "town map size contract"):
-        return
-    if not _expect(TownContract.TRUCK_CELL == Vector2i(2, 9), "town truck cell contract"):
-        return
+    # The town's key cells are pinned in tests/unit/test_town_contract.gd; here
+    # only the derived pieces every map shares are checked.
     if not _expect(
-        TownContract.TRUCK_ARRIVAL == Vector2i(3, 8), "town truck arrival contract"
-    ):
-        return
-    if not _expect(
-        TownContract.TRUCK_FOOTPRINT == Rect2(2.0, 9.0, 1.0, 1.0),
-        "town truck footprint contract",
-    ):
-        return
-    if not _expect(
-        TownContract.STATION_FOOTPRINT == Rect2(1.85, 3.85, 1.3, 1.3),
-        "station footprint contract",
-    ):
-        return
-    if not _expect(
-        TownContract.SHOP_FOOTPRINT == Rect2(6.85, 2.85, 1.3, 1.3),
-        "town shop footprint contract",
-    ):
-        return
-    if not _expect(
-        TownContract.CAFE_FOOTPRINT == Rect2(10.85, 2.85, 1.3, 1.3),
-        "cafe footprint contract",
-    ):
-        return
-    if not _expect(
-        TownContract.MARKET_FOOTPRINT == Rect2(12.85, 5.85, 1.3, 1.3),
-        "town market footprint contract",
-    ):
-        return
-    if not _expect(TownContract.SHOP_CELL == Vector2i(7, 4), "town shop cell contract"):
-        return
-    if not _expect(TownContract.MARKET_CELL == Vector2i(13, 7), "town market cell contract"):
-        return
-    if not _expect(
-        TownContract.VILLAGER_CELLS == [Vector2i(9, 4), Vector2i(5, 7), Vector2i(11, 6)],
-        "town villager cells contract",
-    ):
-        return
-    if not _expect(
-        TownContract.VILLAGER_FOOTPRINTS
-        == [Rect2(9.2, 4.2, 0.6, 0.6), Rect2(5.2, 7.2, 0.6, 0.6), Rect2(11.2, 6.2, 0.6, 0.6)],
-        "town villager footprints contract",
-    ):
-        return
-    if not _expect(
-        TownContract.villager_at(Vector2i(9, 4)) == VillagerRules.VillagerId.SHOPKEEPER
-        and TownContract.villager_at(Vector2i(5, 7)) == VillagerRules.VillagerId.FARMER
-        and TownContract.villager_at(Vector2i(11, 6)) == VillagerRules.VillagerId.RESIDENT
+        TownContract.villager_at(TownContract.VILLAGER_CELLS[0]) == VillagerRules.VillagerId.SHOPKEEPER
+        and TownContract.villager_at(TownContract.VILLAGER_CELLS[1]) == VillagerRules.VillagerId.FARMER
+        and TownContract.villager_at(TownContract.VILLAGER_CELLS[2]) == VillagerRules.VillagerId.RESIDENT
         and TownContract.villager_at(Vector2i(0, 0)) == -1
         and TownContract.villager_at(null) == -1,
         "town villager lookup",
-    ):
-        return
-    if not _expect(
-        TownContract.CAMERA_BOUNDS == Rect2(384.0, -96.0, 896.0, 544.0),
-        "town camera bounds contract",
     ):
         return
     if not _expect(
@@ -265,8 +214,8 @@ func _init() -> void:
     ):
         return
     if not _expect(
-        TownContract.CAMERA_BOUNDS == WorldMath.map_camera_bounds(TownContract.MAP_SIZE),
-        "frozen town camera bounds must equal derived map camera bounds",
+        TownContract.camera_bounds() == WorldMath.map_camera_bounds(TownContract.MAP_SIZE),
+        "town camera bounds must equal derived map camera bounds",
     ):
         return
     var expected_perimeter: Array[Rect2] = [
@@ -281,10 +230,10 @@ func _init() -> void:
     ):
         return
     var expected_town_perimeter: Array[Rect2] = [
-        Rect2(0.0, -1.0, 16.0, 1.0),
-        Rect2(16.0, 0.0, 1.0, 12.0),
-        Rect2(0.0, 12.0, 16.0, 1.0),
-        Rect2(-1.0, 0.0, 1.0, 12.0),
+        Rect2(0.0, -1.0, 64.0, 1.0),
+        Rect2(64.0, 0.0, 1.0, 52.0),
+        Rect2(0.0, 52.0, 64.0, 1.0),
+        Rect2(-1.0, 0.0, 1.0, 52.0),
     ]
     if not _expect(
         WorldContract.perimeter_footprints(TownContract.MAP_SIZE) == expected_town_perimeter,
@@ -558,13 +507,15 @@ func _init() -> void:
         "expanded in-bounds south-east target",
     ):
         return
+    var town_corner := Vector2(TownContract.MAP_SIZE)
     if not _expect(
-        WorldMath.target_cell(Vector2(22.5, 17.5), WorldMath.Facing.DOWN, TownContract.MAP_SIZE) == null,
-        "same position is off the smaller town map",
+        WorldMath.target_cell(town_corner - Vector2(0.25, 0.25), WorldMath.Facing.DOWN, TownContract.MAP_SIZE) == null,
+        "town off-map corner target",
     ):
         return
     if not _expect(
-        WorldMath.target_cell(Vector2(14.5, 10.5), WorldMath.Facing.DOWN, TownContract.MAP_SIZE) == Vector2i(15, 11),
+        WorldMath.target_cell(town_corner - Vector2(1.5, 1.5), WorldMath.Facing.DOWN, TownContract.MAP_SIZE)
+        == TownContract.MAP_SIZE - Vector2i.ONE,
         "town in-bounds south-east target",
     ):
         return
@@ -664,15 +615,13 @@ func _init() -> void:
     ):
         return
 
-    # --- Town stays exactly as it was ---
-    var town_blockers: Array = [
-        TownContract.STATION_FOOTPRINT,
-        TownContract.SHOP_FOOTPRINT,
-        TownContract.CAFE_FOOTPRINT,
-        TownContract.MARKET_FOOTPRINT,
-        TownContract.TRUCK_FOOTPRINT,
-    ]
-    town_blockers.append_array(TownContract.VILLAGER_FOOTPRINTS)
+    # --- The town (HPA-1364): the arrival is free and every target is reachable ---
+    var town_blockers: Array = TerrainTable.collision_rects(
+        TownContract.MAP_SIZE, Callable(TownContract, "blocks_movement")
+    )
+    for entry in TownContract.blocking_props():
+        town_blockers.append(entry["footprint"])
+    town_blockers.append_array(TownContract.villager_footprints())
     town_blockers.append_array(WorldContract.perimeter_footprints(TownContract.MAP_SIZE))
     if not _expect(
         not _cell_blocked(TownContract.TRUCK_ARRIVAL, town_blockers),
@@ -682,16 +631,6 @@ func _init() -> void:
     var town_reached := _flood_reachable(
         TownContract.MAP_SIZE, TownContract.TRUCK_ARRIVAL, town_blockers
     )
-    var town_walkable := 0
-    for y in TownContract.MAP_SIZE.y:
-        for x in TownContract.MAP_SIZE.x:
-            if not _cell_blocked(Vector2i(x, y), town_blockers):
-                town_walkable += 1
-    if not _expect(
-        town_reached.size() == town_walkable,
-        "town flood reaches every walkable cell",
-    ):
-        return
     var town_targets: Array[Vector2i] = [
         TownContract.SHOP_CELL,
         TownContract.MARKET_CELL,

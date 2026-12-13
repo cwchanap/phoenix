@@ -297,11 +297,11 @@ func _on_button(action_name: String) -> void:
 		"WalkFarmTruck":
 			_goto_interact(_farm_pose(WorldContract.TRUCK_CELL, WorldContract.TRUCK_FOOTPRINT, 3, "farm_truck"))
 		"WalkShop":
-			_goto_interact(_town_pose(TownContract.SHOP_CELL, TownContract.SHOP_FOOTPRINT, 2, "shop"))
+			_goto_interact(_town_pose(TownContract.SHOP_CELL, TownContract.shop_contact_footprint(), 2, "shop"))
 		"WalkMarket":
-			_goto_interact(_town_pose(TownContract.MARKET_CELL, TownContract.MARKET_FOOTPRINT, 2, "market"))
+			_goto_interact(_town_pose(TownContract.MARKET_CELL, TownContract.market_contact_footprint(), 1, "market"))
 		"WalkInert":
-			_goto_interact(_town_pose(Vector2i(2, 4), TownContract.STATION_FOOTPRINT, 2, "inert"))
+			_goto_interact(_town_pose(Vector2i(32, 6), _town_prop_footprint("Station"), 2, "inert"))
 		"WalkTownTruck":
 			_goto_interact(_town_pose(TownContract.TRUCK_CELL, TownContract.TRUCK_FOOTPRINT, 3, "town_truck"))
 		"WalkSouthWest":
@@ -309,11 +309,11 @@ func _on_button(action_name: String) -> void:
 		"WalkNorthEast":
 			_goto_cell(Vector2i(43, 0), "northeast")
 		"WalkTownWest":
-			_goto_cell(Vector2i(1, 10), "town_west")
+			_goto_cell(Vector2i(1, 13), "town_west")
 		"WalkTownEast":
-			_goto_cell(Vector2i(14, 1), "town_east")
+			_goto_cell(Vector2i(TownContract.MAP_SIZE.x - 2, 13), "town_east")
 		"WalkTownCentre":
-			_goto_cell(Vector2i(8, 6), "town_centre")
+			_goto_cell(Vector2i(33, 9), "town_centre")
 		"WalkBambooA":
 			_goto_cell(Vector2i(4, 7), "bamboo_a")
 		"WalkBambooB":
@@ -332,6 +332,14 @@ func _on_button(action_name: String) -> void:
 
 func _farm_pose(cell: Vector2i, footprint: Rect2, side: int, label: String) -> Dictionary:
 	return _contact_pose(footprint, side, label, cell)
+
+
+# A town prop's footprint by its `TownContract` id (the station is inert).
+func _town_prop_footprint(id: String) -> Rect2:
+	for entry in TownContract.blocking_props():
+		if entry["node"] == id:
+			return entry["footprint"]
+	return Rect2()
 
 
 func _town_pose(cell: Vector2i, footprint: Rect2, side: int, label: String) -> Dictionary:
@@ -594,12 +602,10 @@ func _footprints() -> Array[Rect2]:
 			if not ItemRules.is_flat(piece["item"]):
 				footprints.append(Rect2(HouseContract.footprint(piece["item"], piece["cell"], piece["flipped"])))
 	elif _map_name() == "town":
-		footprints.append(TownContract.STATION_FOOTPRINT)
-		footprints.append(TownContract.SHOP_FOOTPRINT)
-		footprints.append(TownContract.CAFE_FOOTPRINT)
-		footprints.append(TownContract.MARKET_FOOTPRINT)
-		footprints.append(TownContract.TRUCK_FOOTPRINT)
-		footprints.append_array(TownContract.VILLAGER_FOOTPRINTS)
+		footprints.append_array(TerrainTable.collision_rects(map_size, Callable(TownContract, "blocks_movement")))
+		for entry in TownContract.blocking_props():
+			footprints.append(entry["footprint"])
+		footprints.append_array(TownContract.villager_footprints())
 	else:
 		for y in map_size.y:
 			for x in map_size.x:

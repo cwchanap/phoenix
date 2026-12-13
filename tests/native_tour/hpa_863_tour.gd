@@ -149,8 +149,8 @@ func _phase_town() -> void:
 		return
 	await _frames(SETTLE_FRAMES)
 	await _pose(_grid_centre(TownContract.TRUCK_ARRIVAL + Vector2i(2, 0)), WorldMath.Facing.LEFT, "11-town-centre")
-	await _pose(Vector2(15.5, 1.5), WorldMath.Facing.UP, "12-town-camera-northeast")
-	await _pose(Vector2(0.5, 10.5), WorldMath.Facing.LEFT, "13-town-camera-southwest")
+	await _pose(Vector2(TownContract.MAP_SIZE.x - 1.5, 1.5), WorldMath.Facing.UP, "12-town-camera-northeast")
+	await _pose(Vector2(1.5, TownContract.MAP_SIZE.y - 2.5), WorldMath.Facing.LEFT, "13-town-camera-southwest")
 
 
 func _grid_centre(cell: Vector2i) -> Vector2:
