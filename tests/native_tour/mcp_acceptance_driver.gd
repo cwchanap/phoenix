@@ -22,7 +22,9 @@ const PLAYTEST_SETTINGS_PATH := "res://test_output/mcp_acceptance/playtest-setti
 const STANDOFF_PX := 8.0
 const ARRIVE_PX := 2.5
 ## `_seek` holds a direction key only while the remaining offset on its axis
-## is wider than this, so an axis already on target never dithers.
+## is wider than this, so an axis already on target never dithers. It must
+## stay under ARRIVE_PX / sqrt(2), so a seek cannot stop short in open ground,
+## and above half of one tick's step (96 / 60 px), so a key never flips back.
 const SEEK_DEADZONE_PX := 1.0
 ## Sample spacing, in cells, of the straight-line check in `_straighten()`.
 const STRAIGHTEN_STEP := 0.05
@@ -464,8 +466,8 @@ func _goto_cell_body(cell: Vector2i, label: String) -> bool:
 
 
 # Two real-input walks across a fence gap. The retained walk route lists the
-# exact cells, including the gate cell(s), so evidence does not rely on a
-# teleported pose.
+# A* corridor of cells, including the gate cell(s), and `waypoints` the points
+# the farmer actually walked, so evidence does not rely on a teleported pose.
 func _cross_gate(inside: Vector2i, outside: Vector2i, label: String) -> void:
 	_begin_operation()
 	if not await _goto_cell_body(inside, "%s_inside" % label):
@@ -575,9 +577,10 @@ func _seek(target: Vector2, label: String, timeout_ms: int) -> bool:
 
 
 # The A* route steps cell centre to cell centre in grid metric, which
-# stair-steps on the isometric screen. Walk it as straight runs instead: from
-# each point on to the furthest following point the farmer's box reaches in
-# a clear straight line, so a walk takes about as long as a person's would.
+# stair-steps on the isometric screen. Walk it in longer runs instead: from
+# each point on to the furthest following point the farmer's box reaches the
+# way `_seek` walks it (`_seek_clear()`), so a walk takes about as long as a
+# person's would.
 func _straighten(start: Vector2, points: Array[Vector2]) -> Array[Vector2]:
 	var footprints := _footprints()
 	var result: Array[Vector2] = []
@@ -585,12 +588,24 @@ func _straighten(start: Vector2, points: Array[Vector2]) -> Array[Vector2]:
 	var index := 0
 	while index < points.size():
 		var furthest := index
-		while furthest + 1 < points.size() and _line_clear(anchor, points[furthest + 1], footprints):
+		while furthest + 1 < points.size() and _seek_clear(anchor, points[furthest + 1], footprints):
 			furthest += 1
 		result.append(points[furthest])
 		anchor = points[furthest]
 		index = furthest + 1
 	return result
+
+
+# `_seek` holds both keys of a screen diagonal until the shorter screen axis is
+# done, then one key: an L, not the straight line between the two points.
+# Whether the farmer's box clears both legs of that L.
+func _seek_clear(from: Vector2, to: Vector2, footprints: Array[Rect2]) -> bool:
+	var start := WorldMath.grid_to_world(from)
+	var offset := WorldMath.grid_to_world(to) - start
+	var corner := WorldMath.world_to_grid(
+		start + offset.sign() * minf(absf(offset.x), absf(offset.y))
+	)
+	return _line_clear(from, corner, footprints) and _line_clear(corner, to, footprints)
 
 
 # Whether the farmer's box fits at every STRAIGHTEN_STEP along a grid segment.
