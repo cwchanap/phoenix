@@ -7451,11 +7451,11 @@ func test_regions_stay_out_of_each_others_near_contact_reach() -> void:
 func test_shop_door_resolves_only_while_faced_and_never_leaks_to_a_far_villager() -> void:
     # The shop's contact slice sits in its +y face beside the door cell. At the
     # door the shop is the only region within reach: every inward facing opens
-    # it and every other facing refuses outright, and Sato-san, whose cell is
-    # out of near-contact reach, never opens by mistake. (Whether the raw grid
-    # target may open the shop while a facing-away region is in reach is pinned
-    # by the unfaced-region test below: here no facing-away raw target is a
-    # region cell.)
+    # it and every other facing refuses. Facing LEFT the raw target is the door
+    # cell under the feet (the shop's own cell), which the fallback's
+    # own-contact check also refuses; DOWN's is the empty (23,9). Sato-san is
+    # never a raw target here, so the dialogue check is only a guard. The
+    # in-reach refusal branch itself is pinned by the unfaced-region test below.
     var world := _world()
     var hud := world.hud
     await _drive_to_town(world)

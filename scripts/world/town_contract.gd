@@ -13,6 +13,8 @@ const ART_DIR := "res://assets/sprites/world-v2/"
 ## The railway bed along the north edge: gravel ballast terrain under the
 ## track decals.
 const RAIL_BED := Rect2i(0, 2, MAP_SIZE.x, 2)
+## The river along the south edge; the far bank beyond it is out of reach.
+const RIVER := Rect2i(0, 46, MAP_SIZE.x, 3)
 
 ## Ordered, last-writer-wins terrain, read by `material_at()`. Every road is
 ## wrapped in a continuous paving sidewalk, so a road only ever touches
@@ -45,7 +47,7 @@ const TERRAIN_RECTS := [
     {"material": "paddy", "rect": Rect2i(49, 24, 6, 6)},
     {"material": "paddy", "rect": Rect2i(57, 24, 7, 6)},
     {"material": "paddy", "rect": Rect2i(49, 32, 6, 5)},
-    {"material": "water", "rect": Rect2i(0, 46, MAP_SIZE.x, 3)},
+    {"material": "water", "rect": RIVER},
     # Sidewalks first (county road, middle street, river street, then west, shop, main
     # and east streets), so each road is wrapped in paving...
     {"material": "paving", "rect": Rect2i(0, 11, MAP_SIZE.x, 5)},
@@ -96,7 +98,8 @@ const VILLAGER_NODE_NAMES: Array[String] = [
 const VILLAGER_BLOCK_SIZE := 0.6
 
 ## Props that stand too low to hide the farmer: they never fade. Every other
-## prop joins `player_occluder`.
+## prop joins `player_occluder`. Single-cell art only: a multi-cell prop's sort
+## proxy follows the farmer only while it is a `player_occluder`.
 const LOW_ART: Array[String] = [
     "cutouts/barrel",
     "cutouts/bench",

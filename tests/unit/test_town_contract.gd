@@ -235,7 +235,7 @@ func test_every_prop_stands_on_the_map() -> void:
             "%s lies inside the %s map" % [entry["id"], TownContract.MAP_SIZE],
         )
 
-func test_multi_cell_props_get_front_sort_proxies_and_fade_unless_low() -> void:
+func test_multi_cell_props_get_front_sort_proxies_and_always_fade() -> void:
     var occluders := TownContract.multi_cell_occluders()
     var expected := {}
     for entry in TownContract.PROPS:
@@ -308,7 +308,7 @@ func test_every_walkable_cell_between_the_rail_and_the_river_is_reachable_from_t
                 reached[next] = true
                 queue.append(next)
     var cut_off: Array[Vector2i] = []
-    for y in range(TownContract.RAIL_BED.end.y, _first_cell_of("water").y):
+    for y in range(TownContract.RAIL_BED.end.y, TownContract.RIVER.position.y):
         for x in width:
             var cell := Vector2i(x, y)
             if _walkable(blocked, cell) and not reached.has(y * width + x):
