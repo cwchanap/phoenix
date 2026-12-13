@@ -199,11 +199,22 @@ const RIVER_RIPPLE_CELLS: Array[Vector2i] = [
     Vector2i(5, 32),
 ]
 
-## The door's reachable contact is the narrow southern slice of the house
-## footprint: the 3x3 house ends exactly where the door cell begins, so the
-## footprint/cell intersection is an empty Rect2 at the origin.
+## How deep into a building's footprint a walkable door's contact slice reaches.
+const DOOR_CONTACT_DEPTH := 0.25
+
+## The narrow slice of a building's footprint along the face a walkable door
+## cell stands against (its +y face when the door lies below the building,
+## otherwise its +x face), which E reaches like any collision footprint. The
+## building ends exactly where the door cell begins, so the footprint/cell
+## intersection itself would be an empty Rect2.
+static func door_contact_footprint(building: Rect2, door: Vector2i) -> Rect2:
+    if door.y >= building.end.y:
+        return Rect2(door.x, building.end.y - DOOR_CONTACT_DEPTH, 1.0, DOOR_CONTACT_DEPTH)
+    return Rect2(building.end.x - DOOR_CONTACT_DEPTH, door.y, DOOR_CONTACT_DEPTH, 1.0)
+
+## The farmhouse door's contact: the southern slice of the house footprint.
 static func house_door_contact_footprint() -> Rect2:
-    return Rect2(HOUSE_DOOR_CELL.x, HOUSE_FOOTPRINT.end.y - 0.25, 1.0, 0.25)
+    return door_contact_footprint(HOUSE_FOOTPRINT, HOUSE_DOOR_CELL)
 
 ## Canonical E-interact regions in contract order: shipping, truck and the
 ## workbench use their collision footprints, while the house door uses the
@@ -236,15 +247,7 @@ static func farm_cells() -> Array[Vector2i]:
 ## HPA-863: last-writer-wins terrain material; outside coordinates clamp to the
 ## nearest map-edge cell so overdraw never invents a shore or a grass rim.
 static func material_at(cell: Vector2i) -> String:
-    var clamped := Vector2i(
-        clampi(cell.x, 0, MAP_SIZE.x - 1),
-        clampi(cell.y, 0, MAP_SIZE.y - 1),
-    )
-    var material := "grass"
-    for entry in TERRAIN_RECTS:
-        if entry["rect"].has_point(clamped):
-            material = entry["material"]
-    return material
+    return TerrainTable.material_at(TERRAIN_RECTS, MAP_SIZE, cell)
 
 ## Terrain blocking comes from the resolved grid, never a union of the source
 ## rectangles: the later road and pier strokes reopen the forest and water.

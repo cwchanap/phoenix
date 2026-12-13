@@ -1,26 +1,34 @@
 extends SceneTree
 ## Deterministic ground authoring for the authored maps. Run headless:
 ##   godot --headless --path . --script res://tools/stamp_farm_ground.gd
-## One writer for the town phase layers and the farm's 35-source TileSet plus
-## its 48x40 Ground/Backdrop cells, so source IDs and committed cells cannot
-## drift. The hills map (HPA-1273) is stamped from the same TileSet and the
-## same selection over `HillsContract.material_at()`. HPA-863's runtime never
-## imports the layout or runs this selection.
+## One writer for the shared 36-source TileSet (`terrain_tileset.tres`) and
+## the Ground/Backdrop cells of the farm, the hills (HPA-1273) and the town
+## (HPA-1364), each selected by the same `tile_for()` over that map's
+## contract `material_at()`, so source IDs and committed cells cannot drift.
+## Every cell of every layer must resolve a tile, or nothing is written.
+## HPA-863's runtime never imports the layout or runs this selection.
 
 const GROUND_DIR := "res://assets/sprites/world-v2/ground/"
-const TOWN_TILESET_PATH := "res://scenes/world/town_tileset.tres"
-const TOWN_MAP_PATH := "res://scenes/world/town_map.tscn"
-const TOWN_SOURCES: Array[String] = ["grass", "paving", "road"]
-const TOWN_LAYERS: Array[String] = ["Backdrop", "Ground"]
-
 const FARM_TILESET_PATH := "res://scenes/world/terrain_tileset.tres"
 const FARM_MAP_PATH := "res://scenes/world/farm_map.tscn"
 const HILLS_MAP_PATH := "res://scenes/world/hills_map.tscn"
+const TOWN_MAP_PATH := "res://scenes/world/town_map.tscn"
 const FARM_LAYERS: Array[String] = ["Backdrop", "Ground"]
-# The source_id order is the manifest: 11 four-phase materials, 23 two-material
+# The source_id order is the manifest: 12 four-phase materials, 23 two-material
 # transition sheets, then the indexed multi-junction atlas. Never reorder.
 const FARM_MATERIALS: Array[String] = [
-	"dirt", "fallow", "forest", "grass", "gravel", "paddy", "reeds", "road", "soil", "water", "yard"
+	"dirt",
+	"fallow",
+	"forest",
+	"grass",
+	"gravel",
+	"paddy",
+	"paving",
+	"reeds",
+	"road",
+	"soil",
+	"water",
+	"yard",
 ]
 const FARM_TRANSITIONS: Array[String] = [
 	"dirt-to-gravel",
@@ -54,7 +62,12 @@ const FARM_CORNERS: Array[Vector2i] = [
 ]
 # The layout names areas by use; the supplied ground sheets are per material.
 const FARM_ALIASES := {
-	"bamboo": "grass", "field": "soil", "lot": "yard", "path": "dirt", "pier": "dirt"
+	"bamboo": "grass",
+	"field": "soil",
+	"lot": "yard",
+	"path": "dirt",
+	"pier": "dirt",
+	"rail": "gravel",
 }
 
 var _failed := false
@@ -62,121 +75,63 @@ static var _multi_entries: Array = []
 
 
 func _initialize() -> void:
-	_stamp_town()
-	if _failed:
+	if multi_entries().is_empty():
+		_fail("cannot read the multi-junction index " + FARM_MULTI_INDEX)
 		quit(1)
 		return
-	_stamp_farm()
-	if _failed:
-		quit(1)
-		return
-	_stamp_hills()
-	if _failed:
-		quit(1)
-		return
-	print("stamp_farm_ground: town, farm and hills tilesets and cells stamped")
-	quit(0)
-
-## Neighbouring logical cells share corners, so the four mirrored phases of a
-## material sheet are chosen by the cell's parity.
-static func phase(cell: Vector2i) -> int:
-	return posmod(cell.x, 2) + 2 * posmod(cell.y, 2)
-
-## Town Ground is paving except the authored road rows; the off-map Backdrop
-## continues grass and the same road rows.
-static func town_source_id(cell: Vector2i, backdrop: bool) -> int:
-	if TownContract.is_backdrop_road(cell):
-		return TOWN_SOURCES.find("road")
-	return TOWN_SOURCES.find("grass" if backdrop else "paving")
-
-func _stamp_town() -> void:
-	var text := FileAccess.get_file_as_string(TOWN_MAP_PATH)
-	var tileset_id := _resource_id(text, TOWN_TILESET_PATH)
-	if tileset_id == "":
-		_fail("%s must declare %s" % [TOWN_MAP_PATH, TOWN_TILESET_PATH])
-		return
-	var scene := load(TOWN_MAP_PATH) as PackedScene
-	if scene == null:
-		_fail("cannot load %s" % TOWN_MAP_PATH)
-		return
-	var map := scene.instantiate()
-	for layer_name in TOWN_LAYERS:
-		if map.get_node_or_null(layer_name) as TileMapLayer == null:
-			map.free()
-			_fail("%s missing TileMapLayer %s" % [TOWN_MAP_PATH, layer_name])
+	# Resolve every cell of every map before touching any authored file, so a
+	# missing transition or junction can never leave the TileSet and the scenes
+	# out of step.
+	var resolved := {}
+	for map in stamped_maps():
+		resolved[map["path"]] = _resolve_layers(map)
+		if _failed:
+			quit(1)
 			return
-	_write(TOWN_TILESET_PATH, _town_tileset_text())
+	_write(FARM_TILESET_PATH, farm_tileset_text())
 	if _failed:
-		map.free()
+		quit(1)
 		return
 	var tileset := ResourceLoader.load(
-		TOWN_TILESET_PATH, "TileSet", ResourceLoader.CACHE_MODE_IGNORE
+		FARM_TILESET_PATH, "TileSet", ResourceLoader.CACHE_MODE_IGNORE
 	) as TileSet
 	if tileset == null:
-		map.free()
-		_fail("cannot load %s" % TOWN_TILESET_PATH)
+		_fail("cannot load %s" % FARM_TILESET_PATH)
+		quit(1)
 		return
-	var layer_data := {}
-	for layer_name in TOWN_LAYERS:
-		var layer := map.get_node(layer_name) as TileMapLayer
-		var backdrop := layer_name == "Backdrop"
-		layer.tile_set = tileset
-		layer.clear()
-		var cells: Array[Vector2i] = (
-			WorldMath.backdrop_cells(TownContract.CAMERA_BOUNDS, TownContract.MAP_SIZE)
-			if backdrop
-			else _town_cells()
-		)
-		for cell in cells:
-			layer.set_cell(cell, town_source_id(cell, backdrop), Vector2i(phase(cell), 0))
-		layer_data[layer_name] = layer.tile_map_data
-	map.free()
+	for map in stamped_maps():
+		_stamp_map(map["path"], resolved[map["path"]], tileset)
+		if _failed:
+			quit(1)
+			return
+	print("stamp_farm_ground: farm, hills and town tileset and cells stamped")
+	quit(0)
 
-	_write(
-		TOWN_MAP_PATH,
-		_drop_unused_ext_resources(_patch_layers(text, layer_data, tileset_id)),
-	)
+## The maps this tool stamps, each with the contract lookup that names its
+## cells' materials, its camera bounds and its size.
+static func stamped_maps() -> Array[Dictionary]:
+	return [
+		{
+			"path": FARM_MAP_PATH,
+			"material_at": Callable(WorldContract, "material_at"),
+			"camera_bounds": WorldMath.map_camera_bounds(WorldContract.MAP_SIZE),
+			"size": WorldContract.MAP_SIZE,
+		},
+		{
+			"path": HILLS_MAP_PATH,
+			"material_at": Callable(HillsContract, "material_at"),
+			"camera_bounds": HillsContract.camera_bounds(),
+			"size": HillsContract.MAP_SIZE,
+		},
+		{
+			"path": TOWN_MAP_PATH,
+			"material_at": Callable(TownContract, "material_at"),
+			"camera_bounds": TownContract.camera_bounds(),
+			"size": TownContract.MAP_SIZE,
+		},
+	]
 
-func _town_cells() -> Array[Vector2i]:
-	var cells: Array[Vector2i] = []
-	for y in TownContract.MAP_SIZE.y:
-		for x in TownContract.MAP_SIZE.x:
-			cells.append(Vector2i(x, y))
-	return cells
-
-func _town_tileset_text() -> String:
-	var ext := PackedStringArray()
-	var sub := PackedStringArray()
-	var sources := PackedStringArray()
-	for id in TOWN_SOURCES.size():
-		ext.append(
-			'[ext_resource type="Texture2D" path="%s%s-phases.png" id="t%d"]'
-			% [GROUND_DIR, TOWN_SOURCES[id], id]
-		)
-		sub.append('[sub_resource type="TileSetAtlasSource" id="phase_%s"]' % TOWN_SOURCES[id])
-		sub.append('texture = ExtResource("t%d")' % id)
-		sub.append("texture_region_size = Vector2i(64, 32)")
-		for tile in 4:
-			sub.append("%d:0/0 = 0" % tile)
-		sub.append("")
-		sources.append('sources/%d = SubResource("phase_%s")' % [id, TOWN_SOURCES[id]])
-	return "\n".join(
-		PackedStringArray([
-			'[gd_resource type="TileSet" format=3]',
-			"",
-			"\n".join(ext),
-			"",
-			"\n".join(sub),
-			"[resource]",
-			"tile_shape = 1",
-			"tile_layout = 5",
-			"tile_size = Vector2i(64, 32)",
-			"\n".join(sources),
-			"",
-		])
-	)
-
-## HPA-863 farm manifest: 35 ordered atlas sources. IDs are the array indexes,
+## HPA-863 farm manifest: 36 ordered atlas sources. IDs are the array indexes,
 ## so the TileSet and every stamped cell shift together or the drift smoke fails.
 static func farm_sources() -> Array[Dictionary]:
 	var sources: Array[Dictionary] = []
@@ -314,53 +269,27 @@ static func farm_tileset_text() -> String:
 		])
 	)
 
-func _stamp_farm() -> void:
-	if multi_entries().is_empty():
-		_fail("cannot read the multi-junction index " + FARM_MULTI_INDEX)
-		return
-	var layers := {
-		"Backdrop": WorldMath.backdrop_cells(
-			WorldMath.map_camera_bounds(WorldContract.MAP_SIZE),
-			WorldContract.MAP_SIZE,
-		),
-		"Ground": _farm_cells(),
+## A map's two layers as `{layer name: [[cell, tile], ...]}`: Ground over the
+## whole map, Backdrop over every camera-overdraw cell. Fails on any cell no
+## tile resolves for, so a finished stamp leaves no ground holes.
+func _resolve_layers(map: Dictionary) -> Dictionary:
+	var size: Vector2i = map["size"]
+	var material_at: Callable = map["material_at"]
+	var cells := {
+		"Backdrop": WorldMath.backdrop_cells(map["camera_bounds"], size),
+		"Ground": map_cells(size),
 	}
-	# Resolve every cell before touching either authored file, so a missing
-	# transition or junction can never leave the TileSet and scene out of step.
+	var layers := {}
 	for layer_name in FARM_LAYERS:
-		for cell in layers[layer_name]:
-			if tile_for(cell).x < 0:
-				_fail("no farm tile resolves for %s in %s" % [cell, layer_name])
-				return
-	_write(FARM_TILESET_PATH, farm_tileset_text())
-	if _failed:
-		return
-	var tileset := ResourceLoader.load(
-		FARM_TILESET_PATH, "TileSet", ResourceLoader.CACHE_MODE_IGNORE
-	) as TileSet
-	if tileset == null:
-		_fail("cannot load %s" % FARM_TILESET_PATH)
-		return
-	var map := (load(FARM_MAP_PATH) as PackedScene).instantiate()
-	var layer_data := {}
-	for layer_name in FARM_LAYERS:
-		var layer := map.get_node(layer_name) as TileMapLayer
-		layer.tile_set = tileset
-		layer.clear()
-		for cell in layers[layer_name]:
-			var tile := tile_for(cell)
-			layer.set_cell(cell, tile.x, Vector2i(tile.y, tile.z))
-		layer_data[layer_name] = layer.tile_map_data
-	map.free()
-	var text := FileAccess.get_file_as_string(FARM_MAP_PATH)
-	var tileset_id := _resource_id(text, FARM_TILESET_PATH)
-	if tileset_id == "":
-		_fail("%s must declare %s" % [FARM_MAP_PATH, FARM_TILESET_PATH])
-		return
-	_write(FARM_MAP_PATH, _drop_unused_ext_resources(_patch_layers(text, layer_data, tileset_id)))
-
-func _farm_cells() -> Array[Vector2i]:
-	return map_cells(WorldContract.MAP_SIZE)
+		var entries := []
+		for cell in cells[layer_name]:
+			var tile := tile_for(cell, material_at)
+			if tile.x < 0:
+				_fail("no tile resolves for %s in %s %s" % [cell, map["path"], layer_name])
+				return {}
+			entries.append([cell, tile])
+		layers[layer_name] = entries
+	return layers
 
 static func map_cells(size: Vector2i) -> Array[Vector2i]:
 	var cells: Array[Vector2i] = []
@@ -369,40 +298,24 @@ static func map_cells(size: Vector2i) -> Array[Vector2i]:
 			cells.append(Vector2i(x, y))
 	return cells
 
-## The hills reuse the farm TileSet the farm stamp just wrote, so only their
-## two layers' cells change.
-func _stamp_hills() -> void:
-	var material_at := Callable(HillsContract, "material_at")
-	var layers := {
-		"Backdrop": WorldMath.backdrop_cells(HillsContract.camera_bounds(), HillsContract.MAP_SIZE),
-		"Ground": map_cells(HillsContract.MAP_SIZE),
-	}
-	for layer_name in FARM_LAYERS:
-		for cell in layers[layer_name]:
-			if tile_for(cell, material_at).x < 0:
-				_fail("no hills tile resolves for %s in %s" % [cell, layer_name])
-				return
-	var tileset := ResourceLoader.load(
-		FARM_TILESET_PATH, "TileSet", ResourceLoader.CACHE_MODE_IGNORE
-	) as TileSet
-	if tileset == null:
-		_fail("cannot load %s" % FARM_TILESET_PATH)
-		return
-	var text := FileAccess.get_file_as_string(HILLS_MAP_PATH)
+## Rewrites one scene's Backdrop and Ground cell data and TileSet reference in
+## place (the scene must already declare the shared TileSet).
+func _stamp_map(map_path: String, layers: Dictionary, tileset: TileSet) -> void:
+	var text := FileAccess.get_file_as_string(map_path)
 	var tileset_id := _resource_id(text, FARM_TILESET_PATH)
 	if tileset_id == "":
-		_fail("%s must declare %s" % [HILLS_MAP_PATH, FARM_TILESET_PATH])
+		_fail("%s must declare %s" % [map_path, FARM_TILESET_PATH])
 		return
 	var layer_data := {}
 	for layer_name in FARM_LAYERS:
 		var layer := TileMapLayer.new()
 		layer.tile_set = tileset
-		for cell in layers[layer_name]:
-			var tile := tile_for(cell, material_at)
-			layer.set_cell(cell, tile.x, Vector2i(tile.y, tile.z))
+		for entry in layers[layer_name]:
+			var tile: Vector3i = entry[1]
+			layer.set_cell(entry[0], tile.x, Vector2i(tile.y, tile.z))
 		layer_data[layer_name] = layer.tile_map_data
 		layer.free()
-	_write(HILLS_MAP_PATH, _patch_layers(text, layer_data, tileset_id))
+	_write(map_path, _drop_unused_ext_resources(_patch_layers(text, layer_data, tileset_id)))
 
 func _resource_id(text: String, path: String) -> String:
 	var path_re := RegEx.new()
