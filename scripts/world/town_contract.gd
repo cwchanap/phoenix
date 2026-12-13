@@ -74,10 +74,13 @@ const TRUCK_ARRIVAL := Vector2i(23, 11)
 const TRUCK_FOOTPRINT := Rect2(Vector2(TRUCK_CELL), Vector2.ONE)
 
 const SHOP_BUILDING := Rect2i(21, 6, 3, 3)
+const SHOP_ART := "town/seed-shop"
 const MARKET_BUILDING := Rect2i(22, 16, 3, 4)
+const MARKET_ART := "town/market-hall"
 ## The walkable door cells E resolves, like the farmhouse door: the Seed Shop's
 ## is below the middle of its +y face, the market hall's beside its open +x
-## front. Their contact footprints are slices of the buildings, below.
+## front. Their contact footprints are slices of the buildings' collision
+## rects, below.
 const SHOP_CELL := Vector2i(22, 9)
 const MARKET_CELL := Vector2i(25, 18)
 
@@ -122,12 +125,35 @@ const NO_SHADOW_ART: Array[String] = [
     "town/nobori",
 ]
 
+## How far each multi-cell `town/` art's lowest opaque pixels reach past its
+## footprint's +x and +y faces, in cells, for the unflipped art (a flipped prop
+## swaps the two). Measured per column from the 2x art as `_prop()` anchors it,
+## and kept only where it exceeds 0.1. The crates, sacks and awnings drawn
+## there must stay out of the farmer's reach, so `prop_collision()` grows the
+## blocking footprint by it; sorting, fading and the sprite anchor keep the art
+## footprint.
+const ART_APRONS := {
+    "town/seed-shop": Vector2(0.65, 0.40),
+    "town/cafe": Vector2(0.18, 0.0),
+    "town/station": Vector2(0.0, 0.30),
+    "town/post-office": Vector2(0.15, 0.23),
+    "town/koban": Vector2(0.0, 0.11),
+    "town/house-a": Vector2(0.25, 0.25),
+    "town/house-b": Vector2(0.0, 0.46),
+    "town/market-hall": Vector2(0.35, 0.14),
+    "town/shop-house-a": Vector2(0.11, 0.37),
+    "town/shop-house-b": Vector2(0.11, 0.0),
+    "town/school": Vector2(0.0, 0.32),
+    "town/bus-stop": Vector2(0.13, 0.0),
+    "town/slide": Vector2(0.0, 0.11),
+}
+
 ## Every prop but the truck: `id` is its Entities node name, `art` its sprite,
 ## `rect` its footprint in cells, `blocks` whether it blocks movement (the
 ## walk-through decor does not) and `flip` whether its art is mirrored.
 const PROPS: Array[Dictionary] = [
     # Station front
-    {"id": "SeedShop", "art": "town/seed-shop", "rect": SHOP_BUILDING, "blocks": true, "flip": false},
+    {"id": "SeedShop", "art": SHOP_ART, "rect": SHOP_BUILDING, "blocks": true, "flip": false},
     {"id": "Cafe", "art": "town/cafe", "rect": Rect2i(25, 5, 3, 3), "blocks": true, "flip": false},
     {"id": "Station", "art": "town/station", "rect": Rect2i(29, 5, 7, 3), "blocks": true, "flip": false},
     {"id": "PostOffice", "art": "town/post-office", "rect": Rect2i(37, 5, 3, 3), "blocks": true, "flip": false},
@@ -198,7 +224,7 @@ const PROPS: Array[Dictionary] = [
     {"id": "BushA1", "art": "cutouts/bush", "rect": Rect2i(9, 23, 1, 1), "blocks": true, "flip": false},
     {"id": "BushA2", "art": "cutouts/bush", "rect": Rect2i(16, 19, 1, 1), "blocks": true, "flip": false},
     # Market square
-    {"id": "MarketHall", "art": "town/market-hall", "rect": MARKET_BUILDING, "blocks": true, "flip": false},
+    {"id": "MarketHall", "art": MARKET_ART, "rect": MARKET_BUILDING, "blocks": true, "flip": false},
     {"id": "Stall0", "art": "cutouts/market", "rect": Rect2i(27, 16, 1, 1), "blocks": true, "flip": false},
     {"id": "Stall1", "art": "cutouts/market", "rect": Rect2i(29, 16, 1, 1), "blocks": true, "flip": false},
     {"id": "Stall2", "art": "cutouts/market", "rect": Rect2i(27, 22, 1, 1), "blocks": true, "flip": false},
@@ -442,13 +468,23 @@ static func prop_fades(entry: Dictionary) -> bool:
 static func prop_casts_shadow(entry: Dictionary) -> bool:
     return not NO_SHADOW_ART.has(entry["art"])
 
+## What the farmer collides with: the art footprint grown on its +x and +y
+## sides by the art's apron (swapped when the sprite is mirrored, which swaps
+## the grid axes).
+static func prop_collision(entry: Dictionary) -> Rect2:
+    var apron: Vector2 = ART_APRONS.get(entry["art"], Vector2.ZERO)
+    if entry["flip"]:
+        apron = Vector2(apron.y, apron.x)
+    var footprint := prop_footprint(entry)
+    return Rect2(footprint.position, footprint.size + apron)
+
 ## The truck and every blocking prop, as `{"node", "footprint"}` like the
-## farm's.
+## farm's, the footprint being the prop's collision rect.
 static func blocking_props() -> Array:
     var result: Array = [{"node": "Truck", "footprint": TRUCK_FOOTPRINT}]
     for entry in PROPS:
         if entry["blocks"]:
-            result.append({"node": entry["id"], "footprint": prop_footprint(entry)})
+            result.append({"node": entry["id"], "footprint": prop_collision(entry)})
     return result
 
 ## Props wider or deeper than one cell, whose ground-plane sort must yield to
@@ -462,12 +498,15 @@ static func multi_cell_occluders() -> Dictionary:
     return result
 
 ## The Seed Shop's and the market hall's contact slices: the strip of the
-## building's face its door cell stands against.
+## building's collision face its door cell stands against, so E reaches from
+## wherever the farmer can stand.
 static func shop_contact_footprint() -> Rect2:
-    return WorldContract.door_contact_footprint(Rect2(SHOP_BUILDING), SHOP_CELL)
+    var shop := prop_collision({"rect": SHOP_BUILDING, "art": SHOP_ART, "flip": false})
+    return WorldContract.door_contact_footprint(shop, SHOP_CELL)
 
 static func market_contact_footprint() -> Rect2:
-    return WorldContract.door_contact_footprint(Rect2(MARKET_BUILDING), MARKET_CELL)
+    var hall := prop_collision({"rect": MARKET_BUILDING, "art": MARKET_ART, "flip": false})
+    return WorldContract.door_contact_footprint(hall, MARKET_CELL)
 
 static func villager_footprint(index: int) -> Rect2:
     var inset := (1.0 - VILLAGER_BLOCK_SIZE) / 2.0

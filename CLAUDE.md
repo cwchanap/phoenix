@@ -159,7 +159,12 @@ There is no JavaScript or Tauri runtime in the current checkout.
   walkable door cells in front of their building, and their E contact
   footprints are thin slices of the building face
   (`WorldContract.door_contact_footprint()`, the helper the farm door slice
-  uses too).
+  uses too). Building art spills past its footprint (crates, sacks, awnings),
+  so `TownContract.ART_APRONS` records per art how far its lowest pixels reach
+  past the +x/+y faces and `prop_collision()` grows the blocking footprint by
+  it (swapped when the sprite is mirrored): collision only, as sorting,
+  fading and the sprite anchor keep the art footprint, and the shop and
+  market slices are cut from the grown face.
 - `tools/stamp_farm_ground.gd` stamps all three maps in one pass
   (`stamped_maps()`: farm, hills, town), onto the one 36-source
   `terrain_tileset.tres` (12 four-phase materials, 23 transitions, the
@@ -765,18 +770,20 @@ The town is `TownContract`: `64x52` logical cells on the same projection,
 camera bounds `Rect2(-896,-96,3712,1952)` (derived through
 `WorldMath.map_camera_bounds()`), and table-derived collisions matching the
 farm model. Its interactable cells are the Seed Shop door `(22,9)` (contact
-slice `(22,8.75,1,0.25)` of the `Rect2i(21,6,3,3)` building), the Harvest
-Market door `(25,18)` (slice `(24.75,18,0.25,1)` of the `Rect2i(22,16,3,4)`
-hall), the truck `(23,12)` with arrival `(23,11)` on the county road, and the
-villager cells `(25,10)`/`(28,19)`/`(28,9)` for Sato-san, Gen-san, and Hana.
-Blocking terrain is `paddy`, `rail` and `water`; 270 props, the truck and the
-three `0.6x0.6` villager footprints block movement unless a prop row says it
-does not. The ground is stamped on the shared `terrain_tileset.tres` and the
+slice `(22,9.15,1,0.25)` of the `Rect2i(21,6,3,3)` building's `3.65x3.4`
+collision), the Harvest Market door `(25,18)` (slice `(25.1,18,0.25,1)` of the
+`Rect2i(22,16,3,4)` hall's `3.35x4.14` collision), the truck `(23,12)` with
+arrival `(23,11)` on the county road, and the villager cells
+`(25,10)`/`(28,19)`/`(28,9)` for Sato-san, Gen-san, and Hana. Blocking
+terrain is `paddy`, `rail` and `water`; 270 props, the truck and the three
+`0.6x0.6` villager footprints block movement unless a prop row says it does
+not. The ground is stamped on the shared `terrain_tileset.tres` and the
 railway track and crosswalks are `Decals`. `tests/unit/test_town_contract.gd`
 pins the key cells, that no blocking footprint overlaps another or covers a
-door, the arrival or a villager, that every E region and every walkable cell
-between the rail bed and the river is reachable from the arrival, and that
-every daily stop is at most 3.5 s of walking from it.
+door, the arrival or a villager, that each apron matches its art's measured
+overhang, that every E region and every walkable cell between the rail bed and
+the river is reachable from the arrival, and that every daily stop is at most
+3.5 s of walking from it.
 
 Farm camera bounds are `Rect2(-512,-96,2816,1504)` with `96` pixels of top
 padding. The hills are `HillsContract`: `34x28` cells on the same

@@ -205,10 +205,10 @@ const DOOR_CONTACT_DEPTH := 0.25
 ## The narrow slice of a building's footprint along the face a walkable door
 ## cell stands against (its +y face when the door lies below the building,
 ## otherwise its +x face), which E reaches like any collision footprint. The
-## building ends exactly where the door cell begins, so the footprint/cell
-## intersection itself would be an empty Rect2.
+## face lies in the door cell (exactly on its edge, or inside it when the
+## building's collision is grown past its art footprint).
 static func door_contact_footprint(building: Rect2, door: Vector2i) -> Rect2:
-    if door.y >= building.end.y:
+    if door.y >= int(building.end.y):
         assert(
             door.y == int(building.end.y)
             and door.x >= building.position.x and door.x < building.end.x,
