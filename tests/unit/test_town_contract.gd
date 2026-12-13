@@ -1,0 +1,309 @@
+extends GutTest
+## HPA-1364: the 64x52 town (layout draft 2) is the tables in TownContract.
+## These pin its key cells, its props and decals, that nothing overlaps or
+## blocks a door, and that every daily stop is a short walk from the truck.
+
+const Stamper := preload("res://tools/stamp_farm_ground.gd")
+
+## Every daily stop (shop, market, three villagers, truck) must be reachable
+## from the truck within this many seconds of walking.
+const MAX_STOP_SECONDS := 3.5
+const STEPS: Array[Vector2i] = [
+    Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(1, -1),
+]
+
+## Cell -> the id that blocks it: blocking terrain, then the truck, the
+## blocking props and the three villagers (one cell each).
+func _blockers() -> Dictionary:
+    var blocked := {}
+    for y in TownContract.MAP_SIZE.y:
+        for x in TownContract.MAP_SIZE.x:
+            if TownContract.blocks_movement(Vector2i(x, y)):
+                blocked[Vector2i(x, y)] = "terrain"
+    for entry in TownContract.blocking_props():
+        var footprint: Rect2 = entry["footprint"]
+        for y in range(int(footprint.position.y), int(footprint.end.y)):
+            for x in range(int(footprint.position.x), int(footprint.end.x)):
+                blocked[Vector2i(x, y)] = entry["node"]
+    for index in TownContract.VILLAGER_CELLS.size():
+        blocked[TownContract.VILLAGER_CELLS[index]] = TownContract.VILLAGER_NODE_NAMES[index]
+    return blocked
+
+func _walkable(blocked: Dictionary, cell: Vector2i) -> bool:
+    return (
+        Rect2i(Vector2i.ZERO, TownContract.MAP_SIZE).has_point(cell)
+        and not blocked.has(cell)
+    )
+
+## Eight-way walking graph over the walkable cells, edge cost the screen
+## distance between cell centres. A diagonal step never cuts a blocked corner.
+func _walking_graph(blocked: Dictionary) -> AStar2D:
+    var graph := AStar2D.new()
+    var size := TownContract.MAP_SIZE
+    for y in size.y:
+        for x in size.x:
+            var cell := Vector2i(x, y)
+            if _walkable(blocked, cell):
+                graph.add_point(y * size.x + x, WorldMath.grid_to_world(Vector2(cell) + Vector2(0.5, 0.5)))
+    for y in size.y:
+        for x in size.x:
+            var cell := Vector2i(x, y)
+            if not _walkable(blocked, cell):
+                continue
+            for step in STEPS:
+                var next := cell + step
+                if not _walkable(blocked, next):
+                    continue
+                if step.x != 0 and step.y != 0:
+                    if not _walkable(blocked, cell + Vector2i(step.x, 0)):
+                        continue
+                    if not _walkable(blocked, cell + Vector2i(0, step.y)):
+                        continue
+                graph.connect_points(y * size.x + x, next.y * size.x + next.x)
+    return graph
+
+## Seconds to walk the path between two graph points at the farmer's speed.
+func _walk_seconds(graph: AStar2D, from_cell: Vector2i, to_cell: Vector2i) -> float:
+    var size := TownContract.MAP_SIZE
+    var path := graph.get_point_path(
+        from_cell.y * size.x + from_cell.x, to_cell.y * size.x + to_cell.x
+    )
+    if path.is_empty():
+        return INF
+    var pixels := 0.0
+    for index in range(1, path.size()):
+        pixels += path[index - 1].distance_to(path[index])
+    return pixels / WorldContract.MOVE_SPEED
+
+## Where a region is used from: a walkable region cell (a door) is stood on,
+## a blocked one (the truck, a person) is stood beside, on any of its eight
+## neighbours.
+func _stand_cells(blocked: Dictionary, region_cell: Vector2i) -> Array[Vector2i]:
+    if _walkable(blocked, region_cell):
+        return [region_cell]
+    var cells: Array[Vector2i] = []
+    for y in range(region_cell.y - 1, region_cell.y + 2):
+        for x in range(region_cell.x - 1, region_cell.x + 2):
+            if _walkable(blocked, Vector2i(x, y)):
+                cells.append(Vector2i(x, y))
+    return cells
+
+func _best_stop_seconds(blocked: Dictionary, graph: AStar2D, region_cell: Vector2i) -> float:
+    var best := INF
+    for cell in _stand_cells(blocked, region_cell):
+        best = minf(best, _walk_seconds(graph, TownContract.TRUCK_ARRIVAL, cell))
+    return best
+
+func test_the_map_is_64_by_52_with_derived_camera_bounds() -> void:
+    assert_eq(TownContract.MAP_SIZE, Vector2i(64, 52))
+    assert_eq(TownContract.camera_bounds(), WorldMath.map_camera_bounds(TownContract.MAP_SIZE))
+    assert_eq(TownContract.camera_bounds(), Rect2(-896.0, -96.0, 3712.0, 1952.0))
+
+func test_key_cells_slices_and_villagers_are_pinned() -> void:
+    assert_eq(TownContract.TRUCK_CELL, Vector2i(23, 12))
+    assert_eq(TownContract.TRUCK_ARRIVAL, Vector2i(23, 11))
+    assert_eq(TownContract.TRUCK_FOOTPRINT, Rect2(23, 12, 1, 1))
+    assert_eq(TownContract.SHOP_CELL, Vector2i(22, 9))
+    assert_eq(TownContract.MARKET_CELL, Vector2i(25, 18))
+    assert_eq(TownContract.shop_contact_footprint(), Rect2(22, 8.75, 1, 0.25))
+    assert_eq(TownContract.market_contact_footprint(), Rect2(24.75, 18, 0.25, 1))
+    assert_eq(
+        TownContract.VILLAGER_CELLS,
+        [Vector2i(25, 10), Vector2i(28, 19), Vector2i(28, 9)] as Array[Vector2i],
+    )
+    for index in 3:
+        var cell := TownContract.VILLAGER_CELLS[index]
+        assert_eq(TownContract.villager_footprint(index), Rect2(cell.x + 0.2, cell.y + 0.2, 0.6, 0.6))
+        assert_eq(TownContract.villager_at(cell), index)
+    assert_eq(TownContract.villager_cell(VillagerRules.VillagerId.SHOPKEEPER), Vector2i(25, 10))
+    assert_eq(TownContract.villager_cell(VillagerRules.VillagerId.FARMER), Vector2i(28, 19))
+    assert_eq(TownContract.villager_cell(VillagerRules.VillagerId.RESIDENT), Vector2i(28, 9))
+    assert_eq(TownContract.villager_at(Vector2i(0, 0)), -1)
+    assert_eq(TownContract.villager_at(null), -1)
+    var regions := TownContract.interact_regions()
+    var cells: Array[Vector2i] = []
+    for region in regions:
+        cells.append(region["cell"])
+    assert_eq(cells, [
+        TownContract.TRUCK_CELL, TownContract.SHOP_CELL, TownContract.MARKET_CELL,
+        Vector2i(25, 10), Vector2i(28, 19), Vector2i(28, 9),
+    ] as Array[Vector2i])
+
+func test_the_two_doors_are_walkable_slices_of_their_buildings() -> void:
+    var shop := Rect2(TownContract.SHOP_BUILDING)
+    var market := Rect2(TownContract.MARKET_BUILDING)
+    assert_true(shop.encloses(TownContract.shop_contact_footprint()), "the shop slice is part of the shop")
+    assert_true(market.encloses(TownContract.market_contact_footprint()), "the market slice is part of the hall")
+    var blocked := _blockers()
+    assert_false(blocked.has(TownContract.SHOP_CELL), "the shop door cell is walkable")
+    assert_false(blocked.has(TownContract.MARKET_CELL), "the market door cell is walkable")
+    assert_false(blocked.has(TownContract.TRUCK_ARRIVAL), "the truck arrival is walkable")
+    assert_true(
+        TownContract.shop_contact_footprint().intersects(Rect2(TownContract.SHOP_CELL, Vector2.ONE), true),
+        "the shop slice touches its door cell",
+    )
+    assert_true(
+        TownContract.market_contact_footprint().intersects(Rect2(TownContract.MARKET_CELL, Vector2.ONE), true),
+        "the market slice touches its door cell",
+    )
+
+func test_terrain_blocks_only_paddy_rail_and_water() -> void:
+    assert_eq(TownContract.TERRAIN_BLOCKING_MATERIALS, ["paddy", "rail", "water"] as Array[String])
+    for pair in [
+        [Vector2i(50, 18), "paddy"], [Vector2i(10, 2), "rail"], [Vector2i(10, 47), "water"],
+        [Vector2i(10, 13), "road"], [Vector2i(30, 8), "paving"], [Vector2i(10, 30), "grass"],
+        [Vector2i(38, 33), "dirt"],
+    ]:
+        assert_eq(TownContract.material_at(pair[0]), pair[1], "material at %s" % pair[0])
+    # The county road, the railway and the river run on past the map edge.
+    assert_eq(TownContract.material_at(Vector2i(-4, 13)), "road")
+    assert_eq(TownContract.material_at(Vector2i(70, 13)), "road")
+    assert_eq(TownContract.material_at(Vector2i(70, 2)), "rail")
+    assert_eq(TownContract.material_at(Vector2i(-4, 47)), "water")
+    for material in ["paddy", "rail", "water"]:
+        assert_true(TownContract.blocks_movement(_first_cell_of(material)), "%s blocks" % material)
+    for material in ["road", "paving", "grass", "dirt"]:
+        assert_false(TownContract.blocks_movement(_first_cell_of(material)), "%s is walkable" % material)
+
+func _first_cell_of(material: String) -> Vector2i:
+    for y in TownContract.MAP_SIZE.y:
+        for x in TownContract.MAP_SIZE.x:
+            if TownContract.material_at(Vector2i(x, y)) == material:
+                return Vector2i(x, y)
+    return Vector2i(-1, -1)
+
+func test_ground_has_no_holes_under_the_map_or_its_camera_overdraw() -> void:
+    var material_at := Callable(TownContract, "material_at")
+    var holes := 0
+    var cells := Stamper.map_cells(TownContract.MAP_SIZE)
+    cells.append_array(WorldMath.backdrop_cells(TownContract.camera_bounds(), TownContract.MAP_SIZE))
+    for cell in cells:
+        if Stamper.tile_for(cell, material_at).x < 0:
+            holes += 1
+    assert_eq(holes, 0, "every ground cell resolves to a tile")
+
+func test_prop_table_has_unique_ids_and_existing_art() -> void:
+    assert_eq(TownContract.PROPS.size(), 270)
+    var ids := {"Truck": true}
+    for name in TownContract.VILLAGER_NODE_NAMES:
+        ids[name] = true
+    for entry in TownContract.PROPS:
+        assert_false(ids.has(entry["id"]), "%s is a unique node name" % entry["id"])
+        ids[entry["id"]] = true
+        assert_true(
+            ResourceLoader.exists(TownContract.art_path(entry["art"])),
+            "%s art %s exists" % [entry["id"], entry["art"]],
+        )
+        assert_true(entry["blocks"] is bool and entry["flip"] is bool, "%s flags" % entry["id"])
+        var footprint := TownContract.prop_footprint(entry)
+        assert_true(footprint.has_area(), "%s has a footprint" % entry["id"])
+    for art in TownContract.LOW_ART:
+        assert_true(ResourceLoader.exists(TownContract.art_path(art)), "low art %s exists" % art)
+
+func test_no_blocking_footprints_overlap_or_cover_a_door_stop_or_person() -> void:
+    var claimed := {}
+    var blocking: Array = TownContract.blocking_props()
+    for entry in blocking:
+        var footprint: Rect2 = entry["footprint"]
+        for y in range(int(footprint.position.y), int(footprint.end.y)):
+            for x in range(int(footprint.position.x), int(footprint.end.x)):
+                var cell := Vector2i(x, y)
+                assert_false(
+                    claimed.has(cell),
+                    "%s overlaps %s at %s" % [entry["node"], claimed.get(cell, ""), cell],
+                )
+                claimed[cell] = entry["node"]
+                assert_false(
+                    TownContract.blocks_movement(cell),
+                    "%s stands on blocking terrain at %s" % [entry["node"], cell],
+                )
+    for cell in [TownContract.SHOP_CELL, TownContract.MARKET_CELL, TownContract.TRUCK_ARRIVAL]:
+        assert_false(claimed.has(cell), "%s stays clear" % cell)
+    for index in TownContract.VILLAGER_CELLS.size():
+        var cell := TownContract.VILLAGER_CELLS[index]
+        assert_false(claimed.has(cell), "%s stands clear of every prop" % TownContract.VILLAGER_NODE_NAMES[index])
+        assert_false(TownContract.blocks_movement(cell), "%s stands on open ground" % TownContract.VILLAGER_NODE_NAMES[index])
+    var truck: Dictionary = blocking[0]
+    assert_eq(truck["node"], "Truck")
+    assert_eq(truck["footprint"], TownContract.TRUCK_FOOTPRINT)
+
+func test_every_prop_stands_on_the_map() -> void:
+    var map_rect := Rect2i(Vector2i.ZERO, TownContract.MAP_SIZE)
+    for entry in TownContract.PROPS:
+        assert_true(
+            map_rect.encloses(entry["rect"]),
+            "%s lies inside the %s map" % [entry["id"], TownContract.MAP_SIZE],
+        )
+
+func test_multi_cell_props_get_front_sort_proxies_and_fade_unless_low() -> void:
+    var occluders := TownContract.multi_cell_occluders()
+    var expected := {}
+    for entry in TownContract.PROPS:
+        var footprint := TownContract.prop_footprint(entry)
+        if footprint.size.x > 1.0 or footprint.size.y > 1.0:
+            expected[entry["id"]] = true
+    assert_eq(occluders.keys().size(), expected.size())
+    for id in expected:
+        assert_true(occluders.has(id), "%s has a sort proxy" % id)
+    for id in ["Station", "SeedShop", "Cafe", "MarketHall", "School"]:
+        assert_true(occluders.has(id), "%s is a multi-cell building" % id)
+        var footprint: Rect2 = occluders[id]["footprint"]
+        assert_eq(occluders[id]["anchor"], WorldMath.footprint_ground_anchor(footprint))
+    assert_false(occluders.has("Truck"), "the truck is a single cell")
+    for entry in TownContract.PROPS:
+        if entry["id"] == "Station":
+            assert_true(TownContract.prop_fades(entry), "the station fades")
+        if entry["art"] == "cutouts/bench":
+            assert_false(TownContract.prop_fades(entry), "a bench never fades")
+
+func test_decals_cover_the_rail_bed_and_the_crosswalks_lie_on_road() -> void:
+    var decals := TownContract.decals()
+    var track_xs := {}
+    var crosswalks := 0
+    for decal in decals:
+        assert_true(
+            ResourceLoader.exists(TownContract.art_path(decal["art"])), "%s exists" % decal["art"]
+        )
+        var rect: Rect2i = decal["rect"]
+        if decal["art"] == TownContract.RAIL_TRACK_ART:
+            assert_eq(rect.position.y, TownContract.RAIL_BED.position.y)
+            assert_eq(rect.size, Vector2i(1, TownContract.RAIL_BED.size.y))
+            track_xs[rect.position.x] = true
+        else:
+            crosswalks += 1
+            for y in range(rect.position.y, rect.end.y):
+                for x in range(rect.position.x, rect.end.x):
+                    assert_eq(TownContract.material_at(Vector2i(x, y)), "road", "crosswalk cell %s,%s" % [x, y])
+    assert_eq(crosswalks, TownContract.CROSSWALKS.size())
+    assert_eq(crosswalks, 2)
+    for x in TownContract.MAP_SIZE.x:
+        assert_true(track_xs.has(x), "track under column %d" % x)
+    for cell in WorldMath.backdrop_cells(TownContract.camera_bounds(), TownContract.MAP_SIZE):
+        if cell.y == TownContract.RAIL_BED.position.y:
+            assert_true(track_xs.has(cell.x), "track under the overdraw column %d" % cell.x)
+
+func test_every_interact_region_is_reachable_from_the_truck_arrival() -> void:
+    var blocked := _blockers()
+    var graph := _walking_graph(blocked)
+    for region in TownContract.interact_regions():
+        var seconds := _best_stop_seconds(blocked, graph, region["cell"])
+        assert_lt(seconds, INF, "region %s is reachable from the arrival" % region["cell"])
+
+func test_every_daily_stop_is_a_short_walk_from_the_truck() -> void:
+    var blocked := _blockers()
+    var graph := _walking_graph(blocked)
+    var seconds := {}
+    for region in TownContract.interact_regions():
+        var cell: Vector2i = region["cell"]
+        seconds[cell] = _best_stop_seconds(blocked, graph, cell)
+        assert_lte(
+            seconds[cell], MAX_STOP_SECONDS,
+            "%s is %.2f s from the arrival, over the %.1f s budget" % [cell, seconds[cell], MAX_STOP_SECONDS],
+        )
+    # The layout's measured walks (the door cell for the two buildings, the
+    # nearest neighbour for a person).
+    assert_almost_eq(seconds[TownContract.SHOP_CELL], 0.7, 0.1, "Seed Shop")
+    assert_almost_eq(seconds[TownContract.MARKET_CELL], 2.9, 0.1, "Harvest Market")
+    assert_almost_eq(seconds[TownContract.VILLAGER_CELLS[0]], 0.4, 0.1, "Sato-san")
+    assert_almost_eq(seconds[TownContract.VILLAGER_CELLS[2]], 2.2, 0.1, "Hana")
+    assert_almost_eq(seconds[TownContract.VILLAGER_CELLS[1]], 2.8, 0.1, "Gen-san")

@@ -247,7 +247,7 @@ func test_day_one_town_trip_farming_loop_and_sleep() -> void:
 	assert_bool(await game.wait_for_node(WORLD + "/TownMap", 5.0)).is_true()
 	await _wait_travel_release(game)
 
-	await _stand_at_target(game, TownContract.SHOP_CELL, RIGHT)
+	await _stand_at_target(game, TownContract.SHOP_CELL, UP)
 	await _tap_key(game, KEY_E)
 	if is_failure():
 		return
@@ -473,7 +473,7 @@ func test_shop_purchase_updates_money() -> void:
 	await game.call_method(WORLD, "interact")
 	await _drive_from_card(game)
 	await _wait_travel_release(game)
-	await _stand_at_target(game, TownContract.SHOP_CELL, RIGHT)
+	await _stand_at_target(game, TownContract.SHOP_CELL, UP)
 	await game.call_method(WORLD, "interact")
 	if is_failure():
 		return
@@ -627,7 +627,7 @@ func test_continue_seeded_save_buys_upgrade_and_waters_with_one_stamina() -> voi
 	await game.call_method(WORLD, "interact")
 	await _drive_from_card(game)
 	await _wait_travel_release(game)
-	await _stand_at_target(game, TownContract.SHOP_CELL, RIGHT)
+	await _stand_at_target(game, TownContract.SHOP_CELL, UP)
 	await game.call_method(WORLD, "interact")
 	if is_failure():
 		return

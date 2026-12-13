@@ -406,7 +406,8 @@ func _phase_travel() -> void:
 
 func _phase_market() -> void:
 	_world.clock_running = false
-	await _walk_to_grid(Vector2(14.5, 9.5))
+	# Along the sidewalk, then down the column beside the market hall.
+	await _walk_to_grid(Vector2(TownContract.MARKET_CELL.x + 1.5, 11.5))
 	await _stand_at(
 		_stand_facing(TownContract.MARKET_CELL, WorldMath.Facing.UP, Vector2(0.5, 0.5)),
 		"move_up",

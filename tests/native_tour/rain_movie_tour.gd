@@ -41,7 +41,8 @@ func _run() -> void:
 	await _wait_map_location(false)
 	await _frames(30)
 	_observe("town-arrival")
-	await _walk_to_grid(Vector2(TownContract.MAP_SIZE) - Vector2(2.8, 2.8))
+	await _walk_to_grid(Vector2(TownContract.MAP_SIZE.x - 2.8, 13.5))
+	await _walk_to_grid(Vector2(TownContract.TRUCK_CELL.x + 3.5, 11.5))
 	await _frames(20)
 	_observe("town-edge")
 	await _walk_to_grid(

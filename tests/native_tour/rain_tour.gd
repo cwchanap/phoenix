@@ -91,15 +91,16 @@ func _phase_travel_to_town() -> void:
 	_observe("town-arrival")
 
 func _phase_town_full() -> void:
-	# Camera-edge walk with mid-walk captures: rain must track smoothly.
-	# Town perimeter bands sit 2 cells inside each edge.
-	await _walk_to_grid(Vector2(TownContract.MAP_SIZE) - Vector2(2.8, 2.8), _capture_walk_sample)
+	# Camera-edge walk with mid-walk captures: rain must track smoothly. The
+	# county road runs east to the town perimeter band (2 cells inside the edge).
+	await _walk_to_grid(Vector2(TownContract.MAP_SIZE.x - 2.8, 13.5), _capture_walk_sample)
 	await _shot("21-town-east-edge")
 	_observe("town-edge")
-	await _walk_to_grid(
-		_stand_facing(TownContract.SHOP_CELL, WorldMath.Facing.RIGHT, Vector2(0.4, 0.3))
-	)
-	await _face("move_right", WorldMath.Facing.RIGHT)
+	# Back along the road's middle row, then north to the shop door cell, where
+	# the shop's front slice is 0.3 cells ahead.
+	await _walk_to_grid(Vector2(TownContract.SHOP_CELL.x + 0.5, 13.5))
+	await _walk_to_grid(Vector2(TownContract.SHOP_CELL) + Vector2(0.5, 0.3))
+	await _face("move_up", WorldMath.Facing.UP)
 	await _frames(10)
 	await _shot("22-shop-prompt")
 	_observe("town-shop-prompt")
@@ -110,9 +111,11 @@ func _phase_town_full() -> void:
 		_failures.append("shop modal did not open (target %s)" % str(_world.player.current_target_cell()))
 	_observe("town-shop-modal")
 	await _close_modals()
-	# Villager footprints block straight hops: route south of Hana first.
+	# Villager footprints block straight hops: route south of Sato-san along
+	# the sidewalk, then up to Hana's south-east side.
 	var hana_cell := TownContract.villager_cell(VillagerRules.VillagerId.RESIDENT)
-	await _walk_to_grid(Vector2(hana_cell) + Vector2(-1.0, 2.0))
+	await _walk_to_grid(Vector2(TownContract.SHOP_CELL.x + 0.5, 11.5))
+	await _walk_to_grid(Vector2(hana_cell.x + 1.45, 11.5))
 	await _walk_to_grid(
 		_stand_facing(hana_cell, WorldMath.Facing.UP, Vector2(0.45, 0.4))
 	)
@@ -126,10 +129,12 @@ func _phase_town_full() -> void:
 		_failures.append("hana dialogue did not open (target %s)" % str(_world.player.current_target_cell()))
 	_observe("town-dialogue")
 	await _close_modals()
-	await _walk_to_grid(
-		_stand_facing(TownContract.MARKET_CELL, WorldMath.Facing.DOWN, Vector2(0.3, 0.3))
-	)
-	await _face("move_down", WorldMath.Facing.DOWN)
+	# Down the road to the market hall's open front, 0.3 cells from its door
+	# slice.
+	await _walk_to_grid(Vector2(hana_cell.x + 1.45, 13.5))
+	await _walk_to_grid(Vector2(TownContract.MARKET_CELL.x + 0.3, 13.5))
+	await _walk_to_grid(Vector2(TownContract.MARKET_CELL) + Vector2(0.3, 0.5))
+	await _face("move_left", WorldMath.Facing.LEFT)
 	await _frames(10)
 	await _interact()
 	await _frames(8)
@@ -138,8 +143,9 @@ func _phase_town_full() -> void:
 		_failures.append("market refusal toast missing: '%s'" % _world.hud.toast_text())
 	_observe("town-market-refusal")
 	await _frames(60)
-	var gen_cell := TownContract.villager_cell(VillagerRules.VillagerId.FARMER)
-	await _walk_to_grid(Vector2(TownContract.MAP_SIZE.x - 5.5, float(gen_cell.y) + 2.5))
+	# Back up the market column to the road, then to the truck's north-east side.
+	await _walk_to_grid(Vector2(TownContract.MARKET_CELL.x + 1.5, 13.5))
+	await _walk_to_grid(Vector2(TownContract.MARKET_CELL.x + 1.5, 11.5))
 	await _walk_to_grid(
 		_stand_facing(TownContract.TRUCK_CELL, WorldMath.Facing.LEFT, Vector2(0.4, 0.3))
 	)
@@ -149,11 +155,10 @@ func _phase_town_full() -> void:
 	_observe("town-truck")
 
 func _phase_town_quick() -> void:
-	await _walk_to_grid(Vector2(TownContract.MAP_SIZE) - Vector2(2.8, 2.8), _capture_walk_sample)
+	await _walk_to_grid(Vector2(TownContract.MAP_SIZE.x - 2.8, 13.5), _capture_walk_sample)
 	await _shot("21-town-east-edge")
 	_observe("town-edge")
-	var gen_cell := TownContract.villager_cell(VillagerRules.VillagerId.FARMER)
-	await _walk_to_grid(Vector2(TownContract.MAP_SIZE.x - 5.5, float(gen_cell.y) + 2.5))
+	await _walk_to_grid(Vector2(TownContract.TRUCK_CELL.x + 3.5, 11.5))
 	await _walk_to_grid(
 		_stand_facing(TownContract.TRUCK_CELL, WorldMath.Facing.LEFT, Vector2(0.4, 0.3))
 	)

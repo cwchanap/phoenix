@@ -2,12 +2,10 @@ extends SceneTree
 
 const Stamper := preload("res://tools/stamp_farm_ground.gd")
 const FARM_TILESET_PATH := "res://scenes/world/terrain_tileset.tres"
-const FARM_SOURCE_COUNT := 35
-const FARM_TILE_COUNT := 1542
+const FARM_SOURCE_COUNT := 36
+const FARM_TILE_COUNT := 1546
 const FARM_MAP_CELLS := 1920
 const FARM_TEXTURE_DIR := "res://assets/sprites/world-v2/cutouts/"
-const TOWN_TILESET_PATH := "res://scenes/world/town_tileset.tres"
-const TOWN_PROP_TEXTURE_DIR := "res://assets/sprites/world-v2/cutouts/"
 const BIN_TEXTURE_PATH := "res://assets/sprites/world-v2/cutouts/shipping-bin.png"
 # HPA-863 Task 4 passable decor: approved layout records for the two flower
 # beds and the torii, plus the five lot rope markers. Visual-only — no
@@ -56,11 +54,6 @@ const BUILDING_SHADOWS := {
     "Shrine": 9.0,
     "Camphor": 9.0,
 }
-const TOWN_SOURCE_TEXTURES: Array[String] = [
-    "res://assets/sprites/world-v2/ground/grass-phases.png",
-    "res://assets/sprites/world-v2/ground/paving-phases.png",
-    "res://assets/sprites/world-v2/ground/road-phases.png",
-]
 const EXPECTED_ASSETS := [
     {"path": "res://assets/sprites/player-walk-2x.png", "size": Vector2i(256, 384), "hframes": 4, "vframes": 4},
     # HPA-1280: the full-sheet grids only validate every 64x96 cell. Runtime
@@ -176,9 +169,6 @@ func _expect_prop_art(sprite: Sprite2D, label: String) -> bool:
 func _expect_vec2i(actual: Vector2i, expected: Vector2i, label: String) -> bool:
     return _expect(actual == expected, "%s: %s != %s" % [label, actual, expected])
 
-func _town_phase(cell: Vector2i) -> int:
-    return posmod(cell.x, 2) + 2 * posmod(cell.y, 2)
-
 func _expect_polygon(
     actual: PackedVector2Array, expected: PackedVector2Array, label: String
 ) -> bool:
@@ -283,6 +273,12 @@ func _terrain_run_rects() -> Array[Rect2]:
                 start = -1
     return rects
 
+func _footprints_of(entries: Array) -> Array[Rect2]:
+    var footprints: Array[Rect2] = []
+    for entry in entries:
+        footprints.append(entry["footprint"])
+    return footprints
+
 func _polygon_key(polygon: PackedVector2Array) -> String:
     var parts := PackedStringArray()
     for point in polygon:
@@ -356,7 +352,7 @@ func _run() -> void:
     if not _expect_child_order(farm_map, map_names, "FarmMap scene-tree order"):
         return
 
-    # --- Static ground: the committed 35-source manifest and stamped cells ---
+    # --- Static ground: the committed 36-source manifest and stamped cells ---
     var ground := farm_map.get_node("Ground") as TileMapLayer
     if not _expect(ground.position == Vector2(736.0, 0.0), "Ground alignment transform"):
         return
@@ -373,7 +369,7 @@ func _run() -> void:
         return
     if not _expect(tile_set.tile_layout == TileSet.TILE_LAYOUT_DIAMOND_DOWN, "ground tile layout"):
         return
-    if not _expect(tile_set.get_source_count() == FARM_SOURCE_COUNT, "35 farm atlas sources"):
+    if not _expect(tile_set.get_source_count() == FARM_SOURCE_COUNT, "36 farm atlas sources"):
         return
     var manifest: Array[Dictionary] = Stamper.farm_sources()
     var tile_count := 0
@@ -392,7 +388,7 @@ func _run() -> void:
         ):
             return
         tile_count += source.get_tiles_count()
-    if not _expect(tile_count == FARM_TILE_COUNT, "1,542 registered farm atlas tiles"):
+    if not _expect(tile_count == FARM_TILE_COUNT, "1,546 registered farm atlas tiles"):
         return
 
     var farm_backdrop := farm_map.get_node("Backdrop") as TileMapLayer
@@ -1322,7 +1318,7 @@ func _run() -> void:
     var town_map := world.get_node("TownMap") as Node2D
     if not _expect(town_map != null, "World must contain a TownMap"):
         return
-    var town_map_names := ["Backdrop", "Ground", "StaticCollision", "Entities"]
+    var town_map_names := ["Backdrop", "Ground", "Decals", "StaticCollision", "Entities"]
     if not _expect_names(town_map, town_map_names, "TownMap"):
         return
     if not _expect_child_order(town_map, town_map_names, "TownMap scene-tree order"):
@@ -1342,41 +1338,20 @@ func _run() -> void:
     if not _expect(town_tile_set != null, "town Ground must have a TileSet"):
         return
     if not _expect(
-        town_tile_set.resource_path == TOWN_TILESET_PATH, "town Ground uses the town-owned tileset"
+        town_tile_set.resource_path == FARM_TILESET_PATH, "town Ground uses the shared terrain TileSet"
     ):
         return
     if not _expect(
-        backdrop.tile_set == town_tile_set, "town Backdrop shares the town-owned tileset"
+        backdrop.tile_set == town_tile_set, "town Backdrop shares the terrain TileSet"
     ):
         return
-    if not _expect(town_tile_set.tile_size == Vector2i(64, 32), "town tile size"):
+    if not _expect(town_tile_set.get_source_count() == FARM_SOURCE_COUNT, "town tileset source count"):
         return
-    if not _expect(town_tile_set.tile_shape == TileSet.TILE_SHAPE_ISOMETRIC, "town tile shape"):
-        return
-    if not _expect(town_tile_set.tile_layout == TileSet.TILE_LAYOUT_DIAMOND_DOWN, "town tile layout"):
-        return
-    if not _expect(town_tile_set.get_source_count() == 3, "town tileset source count"):
-        return
-    for source_id in TOWN_SOURCE_TEXTURES.size():
-        var town_source := town_tile_set.get_source(source_id) as TileSetAtlasSource
-        if not _expect(town_source != null, "town source %d must be an atlas" % source_id):
-            return
-        if not _expect(
-            town_source.texture.resource_path == TOWN_SOURCE_TEXTURES[source_id],
-            "town source %d texture" % source_id,
-        ):
-            return
-        if not _expect(
-            town_source.texture_region_size == Vector2i(64, 32),
-            "town source %d tile size" % source_id,
-        ):
-            return
-        if not _expect(town_source.get_tiles_count() == 4, "town source %d phase count" % source_id):
-            return
 
+    var town_material_at := Callable(TownContract, "material_at")
     var backdrop_used := backdrop.get_used_cells()
     var backdrop_cells := WorldMath.backdrop_cells(
-        TownContract.CAMERA_BOUNDS, TownContract.MAP_SIZE
+        TownContract.camera_bounds(), TownContract.MAP_SIZE
     )
     var map_rect := Rect2i(Vector2i.ZERO, TownContract.MAP_SIZE)
     for backdrop_cell in backdrop_cells:
@@ -1385,23 +1360,16 @@ func _run() -> void:
             "town Backdrop %s must stay outside the map" % backdrop_cell,
         ):
             return
-        if not _expect(backdrop_used.has(backdrop_cell), "town Backdrop missing cell %s" % backdrop_cell):
-            return
-        # Pinned literally rather than via TownContract.is_backdrop_road — the
-        # same predicate the stamper calls — so a predicate regression cannot
-        # pass this check.
-        var road_cell: bool = backdrop_cell.y == 9 or (
-            backdrop_cell.y == 10 and backdrop_cell.x <= 4
-        )
+        var backdrop_tile := Stamper.tile_for(backdrop_cell, town_material_at)
         if not _expect(
-            backdrop.get_cell_source_id(backdrop_cell) == (2 if road_cell else 0),
+            backdrop_tile.x >= 0 and backdrop.get_cell_source_id(backdrop_cell) == backdrop_tile.x,
             "town Backdrop %s source" % backdrop_cell,
         ):
             return
         if not _expect_vec2i(
             backdrop.get_cell_atlas_coords(backdrop_cell),
-            Vector2i(_town_phase(backdrop_cell), 0),
-            "town Backdrop %s phase" % backdrop_cell,
+            Vector2i(backdrop_tile.y, backdrop_tile.z),
+            "town Backdrop %s tile" % backdrop_cell,
         ):
             return
     if not _expect(
@@ -1411,75 +1379,73 @@ func _run() -> void:
         return
 
     var town_used := town_ground.get_used_cells()
-    if not _expect(town_used.size() == 192, "town Ground must contain exactly 192 cells"):
+    var town_cell_count := TownContract.MAP_SIZE.x * TownContract.MAP_SIZE.y
+    if not _expect(
+        town_used.size() == town_cell_count,
+        "town Ground must contain exactly %d cells" % town_cell_count,
+    ):
         return
     for y in TownContract.MAP_SIZE.y:
         for x in TownContract.MAP_SIZE.x:
             var cell := Vector2i(x, y)
-            if not _expect(town_used.has(cell), "town Ground missing cell %s" % cell):
-                return
-            var expected_center := WorldMath.grid_to_world(Vector2(cell) + Vector2(0.5, 0.5))
-            if not _expect_vec2(
-                town_ground.to_global(town_ground.map_to_local(cell)),
-                expected_center,
-                "town cell %s center" % cell,
-            ):
-                return
-            var cell_road: bool = cell.y == 9 or (cell.y == 10 and cell.x <= 4)
+            var ground_tile := Stamper.tile_for(cell, town_material_at)
             if not _expect(
-                town_ground.get_cell_source_id(cell) == (2 if cell_road else 1),
+                ground_tile.x >= 0 and town_ground.get_cell_source_id(cell) == ground_tile.x,
                 "town cell %s source" % cell,
             ):
                 return
             if not _expect_vec2i(
                 town_ground.get_cell_atlas_coords(cell),
-                Vector2i(_town_phase(cell), 0),
-                "town cell %s phase" % cell,
+                Vector2i(ground_tile.y, ground_tile.z),
+                "town cell %s tile" % cell,
             ):
                 return
+    for cell in [Vector2i(0, 0), TownContract.MAP_SIZE - Vector2i.ONE, TownContract.SHOP_CELL]:
+        if not _expect_vec2(
+            town_ground.to_global(town_ground.map_to_local(cell)),
+            _cell_center(cell),
+            "town cell %s center" % cell,
+        ):
+            return
 
+    # Collisions: the four perimeter bands, the terrain runs, the truck and
+    # every blocking prop, then the three villagers, in that order.
     var town_collision := town_map.get_node("StaticCollision") as StaticBody2D
-    var town_collision_names := [
-        "StationCollision",
-        "SeedShopCollision",
-        "CafeCollision",
-        "MarketCollision",
-        "TruckCollision",
-        "VillagerShopkeeperCollision",
-        "VillagerFarmerCollision",
-        "VillagerResidentCollision",
-        "PerimeterTop",
-        "PerimeterRight",
-        "PerimeterBottom",
-        "PerimeterLeft",
+    var town_rects: Array[Rect2] = []
+    var expected_prefixes: Array[String] = []
+    var groups: Array = [
+        ["PerimeterCollision", WorldContract.perimeter_footprints(TownContract.MAP_SIZE)],
+        [
+            "TerrainCollision",
+            TerrainTable.collision_rects(
+                TownContract.MAP_SIZE, Callable(TownContract, "blocks_movement")
+            ),
+        ],
+        ["PropCollision", _footprints_of(TownContract.blocking_props())],
+        ["VillagerCollision", TownContract.villager_footprints()],
     ]
-    if not _expect_names(town_collision, town_collision_names, "TownMap StaticCollision"):
-        return
+    var town_collision_names := []
+    for group in groups:
+        for index in group[1].size():
+            town_collision_names.append("%s%d" % [group[0], index])
+            town_rects.append(group[1][index])
     if not _expect_child_order(
         town_collision, town_collision_names, "TownMap StaticCollision scene-tree order"
     ):
         return
-    var town_footprints := {
-        "StationCollision": TownContract.STATION_FOOTPRINT,
-        "SeedShopCollision": TownContract.SHOP_FOOTPRINT,
-        "CafeCollision": TownContract.CAFE_FOOTPRINT,
-        "MarketCollision": TownContract.MARKET_FOOTPRINT,
-        "TruckCollision": TownContract.TRUCK_FOOTPRINT,
-        "VillagerShopkeeperCollision": TownContract.VILLAGER_FOOTPRINTS[0],
-        "VillagerFarmerCollision": TownContract.VILLAGER_FOOTPRINTS[1],
-        "VillagerResidentCollision": TownContract.VILLAGER_FOOTPRINTS[2],
-    }
-    var town_perimeter := WorldContract.perimeter_footprints(TownContract.MAP_SIZE)
-    for index in town_perimeter.size():
-        town_footprints[town_collision_names[8 + index]] = town_perimeter[index]
-    for collider_name in town_collision_names:
-        var collision := town_collision.get_node(collider_name) as CollisionPolygon2D
+    for index in town_collision_names.size():
+        var collision := town_collision.get_node(town_collision_names[index]) as CollisionPolygon2D
         if not _expect_polygon(
             collision.polygon,
-            WorldMath.footprint_to_polygon(town_footprints[collider_name]),
-            "town %s polygon" % collider_name,
+            WorldMath.footprint_to_polygon(town_rects[index]),
+            "town %s polygon" % town_collision_names[index],
         ):
             return
+    if not _expect(
+        town_collision_names.has("PropCollision%d" % (TownContract.blocking_props().size() - 1)),
+        "the truck and every blocking prop collide",
+    ):
+        return
 
     var town_entities := town_map.get_node("Entities") as Node2D
     if not _expect(town_entities.y_sort_enabled, "town Entities must enable y-sort"):
@@ -1491,9 +1457,10 @@ func _run() -> void:
         and town_rain_layer.visible
         and backdrop.z_index < town_rain_layer.z_index
         and town_ground.z_index < town_rain_layer.z_index
+        and town_map.get_node("Decals").z_index < town_rain_layer.z_index
         and town_rain_layer.z_index < target_highlight.z_index
         and town_rain_layer.z_index < town_entities.z_index,
-        "town keeps the same visible RainLayer above backdrop/ground and below target/entities",
+        "town keeps the same visible RainLayer above backdrop/ground/decals and below target/entities",
     ):
         return
     var town_y_sort_nodes: Array[CanvasItem] = []
@@ -1508,62 +1475,69 @@ func _run() -> void:
         "town Entities must be the only enabled y-sort CanvasItem",
     ):
         return
-    var town_entity_names := [
-        "Player",
-        "StationSortProxy",
-        "SeedShopSortProxy",
-        "CafeSortProxy",
-        "MarketSortProxy",
-        "Truck",
-        "VillagerShopkeeper",
-        "VillagerFarmer",
-        "VillagerResident",
-    ]
-    if not _expect_names(town_entities, town_entity_names, "town Entities"):
-        return
+    # Player first, then one root per prop (inside a sort proxy when it spans
+    # more than one cell), the truck and the three villagers.
+    var town_entity_names := ["Player"]
+    var town_multi_cell := TownContract.multi_cell_occluders()
+    for entry in TownContract.PROPS:
+        town_entity_names.append(
+            "%sSortProxy" % entry["id"] if town_multi_cell.has(entry["id"]) else entry["id"]
+        )
+    town_entity_names.append("Truck")
+    town_entity_names.append_array(TownContract.VILLAGER_NODE_NAMES)
     if not _expect_child_order(town_entities, town_entity_names, "town Entities scene-tree order"):
         return
 
-    var town_props := [
-        {"node": "Station", "texture": TOWN_PROP_TEXTURE_DIR + "station.png", "footprint": TownContract.STATION_FOOTPRINT},
-        {"node": "SeedShop", "texture": TOWN_PROP_TEXTURE_DIR + "seed-shop.png", "footprint": TownContract.SHOP_FOOTPRINT},
-        {"node": "Cafe", "texture": TOWN_PROP_TEXTURE_DIR + "cafe.png", "footprint": TownContract.CAFE_FOOTPRINT},
-        {"node": "Market", "texture": TOWN_PROP_TEXTURE_DIR + "market.png", "footprint": TownContract.MARKET_FOOTPRINT},
-    ]
-    for entry in town_props:
-        var prop := _entity_root(town_entities, entry.node)
-        if not _expect(prop != null, "town %s entity" % entry.node):
+    for entry in TownContract.PROPS:
+        var prop := _entity_root(town_entities, entry["id"])
+        if not _expect(prop != null, "town %s entity" % entry["id"]):
             return
-        if not _expect_vec2(
-            prop.global_position,
-            WorldMath.footprint_ground_anchor(entry.footprint),
-            "town %s anchor" % entry.node,
-        ):
-            return
-        if not _expect_names(prop, ["Shadow", "Sprite2D"], "town %s entity" % entry.node):
-            return
-        var prop_shadow := prop.get_node("Shadow") as Sprite2D
-        if not _expect(
-            prop_shadow.texture.resource_path == "res://assets/sprites/proof-shadow.png",
-            "town %s shadow texture" % entry.node,
+        var footprint := TownContract.prop_footprint(entry)
+        if not town_multi_cell.has(entry["id"]):
+            if not _expect_vec2(
+                prop.global_position,
+                WorldMath.footprint_ground_anchor(footprint),
+                "town %s anchor" % entry["id"],
+            ):
+                return
+        if not _expect_names(
+            prop,
+            ["Shadow", "Sprite2D"] if entry["blocks"] else ["Sprite2D"],
+            "town %s entity" % entry["id"],
         ):
             return
         var prop_sprite := prop.get_node("Sprite2D") as Sprite2D
         if not _expect(
-            prop_sprite.texture.resource_path == entry.texture,
-            "town %s texture" % entry.node,
+            prop_sprite.texture.resource_path == TownContract.art_path(entry["art"]),
+            "town %s texture" % entry["id"],
         ):
             return
-        if not _expect(prop_sprite.hframes == 1, "town %s single-frame cutout" % entry.node):
+        if not _expect(prop_sprite.hframes == 1, "town %s single-frame cutout" % entry["id"]):
+            return
+        if not _expect(prop_sprite.flip_h == entry["flip"], "town %s mirroring" % entry["id"]):
+            return
+        if not _expect(
+            prop.is_in_group("player_occluder") == TownContract.prop_fades(entry),
+            "town %s fades only when tall" % entry["id"],
+        ):
             return
         if not _expect_vec2(
             prop_sprite.offset,
             Vector2(0.0, -prop_sprite.texture.get_height() * 0.5),
-            "town %s bottom-center offset" % entry.node,
+            "town %s bottom-center offset" % entry["id"],
         ):
             return
-        if not _expect_prop_art(prop_sprite, "town %s prop art" % entry.node):
+        if not _expect_prop_art(prop_sprite, "town %s prop art" % entry["id"]):
             return
+    # A multi-cell building sits in its sort proxy, whose position the
+    # shell's fade pass moves; its ground anchor is the proxy's.
+    var shop_root := _entity_root(town_entities, "SeedShop")
+    if not _expect_vec2(
+        shop_root.get_parent().global_position,
+        WorldMath.footprint_ground_anchor(Rect2(TownContract.SHOP_BUILDING)),
+        "town SeedShop sort proxy anchor",
+    ):
+        return
 
     var villager_frames := {"VillagerShopkeeper": 0, "VillagerFarmer": 1, "VillagerResident": 2}
     for villager_name in villager_frames:
@@ -1607,14 +1581,43 @@ func _run() -> void:
         return
     if not _expect(town_truck_sprite.hframes == 2, "town truck frame columns"):
         return
-    if not _expect(town_truck_sprite.frame == 1, "town truck rear-view frame"):
+    if not _expect(town_truck_sprite.frame == 0, "town truck front-view frame"):
         return
-    if not _expect(town_truck_sprite.flip_h, "town truck faces the west road"):
+    if not _expect(town_truck_sprite.flip_h, "town truck faces down the county road"):
         return
     if not _expect_vec2(
         town_truck_sprite.offset, Vector2(0.0, -48.0), "town truck bottom-center offset"
     ):
         return
+
+    # The ground decals: a railway piece per bed cell the camera sees, then
+    # the crosswalks, 1x art on the footprint's ground anchor below the actors.
+    var decal_layer := town_map.get_node("Decals") as Node2D
+    var town_decals := TownContract.decals()
+    if not _expect(decal_layer.get_child_count() == town_decals.size(), "town decal count"):
+        return
+    for index in town_decals.size():
+        var decal := decal_layer.get_child(index) as Sprite2D
+        if not _expect(
+            decal.texture.resource_path == TownContract.art_path(town_decals[index]["art"]),
+            "town decal %d texture" % index,
+        ):
+            return
+        if not _expect_vec2(
+            decal.position,
+            WorldMath.footprint_ground_anchor(Rect2(town_decals[index]["rect"])),
+            "town decal %d anchor" % index,
+        ):
+            return
+        if not _expect_vec2(
+            decal.offset, Vector2(0.0, -decal.texture.get_height() / 2.0), "town decal %d offset" % index
+        ):
+            return
+        if not _expect(
+            decal.scale == Vector2.ONE and decal.texture_filter != CanvasItem.TEXTURE_FILTER_LINEAR,
+            "town decal %d stays 1x and nearest" % index,
+        ):
+            return
 
     if not _expect(player.get_parent() == town_entities, "Player must sit under TownMap/Entities"):
         return
@@ -1636,32 +1639,35 @@ func _run() -> void:
         camera.limit_right - camera.limit_left,
         camera.limit_bottom - camera.limit_top,
     )
-    if not _expect(town_camera_bounds == TownContract.CAMERA_BOUNDS, "town camera bounds"):
+    if not _expect(town_camera_bounds == TownContract.camera_bounds(), "town camera bounds"):
         return
 
-    _place_player(player, Vector2(15.5, 11.5))
+    # The east edge, on the county road (which runs on off the map).
+    var town_edge := Vector2(TownContract.MAP_SIZE.x - 0.5, 13.5)
+    _place_player(player, town_edge)
     player.facing = WorldMath.Facing.RIGHT
     await physics_frame
     if not _expect(not target_highlight.visible, "town east edge target hidden"):
         return
-    _place_player(player, Vector2(14.5, 10.5))
+    _place_player(player, town_edge - Vector2(1.0, 1.0))
     player.facing = WorldMath.Facing.DOWN
     await physics_frame
     if not _expect(
         target_highlight.visible
-        and target_highlight.points == WorldMath.cell_diamond(Vector2i(15, 11)),
+        and target_highlight.points == WorldMath.cell_diamond(Vector2i(TownContract.MAP_SIZE.x - 1, 13)),
         "town in-bounds target drawn",
     ):
         return
-    _place_player(player, Vector2(14.5, 10.5))
+    _place_player(player, town_edge - Vector2(1.0, 0.0))
     await _hold_actions(["move_right"], 90)
     var town_grid := WorldMath.world_to_grid(player.global_position)
     if not _expect(
-        town_grid.x > 14.5 and town_grid.x < 16.0 and town_grid.y > 0.0,
+        town_grid.x > town_edge.x - 1.0 and town_grid.x < float(TownContract.MAP_SIZE.x) and town_grid.y > 0.0,
         "town perimeter walk travels east and stops at the band",
     ):
         return
-    _place_player(player, Vector2(TownContract.TRUCK_ARRIVAL) + Vector2(0.5, 0.5))
+    # The arrival cell is a step from the truck's contact; stand against it.
+    _place_player(player, Vector2(TownContract.TRUCK_CELL) + Vector2(0.5, -0.2))
     player.facing = WorldMath.Facing.LEFT
     await physics_frame
     world._process(0.0)

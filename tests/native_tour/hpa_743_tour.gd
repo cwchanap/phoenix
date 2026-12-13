@@ -34,10 +34,10 @@ const HOUSE_RESTORE := Vector2(976.0, 360.0)    # south of the house root
 const FENCE_FADE := Vector2(448.0, 320.0)       # behind FarmFence_2
 const FENCE_RESTORE := Vector2(448.0, 388.0)    # south of the fence root
 const TRUCK_RESTORE := Vector2(1152.0, 544.0)   # south of the truck tip anchor
-const SHOP_FADE := Vector2(840.0, 160.0)        # north strip of the Seed Shop
-const SHOP_RESTORE := Vector2(864.0, 216.0)     # south of the shop root
-const STATION_FADE := Vector2(704.0, 80.0)      # north strip of the Station
-const STATION_RESTORE := Vector2(704.0, 140.0)  # south of the station root
+const SHOP_FADE := Vector2(1312.0, 448.0)       # grid (22.5, 5.5): plaza strip north of the Seed Shop
+const SHOP_RESTORE := Vector2(1184.0, 544.0)    # grid (23.5, 10.5): south of the shop root
+const STATION_FADE := Vector2(1696.0, 608.0)    # grid (33.5, 4.5): north of the Station
+const STATION_RESTORE := Vector2(1536.0, 720.0) # grid (34.5, 10.5): south of the station root
 
 var _out_dir: String
 

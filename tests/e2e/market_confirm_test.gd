@@ -10,7 +10,7 @@ const SUMMARY := HUD + "/MorningSummaryPanel"
 ## 31 March, the first Harvest Market day.
 const MARKET_DAY := 31
 const RIGHT := WorldMath.Facing.RIGHT
-const DOWN := WorldMath.Facing.DOWN
+const UP := WorldMath.Facing.UP
 
 var _save_path := ""
 
@@ -80,7 +80,7 @@ func test_market_day_cancel_then_confirm_shows_the_report_and_wakes_on_april_fir
 		await game.wait_seconds(0.1)
 	assert_bool(await game.call_method(GAME_HUD, "has_blocking_modal")).is_false()
 
-	await _stand_at_target(game, TownContract.MARKET_CELL, DOWN)
+	await _stand_at_target(game, TownContract.MARKET_CELL, UP)
 	await _tap_key(game, KEY_E)
 	assert_bool(
 		await game.wait_for_property(MARKET_PANEL, "visible", true, 5.0)
