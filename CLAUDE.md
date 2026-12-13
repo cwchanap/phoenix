@@ -238,7 +238,9 @@ There is no JavaScript or Tauri runtime in the current checkout.
 - HPA-743 E resolution is contact-first: `WorldContract.interact_regions()`,
   `TownContract.interact_regions()` and `HouseContract.interact_regions()`
   pair each canonical interactable cell with its collision footprint (the
-  farm door region is the reachable house-door slice), and
+  farm door, the town Seed Shop and the Harvest Market regions are the
+  door-face slices `WorldContract.door_contact_footprint()` cuts from their
+  buildings), and
   `WorldShell._resolve_interactable()` is the single
   resolver for E hints, `interact()`, and every modal submit handler. It
   picks the nearest footprint contact within the inclusive
@@ -818,8 +820,8 @@ school, shrine and paddies) with the same six E targets. HPA-860 moved rain
 streaks into the shell-owned `RainLayer`, so rainy weather renders over the
 town too; the river ripples stay farm-only in `HomesteadAmbience`, and town
 weather still reads through the HUD rainy tint plus the existing rain/river
-audio and music — river audio without river visuals in town is an accepted
-pre-existing limitation, not parity.
+audio and music — the town's river is water ground with no ripples, an
+accepted limitation, not parity with the farm's.
 HPA-743 made E contact-first (footprint-derived interact regions with a
 14 px reach, refusal instead of raw fallback when an in-reach region is
 unfaced), fades occluding props per sprite while the player walks behind

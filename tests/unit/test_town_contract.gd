@@ -242,6 +242,9 @@ func test_multi_cell_props_get_front_sort_proxies_and_fade_unless_low() -> void:
         var footprint := TownContract.prop_footprint(entry)
         if footprint.size.x > 1.0 or footprint.size.y > 1.0:
             expected[entry["id"]] = true
+            # Only a fading prop's sort proxy follows the player, so a
+            # multi-cell prop is never low.
+            assert_true(TownContract.prop_fades(entry), "%s fades so its proxy follows the farmer" % entry["id"])
     assert_eq(occluders.keys().size(), expected.size())
     for id in expected:
         assert_true(occluders.has(id), "%s has a sort proxy" % id)
@@ -288,6 +291,29 @@ func test_every_interact_region_is_reachable_from_the_truck_arrival() -> void:
     for region in TownContract.interact_regions():
         var seconds := _best_stop_seconds(blocked, graph, region["cell"])
         assert_lt(seconds, INF, "region %s is reachable from the arrival" % region["cell"])
+
+## A flood fill from the truck arrival over the walking graph: only the tree
+## line north of the rail bed and the far bank south of the river may be
+## walkable but out of reach, so no pocket of the town is walled off.
+func test_every_walkable_cell_between_the_rail_and_the_river_is_reachable_from_the_arrival() -> void:
+    var blocked := _blockers()
+    var graph := _walking_graph(blocked)
+    var width := TownContract.MAP_SIZE.x
+    var start := TownContract.TRUCK_ARRIVAL.y * width + TownContract.TRUCK_ARRIVAL.x
+    var reached := {start: true}
+    var queue: Array[int] = [start]
+    while not queue.is_empty():
+        for next in graph.get_point_connections(queue.pop_back()):
+            if not reached.has(next):
+                reached[next] = true
+                queue.append(next)
+    var cut_off: Array[Vector2i] = []
+    for y in range(TownContract.RAIL_BED.end.y, _first_cell_of("water").y):
+        for x in width:
+            var cell := Vector2i(x, y)
+            if _walkable(blocked, cell) and not reached.has(y * width + x):
+                cut_off.append(cell)
+    assert_eq(cut_off, [] as Array[Vector2i], "walkable cells the arrival cannot reach")
 
 func test_every_daily_stop_is_a_short_walk_from_the_truck() -> void:
     var blocked := _blockers()

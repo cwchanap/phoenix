@@ -7451,8 +7451,11 @@ func test_regions_stay_out_of_each_others_near_contact_reach() -> void:
 func test_shop_door_resolves_only_while_faced_and_never_leaks_to_a_far_villager() -> void:
     # The shop's contact slice sits in its +y face beside the door cell. At the
     # door the shop is the only region within reach: every inward facing opens
-    # it and every other facing refuses outright, even where the raw grid
-    # target is Sato-san's row (his cell is out of near-contact reach).
+    # it and every other facing refuses outright, and Sato-san, whose cell is
+    # out of near-contact reach, never opens by mistake. (Whether the raw grid
+    # target may open the shop while a facing-away region is in reach is pinned
+    # by the unfaced-region test below: here no facing-away raw target is a
+    # region cell.)
     var world := _world()
     var hud := world.hud
     await _drive_to_town(world)
@@ -7488,6 +7491,37 @@ func test_shop_door_resolves_only_while_faced_and_never_leaks_to_a_far_villager(
         assert_false(_panel(hud, "ShopPanel").visible)
         assert_false(_panel(hud, "DialoguePanel").visible)
         assert_eq(hud.toast_text(), "Nothing to interact with.")
+
+func test_an_unfaced_region_in_reach_refuses_instead_of_falling_back_to_the_raw_target() -> void:
+    # The resolver's refusal branch: a region within reach that the farmer does
+    # not face makes E refuse, even when the raw target cell is itself a region
+    # cell that would otherwise open through the fallback. At (23.5,10.5)
+    # facing up the raw target is the shop's door cell, whose slice is out of
+    # reach, so E opens the shop. A synthetic region just behind the farmer is
+    # in reach but unfaced: E must then refuse and the shop stay closed.
+    var world := _world()
+    var hud := world.hud
+    await _drive_to_town(world)
+    var stand := WorldMath.grid_to_world(Vector2(23.5, 10.5))
+    _set_pose_and_process(world, stand, WorldMath.Facing.UP)
+    assert_eq(world.player.current_target_cell(), TownContract.SHOP_CELL, "precondition: the raw target is the shop door")
+    assert_gt(
+        stand.distance_to(_closest_contact_point(TownContract.shop_contact_footprint(), stand)),
+        CONTACT_REACH_PX,
+        "precondition: the shop's slice is out of reach, so only the raw-target fallback can open it",
+    )
+    assert_eq(_resolver_cell(world), TownContract.SHOP_CELL, "precondition: the raw-target fallback resolves the shop")
+
+    var behind := {"cell": Vector2i(-9, -9), "footprint": Rect2(23.7, 10.7, 0.1, 0.1)}
+    assert_lte(stand.distance_to(_closest_contact_point(behind["footprint"], stand)), CONTACT_REACH_PX, "precondition: the region behind is in reach")
+    world._interact_regions.append(behind)
+    world._process(0.0)
+    assert_null(_resolver_cell(world), "an in-reach region the farmer does not face refuses instead of falling back")
+    var before := world._session.snapshot()
+    world.interact()
+    assert_eq(world._session.snapshot(), before, "the refused E must not mutate the session")
+    assert_false(_panel(hud, "ShopPanel").visible, "the raw-target shop must stay closed")
+    assert_eq(hud.toast_text(), "Nothing to interact with.")
 
 func test_hana_and_the_market_door_resolve_only_from_a_faced_contact() -> void:
     # Hana stands on the open plaza: pressed against any reachable face of hers,

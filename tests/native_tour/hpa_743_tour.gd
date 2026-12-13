@@ -34,10 +34,12 @@ const HOUSE_RESTORE := Vector2(976.0, 360.0)    # south of the house root
 const FENCE_FADE := Vector2(448.0, 320.0)       # behind FarmFence_2
 const FENCE_RESTORE := Vector2(448.0, 388.0)    # south of the fence root
 const TRUCK_RESTORE := Vector2(1152.0, 544.0)   # south of the truck tip anchor
-const SHOP_FADE := Vector2(1312.0, 448.0)       # grid (22.5, 5.5): plaza strip north of the Seed Shop
-const SHOP_RESTORE := Vector2(1184.0, 544.0)    # grid (23.5, 10.5): south of the shop root
-const STATION_FADE := Vector2(1696.0, 608.0)    # grid (33.5, 4.5): north of the Station
-const STATION_RESTORE := Vector2(1536.0, 720.0) # grid (34.5, 10.5): south of the station root
+# Town poses are grid positions, converted with WorldMath.grid_to_world() where
+# they are used.
+const SHOP_FADE_GRID := Vector2(22.5, 5.5)      # plaza strip north of the Seed Shop
+const SHOP_RESTORE_GRID := Vector2(23.5, 10.5)  # south of the shop root
+const STATION_FADE_GRID := Vector2(33.5, 4.5)   # north of the Station
+const STATION_RESTORE_GRID := Vector2(34.5, 10.5) # south of the station root
 
 var _out_dir: String
 
@@ -292,13 +294,13 @@ func _phase_town() -> void:
 		_region_footprint(false, TownContract.SHOP_CELL), 2, WorldMath.Facing.UP
 	)
 	await _check_prompt("30-town-shop-contact", "Seed Shop")
-	await _teleport(SHOP_FADE, WorldMath.Facing.DOWN)
+	await _teleport(WorldMath.grid_to_world(SHOP_FADE_GRID), WorldMath.Facing.DOWN)
 	await _check_faded("31-town-shop-faded", "SeedShop")
-	await _teleport(SHOP_RESTORE, WorldMath.Facing.UP)
+	await _teleport(WorldMath.grid_to_world(SHOP_RESTORE_GRID), WorldMath.Facing.UP)
 	await _check_restored("32-town-shop-restored", "SeedShop")
-	await _teleport(STATION_FADE, WorldMath.Facing.DOWN)
+	await _teleport(WorldMath.grid_to_world(STATION_FADE_GRID), WorldMath.Facing.DOWN)
 	await _check_faded("33-town-station-faded", "Station")
-	await _teleport(STATION_RESTORE, WorldMath.Facing.UP)
+	await _teleport(WorldMath.grid_to_world(STATION_RESTORE_GRID), WorldMath.Facing.UP)
 	await _check_restored("34-town-station-restored", "Station")
 	await _goto_contact(
 		_region_footprint(false, TownContract.VILLAGER_CELLS[0]),

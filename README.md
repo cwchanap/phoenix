@@ -185,8 +185,8 @@ renders when a town resident is the E target.
    cost 1 stamina for the rest of the run.
    Each item is sold by exactly one store (`CatalogRules`).
    Sato-san, Gen-san, and Hana stand at their own cells for the daily talk
-   and one crop gift each, and the Harvest Market `(13,7)` opens on the last
-   day of every month.
+   and one crop gift each, and the Harvest Market (door cell `(25,18)`)
+   opens on the last day of every month.
 4. **Order online.** Press `K` (or the fifth phone tile) anywhere, any hour,
    to open Kumo Mart. It sells what town never stocks: the season's specialty
    seeds (Komatsuna, 2 nights, 15G, sells 26G, in spring, autumn and winter;
