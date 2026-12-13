@@ -84,6 +84,7 @@ func _initialize() -> void:
 	# out of step.
 	var resolved := {}
 	for map in stamped_maps():
+		_check_scene(map["path"])
 		resolved[map["path"]] = _resolve_layers(map)
 		if _failed:
 			quit(1)
@@ -297,6 +298,26 @@ static func map_cells(size: Vector2i) -> Array[Vector2i]:
 		for x in size.x:
 			cells.append(Vector2i(x, y))
 	return cells
+
+## Refuses a scene before anything is written unless it declares the shared
+## TileSet and holds exactly one `TileMapLayer` node for each stamped layer.
+func _check_scene(map_path: String) -> void:
+	var text := FileAccess.get_file_as_string(map_path)
+	if _resource_id(text, FARM_TILESET_PATH) == "":
+		_fail("%s must declare %s" % [map_path, FARM_TILESET_PATH])
+		return
+	for layer_name in FARM_LAYERS:
+		var nodes := 0
+		for line in text.split("\n"):
+			if not line.begins_with('[node name="%s" ' % layer_name):
+				continue
+			nodes += 1
+			if not line.contains('type="TileMapLayer"'):
+				_fail("%s: %s must be a TileMapLayer" % [map_path, layer_name])
+				return
+		if nodes != 1:
+			_fail("%s must hold exactly one %s layer, found %d" % [map_path, layer_name, nodes])
+			return
 
 ## Rewrites one scene's Backdrop and Ground cell data and TileSet reference in
 ## place (the scene must already declare the shared TileSet).
