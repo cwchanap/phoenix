@@ -3,7 +3,9 @@
 # (HPA-1271 added WalkMarket, Enter and Calendar; HPA-1273 added the hills
 # truck and spot walks, HoldAction and Bag; HPA-1274 added WalkWorkbench,
 # Left, Right, Max, SpaceKey and TabRight; HPA-1275 added the farmhouse walks and
-# TabLeft, Decorate, Flip and PickUp for decorate mode):
+# TabLeft, Decorate, Flip and PickUp for decorate mode; HPA-1364 added the
+# three villager walks and WalkTownArrival, and every walk logs its measured
+# `walk_seconds` of physics time):
 # every movement and interaction below still travels through Input actions and
 # the live WorldShell/collision path — nothing teleports or edits the session.
 # Remaining fixture controls are presentation-only: `ClockOff` pauses the
@@ -155,7 +157,8 @@ func _build_ui() -> void:
 		"WalkReed", "WalkClay", "WalkQuarryWall", "WalkWestCorner", "PushRight", "PushDown",
 		"WalkFrontDoor", "WalkStorehouse", "WalkField", "WalkBin", "WalkHouseDoor", "WalkBed",
 		"WalkHouseExit", "WalkFarmTruck",
-		"WalkShop", "WalkMarket", "WalkInert", "WalkTownTruck", "WalkSouthWest",
+		"WalkShop", "WalkMarket", "WalkSato", "WalkGen", "WalkHana", "WalkTownArrival",
+		"WalkInert", "WalkTownTruck", "WalkSouthWest",
 		"WalkNorthEast", "WalkTownWest", "WalkTownEast", "WalkTownCentre",
 		"WalkBambooA", "WalkBambooB",
 		"WalkUnreachable", "CrossYardWestGate", "CrossYardEastGate",
@@ -300,6 +303,16 @@ func _on_button(action_name: String) -> void:
 			_goto_interact(_town_pose(TownContract.SHOP_CELL, TownContract.shop_contact_footprint(), 2, "shop"))
 		"WalkMarket":
 			_goto_interact(_town_pose(TownContract.MARKET_CELL, TownContract.market_contact_footprint(), 1, "market"))
+		# HPA-1364 daily stops: each villager from the free face nearest the
+		# farmer, and back to the exact truck arrival point to time the next.
+		"WalkSato":
+			_goto_interact(_villager_pose(VillagerRules.VillagerId.SHOPKEEPER, "sato"))
+		"WalkGen":
+			_goto_interact(_villager_pose(VillagerRules.VillagerId.FARMER, "gen"))
+		"WalkHana":
+			_goto_interact(_villager_pose(VillagerRules.VillagerId.RESIDENT, "hana"))
+		"WalkTownArrival":
+			_goto_point(TownMap.SPAWN, "town_arrival")
 		"WalkInert":
 			_goto_interact(_town_pose(Vector2i(32, 6), _town_prop_footprint("Station"), 2, "inert"))
 		"WalkTownTruck":
@@ -344,6 +357,10 @@ func _town_prop_footprint(id: String) -> Rect2:
 
 func _town_pose(cell: Vector2i, footprint: Rect2, side: int, label: String) -> Dictionary:
 	return _contact_pose(footprint, side, label, cell)
+
+
+func _villager_pose(id: VillagerRules.VillagerId, label: String) -> Dictionary:
+	return _spot_pose(TownContract.villager_cell(id), TownContract.villager_footprint(id), label)
 
 
 func _contact_pose(footprint: Rect2, side: int, label: String, cell: Vector2i) -> Dictionary:
@@ -423,6 +440,15 @@ func _goto_cell(cell: Vector2i, label: String) -> void:
 	_end_operation()
 
 
+# Walks to an exact grid point (not a cell centre), e.g. a map's spawn.
+func _goto_point(grid_point: Vector2, label: String) -> void:
+	_begin_operation()
+	if await _walk_to(WorldMath.grid_to_world(grid_point), label):
+		_log("goto", {"goal": label, "point": grid_point})
+		_set_state("At_%s" % label)
+	_end_operation()
+
+
 func _goto_cell_body(cell: Vector2i, label: String) -> bool:
 	var position := WorldMath.grid_to_world(Vector2(cell) + Vector2(0.5, 0.5))
 	if not await _walk_to(position, label):
@@ -480,6 +506,7 @@ func _walk_to(target: Vector2, label: String, timeout_ms := WALK_TIMEOUT_MS) -> 
 		return false
 	var start_cell: Vector2i = WorldMath.world_to_grid(player().global_position)
 	var target_cell: Vector2i = WorldMath.world_to_grid(target)
+	var start_tick := Engine.get_physics_frames()
 	var path := _path(
 		_clear_cell(player().global_position, start_cell), _clear_cell(target, target_cell)
 	)
@@ -507,6 +534,10 @@ func _walk_to(target: Vector2, label: String, timeout_ms := WALK_TIMEOUT_MS) -> 
 		"end_position": player().global_position,
 		"route_cells": path.size(),
 		"route": path,
+		# Physics time the walk took, so a slow software-rendered rig still
+		# reports the seconds a 60 Hz player would walk.
+		"walk_seconds": float(Engine.get_physics_frames() - start_tick)
+			/ Engine.physics_ticks_per_second,
 	})
 	return true
 

@@ -358,6 +358,45 @@ func test_driver_walks_to_the_shop_and_market_doors_despite_the_aprons() -> void
         )
 
 
+## HPA-1364 daily stops: from the truck arrival each villager walk ends on a
+## faced contact that E resolves to that villager, and WalkTownArrival brings
+## the farmer back to the exact arrival point.
+func test_driver_walks_from_the_truck_arrival_to_each_villager() -> void:
+    var started := await _start_driver()
+    if started == null:
+        return
+    var world: WorldShell = driver._world()
+    assert_eq(
+        world._session.travel(WorldContract.TRUCK_CELL, GameRules.MapId.TOWN),
+        GameRules.CommandCode.TRAVELLED,
+    )
+    world.load_map(GameMap.Arrival.TRUCK)
+    await _wait_frames(3)
+    for goal in [
+        ["WalkSato", "At_sato", VillagerRules.VillagerId.SHOPKEEPER],
+        ["WalkGen", "At_gen", VillagerRules.VillagerId.FARMER],
+        ["WalkHana", "At_hana", VillagerRules.VillagerId.RESIDENT],
+    ]:
+        for step in [["WalkTownArrival", "At_town_arrival"], [goal[0], goal[1]]]:
+            driver._on_button(step[0])
+            var frames := 0
+            while (
+                driver.state.get_node_or_null(step[1]) == null
+                and driver.state.get_node_or_null("Error") == null
+                and frames < 2400
+            ):
+                await get_tree().physics_frame
+                frames += 1
+            assert_not_null(driver.state.get_node_or_null(step[1]), "%s must arrive" % step[0])
+            assert_null(driver.state.get_node_or_null("Error"), "%s must not fail" % step[0])
+        var resolved: Dictionary = world._resolve_interactable()
+        assert_eq(
+            resolved.get("cell"),
+            TownContract.villager_cell(goal[2]),
+            "%s must end facing that villager" % goal[0],
+        )
+
+
 ## HPA-1275: every decorate-mode step is a button, and the action log names
 ## the location, the furniture layout and the open decorate mode.
 func test_driver_buttons_decorate_the_farmhouse_and_the_log_names_it() -> void:
