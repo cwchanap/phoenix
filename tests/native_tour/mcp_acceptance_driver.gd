@@ -480,7 +480,9 @@ func _walk_to(target: Vector2, label: String, timeout_ms := WALK_TIMEOUT_MS) -> 
 		return false
 	var start_cell: Vector2i = WorldMath.world_to_grid(player().global_position)
 	var target_cell: Vector2i = WorldMath.world_to_grid(target)
-	var path := _path(start_cell, target_cell)
+	var path := _path(
+		_clear_cell(player().global_position, start_cell), _clear_cell(target, target_cell)
+	)
 	if path.is_empty():
 		_log("walk_error", {"goal": label, "error": "no path", "from": start_cell, "to": target_cell})
 		_release_moves()
@@ -535,6 +537,31 @@ func _seek(target: Vector2, label: String, timeout_ms: int) -> bool:
 			last = player().global_position
 	_release_moves()
 	return true
+
+
+# `_path` refuses a start or goal cell whose centre box overlaps a footprint.
+# A contact pose can stand in a door cell whose centre the grown collision
+# aprons cover (the Seed Shop's (22,9), the market's (25,18)) while the
+# farmer's box at the pose itself is clear, and the next walk then starts from
+# that same cell. Route through the nearest clear neighbour cell then, and let
+# the walk's seeks cover the gap. A point that is itself blocked keeps its cell,
+# so it still fails as "no path".
+func _clear_cell(world_point: Vector2, cell: Vector2i) -> Vector2i:
+	var footprints := _footprints()
+	var point: Vector2 = WorldMath.world_to_grid(world_point)
+	if not _blocked(cell, footprints) or _box_blocked(point, footprints):
+		return cell
+	var best := cell
+	var best_distance := INF
+	for dy in range(-1, 2):
+		for dx in range(-1, 2):
+			var neighbour := cell + Vector2i(dx, dy)
+			var distance := (Vector2(neighbour) + Vector2(0.5, 0.5)).distance_to(point)
+			if (dx != 0 or dy != 0) and distance < best_distance \
+					and not _blocked(neighbour, footprints):
+				best = neighbour
+				best_distance = distance
+	return best
 
 
 func _path(from_cell: Vector2i, to_cell: Vector2i) -> Array[Vector2i]:
@@ -619,11 +646,13 @@ func _footprints() -> Array[Rect2]:
 
 
 func _blocked(cell: Vector2i, footprints: Array[Rect2]) -> bool:
+	return _box_blocked(Vector2(cell) + Vector2(0.5, 0.5), footprints)
+
+
+# Whether the farmer's box centred on a logical grid point overlaps a footprint.
+func _box_blocked(centre: Vector2, footprints: Array[Rect2]) -> bool:
 	var half := WorldContract.PLAYER_HALF_EXTENT
-	var box := Rect2(
-		Vector2(cell) + Vector2.ONE * (0.5 - half),
-		Vector2.ONE * half * 2.0,
-	)
+	var box := Rect2(centre - Vector2.ONE * half, Vector2.ONE * half * 2.0)
 	for footprint in footprints:
 		if box.intersects(footprint):
 			return true

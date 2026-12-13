@@ -7035,7 +7035,16 @@ func _regions(map_id: GameRules.MapId) -> Array:
         return []
     return script.call("interact_regions")
 
+## Built once per map: the position probes call this for every candidate, and
+## the contracts' tables never change during a run.
+var _collider_cache := {}
+
 func _collider_footprints(map_id: GameRules.MapId) -> Array:
+    if not _collider_cache.has(map_id):
+        _collider_cache[map_id] = _build_collider_footprints(map_id)
+    return _collider_cache[map_id]
+
+func _build_collider_footprints(map_id: GameRules.MapId) -> Array:
     if map_id == GameRules.MapId.FARM:
         var farm_rects: Array = []
         for y in WorldContract.MAP_SIZE.y:
