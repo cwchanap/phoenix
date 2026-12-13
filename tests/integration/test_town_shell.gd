@@ -103,6 +103,11 @@ func test_the_map_builds_its_layers_and_one_entities_root_per_prop() -> void:
         else:
             assert_same(root.get_parent(), entities, "%s is an Entities child" % id)
         assert_eq(root.is_in_group("player_occluder"), TownContract.prop_fades(entry), "%s fade group" % id)
+        assert_eq(
+            root.get_node_or_null("Shadow") != null,
+            TownContract.prop_casts_shadow(entry),
+            "%s shadow follows its art" % id,
+        )
         var sprite := root.get_node("Sprite2D") as Sprite2D
         assert_eq(sprite.flip_h, entry["flip"], "%s flip" % id)
         assert_eq(sprite.texture.resource_path, TownContract.art_path(entry["art"]), "%s art" % id)

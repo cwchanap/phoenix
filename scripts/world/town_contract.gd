@@ -115,6 +115,13 @@ const LOW_ART: Array[String] = [
     "town/bicycle-rack",
 ]
 
+## Art that casts no ground shadow: the thin banners and the reeds standing in
+## the river. Every other prop does, whether or not it blocks movement.
+const NO_SHADOW_ART: Array[String] = [
+    "cutouts/reeds",
+    "town/nobori",
+]
+
 ## Every prop but the truck: `id` is its Entities node name, `art` its sprite,
 ## `rect` its footprint in cells, `blocks` whether it blocks movement (the
 ## walk-through decor does not) and `flip` whether its art is mirrored.
@@ -129,7 +136,7 @@ const PROPS: Array[Dictionary] = [
     {"id": "Shoptray", "art": "cutouts/flowers", "rect": Rect2i(21, 9, 1, 1), "blocks": true, "flip": false},
     {"id": "Terrace", "art": "cutouts/bench", "rect": Rect2i(25, 9, 1, 1), "blocks": true, "flip": false},
     {"id": "Cafeplant", "art": "cutouts/bush", "rect": Rect2i(28, 7, 1, 1), "blocks": true, "flip": false},
-    {"id": "IslandW", "art": "cutouts/broadleaf-tree", "rect": Rect2i(29, 9, 1, 1), "blocks": true, "flip": false},
+    {"id": "IslandW", "art": "cutouts/broadleaf-tree", "rect": Rect2i(30, 9, 1, 1), "blocks": true, "flip": false},
     {"id": "IslandWf", "art": "cutouts/flowers", "rect": Rect2i(30, 10, 1, 1), "blocks": true, "flip": false},
     {"id": "IslandE", "art": "cutouts/broadleaf-tree", "rect": Rect2i(36, 9, 1, 1), "blocks": true, "flip": false},
     {"id": "IslandEf", "art": "cutouts/flowers", "rect": Rect2i(35, 10, 1, 1), "blocks": true, "flip": false},
@@ -431,6 +438,9 @@ static func prop_footprint(entry: Dictionary) -> Rect2:
 
 static func prop_fades(entry: Dictionary) -> bool:
     return not LOW_ART.has(entry["art"])
+
+static func prop_casts_shadow(entry: Dictionary) -> bool:
+    return not NO_SHADOW_ART.has(entry["art"])
 
 ## The truck and every blocking prop, as `{"node", "footprint"}` like the
 ## farm's.

@@ -227,6 +227,20 @@ func test_no_blocking_footprints_overlap_or_cover_a_door_stop_or_person() -> voi
     assert_eq(truck["node"], "Truck")
     assert_eq(truck["footprint"], TownContract.TRUCK_FOOTPRINT)
 
+func test_shadows_follow_the_art_not_whether_the_prop_blocks() -> void:
+    for art in TownContract.NO_SHADOW_ART:
+        assert_true(ResourceLoader.exists(TownContract.art_path(art)), "no-shadow art %s exists" % art)
+    var walk_through_trees := 0
+    for entry in TownContract.PROPS:
+        var art: String = entry["art"]
+        if art == "town/nobori" or art == "cutouts/reeds":
+            assert_false(TownContract.prop_casts_shadow(entry), "%s casts no shadow" % entry["id"])
+        else:
+            assert_true(TownContract.prop_casts_shadow(entry), "%s casts a shadow" % entry["id"])
+        if art.ends_with("-tree") and not entry["blocks"]:
+            walk_through_trees += 1
+    assert_eq(walk_through_trees, 38, "the far bank and the north tree line keep their shadows")
+
 func test_every_prop_stands_on_the_map() -> void:
     var map_rect := Rect2i(Vector2i.ZERO, TownContract.MAP_SIZE)
     for entry in TownContract.PROPS:

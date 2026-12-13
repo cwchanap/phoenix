@@ -1502,7 +1502,7 @@ func _run() -> void:
                 return
         if not _expect_names(
             prop,
-            ["Shadow", "Sprite2D"] if entry["blocks"] else ["Sprite2D"],
+            ["Shadow", "Sprite2D"] if TownContract.prop_casts_shadow(entry) else ["Sprite2D"],
             "town %s entity" % entry["id"],
         ):
             return
