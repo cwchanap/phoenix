@@ -545,7 +545,8 @@ func _seek(target: Vector2, label: String, timeout_ms: int) -> bool:
 # farmer's box at the pose itself is clear, and the next walk then starts from
 # that same cell. Route through the nearest clear neighbour cell then, and let
 # the walk's seeks cover the gap. A point that is itself blocked keeps its cell,
-# so it still fails as "no path".
+# so it still fails as "no path". Only neighbours on the map count: the walk
+# grid ends at the map edge.
 func _clear_cell(world_point: Vector2, cell: Vector2i) -> Vector2i:
 	var footprints := _footprints()
 	var point: Vector2 = WorldMath.world_to_grid(world_point)
@@ -553,12 +554,13 @@ func _clear_cell(world_point: Vector2, cell: Vector2i) -> Vector2i:
 		return cell
 	var best := cell
 	var best_distance := INF
+	var map_cells := Rect2i(Vector2i.ZERO, _map_size())
 	for dy in range(-1, 2):
 		for dx in range(-1, 2):
 			var neighbour := cell + Vector2i(dx, dy)
 			var distance := (Vector2(neighbour) + Vector2(0.5, 0.5)).distance_to(point)
 			if (dx != 0 or dy != 0) and distance < best_distance \
-					and not _blocked(neighbour, footprints):
+					and map_cells.has_point(neighbour) and not _blocked(neighbour, footprints):
 				best = neighbour
 				best_distance = distance
 	return best
