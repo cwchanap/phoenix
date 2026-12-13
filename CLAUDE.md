@@ -150,7 +150,9 @@ There is no JavaScript or Tauri runtime in the current checkout.
   `0.6x0.6` villager footprints and the perimeter bands), at `_ready()` from
   the tables; every prop wider or deeper than a cell gets a
   `<Id>SortProxy` through `multi_cell_occluders()`, and every prop except the
-  low `LOW_ART` (benches, bushes, crates...) joins `player_occluder`.
+  low `LOW_ART` (benches, bushes, crates...) joins `player_occluder`
+  (`NO_SHADOW_ART`, the nobori banners and the river reeds, are the only art
+  without a ground shadow).
   `TownContract` is the single source for the map size, terrain (blocking
   `paddy`, `rail` and `water`), props, decals, the truck and door cells, the
   villager cells and footprints, and the derived camera bounds — parallel
@@ -160,11 +162,14 @@ There is no JavaScript or Tauri runtime in the current checkout.
   footprints are thin slices of the building face
   (`WorldContract.door_contact_footprint()`, the helper the farm door slice
   uses too). Building art spills past its footprint (crates, sacks, awnings),
-  so `TownContract.ART_APRONS` records per art how far its lowest pixels reach
-  past the +x/+y faces and `prop_collision()` grows the blocking footprint by
-  it (swapped when the sprite is mirrored): collision only, as sorting,
-  fading and the sprite anchor keep the art footprint, and the shop and
-  market slices are cut from the grown face.
+  so `TownContract.ART_APRONS` records per multi-cell `town/` art how far its
+  lowest pixels reach past the +x/+y faces and `prop_collision()` grows the
+  blocking footprint by it (swapped when the sprite is mirrored): collision
+  only, as sorting, fading and the sprite anchor keep the art footprint, and
+  the shop and market slices are cut from the grown face. The shared
+  `cutouts/` buildings (shrine, kura, greenhouse, tool shed, camphor) have no
+  apron, on purpose: they keep their overhang on both maps, and growing them
+  is a cross-map follow-up.
 - `tools/stamp_farm_ground.gd` stamps all three maps in one pass
   (`stamped_maps()`: farm, hills, town), onto the one 36-source
   `terrain_tileset.tres` (12 four-phase materials, 23 transitions, the
@@ -779,11 +784,12 @@ terrain is `paddy`, `rail` and `water`; 270 props, the truck and the three
 `0.6x0.6` villager footprints block movement unless a prop row says it does
 not. The ground is stamped on the shared `terrain_tileset.tres` and the
 railway track and crosswalks are `Decals`. `tests/unit/test_town_contract.gd`
-pins the key cells, that no blocking footprint overlaps another or covers a
-door, the arrival or a villager, that each apron matches its art's measured
-overhang, that every E region and every walkable cell between the rail bed and
-the river is reachable from the arrival, and that every daily stop is at most
-3.5 s of walking from it.
+pins the key cells, that no authored blocking footprint overlaps another or
+covers a door, the arrival or a villager (the seed shop's collision apron does
+overlap Shoptray and reach into its door cell, by design), that each apron
+matches its art's measured overhang, that every E region and every walkable
+cell between the rail bed and the river is reachable from the arrival, and
+that every daily stop is at most 3.5 s of walking from it.
 
 Farm camera bounds are `Rect2(-512,-96,2816,1504)` with `96` pixels of top
 padding. The hills are `HillsContract`: `34x28` cells on the same

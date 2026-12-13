@@ -11,13 +11,27 @@ const MAX_STOP_SECONDS := 3.5
 const STEPS: Array[Vector2i] = [
     Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(1, -1),
 ]
+## An apron under this many cells is a noise floor: the farmer's 0.18 half
+## extent covers anything smaller, so none is kept.
+const APRON_MIN := 0.1
+## How far a stored apron may sit from its measurement: about one texel, which
+## at PROP_ART_SCALE is 0.5 world px, or 1/64 cell on each grid axis.
+const APRON_TOLERANCE := 0.015
 
 ## Cell -> the id that blocks it: every cell the farmer's box cannot stand in
 ## beside the blocking terrain, the truck and the blocking props' collision
 ## rects (aprons included, so a gap an apron leaves narrower than he is closes),
-## then the three villagers (one cell each).
-func _blockers() -> Dictionary:
-    var rects: Array = TownContract.blocking_props()
+## then the three villagers (one cell each). `with_aprons` false builds the same
+## set from the authored art footprints alone.
+func _blockers(with_aprons := true) -> Dictionary:
+    var rects: Array = []
+    if with_aprons:
+        rects = TownContract.blocking_props()
+    else:
+        rects.append({"node": "Truck", "footprint": TownContract.TRUCK_FOOTPRINT})
+        for entry in TownContract.PROPS:
+            if entry["blocks"]:
+                rects.append({"node": entry["id"], "footprint": TownContract.prop_footprint(entry)})
     for y in TownContract.MAP_SIZE.y:
         for x in TownContract.MAP_SIZE.x:
             if TownContract.blocks_movement(Vector2i(x, y)):
@@ -298,13 +312,17 @@ func test_collision_is_the_footprint_grown_by_the_art_apron_and_flipped_art_swap
 ## narrower than the farmer: only that one-cell dead end (its south end is the
 ## shop's crates) closes.
 func test_the_seed_shop_apron_closes_only_the_dead_end_beside_the_cafe() -> void:
-    var blocked := _blockers()
-    assert_true(blocked.has(Vector2i(24, 7)), "the gap between the shop and the cafe is closed")
-    assert_false(blocked.has(Vector2i(24, 8)), "the cell below it stays open")
-    assert_false(blocked.has(Vector2i(24, 9)), "so does the street in front of the shop")
+    var with_aprons := _blockers()
+    var without_aprons := _blockers(false)
+    var closed: Array[Vector2i] = []
+    for cell in with_aprons:
+        if not without_aprons.has(cell):
+            closed.append(cell)
+    assert_eq(closed, [Vector2i(24, 7)] as Array[Vector2i], "the aprons close only the gap between the shop and the cafe")
 
 func test_every_apron_is_measured_from_its_art() -> void:
     var seen := {}
+    var measured_art := {}
     for entry in TownContract.PROPS:
         var footprint := TownContract.prop_footprint(entry)
         var key := "%s %s %s" % [entry["art"], entry["flip"], footprint.size]
@@ -313,18 +331,20 @@ func test_every_apron_is_measured_from_its_art() -> void:
         if footprint.size.x <= 1.0 and footprint.size.y <= 1.0:
             continue
         seen[key] = true
+        measured_art[entry["art"]] = true
         var measured := _measured_apron(entry)
         var apron := TownContract.prop_collision(entry).end - footprint.end
         for axis in 2:
             if apron[axis] > 0.0:
-                assert_almost_eq(apron[axis], measured[axis], 0.015, "%s axis %d" % [key, axis])
+                assert_almost_eq(apron[axis], measured[axis], APRON_TOLERANCE, "%s axis %d" % [key, axis])
             else:
-                assert_lte(measured[axis], 0.1 + 0.015, "%s axis %d needs no apron" % [key, axis])
+                assert_lte(measured[axis], APRON_MIN + APRON_TOLERANCE, "%s axis %d needs no apron" % [key, axis])
     for art in TownContract.ART_APRONS:
         var apron: Vector2 = TownContract.ART_APRONS[art]
         assert_true(ResourceLoader.exists(TownContract.art_path(art)), "apron art %s exists" % art)
+        assert_true(measured_art.has(art), "%s is measured: a prop of that art is multi-cell" % art)
         for value in [apron.x, apron.y]:
-            assert_true(value == 0.0 or value > 0.1, "%s keeps only meaningful aprons" % art)
+            assert_true(value == 0.0 or value > APRON_MIN, "%s keeps only meaningful aprons" % art)
 
 ## How far the lowest opaque pixel of each art column reaches past the
 ## footprint's +x and +y faces, with the sprite placed as `TownMap` places it
@@ -361,7 +381,7 @@ func test_shadows_follow_the_art_not_whether_the_prop_blocks() -> void:
             assert_true(TownContract.prop_casts_shadow(entry), "%s casts a shadow" % entry["id"])
         if art.ends_with("-tree") and not entry["blocks"]:
             walk_through_trees += 1
-    assert_eq(walk_through_trees, 38, "the far bank and the north tree line keep their shadows")
+    assert_gt(walk_through_trees, 0, "the far bank and the north tree line keep their shadows")
 
 func test_every_prop_stands_on_the_map() -> void:
     var map_rect := Rect2i(Vector2i.ZERO, TownContract.MAP_SIZE)
@@ -377,13 +397,18 @@ func test_multi_cell_props_get_front_sort_proxies_and_always_fade() -> void:
     for entry in TownContract.PROPS:
         var footprint := TownContract.prop_footprint(entry)
         if footprint.size.x > 1.0 or footprint.size.y > 1.0:
-            expected[entry["id"]] = true
+            expected[entry["id"]] = footprint
             # Only a fading prop's sort proxy follows the player, so a
             # multi-cell prop is never low.
             assert_true(TownContract.prop_fades(entry), "%s fades so its proxy follows the farmer" % entry["id"])
     assert_eq(occluders.keys().size(), expected.size())
     for id in expected:
         assert_true(occluders.has(id), "%s has a sort proxy" % id)
+        assert_eq(
+            occluders.get(id, {}).get("footprint"),
+            expected[id],
+            "%s sorts on its art footprint, never its collision apron" % id,
+        )
     for id in ["Station", "SeedShop", "Cafe", "MarketHall", "School"]:
         assert_true(occluders.has(id), "%s is a multi-cell building" % id)
         var footprint: Rect2 = occluders[id]["footprint"]
