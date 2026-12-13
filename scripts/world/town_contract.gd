@@ -554,7 +554,7 @@ static func decals() -> Array[Dictionary]:
     var first := 0
     var last := MAP_SIZE.x - 1
     for cell in WorldMath.backdrop_cells(camera_bounds(), MAP_SIZE):
-        if cell.y == RAIL_BED.position.y:
+        if cell.y >= RAIL_BED.position.y and cell.y < RAIL_BED.end.y:
             first = mini(first, cell.x)
             last = maxi(last, cell.x)
     var rows: Array[Dictionary] = []

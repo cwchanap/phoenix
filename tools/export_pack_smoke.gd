@@ -181,12 +181,22 @@ func _initialize() -> void:
 			failures.append(
 				"%s packed at %sx%s" % [path, texture.get_width(), texture.get_height()]
 			)
+	# Every art path the town draws from its tables, not just the pinned sizes
+	# above, so a new prop or decal cannot ship unpacked.
+	var town_art := {}
+	for entry in TownContract.PROPS:
+		town_art[entry["art"]] = true
+	for decal in TownContract.decals():
+		town_art[decal["art"]] = true
+	for art in town_art:
+		if ResourceLoader.load(TownContract.art_path(art)) as Texture2D == null:
+			failures.append("missing packed town art %s" % TownContract.art_path(art))
 	if not failures.is_empty():
 		for failure in failures:
 			push_error(failure)
 		quit(1)
 		return
-	print("export_pack_smoke: %d scenes and %d textures load from the pack" % [
-		SCENES.size(), TEXTURES.size(),
+	print("export_pack_smoke: %d scenes, %d textures and %d town art files load from the pack" % [
+		SCENES.size(), TEXTURES.size(), town_art.size(),
 	])
 	quit(0)
