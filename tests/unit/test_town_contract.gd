@@ -466,11 +466,13 @@ func test_decals_cover_the_rail_bed_and_the_crosswalks_lie_on_road() -> void:
             assert_true(track_xs.has(cell.x), "track under the overdraw column %d" % cell.x)
 
 ## The walk-time budget is measured over this graph, so each node must be a
-## point the farmer can occupy: the two door cells the aprons partly cover
-## (their centres overlap the grown collision) get a clear point instead.
+## point the farmer can occupy: every walkable cell whose centre a collision
+## (mostly an apron) covers, the two door cells among them, gets a clear point
+## instead.
 func test_every_walking_graph_node_is_a_point_the_farmer_fits() -> void:
     var stand_points := {}
     var blocked := _blockers(true, stand_points)
+    var graph := _walking_graph(blocked, stand_points)
     for door in [TownContract.SHOP_CELL, TownContract.MARKET_CELL]:
         assert_true(stand_points.has(door), "the door cell %s is walkable only off its centre" % door)
         assert_true(
@@ -491,7 +493,9 @@ func test_every_walking_graph_node_is_a_point_the_farmer_fits() -> void:
                 var cell := Vector2i(x, y)
                 if not _walkable(blocked, cell):
                     continue
-                var node: Vector2 = stand_points.get(cell, _cell_centre(cell))
+                var node := WorldMath.world_to_grid(
+                    graph.get_point_position(cell.y * TownContract.MAP_SIZE.x + cell.x)
+                )
                 assert_false(
                     Rect2(node - half, half * 2.0).intersects(rect),
                     "the node of %s overlaps collision %s" % [cell, rect],
