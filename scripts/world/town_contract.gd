@@ -110,7 +110,6 @@ const LOW_ART: Array[String] = [
     "cutouts/stone-lantern",
     "cutouts/woodpile",
     "town/bicycle-rack",
-    "town/sandbox",
 ]
 
 ## Every prop but the truck: `id` is its Entities node name, `art` its sprite,
