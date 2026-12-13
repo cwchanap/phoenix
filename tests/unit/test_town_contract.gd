@@ -12,22 +12,50 @@ const STEPS: Array[Vector2i] = [
     Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(1, -1),
 ]
 
-## Cell -> the id that blocks it: blocking terrain, then the truck, the
-## blocking props and the three villagers (one cell each).
+## Cell -> the id that blocks it: every cell the farmer's box cannot stand in
+## beside the blocking terrain, the truck and the blocking props' collision
+## rects (aprons included, so a gap an apron leaves narrower than he is closes),
+## then the three villagers (one cell each).
 func _blockers() -> Dictionary:
-    var blocked := {}
+    var rects: Array = TownContract.blocking_props()
     for y in TownContract.MAP_SIZE.y:
         for x in TownContract.MAP_SIZE.x:
             if TownContract.blocks_movement(Vector2i(x, y)):
-                blocked[Vector2i(x, y)] = "terrain"
-    for entry in TownContract.blocking_props():
-        var footprint: Rect2 = entry["footprint"]
-        for y in range(int(footprint.position.y), int(footprint.end.y)):
-            for x in range(int(footprint.position.x), int(footprint.end.x)):
-                blocked[Vector2i(x, y)] = entry["node"]
+                rects.append({"node": "terrain", "footprint": Rect2(x, y, 1, 1)})
+    var half := Vector2.ONE * WorldContract.PLAYER_HALF_EXTENT
+    var reaching := {}
+    for entry in rects:
+        var reach: Rect2 = (entry["footprint"] as Rect2).grow(half.x)
+        for y in range(floori(reach.position.y), ceili(reach.end.y)):
+            for x in range(floori(reach.position.x), ceili(reach.end.x)):
+                var cell := Vector2i(x, y)
+                if not reaching.has(cell):
+                    reaching[cell] = []
+                reaching[cell].append(entry)
+    var blocked := {}
+    for cell in reaching:
+        if not _farmer_fits_in(cell, reaching[cell]):
+            blocked[cell] = reaching[cell][0]["node"]
     for index in TownContract.VILLAGER_CELLS.size():
         blocked[TownContract.VILLAGER_CELLS[index]] = TownContract.VILLAGER_NODE_NAMES[index]
     return blocked
+
+## True when the farmer's box fits somewhere with its centre in the cell (a five
+## by five sample) clear of the rects.
+func _farmer_fits_in(cell: Vector2i, entries: Array) -> bool:
+    var half := Vector2.ONE * WorldContract.PLAYER_HALF_EXTENT
+    for i in 5:
+        for j in 5:
+            var centre := Vector2(cell) + Vector2(0.1 + 0.2 * i, 0.1 + 0.2 * j)
+            var box := Rect2(centre - half, half * 2.0)
+            var clear := true
+            for entry in entries:
+                if box.intersects(entry["footprint"]):
+                    clear = false
+                    break
+            if clear:
+                return true
+    return false
 
 func _walkable(blocked: Dictionary, cell: Vector2i) -> bool:
     return (
@@ -105,8 +133,10 @@ func test_key_cells_slices_and_villagers_are_pinned() -> void:
     assert_eq(TownContract.TRUCK_FOOTPRINT, Rect2(23, 12, 1, 1))
     assert_eq(TownContract.SHOP_CELL, Vector2i(22, 9))
     assert_eq(TownContract.MARKET_CELL, Vector2i(25, 18))
-    assert_eq(TownContract.shop_contact_footprint(), Rect2(22, 8.75, 1, 0.25))
-    assert_eq(TownContract.market_contact_footprint(), Rect2(24.75, 18, 0.25, 1))
+    # The slices sit on the buildings' collision faces, grown past the art
+    # footprints (shop 3.65x3.4, hall 3.35x4.14) by the art aprons.
+    assert_true(TownContract.shop_contact_footprint().is_equal_approx(Rect2(22, 9.15, 1, 0.25)))
+    assert_true(TownContract.market_contact_footprint().is_equal_approx(Rect2(25.1, 18, 0.25, 1)))
     assert_eq(
         TownContract.VILLAGER_CELLS,
         [Vector2i(25, 10), Vector2i(28, 19), Vector2i(28, 9)] as Array[Vector2i],
@@ -130,10 +160,12 @@ func test_key_cells_slices_and_villagers_are_pinned() -> void:
     ] as Array[Vector2i])
 
 func test_the_two_doors_are_walkable_slices_of_their_buildings() -> void:
-    var shop := Rect2(TownContract.SHOP_BUILDING)
-    var market := Rect2(TownContract.MARKET_BUILDING)
+    var shop := TownContract.prop_collision(_prop("SeedShop"))
+    var market := TownContract.prop_collision(_prop("MarketHall"))
     assert_true(shop.encloses(TownContract.shop_contact_footprint()), "the shop slice is part of the shop")
     assert_true(market.encloses(TownContract.market_contact_footprint()), "the market slice is part of the hall")
+    assert_almost_eq(TownContract.shop_contact_footprint().end.y, shop.end.y, 0.0001, "the shop slice is on its +y face")
+    assert_almost_eq(TownContract.market_contact_footprint().end.x, market.end.x, 0.0001, "the market slice is on its +x face")
     var blocked := _blockers()
     assert_false(blocked.has(TownContract.SHOP_CELL), "the shop door cell is walkable")
     assert_false(blocked.has(TownContract.MARKET_CELL), "the market door cell is walkable")
@@ -200,10 +232,20 @@ func test_prop_table_has_unique_ids_and_existing_art() -> void:
     for art in TownContract.LOW_ART:
         assert_true(ResourceLoader.exists(TownContract.art_path(art)), "low art %s exists" % art)
 
+func _prop(id: String) -> Dictionary:
+    for entry in TownContract.PROPS:
+        if entry["id"] == id:
+            return entry
+    return {}
+
 func test_no_blocking_footprints_overlap_or_cover_a_door_stop_or_person() -> void:
+    # The authored art footprints (the aprons only grow collision, below).
+    var authored: Array = [{"node": "Truck", "footprint": TownContract.TRUCK_FOOTPRINT}]
+    for entry in TownContract.PROPS:
+        if entry["blocks"]:
+            authored.append({"node": entry["id"], "footprint": TownContract.prop_footprint(entry)})
     var claimed := {}
-    var blocking: Array = TownContract.blocking_props()
-    for entry in blocking:
+    for entry in authored:
         var footprint: Rect2 = entry["footprint"]
         for y in range(int(footprint.position.y), int(footprint.end.y)):
             for x in range(int(footprint.position.x), int(footprint.end.x)):
@@ -223,9 +265,89 @@ func test_no_blocking_footprints_overlap_or_cover_a_door_stop_or_person() -> voi
         var cell := TownContract.VILLAGER_CELLS[index]
         assert_false(claimed.has(cell), "%s stands clear of every prop" % TownContract.VILLAGER_NODE_NAMES[index])
         assert_false(TownContract.blocks_movement(cell), "%s stands on open ground" % TownContract.VILLAGER_NODE_NAMES[index])
-    var truck: Dictionary = blocking[0]
+    var truck: Dictionary = TownContract.blocking_props()[0]
     assert_eq(truck["node"], "Truck")
     assert_eq(truck["footprint"], TownContract.TRUCK_FOOTPRINT)
+
+func test_collision_is_the_footprint_grown_by_the_art_apron_and_flipped_art_swaps_it() -> void:
+    var shop := TownContract.prop_collision(_prop("SeedShop"))
+    assert_true(shop.is_equal_approx(Rect2(21, 6, 3.65, 3.4)), "unflipped: +x 0.65, +y 0.40")
+    var unflipped := _prop("HouseA3")
+    var flipped := _prop("HouseA2")
+    assert_eq(unflipped["art"], "town/house-b")
+    assert_eq(flipped["art"], "town/house-b")
+    assert_false(unflipped["flip"])
+    assert_true(flipped["flip"])
+    assert_true(TownContract.prop_collision(unflipped).is_equal_approx(Rect2(9, 20, 3, 3.46)), "unflipped house-b overhangs +y")
+    assert_true(TownContract.prop_collision(flipped).is_equal_approx(Rect2(14, 16, 3.46, 3)), "mirrored house-b overhangs +x")
+    var map_rect := Rect2(Vector2.ZERO, Vector2(TownContract.MAP_SIZE))
+    var villagers := TownContract.villager_footprints()
+    for entry in TownContract.PROPS:
+        var footprint := TownContract.prop_footprint(entry)
+        var collision := TownContract.prop_collision(entry)
+        assert_eq(collision.position, footprint.position, "%s only grows on +x/+y" % entry["id"])
+        assert_true(collision.encloses(footprint), "%s collision holds its footprint" % entry["id"])
+        assert_true(map_rect.encloses(collision), "%s apron stays on the map" % entry["id"])
+        if not TownContract.ART_APRONS.has(entry["art"]):
+            assert_eq(collision, footprint, "%s has no apron" % entry["id"])
+        if entry["blocks"]:
+            for villager in villagers:
+                assert_false(collision.intersects(villager), "%s apron clear of the villagers" % entry["id"])
+
+## The seed shop's 0.65 +x apron leaves 0.35 of the column x=24 beside the cafe,
+## narrower than the farmer: only that one-cell dead end (its south end is the
+## shop's crates) closes.
+func test_the_seed_shop_apron_closes_only_the_dead_end_beside_the_cafe() -> void:
+    var blocked := _blockers()
+    assert_true(blocked.has(Vector2i(24, 7)), "the gap between the shop and the cafe is closed")
+    assert_false(blocked.has(Vector2i(24, 8)), "the cell below it stays open")
+    assert_false(blocked.has(Vector2i(24, 9)), "so does the street in front of the shop")
+
+func test_every_apron_is_measured_from_its_art() -> void:
+    var seen := {}
+    for entry in TownContract.PROPS:
+        var footprint := TownContract.prop_footprint(entry)
+        var key := "%s %s %s" % [entry["art"], entry["flip"], footprint.size]
+        if not String(entry["art"]).begins_with("town/") or seen.has(key):
+            continue
+        if footprint.size.x <= 1.0 and footprint.size.y <= 1.0:
+            continue
+        seen[key] = true
+        var measured := _measured_apron(entry)
+        var apron := TownContract.prop_collision(entry).end - footprint.end
+        for axis in 2:
+            if apron[axis] > 0.0:
+                assert_almost_eq(apron[axis], measured[axis], 0.015, "%s axis %d" % [key, axis])
+            else:
+                assert_lte(measured[axis], 0.1 + 0.015, "%s axis %d needs no apron" % [key, axis])
+    for art in TownContract.ART_APRONS:
+        var apron: Vector2 = TownContract.ART_APRONS[art]
+        assert_true(ResourceLoader.exists(TownContract.art_path(art)), "apron art %s exists" % art)
+        for value in [apron.x, apron.y]:
+            assert_true(value == 0.0 or value > 0.1, "%s keeps only meaningful aprons" % art)
+
+## How far the lowest opaque pixel of each art column reaches past the
+## footprint's +x and +y faces, with the sprite placed as `TownMap` places it
+## (root on the footprint's ground anchor, the 2x texture's bottom on the root,
+## drawn at PROP_ART_SCALE, mirrored when flipped).
+func _measured_apron(entry: Dictionary) -> Vector2:
+    var image := (load(TownContract.art_path(entry["art"])) as Texture2D).get_image()
+    var width := image.get_width()
+    var height := image.get_height()
+    var footprint := TownContract.prop_footprint(entry)
+    var root := WorldMath.footprint_ground_anchor(footprint)
+    var apron := Vector2.ZERO
+    for column in width:
+        var row := height - 1
+        while row >= 0 and image.get_pixel(column, row).a < 0.5:
+            row -= 1
+        if row < 0:
+            continue
+        var u := (width - 1 - column) if entry["flip"] else column
+        var offset := Vector2(u + 0.5 - width * 0.5, row + 0.5 - height)
+        var over := WorldMath.world_to_grid(root + offset * WorldContract.PROP_ART_SCALE) - footprint.end
+        apron = Vector2(maxf(apron.x, over.x), maxf(apron.y, over.y))
+    return apron
 
 func test_shadows_follow_the_art_not_whether_the_prop_blocks() -> void:
     for art in TownContract.NO_SHADOW_ART:
