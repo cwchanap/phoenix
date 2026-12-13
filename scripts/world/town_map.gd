@@ -43,8 +43,9 @@ func camera_bounds() -> Rect2:
 func map_size() -> Vector2i:
     return MAP_SIZE
 
-## One Entities root per PROPS row. Only the blocking ones cast a shadow, and
-## the tall ones fade while the farmer walks behind them.
+## One Entities root per PROPS row. Each casts a shadow unless its art is in
+## `NO_SHADOW_ART` (blocking or not), and the tall ones fade while the farmer
+## walks behind them.
 func _build_props(entities: Node2D) -> void:
     for entry in TownContract.PROPS:
         var root := _prop(
@@ -52,7 +53,7 @@ func _build_props(entities: Node2D) -> void:
             TownContract.prop_footprint(entry),
             load(TownContract.art_path(entry["art"])) as Texture2D,
             TownContract.prop_fades(entry),
-            entry["blocks"],
+            TownContract.prop_casts_shadow(entry),
         )
         (root.get_node("Sprite2D") as Sprite2D).flip_h = entry["flip"]
         entities.add_child(root)

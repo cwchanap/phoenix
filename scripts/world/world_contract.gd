@@ -209,7 +209,17 @@ const DOOR_CONTACT_DEPTH := 0.25
 ## intersection itself would be an empty Rect2.
 static func door_contact_footprint(building: Rect2, door: Vector2i) -> Rect2:
     if door.y >= building.end.y:
+        assert(
+            door.y == int(building.end.y)
+            and door.x >= building.position.x and door.x < building.end.x,
+            "a +y door cell must stand just below its building's face",
+        )
         return Rect2(door.x, building.end.y - DOOR_CONTACT_DEPTH, 1.0, DOOR_CONTACT_DEPTH)
+    assert(
+        door.x == int(building.end.x)
+        and door.y >= building.position.y and door.y < building.end.y,
+        "a +x door cell must stand just beside its building's face",
+    )
     return Rect2(building.end.x - DOOR_CONTACT_DEPTH, door.y, DOOR_CONTACT_DEPTH, 1.0)
 
 ## The farmhouse door's contact: the southern slice of the house footprint.
