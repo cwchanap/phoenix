@@ -10,9 +10,10 @@ const APP_SCENE := preload("res://scenes/app/app.tscn")
 ## The longest hop `_walk_line_to_grid()` aims at, in grid cells.
 const WALK_STEP_CELLS := 1.0
 ## `_walk_to_grid()` counts as arrived within this many world px on each axis
-## (and presses keys only while farther than this less 2 px). That is up to a
-## quarter cell off the aim, so `_walk_line_to_grid()` ends on the tighter one:
-## E at a door or truck needs the farmer within 14 px of its contact slice.
+## (and presses keys only while farther than this less 2 px). That can leave
+## the farmer about a third of a cell off the aim, so `_walk_line_to_grid()`
+## ends on the tighter one: E at a door or truck needs the farmer within 14 px
+## of its contact slice.
 const WALK_ARRIVE_PX := 8.0
 const WALK_PRECISE_ARRIVE_PX := 3.0
 
@@ -62,6 +63,8 @@ func _stand_facing(
 ## E at a truck needs the farmer within 14 px of its one-cell footprint and
 ## facing it: stop 0.22 cells off the side face that `facing` (RIGHT or LEFT)
 ## looks at, so the walk-in ends 6 px from the truck.
+## The 0.72/0.28 along the face keep the facing probe inside the truck's own
+## cell, so its raw target is the truck too.
 func _truck_stand(truck_cell: Vector2i, facing: WorldMath.Facing) -> Vector2:
 	if facing == WorldMath.Facing.RIGHT:
 		return Vector2(truck_cell) + Vector2(-0.22, 0.72)
@@ -154,12 +157,9 @@ func _wait_map_location(farm_expected: bool) -> bool:
 	_failures.append("map swap to %s timed out" % ("farm" if farm_expected else "town"))
 	return false
 
-func _walk_to_grid(
-	grid_target: Vector2, on_mid_step: Callable = Callable(), arrive_px: float = WALK_ARRIVE_PX
-) -> void:
+func _walk_to_grid(grid_target: Vector2, arrive_px: float = WALK_ARRIVE_PX, settle: bool = true) -> void:
 	var world_target := WorldMath.grid_to_world(grid_target)
 	var elapsed := 0.0
-	var captured := 0
 	while elapsed < 30.0:
 		var position: Vector2 = _world.player.global_position
 		var delta := world_target - position
@@ -168,10 +168,8 @@ func _walk_to_grid(
 		_press_movement(delta, arrive_px - 2.0)
 		await process_frame
 		elapsed += 1.0 / 60.0
-		if on_mid_step.is_valid() and captured < 5 and elapsed > 2.0 + 2.0 * captured:
-			captured += 1
-			_release_all()
-			await on_mid_step.call(captured)
+	if not settle:
+		return
 	_release_all()
 	await _frames(5)
 	var final_delta := world_target - _world.player.global_position
@@ -189,22 +187,26 @@ func _walk_to_grid(
 ## One long hop presses screen keys, so it runs a 45 degree screen line, which
 ## is a 1:3 slope on the grid and drifts off an axis-aligned road; re-aiming
 ## every cell keeps the drift under one cell, and the last hop ends within
-## WALK_PRECISE_ARRIVE_PX of `grid_target`. `on_mid_step` fires after 2 s, 4 s...
-## of walking (up to five times, keys released) like in `_walk_to_grid()`.
+## WALK_PRECISE_ARRIVE_PX of `grid_target`. The keys stay held between hops,
+## so the farmer walks on without a stop; only the last hop releases, settles
+## and checks the arrival. `on_mid_step` fires (keys released, up to five
+## times) at the first waypoint after roughly 2 s, 4 s... of the walk.
 func _walk_line_to_grid(grid_target: Vector2, on_mid_step: Callable = Callable()) -> void:
 	var start := WorldMath.world_to_grid(_world.player.global_position)
 	var steps := maxi(1, ceili(start.distance_to(grid_target) / WALK_STEP_CELLS))
 	var first_frame := Engine.get_process_frames()
 	var captured := 0
 	for step in range(1, steps + 1):
+		var last := step == steps
 		await _walk_to_grid(
 			start.lerp(grid_target, float(step) / steps),
-			Callable(),
-			WALK_PRECISE_ARRIVE_PX if step == steps else WALK_ARRIVE_PX,
+			WALK_PRECISE_ARRIVE_PX if last else WALK_ARRIVE_PX,
+			last,
 		)
 		var walked := float(Engine.get_process_frames() - first_frame) / 60.0
-		if on_mid_step.is_valid() and step < steps and captured < 5 and walked > 2.0 + 2.0 * captured:
+		if on_mid_step.is_valid() and not last and captured < 5 and walked > 2.0 + 2.0 * captured:
 			captured += 1
+			_release_all()
 			await on_mid_step.call(captured)
 
 func _press_movement(delta: Vector2, dead_zone: float) -> void:
