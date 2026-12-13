@@ -462,8 +462,10 @@ func test_decals_cover_the_rail_bed_and_the_crosswalks_lie_on_road() -> void:
     for x in TownContract.MAP_SIZE.x:
         assert_true(track_xs.has(x), "track under column %d" % x)
     for cell in WorldMath.backdrop_cells(TownContract.camera_bounds(), TownContract.MAP_SIZE):
-        if cell.y == TownContract.RAIL_BED.position.y:
-            assert_true(track_xs.has(cell.x), "track under the overdraw column %d" % cell.x)
+        if cell.y >= TownContract.RAIL_BED.position.y and cell.y < TownContract.RAIL_BED.end.y:
+            assert_true(
+                track_xs.has(cell.x), "track under the overdraw cell %d,%d" % [cell.x, cell.y]
+            )
 
 ## The walk-time budget is measured over this graph, so each node must be a
 ## point the farmer can occupy: every walkable cell whose centre a collision

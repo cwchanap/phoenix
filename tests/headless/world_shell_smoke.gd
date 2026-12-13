@@ -1412,7 +1412,6 @@ func _run() -> void:
     # every blocking prop, then the three villagers, in that order.
     var town_collision := town_map.get_node("StaticCollision") as StaticBody2D
     var town_rects: Array[Rect2] = []
-    var expected_prefixes: Array[String] = []
     var groups: Array = [
         ["PerimeterCollision", WorldContract.perimeter_footprints(TownContract.MAP_SIZE)],
         [
