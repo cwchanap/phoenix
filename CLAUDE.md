@@ -422,13 +422,20 @@ There is no JavaScript or Tauri runtime in the current checkout.
   A crop with no villager fan shows where its seeds are sold in the Bag and
   Almanac (`UiStyle.store_tag()`: a blue Kumo Mart or green Seed Shop pill),
   and the Almanac shows one `UiStyle.season_chip()` per growing season. Twelve crops fit by layout:
-  the Bag grid is six 68 px stack tiles a row, gift chips wrap three a row
-  (number keys 1-9 only; later crops are picked with A/D), the shipping bin
-  lists only held sellable items and scrolls six rows at a time, the
-  morning's shipment lines span the Bank card's full width and more than
-  six turn into five-column count chips (as tall as six named rows), a Calendar
-  day shows its first crop and counts the rest, and the Kumo parcel bar
-  fits all five kinds.
+  the Bag grid is six 68 px stack tiles a row, the dialogue's gift chips
+  (HPA-992) list only the crops the bag holds, wrap three a row and number
+  the first nine listed (number keys 1-9 pick the Nth chip, not crop kind N;
+  A/D still reach the rest; an empty bag shows one `GiftEmpty` line instead
+  of chips, which also lets the card shrink so the portrait's face shows),
+  the shipping bin lists only held sellable items and scrolls six rows at a
+  time, the morning's shipment lines span the Bank card's full width and
+  more than six turn into five-column count chips (as tall as six named
+  rows), a Calendar day shows its first crop and counts the rest, and the
+  Kumo parcel bar fits all five kinds. The morning's Kumo Mart card lists one
+  line per delivered item in `DeliveredLines` (icon, name and, for seeds, a
+  `×N` count even at 1; tools show the name only), one column up to three
+  items and two beyond; its row sizes and the lock-screen clock (44 px) are
+  what keep the fullest morning inside the 560x920 phone.
 - `GameSession.order_online()` places a Kumo Mart order: pay at once (the
   first item into an empty parcel also pays the delivery fee, counted toward
   funds), no clock cost, tools one each and never when owned or already in
@@ -552,7 +559,11 @@ There is no JavaScript or Tauri runtime in the current checkout.
   the last `HudRoot` child so it shows over modals; successes show no HUD
   text. The toast comes from `feedback_text()` alone, never from the sound:
   most refusals play CANCEL_SFX, while `BAG_FULL`, `STORAGE_FULL` and
-  `WAREHOUSE_FULL` ("no room") play `bag-full.wav` and still toast.
+  `WAREHOUSE_FULL` ("no room") play `bag-full.wav` and still toast. The one
+  refusal that raises no toast is `SPOT_USED_UP` (HPA-992): a used-up
+  gathering spot keeps the cancel sound, and the prompt bubble already says
+  when it is back (`feedback_text()` still holds its line for the bubble's
+  fallback).
 - `UiStyle` is the City Pop design system: the mockup's tokens plus one
   hue per HUD widget (night clock card, mint stamina, pink money, blue
   market, green bin, per-crop seed card, coloured keycaps), rounded
@@ -560,7 +571,10 @@ There is no JavaScript or Tauri runtime in the current checkout.
   masking a GradientTexture2D via `clip_children`; Godot does not nest
   clips, so keep gradient surfaces out of another clip parent), `keycap()`,
   `pin()`, and `SlantTag`. One font, M PLUS 1, with the Noto JP/TC
-  fallbacks.
+  fallbacks. A keycap names its key as printed on the keyboard in every
+  language: `keycap()`/`translucent_keycap()` labels never auto-translate
+  (`test_ui_keycaps.gd`), so the CSV holds no rows for Space, Enter, Esc or
+  Tab, while the caption beside a key (`Give %s`, `leave`) still translates.
 - HPA-682 City Pop menus: every non-HUD surface is a native 1920x1080
   code-built control tree on a root-plus-script `.tscn`, HudChrome-style —
   no authored contents with runtime stylers, no 3x canvas scale. The eight

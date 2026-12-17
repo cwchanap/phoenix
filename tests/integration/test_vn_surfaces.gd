@@ -316,19 +316,167 @@ func test_dialogue_gift_chips_show_tile_name_count_and_value() -> void:
 	assert_eq(box.border_color, UiStyle.ACCENT, "selected chip borders accent")
 	assert_eq(box.bg_color, UiStyle.ACCENT_SOFT, "selected chip tints accent-soft")
 	var empty := panel.gift_chip(GameRules.CropKind.PUMPKIN)
-	assert_true(empty.disabled)
-	assert_true(empty.modulate.a < 0.5, "empty chips fade like the mockup .gift.off")
-	assert_eq(panel.gift_chip_value_text(GameRules.CropKind.PUMPKIN), "none")
+	assert_false(empty.visible, "a crop the bag does not hold has no chip (HPA-992)")
 
-func test_dialogue_only_the_first_nine_gifts_carry_number_keys() -> void:
+## The dialogue fixture with the bag holding exactly `held` (crop kind -> count).
+func _dialogue_holding(held: Dictionary) -> DialoguePanel:
 	var snapshot := _dialogue_snapshot()
-	snapshot["harvested"][&"sweet_potato"] = 1
-	snapshot["harvested"][&"napa_cabbage"] = 1
-	var panel := _present_dialogue(
+	var bag: Dictionary = snapshot["harvested"]
+	for key in bag.keys():
+		bag[key] = 0
+	for kind in held:
+		bag[GameRules.crop_key(int(kind))] = int(held[kind])
+	var selected := GameRules.CropKind.TURNIP
+	for kind in held:
+		selected = int(kind)
+		break
+	return _present_dialogue(
 		{
 			"code": GameRules.CommandCode.VILLAGER_TALKED,
 			"lines": ["Morning."],
 			"points_gained": 1,
+			"gift_reaction": &"",
+			"close_friend_sequence": false,
+			"selected_crop_kind": selected,
+		},
+		snapshot,
+	)
+
+func _all_crops(count: int) -> Dictionary:
+	var held := {}
+	for kind in GameRules.CropKind.size():
+		held[kind] = count
+	return held
+
+func _key_text(chip: Button) -> String:
+	return (chip.find_child("Keycap", true, false).find_child("Key", true, false) as Label).text
+
+func test_dialogue_gift_row_lists_only_the_crops_the_bag_holds() -> void:
+	var panel := _dialogue()
+	if panel == null:
+		return
+	await _settle()
+	for kind in GameRules.CropKind.size():
+		var held := kind == GameRules.CropKind.TURNIP or kind == GameRules.CropKind.POTATO
+		assert_eq(
+			panel.gift_chip(kind).visible,
+			held,
+			"%s is listed only while held" % GameRules.crop_key(kind),
+		)
+	assert_eq(_key_text(panel.gift_chip(GameRules.CropKind.TURNIP)), "1")
+	assert_eq(_key_text(panel.gift_chip(GameRules.CropKind.POTATO)), "2")
+	var empty := panel.find_child("GiftEmpty", true, false) as Control
+	assert_not_null(empty)
+	assert_false(empty.visible, "the empty-bag line is for an empty bag only")
+
+func test_dialogue_number_keys_follow_the_listed_gifts_not_the_crop_order() -> void:
+	var panel := _dialogue_holding({
+		GameRules.CropKind.POTATO: 2,
+		GameRules.CropKind.STRAWBERRY: 4,
+	})
+	if panel == null:
+		return
+	await _settle()
+	assert_eq(_key_text(panel.gift_chip(GameRules.CropKind.POTATO)), "1")
+	assert_eq(_key_text(panel.gift_chip(GameRules.CropKind.STRAWBERRY)), "2")
+	watch_signals(panel)
+	await _press_keycode(KEY_3)
+	assert_signal_not_emitted(panel, "gift_requested", "only two gifts are listed")
+	await _press_keycode(KEY_2)
+	assert_signal_emitted_with_parameters(
+		panel,
+		"gift_requested",
+		[VillagerRules.VillagerId.SHOPKEEPER, GameRules.CropKind.STRAWBERRY],
+	)
+
+func test_dialogue_key_one_gives_the_first_listed_gift() -> void:
+	var panel := _dialogue_holding({
+		GameRules.CropKind.PUMPKIN: 1,
+		GameRules.CropKind.DAIKON: 3,
+	})
+	if panel == null:
+		return
+	await _settle()
+	watch_signals(panel)
+	await _press_keycode(KEY_1)
+	assert_signal_emitted_with_parameters(
+		panel,
+		"gift_requested",
+		[VillagerRules.VillagerId.SHOPKEEPER, GameRules.CropKind.PUMPKIN],
+	)
+
+func test_dialogue_empty_bag_shows_one_line_and_no_chips() -> void:
+	var panel := _dialogue_holding({})
+	if panel == null:
+		return
+	for locale in LOCALES:
+		TranslationServer.set_locale(locale)
+		await _settle()
+		for kind in GameRules.CropKind.size():
+			assert_false(panel.gift_chip(kind).visible, "no chip for an empty bag in %s" % locale)
+		var empty := panel.find_child("GiftEmpty", true, false) as Control
+		assert_not_null(empty)
+		if empty == null:
+			continue
+		assert_true(empty.visible, "the empty-bag line shows in %s" % locale)
+		var line := empty.find_child("Text", true, false) as Label
+		assert_eq(line.text, "No crops in your bag yet. Harvest some to bring a gift.")
+		if locale != "en":
+			assert_ne(tr(line.text), line.text, "the line is translated in %s" % locale)
+		assert_false(
+			(panel.find_child("GiftButtons", true, false) as Control).visible,
+			"the chip grid is gone",
+		)
+		assert_eq(panel.action_text(), "Close", "nothing to give leaves Close as the action")
+		var card := _vn_card(panel)
+		assert_true(
+			card.get_global_rect().encloses(empty.get_global_rect()),
+			"the line sits inside the card in %s" % locale,
+		)
+		assert_true(
+			line.get_line_count() <= 2,
+			"the line stays short in %s" % locale,
+		)
+	watch_signals(panel)
+	await _press_keycode(KEY_1)
+	assert_signal_not_emitted(panel, "gift_requested", "nothing is listed to give")
+
+func test_dialogue_card_shrinks_with_fewer_gifts_so_the_face_shows() -> void:
+	var tops := {}
+	for case in [0, 2, 12]:
+		var held := {}
+		var added := 0
+		for kind in GameRules.CropKind.size():
+			if added < case:
+				held[kind] = 3
+				added += 1
+		var panel := _dialogue_holding(held)
+		if panel == null:
+			return
+		await _settle()
+		tops[case] = _vn_card(panel).get_global_rect().position.y
+		panel.queue_free()
+		await get_tree().process_frame
+	assert_true(
+		float(tops[0]) > float(tops[12]),
+		"an empty bag's card is shorter than twelve chips' (%s vs %s)" % [tops[0], tops[12]],
+	)
+	assert_true(
+		float(tops[2]) > float(tops[12]),
+		"two chips' card is shorter than twelve chips' (%s vs %s)" % [tops[2], tops[12]],
+	)
+
+func test_dialogue_gifted_today_hides_the_gift_row_even_with_an_empty_bag() -> void:
+	var snapshot := _dialogue_snapshot()
+	var relationship: Dictionary = snapshot["relationships"][&"shopkeeper"]
+	relationship["gifted_today"] = true
+	for key in snapshot["harvested"].keys():
+		snapshot["harvested"][key] = 0
+	var panel := _present_dialogue(
+		{
+			"code": GameRules.CommandCode.VILLAGER_TALKED,
+			"lines": ["Morning."],
+			"points_gained": 0,
 			"gift_reaction": &"",
 			"close_friend_sequence": false,
 			"selected_crop_kind": GameRules.CropKind.TURNIP,
@@ -338,20 +486,49 @@ func test_dialogue_only_the_first_nine_gifts_carry_number_keys() -> void:
 	if panel == null:
 		return
 	await _settle()
+	assert_false((panel.find_child("GiftEmpty", true, false) as Control).visible)
+	assert_false((panel.find_child("GiftButtons", true, false) as Control).visible)
+	assert_eq((panel.find_child("GiftStatus", true, false) as Label).text, "GIFT GIVEN TODAY")
+
+func test_dialogue_only_the_first_nine_listed_gifts_carry_number_keys() -> void:
+	var held := _all_crops(1)
+	held.erase(GameRules.CropKind.TURNIP)
+	var panel := _dialogue_holding(held)
+	if panel == null:
+		return
+	await _settle()
+	# Eleven gifts are listed, so the numbers 1-9 sit on the first nine of them
+	# (Potato to Sweet potato) and the last two carry no number.
 	for kind in GameRules.CropKind.size():
-		var keycap := panel.gift_chip(kind).find_child("Keycap", true, false)
-		assert_eq(keycap != null, kind < 9, "keycap on %s" % GameRules.crop_key(kind))
+		var chip := panel.gift_chip(kind)
+		if kind == GameRules.CropKind.TURNIP:
+			assert_false(chip.visible, "Turnip is not held")
+			continue
+		var position := kind - 1
+		assert_true(chip.visible)
+		var keycap := chip.find_child("Keycap", true, false) as Control
+		assert_eq(keycap.visible, position < 9, "keycap on %s" % GameRules.crop_key(kind))
+		if position < 9:
+			assert_eq(_key_text(chip), "%d" % (position + 1))
 	watch_signals(panel)
-	# The key after 9 in keycode order would have been the tenth crop's.
+	await _press_keycode(KEY_9)
+	assert_signal_emitted_with_parameters(
+		panel,
+		"gift_requested",
+		[VillagerRules.VillagerId.SHOPKEEPER, GameRules.CropKind.size() - 3],
+	)
+	# The key after 9 in keycode order would have been the tenth gift's.
 	await _press_keycode(KEY_COLON)
-	assert_signal_not_emitted(panel, "gift_requested", "only 1-9 pick a gift")
-	panel._selected_gift_kind = GameRules.CropKind.TURNIP
+	assert_signal_emit_count(panel, "gift_requested", 1, "only 1-9 pick a gift")
+	panel._selected_gift_kind = GameRules.CropKind.POTATO
 	await _press(&"move_left")
 	assert_eq(
 		panel._selected_gift_kind,
 		GameRules.CropKind.NAPA_CABBAGE,
-		"A wraps back to the twelfth crop, which has no number key",
+		"A wraps back to the last listed gift, which has no number key",
 	)
+	await _press(&"move_right")
+	assert_eq(panel._selected_gift_kind, GameRules.CropKind.POTATO)
 
 func test_dialogue_footer_has_choose_hint_esc_and_primary_pill() -> void:
 	var panel := _dialogue()

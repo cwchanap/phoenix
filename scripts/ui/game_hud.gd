@@ -689,7 +689,8 @@ func feedback_text(code: GameRules.CommandCode) -> String:
             assert(false, "unmapped command feedback: %s" % code)
             return ""
 
-## Refusals raise one red toast; any other result clears a stale one.
+## Refusals raise one red toast (but for a used-up spot, below); any other
+## result clears a stale one.
 func show_feedback(code: GameRules.CommandCode) -> void:
     var text := feedback_text(code)
     # The Seed Shop and decorate mode swallow I while they are open, so their
@@ -699,6 +700,10 @@ func show_feedback(code: GameRules.CommandCode) -> void:
         text = "Bag full. Close the shop, then send items home with I."
     elif code == GameRules.CommandCode.BAG_FULL and is_decorating():
         text = "Bag full. Close decorate mode, then send items home with I."
+    # A used-up spot's prompt bubble already says when it comes back, so the
+    # refusal raises no second line (HPA-992); its cancel sound still plays.
+    if code == GameRules.CommandCode.SPOT_USED_UP:
+        text = ""
     # Planting out of season names the seed and its seasons; any other
     # out-of-season refusal keeps the plain line.
     if code == GameRules.CommandCode.OUT_OF_SEASON and not _last_snapshot.is_empty():

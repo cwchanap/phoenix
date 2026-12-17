@@ -22,6 +22,9 @@ var _gift_buttons: Array[Button] = []
 var _gift_icons: Array[TextureRect] = []
 var _gift_counts: Array[Label] = []
 var _gift_values: Array[Label] = []
+var _gift_keycaps: Array[PanelContainer] = []
+var _gift_grid: GridContainer
+var _gift_empty: PanelContainer
 var _portrait: TextureRect
 var _name: Label
 var _role: Label
@@ -251,10 +254,13 @@ func _gift_area() -> HBoxContainer:
 	chips.name = "GiftButtons"
 	chips.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(chips)
+	_gift_grid = chips
 	for kind in range(GameRules.CropKind.size()):
 		var chip := _gift_chip_button(kind)
 		chips.add_child(chip)
 		_gift_buttons.append(chip)
+	_gift_empty = _empty_gift_card()
+	row.add_child(_gift_empty)
 	_gift_hint = UiStyle.label("", 15, UiStyle.WARN_INK, 700)
 	_gift_hint.name = "GiftHint"
 	_gift_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -262,6 +268,35 @@ func _gift_area() -> HBoxContainer:
 	_gift_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(_gift_hint)
 	return row
+
+## The one line that stands in for the chips when the bag holds no crop.
+func _empty_gift_card() -> PanelContainer:
+	var card := PanelContainer.new()
+	card.name = "GiftEmpty"
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	card.add_theme_stylebox_override(
+		"panel", UiStyle.card(UiStyle.SOFT, 18, [18, 12, 18, 12], false)
+	)
+	card.visible = false
+	var row := UiStyle.hbox(14)
+	row.name = "Row"
+	card.add_child(row)
+	var icon := UiStyle.icon(UiStyle.crop_texture(GameRules.CropKind.TURNIP), 40)
+	icon.name = "Icon"
+	icon.modulate = Color(1.0, 1.0, 1.0, 0.6)
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(icon)
+	var text := UiStyle.label(
+		"No crops in your bag yet. Harvest some to bring a gift.", 22, UiStyle.INK_MUTED, 700
+	)
+	text.name = "Text"
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(text)
+	return card
 
 func _gift_chip_button(kind: int) -> Button:
 	var button := Button.new()
@@ -295,13 +330,14 @@ func _gift_chip_button(kind: int) -> Button:
 	var name_line := UiStyle.hbox(4)
 	name_line.name = "NameRow"
 	stack.add_child(name_line)
-	# Number keys 1-9 pick a gift; later crops are chosen with A/D and show
-	# no keycap.
-	if kind < GIFT_NUMBER_KEYS:
-		var key_badge := UiStyle.keycap("%d" % (kind + 1), true)
-		key_badge.name = "Keycap"
-		key_badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		name_line.add_child(key_badge)
+	# Number keys 1-9 pick the first nine chips listed (the crops the bag holds,
+	# in crop order); `_render_gift_buttons()` numbers them and hides the cap
+	# on any chip past the ninth, which A/D still reach.
+	var key_badge := UiStyle.keycap("%d" % (kind + 1), true)
+	key_badge.name = "Keycap"
+	key_badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	name_line.add_child(key_badge)
+	_gift_keycaps.append(key_badge)
 	var crop_name := UiStyle.label(GameRules.crop_display_name(kind), 18, UiStyle.INK, 800)
 	crop_name.name = "Name"
 	name_line.add_child(crop_name)
@@ -438,6 +474,8 @@ func _render_gift_buttons(suppressed: bool) -> void:
 		_gift_hint.visible = false
 		_gift_keys.visible = false
 		_choose_gift.visible = false
+		_gift_empty.visible = false
+		_gift_grid.visible = false
 		for button in _gift_buttons:
 			button.visible = false
 		_render_action_caption()
@@ -449,6 +487,8 @@ func _render_gift_buttons(suppressed: bool) -> void:
 		_gift_hint.visible = false
 		_gift_keys.visible = false
 		_choose_gift.visible = false
+		_gift_empty.visible = false
+		_gift_grid.visible = false
 		for button in _gift_buttons:
 			button.visible = false
 		_render_action_caption()
@@ -457,13 +497,16 @@ func _render_gift_buttons(suppressed: bool) -> void:
 	var harvested: Dictionary = _snapshot.get("harvested", {})
 	_gift_status.text = "GIVE A GIFT  ·  ONE PER DAY"
 	_gift_hint.visible = false
+	# Only the crops the bag holds are listed, in crop order; number keys
+	# 1-9 follow that list.
+	var listed := 0
 	var any_selectable := false
 	for kind in _gift_buttons.size():
 		var button := _gift_buttons[kind]
 		var quantity := int(harvested.get(GameRules.crop_key(kind), 0))
 		var favourite := VillagerRules.is_favourite_crop(_villager_id, kind)
 		var is_selected := kind == _selected_gift_kind
-		button.visible = true
+		button.visible = quantity > 0
 		button.disabled = quantity < 1
 		any_selectable = any_selectable or not button.disabled
 		button.focus_mode = (
@@ -471,7 +514,13 @@ func _render_gift_buttons(suppressed: bool) -> void:
 		)
 		if button.disabled and get_viewport().gui_get_focus_owner() == button:
 			button.release_focus()
-		button.modulate = Color.WHITE if quantity > 0 else DIMMED
+		if quantity < 1:
+			continue
+		var keycap := _gift_keycaps[kind]
+		keycap.visible = listed < GIFT_NUMBER_KEYS
+		(keycap.find_child("Key", true, false) as Label).text = "%d" % (listed + 1)
+		listed += 1
+		button.modulate = Color.WHITE
 		var card_style := UiStyle.card(
 			UiStyle.ACCENT_SOFT if is_selected else UiStyle.SOFT, 18, [0, 0, 0, 0], false
 		)
@@ -483,19 +532,16 @@ func _render_gift_buttons(suppressed: bool) -> void:
 			button.add_theme_stylebox_override(state, card_style)
 		_gift_icons[kind].texture = UiStyle.crop_texture(kind)
 		_gift_counts[kind].text = "%d" % quantity
+		var points := VillagerRules.gift_points(_villager_id, kind)
 		_gift_values[kind].text = (
-			"+%d ♥" % VillagerRules.gift_points(_villager_id, kind)
-			if quantity > 0 and favourite
-			else "+%d" % VillagerRules.gift_points(_villager_id, kind)
-			if quantity > 0
-			else "none"
+			"+%d ♥" % points if favourite else "+%d" % points
 		)
 		_gift_values[kind].add_theme_color_override(
 			"font_color",
-			UiStyle.ACCENT_DEEP
-			if quantity > 0 and (favourite or is_selected)
-			else UiStyle.INK_MUTED,
+			UiStyle.ACCENT_DEEP if favourite or is_selected else UiStyle.INK_MUTED,
 		)
+	_gift_grid.visible = listed > 0
+	_gift_empty.visible = listed == 0
 	if _selected_gift_kind >= 0 and _selected_gift_kind < _gift_buttons.size():
 		var selected := _gift_buttons[_selected_gift_kind]
 		var selected_quantity := int(harvested.get(
@@ -661,8 +707,8 @@ func _input(event: InputEvent) -> void:
 	var code := key_event.physical_keycode
 	if code == KEY_NONE:
 		code = key_event.keycode
-	var kind := int(code) - int(KEY_1)
-	if kind < 0 or kind >= mini(GIFT_NUMBER_KEYS, _gift_buttons.size()):
+	var position := int(code) - int(KEY_1)
+	if position < 0 or position >= GIFT_NUMBER_KEYS:
 		return
 	if (
 		key_event.ctrl_pressed
@@ -671,11 +717,20 @@ func _input(event: InputEvent) -> void:
 		or key_event.meta_pressed
 	):
 		return
-	var chip := _gift_buttons[kind]
-	if not chip.visible or chip.disabled:
+	# The number counts the listed chips, not the crop kinds.
+	var listed := _listed_gift_kinds()
+	if position >= listed.size():
 		return
-	_on_gift_button_pressed(kind)
+	_on_gift_button_pressed(listed[position])
 	get_viewport().set_input_as_handled()
+
+## The crop kinds whose chips are on offer, in list order.
+func _listed_gift_kinds() -> Array[int]:
+	var result: Array[int] = []
+	for kind in _gift_buttons.size():
+		if _gift_buttons[kind].visible and not _gift_buttons[kind].disabled:
+			result.append(kind)
+	return result
 
 func _select_gift(delta: int) -> void:
 	var next := _selected_gift_kind
