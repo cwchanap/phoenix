@@ -126,6 +126,7 @@ const TOAST_BOTTOM_DECORATING := DecoratePanel.COVERED_HEIGHT + 18.0
 var _root: Control
 var _weather_tint: ColorRect
 var _season_tint: ColorRect
+var _night_tint: ColorRect
 var _chrome: HudChrome
 var _toast: Control
 var _toast_label: Label
@@ -173,6 +174,7 @@ func _ready() -> void:
     _root = $HudRoot as Control
     _weather_tint = $HudRoot/WeatherTint as ColorRect
     _season_tint = $HudRoot/SeasonTint as ColorRect
+    _night_tint = $HudRoot/NightTint as ColorRect
     _chrome = HudChrome.new()
     _root.add_child(_chrome)
     _chrome.seed_card_pressed.connect(_on_seed_card_pressed)
@@ -302,6 +304,10 @@ func render(snapshot: Dictionary) -> void:
         Color.TRANSPARENT if indoors
         else SEASON_TINTS[CalendarRules.season_of_day(int(snapshot["day"]))]
     )
+    # The evening and night light (HPA-992) multiplies what is drawn under it,
+    # the world with its season and weather washes, and sits below every
+    # HudRoot sibling that follows (chrome, phone apps, cards, prologue).
+    _night_tint.color = NightLight.world_light(snapshot)
     if rainy:
         # A detached World can still render (result teardown); playing
         # off-tree only logs errors, so Rain starts only inside the tree.

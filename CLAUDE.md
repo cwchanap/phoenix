@@ -480,6 +480,19 @@ There is no JavaScript or Tauri runtime in the current checkout.
   Tomorrow's weather rolls against `GameRules.RAIN_CHANCES` for
   tomorrow's season. Calendar readiness markers stop at the crop's season
   end. `GameHud` lays a light `SeasonTint` (`SEASON_TINTS`) over the world.
+- HPA-992 evening and night light: `scripts/world/night_light.gd`
+  (`NightLight`) is the one stateless curve, a multiplier colour per clock
+  minute (white until 17:00, warm orange at 18:00, cool and darkest from
+  20:00, straight-line blends between the keys). `GameHud` draws it as
+  `HudRoot/NightTint`, a `ColorRect` with a multiply `CanvasItemMaterial`
+  placed after the season and weather washes and before the chrome, the
+  phone apps, the cards and the prologue, so only the world is darkened; the
+  farmhouse (`NightLight.world_light()`) is white at every hour. The target
+  diamond is a world `Line2D` the tint darkens too, so
+  `WorldShell._refresh_from_session()` lifts its `modulate` above white by
+  `NightLight.highlight_lift()` (it clamps at the pixel), keeping its
+  green/red/yellow readable at night; prompt bubbles are HUD and never
+  tinted. No lanterns, windows or night sounds.
 - Both routes to tomorrow share `GameSession._end_day()`: sleeping, or on a
   market day `visit_harvest_market()` at the town market (`MARKET_HELD`,
   wakes at home on the farm). On a month's last day `_end_day()` also puts
