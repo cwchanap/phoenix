@@ -161,7 +161,9 @@ There is no JavaScript or Tauri runtime in the current checkout.
   walkable door cells in front of their building, and their E contact
   footprints are thin slices of the building face
   (`WorldContract.door_contact_footprint()`, the helper the farm door slice
-  uses too). Building art spills past its footprint (crates, sacks, awnings),
+  uses too; HPA-992 stretched the hall's slice over its whole +x produce
+  front, still keyed to `MARKET_CELL`, since the hall shows no door).
+  Building art spills past its footprint (crates, sacks, awnings),
   so `TownContract.ART_APRONS` records per multi-cell `town/` art how far its
   lowest pixels reach past the +x/+y faces and `prop_collision()` grows the
   blocking footprint by it (swapped when the sprite is mirrored): collision
@@ -250,7 +252,7 @@ There is no JavaScript or Tauri runtime in the current checkout.
   pair each canonical interactable cell with its collision footprint (the
   farm door, the town Seed Shop and the Harvest Market regions are the
   door-face slices `WorldContract.door_contact_footprint()` cuts from their
-  buildings), and
+  buildings, the market's running the hall's whole front), and
   `WorldShell._resolve_interactable()` is the single
   resolver for E hints, `interact()`, and every modal submit handler. It
   picks the nearest footprint contact within the inclusive
@@ -458,6 +460,10 @@ There is no JavaScript or Tauri runtime in the current checkout.
   "3月1日（月）"); views never format dates by hand. Nothing ends: sleep
   always advances, Kumo Mart never closes, and `ContentRules.diary_line()`
   returns "" after the 14 authored entries.
+- HPA-992 market warning: the market confirm card shows a second warning row
+  (`DryCropWarning`) when `ContentRules.dry_crop_count(snapshot)` is above
+  zero — immature crops not watered today, never on a rainy day, never ripe
+  ones. It informs only; Enter still opens the market.
 - HPA-1272 seasons: `CalendarRules.season_of_day()`/`season_end()`/
   `is_season_start()` drive every season rule. Planting a seed outside its
   seasons refuses with `OUT_OF_SEASON` (the prompt and toast read
@@ -776,8 +782,8 @@ camera bounds `Rect2(-896,-96,3712,1952)` (derived through
 `WorldMath.map_camera_bounds()`), and table-derived collisions matching the
 farm model. Its interactable cells are the Seed Shop door `(22,9)` (contact
 slice `(22,9.15,1,0.25)` of the `Rect2i(21,6,3,3)` building's `3.65x3.4`
-collision), the Harvest Market door `(25,18)` (slice `(25.1,18,0.25,1)` of the
-`Rect2i(22,16,3,4)` hall's `3.35x4.14` collision), the truck `(23,12)` with
+collision), the Harvest Market door `(25,18)` (slice `(25.1,16,0.25,4.14)`, the whole +x
+front of the `Rect2i(22,16,3,4)` hall's `3.35x4.14` collision), the truck `(23,12)` with
 arrival `(23,11)` on the county road, and the villager cells
 `(25,10)`/`(28,19)`/`(28,9)` for Sato-san, Gen-san, and Hana. Blocking
 terrain is `paddy`, `rail` and `water`; 270 props, the truck and the three

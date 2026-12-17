@@ -501,3 +501,33 @@ func test_prologue_dialogue_speaker_is_kenji_or_the_scene_portrait() -> void:
                 continue
             var villager: int = line.get("villager", -2)
             assert_true(villager == -1 or villager == scene["portrait"], line["text"])
+
+## HPA-992: the market's dry-crop count is the crops that would dry out if the
+## day ended now: immature, unwatered, and never on a rainy day.
+func test_dry_crop_count_counts_immature_unwatered_crops() -> void:
+    var snapshot := _fresh_snapshot()
+    assert_eq(ContentRules.dry_crop_count(snapshot), 0, "nothing planted")
+    for cell in 4:
+        var tile: Dictionary = snapshot["farm"][cell]
+        tile["tilled"] = true
+        tile["crop"] = {"kind": &"turnip", "growth": 0, "watered_today": false}
+    assert_eq(ContentRules.dry_crop_count(snapshot), 4, "four dry crops")
+    snapshot["farm"][1]["crop"]["watered_today"] = true
+    assert_eq(ContentRules.dry_crop_count(snapshot), 3, "a watered crop is not dry")
+    for cell in 4:
+        snapshot["farm"][cell]["crop"]["watered_today"] = true
+    assert_eq(ContentRules.dry_crop_count(snapshot), 0, "every crop watered")
+
+func test_dry_crop_count_skips_ripe_crops_and_rainy_days() -> void:
+    var snapshot := _fresh_snapshot()
+    _plant_crop(snapshot, 0, false)
+    snapshot["farm"][1]["tilled"] = true
+    snapshot["farm"][1]["crop"] = {
+        "kind": &"turnip",
+        "growth": GameRules.growth_nights(GameRules.CropKind.TURNIP),
+        "watered_today": false,
+    }
+    assert_eq(ContentRules.dry_crop_count(snapshot), 1, "a ripe crop never dries out")
+    snapshot["weather"] = &"rainy"
+    assert_eq(ContentRules.dry_crop_count(snapshot), 0, "the rain waters every crop")
+    assert_eq(ContentRules.dry_crop_count({}), 0, "a snapshot without a farm has nothing dry")

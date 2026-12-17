@@ -1953,6 +1953,40 @@ func test_market_day_confirmation_cancel_restores_identical_state() -> void:
     assert_true(_panel(hud, "MonthReportPanel").visible, "the month report opens")
     assert_false(world._world_input_enabled)
 
+## HPA-992: the card the real E opens counts the crops the day's end would
+## leave dry, read from the live snapshot.
+func test_market_day_e_warns_about_the_crops_not_watered_yet() -> void:
+    var world := _world()
+    var hud := _hud(world)
+    var state := world._session.state()
+    state["day"] = MARKET_DAY
+    var weather_history: Array = []
+    for _day in MARKET_DAY:
+        weather_history.append(&"sunny")
+    state["weather_history"] = weather_history
+    for index in 3:
+        var tile: Dictionary = state["farm"][index]
+        tile["tilled"] = true
+        tile["crop"] = {
+            "kind": &"potato", "growth": 1, "dry_nights": 0, "watered_today": index == 2,
+        }
+    assert_true(world._session.restore_state(state))
+    world._refresh_from_session()
+
+    await _drive_to_town(world)
+    await _place_target(world, TownContract.MARKET_CELL, WorldMath.Facing.UP)
+    world.interact()
+    var market_panel := _panel(hud, "MarketConfirmPanel")
+    assert_true(market_panel.visible)
+    var warning := market_panel.find_child("DryCropWarning", true, false) as Control
+    assert_true(warning.visible, "two potatoes are still dry")
+    assert_eq(
+        (warning.find_child("Lead", true, false) as Label).text,
+        "2 crops on the farm still need water today.",
+    )
+    hud.market_confirmed.emit()
+    assert_eq(int(world._session.snapshot()["day"]), MARKET_DAY + 1, "the warning never blocked the market")
+
 func test_the_season_jingle_plays_once_when_a_season_s_first_summary_opens() -> void:
     var world := _world()
     var hud := _hud(world)

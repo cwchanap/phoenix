@@ -169,7 +169,8 @@ func test_key_cells_slices_and_villagers_are_pinned() -> void:
     # The slices sit on the buildings' collision faces, grown past the art
     # footprints (shop 3.65x3.4, hall 3.35x4.14) by the art aprons.
     assert_true(TownContract.shop_contact_footprint().is_equal_approx(Rect2(22, 9.15, 1, 0.25)))
-    assert_true(TownContract.market_contact_footprint().is_equal_approx(Rect2(25.1, 18, 0.25, 1)))
+    # HPA-992: the hall answers E along its whole produce front, not one cell.
+    assert_true(TownContract.market_contact_footprint().is_equal_approx(Rect2(25.1, 16, 0.25, 4.14)))
     assert_eq(
         TownContract.VILLAGER_CELLS,
         [Vector2i(25, 10), Vector2i(28, 19), Vector2i(28, 9)] as Array[Vector2i],
@@ -211,6 +212,18 @@ func test_the_two_doors_are_walkable_slices_of_their_buildings() -> void:
         TownContract.market_contact_footprint().intersects(Rect2(TownContract.MARKET_CELL, Vector2.ONE), true),
         "the market slice touches its door cell",
     )
+
+func test_the_market_region_covers_the_halls_whole_front_and_the_door_cell() -> void:
+    var hall := TownContract.prop_collision(_prop("MarketHall"))
+    var front := TownContract.market_contact_footprint()
+    assert_almost_eq(front.position.y, hall.position.y, 0.0001, "the front starts at the hall's north corner")
+    assert_almost_eq(front.end.y, hall.end.y, 0.0001, "and runs to its south corner")
+    assert_true(
+        front.intersects(Rect2(TownContract.MARKET_CELL, Vector2.ONE), true),
+        "the canonical door cell stays on the front",
+    )
+    # Only the market widened: the shop keeps its one-cell door slice.
+    assert_eq(TownContract.shop_contact_footprint().size, Vector2(1, 0.25))
 
 func test_terrain_blocks_only_paddy_rail_and_water() -> void:
     assert_eq(TownContract.TERRAIN_BLOCKING_MATERIALS, ["paddy", "rail", "water"] as Array[String])

@@ -31,6 +31,7 @@ const MINT := Color("e6fbef")
 const MINT_TRACK := Color("c3eed6")
 const LEAF_DEEP := Color("0a7f50")
 const BAD_SOFT := Color("ffe9e9")
+const BAD_INK := Color("9b1238")
 const BAD_TRACK := Color("ffcfcf")
 # Kumo Mart's hue (HPA-1337): a deeper sky blue so white text reads on the
 # header and the main button; Almanac and the MARKET pill already own BLUE.
