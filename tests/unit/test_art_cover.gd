@@ -28,6 +28,13 @@ func test_opaque_pixels_over_opaque_pixels_cover() -> void:
     var under := _sprite(_texture(Rect2i(0, 0, SIZE, SIZE)), Vector2(8, 8))
     assert_true(ArtCover.covers(top, under))
 
+func test_covers_over_takes_the_bounds_the_caller_already_holds() -> void:
+    var top := _sprite(_texture(Rect2i(0, 0, SIZE, SIZE)), Vector2.ZERO)
+    var under := _sprite(_texture(Rect2i(0, 0, SIZE, SIZE)), Vector2(8, 8))
+    assert_true(ArtCover.covers_over(top, under, ArtCover.bounds(under)))
+    var clear := _sprite(_texture(Rect2i(12, 12, 4, 4)), Vector2(8, 8))
+    assert_false(ArtCover.covers_over(top, clear, ArtCover.bounds(clear)))
+
 func test_overlapping_boxes_with_transparent_corners_do_not_cover() -> void:
     # The two boxes overlap by an 8x8 square, but the top sprite draws only
     # its far (top-left) corner and the other only its own far corner.

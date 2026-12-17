@@ -1623,9 +1623,17 @@ func test_market_card_dry_crop_row_translates() -> void:
 		"zh_TW": ["農場上還有 4 株作物今天需要澆水。", "若現在就結束今天，它們會缺水。"],
 		"ja": ["畑にまだ今日の水やりが必要な作物が 4 株あります。", "このまま一日を終えると乾いてしまいます。"],
 	}
+	var expected_one := {
+		"zh_TW": ["農場上還有 1 株作物今天需要澆水。", "若現在就結束今天，它會缺水。"],
+		"ja": ["畑にまだ今日の水やりが必要な作物が 1 株あります。", "このまま一日を終えると乾いてしまいます。"],
+	}
 	for locale in LOCALES.slice(1):
 		TranslationServer.set_locale(locale)
 		panel.present(_dry_crop_snapshot(4, 0))
 		assert_eq(lead.text, expected[locale][0], "%s lead" % locale)
 		# Plain text assigned to a Label translates when it draws.
-		assert_eq(tr(tail.text), expected[locale][1], "%s tail" % locale)
+		assert_eq(tail.atr(tail.text), expected[locale][1], "%s tail" % locale)
+		# The singular rows are their own CSV keys, so a missing one shows here.
+		panel.present(_dry_crop_snapshot(1, 0))
+		assert_eq(lead.text, expected_one[locale][0], "%s singular lead" % locale)
+		assert_eq(tail.atr(tail.text), expected_one[locale][1], "%s singular tail" % locale)

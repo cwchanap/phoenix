@@ -220,10 +220,12 @@ func _render_delivery(delivered: Array) -> void:
 		var item_name := UiStyle.label("", 14, UiStyle.INK, 800)
 		item_name.name = "Name"
 		item_name.text = _delivered_name(item_id)
+		# Already translated by _delivered_name(), so it must not translate again.
+		item_name.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 		item_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		item_name.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		slot.add_child(item_name)
-		if not CatalogRules.is_tool_item(item_id):
+		if CatalogRules.crop_for(item_id) >= 0:
 			var count := UiStyle.label("×%d" % int(line.get("quantity", 0)), 14, UiStyle.KUMO_INK, 900)
 			count.name = "Count"
 			count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -234,7 +236,7 @@ func _render_delivery(delivered: Array) -> void:
 ## own name; both translated.
 func _delivered_name(item_id: StringName) -> String:
 	var item_name := tr(CatalogRules.display_name(item_id))
-	return item_name if CatalogRules.is_tool_item(item_id) else tr("%s seeds") % item_name
+	return tr("%s seeds") % item_name if CatalogRules.crop_for(item_id) >= 0 else item_name
 
 func set_save_status(status: StringName, message: String = "") -> void:
 	if status == &"idle" and _save_state == &"idle":

@@ -34,8 +34,10 @@ func test_the_tint_multiplies_the_world_and_follows_the_clock() -> void:
     assert_eq(tint.mouse_filter, Control.MOUSE_FILTER_IGNORE)
     _set_clock(world, 10)
     assert_eq(tint.color, Color.WHITE, "10:00 is unchanged")
+    assert_false(tint.visible, "white multiplies to nothing, so the full-screen draw is skipped")
     _set_clock(world, 18)
     assert_eq(tint.color, NightLight.multiplier(18 * 60))
+    assert_true(tint.visible, "evening draws the tint")
     assert_lt(tint.color.b, 1.0, "18:00 is warm")
     _set_clock(world, 18, 30)
     assert_eq(tint.color, NightLight.multiplier(18 * 60 + 30))
@@ -81,6 +83,7 @@ func test_the_farmhouse_is_never_tinted_and_the_yard_is_again_when_he_steps_out(
     world.interact()
     assert_eq(world._session.snapshot()["location"], GameRules.MapId.HOUSE)
     assert_eq(tint.color, Color.WHITE, "the farmhouse keeps its indoor look at 21:30")
+    assert_false(tint.visible, "and skips the draw")
     world.player.global_position = WorldMath.grid_to_world(Vector2(HouseContract.DOOR_CELL) + Vector2(0.5, 0.3))
     world.player.facing = WorldMath.Facing.UP
     await get_tree().physics_frame
@@ -88,6 +91,7 @@ func test_the_farmhouse_is_never_tinted_and_the_yard_is_again_when_he_steps_out(
     world.interact()
     assert_eq(world._session.snapshot()["location"], GameRules.MapId.FARM)
     assert_eq(tint.color, NightLight.multiplier(20 * 60))
+    assert_true(tint.visible)
 
 func test_the_hills_and_the_town_get_the_same_light_as_the_farm() -> void:
     var world := _world()

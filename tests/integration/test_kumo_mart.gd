@@ -535,6 +535,10 @@ func test_each_delivered_item_gets_one_line_with_icon_name_and_count() -> void:
 				else tr("%s seeds") % tr(source.trim_suffix(" seeds"))
 			)
 			assert_eq(item_name.text, shown, "%s name in %s" % [item_id, locale])
+			if locale != "en":
+				# A missing CSV row would fall back to the English source and
+				# still equal `shown`, so the translation must differ from it.
+				assert_ne(item_name.text, source, "%s is translated in %s" % [item_id, locale])
 			var count := line.get_node_or_null("Count") as Label
 			if expected[index][2] == "":
 				assert_null(count, "a tool shows its name only")
