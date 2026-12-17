@@ -485,7 +485,8 @@ func test_the_farmer_behind_a_low_table_never_fades_it() -> void:
     await _go_inside(world)
     var table := _house(world).get_node("Entities/Furniture0SortProxy/Furniture0") as Node2D
     var sprite := table.get_node("Sprite2D") as Sprite2D
-    world.player.global_position = WorldMath.grid_to_world(Vector2(3.6, 3.7))
+    # Far enough behind the table that it is drawn well over his boots, not a one-pixel sliver.
+    world.player.global_position = WorldMath.grid_to_world(Vector2(3.6, 3.9))
     assert_true(ArtCover.covers(sprite, world.player.player_sprite), "it is drawn over his boots")
     world._update_occluder_fade(1.0)
     assert_eq(sprite.self_modulate.a, 1.0, "yet a table is too low to hide him")

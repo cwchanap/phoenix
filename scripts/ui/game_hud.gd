@@ -308,6 +308,8 @@ func render(snapshot: Dictionary) -> void:
     # the world with its season and weather washes, and sits below every
     # HudRoot sibling that follows (chrome, phone apps, cards, prologue).
     _night_tint.color = NightLight.world_light(snapshot)
+    # White multiplies to no change, so by day and indoors skip the full-screen draw.
+    _night_tint.visible = _night_tint.color != Color.WHITE
     if rainy:
         # A detached World can still render (result teardown); playing
         # off-tree only logs errors, so Rain starts only inside the tree.

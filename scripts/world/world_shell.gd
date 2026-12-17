@@ -239,6 +239,7 @@ func _update_occluder_fade(delta: float) -> void:
         return
     var player_y := player.global_position.y
     var player_grid := WorldMath.world_to_grid(player.global_position)
+    var player_bounds := ArtCover.bounds(player.player_sprite)
     for node in get_tree().get_nodes_in_group("player_occluder"):
         var prop := node as Node2D
         if prop == null or not _map.is_ancestor_of(prop):
@@ -261,7 +262,7 @@ func _update_occluder_fade(delta: float) -> void:
         var fades := (
             fade_sort_y >= player_y
             and not prop.is_in_group(GameMap.LOW_PROP_GROUP)
-            and ArtCover.covers(sprite, player.player_sprite)
+            and ArtCover.covers_over(sprite, player.player_sprite, player_bounds)
         )
         sprite.self_modulate.a = move_toward(
             sprite.self_modulate.a,
