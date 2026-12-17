@@ -177,7 +177,14 @@ There is no JavaScript or Tauri runtime in the current checkout.
   `terrain_tileset.tres` (12 four-phase materials, 23 transitions, the
   multi-junction atlas; `paving` joined the materials and `rail` aliases
   `gravel`), and fails on any cell of any `Ground` or camera `Backdrop` that
-  resolves to no tile, so a town ground hole cannot be committed.
+  resolves to no tile, so a town ground hole cannot be committed. A corner
+  takes its vertex majority (alphabetic ties), which blends a material's rim
+  into its neighbours, so a cell of a `WHOLE_MATERIALS` material (`soil`, the
+  farm's `field`) is always its own pure tile (HPA-992): all 30 farmable cells
+  read as soil and the grass starts just outside them, while every other edge
+  on the three maps stamps as before. Re-run the stamper after touching
+  `tile_for()` or a contract's terrain; `terrain_stamp_smoke.gd` and
+  `test_ground_stamp.gd` fail on a stale scene.
 - HPA-1275 farmhouse: `scripts/world/house_contract.gd` (`HouseContract`)
   is the single source for the 10x8 room (cell (0,0) is its north corner,
   the same projection as every map), the two-cell door bay `DOOR_CELLS`

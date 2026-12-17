@@ -60,6 +60,13 @@ const FARM_MULTI_INDEX := GROUND_DIR + "multi-junctions.json"
 const FARM_CORNERS: Array[Vector2i] = [
 	Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)
 ]
+# Materials whose own cells are always stamped whole. A corner's vertex majority
+# blends a material's rim into its neighbours, and on a field's straight edge the
+# vertices are a two-two tie that the alphabetic tie-break gave to grass, so only
+# the inner 4x3 of the 6x5 farmable field read as soil (HPA-992). The field is
+# exactly its cells, with the grass starting just outside them; the soil cell
+# keeps its own corners, and its neighbours still blend as they did.
+const WHOLE_MATERIALS: Array[String] = ["soil"]
 # The layout names areas by use; the supplied ground sheets are per material.
 const FARM_ALIASES := {
 	"bamboo": "grass",
@@ -170,9 +177,13 @@ static func multi_entries() -> Array:
 ## One pure selector for both authored layers. Each corner takes its vertex
 ## majority (alphabetic ties), then the cell picks the supplied material phase,
 ## two-material transition mask, or indexed three-material junction for its
-## exact corner tuple and parity. `material_at` maps a cell to its material:
-## the farm's by default, `HillsContract.material_at` for the hills.
+## exact corner tuple and parity (a `WHOLE_MATERIALS` cell is always its own
+## pure tile). `material_at` maps a cell to its material: the farm's by
+## default, `HillsContract.material_at` for the hills.
 static func tile_for(cell: Vector2i, material_at := Callable(WorldContract, "material_at")) -> Vector3i:
+	var own := _material_of(cell, material_at)
+	if WHOLE_MATERIALS.has(own):
+		return Vector3i(FARM_MATERIALS.find(own), posmod(cell.x, 2) + 2 * posmod(cell.y, 2), 0)
 	var corners: Array[String] = []
 	var distinct := {}
 	for corner in FARM_CORNERS:
@@ -201,11 +212,16 @@ static func tile_for(cell: Vector2i, material_at := Callable(WorldContract, "mat
 	var atlas: Array = entry["atlas_cell"]
 	return Vector3i(FARM_MATERIALS.size() + FARM_TRANSITIONS.size(), atlas[0], atlas[1])
 
+## A cell's material by the name of its ground sheet (the layout's area names
+## resolved through `FARM_ALIASES`).
+static func _material_of(cell: Vector2i, material_at: Callable) -> String:
+	var raw: String = material_at.call(cell)
+	return FARM_ALIASES.get(raw, raw)
+
 static func _vertex_material(vertex: Vector2i, material_at: Callable) -> String:
 	var counts := {}
 	for offset in [Vector2i(-1, -1), Vector2i(0, -1), Vector2i(-1, 0), Vector2i.ZERO]:
-		var raw: String = material_at.call(vertex + offset)
-		var material: String = FARM_ALIASES.get(raw, raw)
+		var material := _material_of(vertex + offset, material_at)
 		counts[material] = int(counts.get(material, 0)) + 1
 	var best := ""
 	var best_count := 0
