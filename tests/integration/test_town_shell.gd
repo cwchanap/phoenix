@@ -186,6 +186,29 @@ func test_the_farmer_walks_from_the_truck_to_the_market_door_and_is_told_its_day
     world.interact()
     assert_eq(world.hud.toast_text(), "The Harvest Market opens on the last day of the month.")
 
+## HPA-992: the hall has no visible door, so the prompt and E work from any
+## spot along its produce front, and only there.
+func test_the_harvest_market_answers_all_along_the_halls_produce_front() -> void:
+    var world := _world()
+    await _drive_to_town(world)
+    world.player.set_physics_process(false)
+    var front := TownContract.market_contact_footprint()
+    var x := front.end.x + WorldContract.PLAYER_HALF_EXTENT + 0.05
+    for y: float in [16.3, 17.2, 18.5, 19.4, 19.9]:
+        world.player.global_position = WorldMath.grid_to_world(Vector2(x, y))
+        _face(world, WorldMath.Facing.LEFT)
+        assert_eq(world.hud.prompt_text(), "[E] Harvest Market", "facing the hall at y=%s" % y)
+        world.interact()
+        assert_eq(
+            world.hud.toast_text(),
+            "The Harvest Market opens on the last day of the month.",
+            "E at y=%s reaches the market" % y,
+        )
+    for y: float in [14.9, 21.2]:
+        world.player.global_position = WorldMath.grid_to_world(Vector2(x, y))
+        _face(world, WorldMath.Facing.LEFT)
+        assert_ne(world.hud.prompt_text(), "[E] Harvest Market", "no market prompt beyond the hall at y=%s" % y)
+
 func test_the_river_and_the_rail_bed_stop_the_farmer() -> void:
     var world := _world()
     await _drive_to_town(world)

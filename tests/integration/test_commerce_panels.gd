@@ -1571,3 +1571,61 @@ func test_commerce_row_clicks_do_nothing_while_the_panels_are_hidden() -> void:
 		shipping.selected_item(), &"turnip",
 		"a hidden shipping row cannot be clicked",
 	)
+
+func _dry_crop_snapshot(dry: int, watered: int, weather := &"sunny") -> Dictionary:
+	var session := GameSession.new()
+	var state := session.state()
+	SeasonFixture.on_day(state, 1)
+	state["weather"] = weather
+	state["weather_history"] = [weather]
+	for index in dry + watered:
+		var tile: Dictionary = state["farm"][index]
+		tile["tilled"] = true
+		tile["crop"] = {
+			"kind": &"turnip", "growth": 0, "dry_nights": 0, "watered_today": index >= dry,
+		}
+	assert_true(session.restore_state(state))
+	return session.snapshot()
+
+## HPA-992: the market card warns, in its own row, about crops still dry when
+## the day ends on the spot. Enter still opens the market either way.
+func test_market_card_counts_the_crops_that_still_need_water() -> void:
+	var panel := _spawn_panel("res://scenes/ui/market_confirm_panel.tscn") as MarketConfirmPanel
+	var row := panel.find_child("DryCropWarning", true, false) as Control
+	var lead := row.find_child("Lead", true, false) as Label
+	panel.present(_dry_crop_snapshot(4, 2))
+	assert_true(row.visible)
+	assert_eq(lead.text, "4 crops on the farm still need water today.")
+	assert_eq((row.find_child("Tail", true, false) as Label).text, "They dry out if the day ends now.")
+	panel.present(_dry_crop_snapshot(1, 0))
+	assert_eq(lead.text, "1 crop on the farm still needs water today.")
+	assert_eq((row.find_child("Tail", true, false) as Label).text, "It dries out if the day ends now.")
+	# The bag warning stays as it was, above it.
+	assert_true(panel.find_child("Warning", true, false).visible)
+
+func test_market_card_hides_the_dry_crop_row_when_nothing_is_dry() -> void:
+	var panel := _spawn_panel("res://scenes/ui/market_confirm_panel.tscn") as MarketConfirmPanel
+	var row := panel.find_child("DryCropWarning", true, false) as Control
+	panel.present(_dry_crop_snapshot(0, 0))
+	assert_false(row.visible, "nothing planted")
+	panel.present(_dry_crop_snapshot(0, 3))
+	assert_false(row.visible, "every crop watered")
+	panel.present(_dry_crop_snapshot(3, 0, &"rainy"))
+	assert_false(row.visible, "the rain waters the crops")
+	panel.present(_dry_crop_snapshot(2, 0))
+	assert_true(row.visible, "back to dry crops on a sunny day")
+
+func test_market_card_dry_crop_row_translates() -> void:
+	var panel := _spawn_panel("res://scenes/ui/market_confirm_panel.tscn") as MarketConfirmPanel
+	var lead := panel.find_child("Lead", true, false) as Label
+	var tail := panel.find_child("Tail", true, false) as Label
+	var expected := {
+		"zh_TW": ["農場上還有 4 株作物今天需要澆水。", "若現在就結束今天，它們會乾枯。"],
+		"ja": ["畑にまだ今日の水やりが必要な作物が 4 株あります。", "このまま一日を終えると枯れてしまいます。"],
+	}
+	for locale in LOCALES.slice(1):
+		TranslationServer.set_locale(locale)
+		panel.present(_dry_crop_snapshot(4, 0))
+		assert_eq(lead.text, expected[locale][0], "%s lead" % locale)
+		# Plain text assigned to a Label translates when it draws.
+		assert_eq(tr(tail.text), expected[locale][1], "%s tail" % locale)

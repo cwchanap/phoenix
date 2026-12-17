@@ -506,12 +506,18 @@ static func multi_cell_occluders() -> Dictionary:
 
 ## The Seed Shop's and the market hall's contact slices: the strip of the
 ## building's collision face its door cell stands against, so E reaches from
-## wherever the farmer can stand.
+## wherever the farmer can stand (the shop's by its door cell, the hall's along
+## its whole front).
 static func shop_contact_footprint() -> Rect2:
     return WorldContract.door_contact_footprint(prop_collision(SHOP_PROP), SHOP_CELL)
 
+## The hall has no door to find, so E answers along its whole produce front
+## (HPA-992): the door slice stretched over the full +x face of the hall's
+## collision, still keyed to the one canonical door cell.
 static func market_contact_footprint() -> Rect2:
-    return WorldContract.door_contact_footprint(prop_collision(MARKET_PROP), MARKET_CELL)
+    var hall := prop_collision(MARKET_PROP)
+    var slice := WorldContract.door_contact_footprint(hall, MARKET_CELL)
+    return Rect2(slice.position.x, hall.position.y, slice.size.x, hall.size.y)
 
 static func villager_footprint(index: int) -> Rect2:
     var inset := (1.0 - VILLAGER_BLOCK_SIZE) / 2.0

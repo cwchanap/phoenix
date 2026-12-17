@@ -618,13 +618,25 @@ static func _has_tilled_empty_soil(farm: Array) -> bool:
     return false
 
 static func _has_immature_unwatered_crop(farm: Array) -> bool:
+    return _unwatered_crop_count(farm) > 0
+
+static func _unwatered_crop_count(farm: Array) -> int:
+    var count := 0
     for tile in farm:
         if tile["crop"] == null:
             continue
         var crop: Dictionary = tile["crop"]
         if not _tile_crop_is_mature(crop) and not bool(crop["watered_today"]):
-            return true
-    return false
+            count += 1
+    return count
+
+## How many planted crops would dry out if the day ended now (HPA-992): the
+## immature ones nobody has watered today, none when the rain waters them.
+## Ripe crops never dry out, so they never count. The market card's warning.
+static func dry_crop_count(snapshot: Dictionary) -> int:
+    if StringName(snapshot.get("weather", &"sunny")) == GameRules.weather_key(GameRules.Weather.RAINY):
+        return 0
+    return _unwatered_crop_count(snapshot.get("farm", []))
 
 static func _has_watered_crop(farm: Array) -> bool:
     for tile in farm:

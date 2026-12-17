@@ -635,3 +635,7 @@ piece,家具,家具
 flip,翻轉,反転
 place,擺放,置く
 pick up,收起,片付ける
+%d crop on the farm still needs water today.,農場上還有 %d 株作物今天需要澆水。,畑にまだ今日の水やりが必要な作物が %d 株あります。
+%d crops on the farm still need water today.,農場上還有 %d 株作物今天需要澆水。,畑にまだ今日の水やりが必要な作物が %d 株あります。
+It dries out if the day ends now.,若現在就結束今天，它會乾枯。,このまま一日を終えると枯れてしまいます。
+They dry out if the day ends now.,若現在就結束今天，它們會乾枯。,このまま一日を終えると枯れてしまいます。
