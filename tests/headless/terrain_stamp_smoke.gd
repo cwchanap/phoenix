@@ -253,9 +253,9 @@ func _check_fixtures() -> void:
 			"cell": Vector2i(15, 19),
 			"material": "field",
 			"blocked": false,
-			"source": 22,
-			"atlas": Vector2i(8, 3),
-			"label": "field edge",
+			"source": 9,
+			"atlas": Vector2i(3, 0),
+			"label": "field corner, whole soil (HPA-992)",
 		},
 		{
 			"cell": Vector2i(7, 7),
@@ -321,7 +321,34 @@ func _check_fixtures() -> void:
 		Stamper.tile_for(Vector2i(-1, -1)) == Vector3i(2, 3, 0),
 		"negative overdraw must use the clamped forest phase 3",
 	)
+	_check_field_is_whole_soil()
 	_check_town_fixtures()
+
+## HPA-992: every one of the 30 farmable cells is a pure soil tile (the source
+## index of "soil" in the manifest, its parity phase), and no cell in the ring
+## around the field blends soil or grass-to-soil into the grass.
+func _check_field_is_whole_soil() -> void:
+	var soil := Stamper.FARM_MATERIALS.find("soil")
+	var grass_to_soil := Stamper.FARM_MATERIALS.size() + Stamper.FARM_TRANSITIONS.find("grass-to-soil")
+	var cells := WorldContract.farm_cells()
+	_expect(cells.size() == 30, "the field has 30 farmable cells")
+	for cell in cells:
+		var phase := posmod(cell.x, 2) + 2 * posmod(cell.y, 2)
+		_expect(
+			Stamper.tile_for(cell) == Vector3i(soil, phase, 0),
+			"farmable cell %s must be a whole soil tile" % cell,
+		)
+	var field := WorldContract.FARM_PATCH
+	for y in range(field.position.y - 1, field.end.y + 1):
+		for x in range(field.position.x - 1, field.end.x + 1):
+			var cell := Vector2i(x, y)
+			if field.has_point(cell):
+				continue
+			var source := Stamper.tile_for(cell).x
+			_expect(
+				source != soil and source != grass_to_soil,
+				"ring cell %s must not carry soil into the grass" % cell,
+			)
 
 ## Hand-derived anchors for the town (source ids follow FARM_MATERIALS, then
 ## FARM_TRANSITIONS): pure paving, road and water cells, the rail bed's
