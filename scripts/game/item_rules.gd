@@ -9,8 +9,9 @@ extends RefCounted
 ## name, icon and note, and cannot be sold; the workbench goods (HPA-1274)
 ## carry theirs plus the `value` the shipping bin pays. The eight furniture
 ## pieces (HPA-1275) carry a `size` (the floor cells they cover, x by y), a
-## `flat` flag (only the tatami mat, which lies under the farmer's feet), and
-## the world cutout shares their icon's name; they cannot be sold. Every sellable item
+## `flat` flag (only the tatami mat, which lies under the farmer's feet), a
+## `low` flag (the pieces too low to hide him, which never fade), and the
+## world cutout shares their icon's name; they cannot be sold. Every sellable item
 ## (the crops, then the goods) has one count in the shipping tallies, and
 ## `shipment_payout()` prices them. Stateless.
 
@@ -104,12 +105,12 @@ const ITEMS: Array[Dictionary] = [
     },
     {
         "id": &"low_table", "type": ItemType.FURNITURE, "name": "Low table",
-        "icon": "low-table", "size": Vector2i(2, 1), "flat": false,
+        "icon": "low-table", "low": true, "size": Vector2i(2, 1), "flat": false,
         "note": "A low wooden table for sitting round. It looks best on a tatami mat.",
     },
     {
         "id": &"floor_cushion", "type": ItemType.FURNITURE, "name": "Floor cushion",
-        "icon": "floor-cushion", "size": Vector2i(1, 1), "flat": false,
+        "icon": "floor-cushion", "low": true, "size": Vector2i(1, 1), "flat": false,
         "note": "A soft cushion for sitting on the floor.",
     },
     {
@@ -129,12 +130,12 @@ const ITEMS: Array[Dictionary] = [
     },
     {
         "id": &"stone_lantern", "type": ItemType.FURNITURE, "name": "Stone lantern",
-        "icon": "stone-lantern", "size": Vector2i(1, 1), "flat": false,
+        "icon": "stone-lantern", "low": true, "size": Vector2i(1, 1), "flat": false,
         "note": "A small stone lantern, just like the ones in the yard.",
     },
     {
         "id": &"clay_brazier", "type": ItemType.FURNITURE, "name": "Clay brazier",
-        "icon": "clay-brazier", "size": Vector2i(1, 1), "flat": false,
+        "icon": "clay-brazier", "low": true, "size": Vector2i(1, 1), "flat": false,
         "note": "A clay pot of warm coals to keep the room cosy.",
     },
 ]
@@ -195,6 +196,12 @@ static func furniture_size(id: StringName) -> Vector2i:
 ## walks over it and a standing piece may sit on it.
 static func is_flat(id: StringName) -> bool:
     return bool(item(id).get("flat", false))
+
+## Whether a standing piece is too low to hide the farmer (the cushion, the
+## low table, the brazier and the stone lantern, as the town's LOW_ART
+## props): it never fades however it sits against him.
+static func is_low(id: StringName) -> bool:
+    return bool(item(id).get("low", false))
 
 ## The world cutout a furniture piece is drawn with: the cutout of its icon's name.
 static func furniture_art_path(id: StringName) -> String:

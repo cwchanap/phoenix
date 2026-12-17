@@ -10,6 +10,9 @@ const SHADOW_TEXTURE := preload("res://assets/sprites/proof-shadow.png")
 const TRUCK_TEXTURE := preload("res://assets/sprites/kei-truck.png")
 ## Shadow scale for a prop wider than one cell, as on the farm.
 const WIDE_SHADOW_SCALE := 9.0
+## The group of props too low to hide the farmer (HPA-992). They may still sit
+## in `player_occluder` for their sort proxy, but they never fade.
+const LOW_PROP_GROUP := &"low_prop"
 
 func spawn_position(_arrival: Arrival = Arrival.SPAWN) -> Vector2:
 	return Vector2.ZERO

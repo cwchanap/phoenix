@@ -229,13 +229,14 @@ func _process(delta: float) -> void:
     hud.hide_prompt()
 
 ## HPA-743 shared foreground fade: props the player can walk behind sink
-## toward FADE_ALPHA while their drawn bounds overlap the player's and their
-## sort key is in front (Player is Entities child 0 for exact Y ties). The
+## toward FADE_ALPHA while their art is drawn over the farmer's and their sort
+## key is in front (Player is Entities child 0 for exact Y ties). HPA-992: the
+## art must really cover him (`ArtCover`, opaque pixel over opaque pixel, not
+## the two boxes), and a low prop (`GameMap.LOW_PROP_GROUP`) never fades. The
 ## group is queried per frame — no stored references survive map swaps.
 func _update_occluder_fade(delta: float) -> void:
     if _map == null:
         return
-    var player_bounds := _sprite_global_bounds(player.player_sprite)
     var player_y := player.global_position.y
     var player_grid := WorldMath.world_to_grid(player.global_position)
     for node in get_tree().get_nodes_in_group("player_occluder"):
@@ -259,23 +260,14 @@ func _update_occluder_fade(delta: float) -> void:
                 fade_sort_y = sort_y
         var fades := (
             fade_sort_y >= player_y
-            and _sprite_global_bounds(sprite).intersects(player_bounds)
+            and not prop.is_in_group(GameMap.LOW_PROP_GROUP)
+            and ArtCover.covers(sprite, player.player_sprite)
         )
         sprite.self_modulate.a = move_toward(
             sprite.self_modulate.a,
             FADE_ALPHA if fades else 1.0,
             delta,
         )
-
-## The AABB of a sprite's drawn rectangle in global canvas space.
-static func _sprite_global_bounds(sprite: Sprite2D) -> Rect2:
-    var rect := sprite.get_rect()
-    var transform := sprite.get_global_transform()
-    var bounds := Rect2(transform * rect.position, Vector2.ZERO)
-    bounds = bounds.expand(transform * (rect.position + Vector2(rect.size.x, 0.0)))
-    bounds = bounds.expand(transform * (rect.position + rect.size))
-    bounds = bounds.expand(transform * (rect.position + Vector2(0.0, rect.size.y)))
-    return bounds
 
 func _interactable(target: Variant) -> Dictionary:
     if target == null:

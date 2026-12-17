@@ -698,7 +698,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="BambooFence_18_6" type="Node2D" parent="Entities" unique_id=628809232]
+[node name="BambooFence_18_6" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=628809232]
 position = Vector2(1152, 416)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/BambooFence_18_6" unique_id=1038889225]
@@ -710,7 +710,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="BambooFence_19_6" type="Node2D" parent="Entities" unique_id=975118636]
+[node name="BambooFence_19_6" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=975118636]
 position = Vector2(1184, 432)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/BambooFence_19_6" unique_id=1532459408]
@@ -722,7 +722,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="BambooFence_20_6" type="Node2D" parent="Entities" unique_id=90328809]
+[node name="BambooFence_20_6" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=90328809]
 position = Vector2(1216, 448)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/BambooFence_20_6" unique_id=931872883]
@@ -734,7 +734,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="BambooFence_21_6" type="Node2D" parent="Entities" unique_id=996015430]
+[node name="BambooFence_21_6" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=996015430]
 position = Vector2(1248, 464)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/BambooFence_21_6" unique_id=260438492]
@@ -746,7 +746,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="BambooFence_22_6" type="Node2D" parent="Entities" unique_id=193657103]
+[node name="BambooFence_22_6" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=193657103]
 position = Vector2(1280, 480)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/BambooFence_22_6" unique_id=794289240]
@@ -758,7 +758,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="BambooFence_23_6" type="Node2D" parent="Entities" unique_id=1014293230]
+[node name="BambooFence_23_6" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=1014293230]
 position = Vector2(1312, 496)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/BambooFence_23_6" unique_id=1332183854]
@@ -770,7 +770,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="BambooFence_24_6" type="Node2D" parent="Entities" unique_id=553485009]
+[node name="BambooFence_24_6" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=553485009]
 position = Vector2(1344, 512)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/BambooFence_24_6" unique_id=1692398968]
@@ -782,7 +782,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="BambooFence_25_6" type="Node2D" parent="Entities" unique_id=1604539939]
+[node name="BambooFence_25_6" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=1604539939]
 position = Vector2(1376, 528)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/BambooFence_25_6" unique_id=1040748604]
@@ -794,7 +794,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="BambooFence_26_6" type="Node2D" parent="Entities" unique_id=1102405796]
+[node name="BambooFence_26_6" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=1102405796]
 position = Vector2(1408, 544)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/BambooFence_26_6" unique_id=1203540579]
@@ -806,7 +806,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="BambooFence_27_6" type="Node2D" parent="Entities" unique_id=1029287918]
+[node name="BambooFence_27_6" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=1029287918]
 position = Vector2(1440, 560)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/BambooFence_27_6" unique_id=185730393]
@@ -818,7 +818,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="BambooFence_28_6" type="Node2D" parent="Entities" unique_id=1311929489]
+[node name="BambooFence_28_6" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=1311929489]
 position = Vector2(1472, 576)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/BambooFence_28_6" unique_id=689562202]
@@ -830,7 +830,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="BambooFence_29_6" type="Node2D" parent="Entities" unique_id=1545580691]
+[node name="BambooFence_29_6" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=1545580691]
 position = Vector2(1504, 592)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/BambooFence_29_6" unique_id=611834417]
@@ -842,7 +842,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="BambooFence_30_6" type="Node2D" parent="Entities" unique_id=1490419254]
+[node name="BambooFence_30_6" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=1490419254]
 position = Vector2(1536, 608)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/BambooFence_30_6" unique_id=1416466350]
@@ -854,7 +854,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="BambooFence_18_7" type="Node2D" parent="Entities" unique_id=312673440]
+[node name="BambooFence_18_7" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=312673440]
 position = Vector2(1120, 432)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/BambooFence_18_7" unique_id=664869002]
@@ -866,7 +866,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="BambooFence_18_8" type="Node2D" parent="Entities" unique_id=1782040529]
+[node name="BambooFence_18_8" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=1782040529]
 position = Vector2(1088, 448)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/BambooFence_18_8" unique_id=1287575854]
@@ -878,7 +878,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="BambooFence_18_9" type="Node2D" parent="Entities" unique_id=1006936720]
+[node name="BambooFence_18_9" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=1006936720]
 position = Vector2(1056, 464)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/BambooFence_18_9" unique_id=929055763]
@@ -890,7 +890,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="BambooFence_18_11" type="Node2D" parent="Entities" unique_id=1728493496]
+[node name="BambooFence_18_11" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=1728493496]
 position = Vector2(992, 496)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/BambooFence_18_11" unique_id=423599512]
@@ -902,7 +902,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="BambooFence_18_12" type="Node2D" parent="Entities" unique_id=2032768661]
+[node name="BambooFence_18_12" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=2032768661]
 position = Vector2(960, 512)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/BambooFence_18_12" unique_id=891097928]
@@ -914,7 +914,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="BambooFence_18_13" type="Node2D" parent="Entities" unique_id=1099534623]
+[node name="BambooFence_18_13" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=1099534623]
 position = Vector2(928, 528)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/BambooFence_18_13" unique_id=964749451]
@@ -926,7 +926,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="BambooFence_18_14" type="Node2D" parent="Entities" unique_id=541741044]
+[node name="BambooFence_18_14" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=541741044]
 position = Vector2(896, 544)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/BambooFence_18_14" unique_id=1461336439]
@@ -938,7 +938,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="BambooFence_30_7" type="Node2D" parent="Entities" unique_id=696564638]
+[node name="BambooFence_30_7" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=696564638]
 position = Vector2(1504, 624)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/BambooFence_30_7" unique_id=274715045]
@@ -950,7 +950,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="BambooFence_30_8" type="Node2D" parent="Entities" unique_id=1079076990]
+[node name="BambooFence_30_8" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=1079076990]
 position = Vector2(1472, 640)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/BambooFence_30_8" unique_id=959954369]
@@ -962,7 +962,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="BambooFence_30_9" type="Node2D" parent="Entities" unique_id=934147913]
+[node name="BambooFence_30_9" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=934147913]
 position = Vector2(1440, 656)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/BambooFence_30_9" unique_id=719846552]
@@ -974,7 +974,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="BambooFence_30_10" type="Node2D" parent="Entities" unique_id=684062967]
+[node name="BambooFence_30_10" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=684062967]
 position = Vector2(1408, 672)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/BambooFence_30_10" unique_id=608672232]
@@ -986,7 +986,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="BambooFence_30_13" type="Node2D" parent="Entities" unique_id=51028056]
+[node name="BambooFence_30_13" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=51028056]
 position = Vector2(1312, 720)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/BambooFence_30_13" unique_id=1405713300]
@@ -998,7 +998,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="BambooFence_30_14" type="Node2D" parent="Entities" unique_id=1412805135]
+[node name="BambooFence_30_14" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=1412805135]
 position = Vector2(1280, 736)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/BambooFence_30_14" unique_id=864645560]
@@ -1010,7 +1010,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="BambooFence_19_14" type="Node2D" parent="Entities" unique_id=1038084572]
+[node name="BambooFence_19_14" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=1038084572]
 position = Vector2(928, 560)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/BambooFence_19_14" unique_id=299582876]
@@ -1022,7 +1022,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="BambooFence_20_14" type="Node2D" parent="Entities" unique_id=1989316959]
+[node name="BambooFence_20_14" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=1989316959]
 position = Vector2(960, 576)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/BambooFence_20_14" unique_id=2000865472]
@@ -1034,7 +1034,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="BambooFence_21_14" type="Node2D" parent="Entities" unique_id=461522405]
+[node name="BambooFence_21_14" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=461522405]
 position = Vector2(992, 592)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/BambooFence_21_14" unique_id=1983411925]
@@ -1046,7 +1046,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="BambooFence_22_14" type="Node2D" parent="Entities" unique_id=1946883299]
+[node name="BambooFence_22_14" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=1946883299]
 position = Vector2(1024, 608)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/BambooFence_22_14" unique_id=1346324339]
@@ -1058,7 +1058,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="BambooFence_25_14" type="Node2D" parent="Entities" unique_id=494586601]
+[node name="BambooFence_25_14" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=494586601]
 position = Vector2(1120, 656)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/BambooFence_25_14" unique_id=1683336369]
@@ -1070,7 +1070,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="BambooFence_26_14" type="Node2D" parent="Entities" unique_id=889526563]
+[node name="BambooFence_26_14" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=889526563]
 position = Vector2(1152, 672)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/BambooFence_26_14" unique_id=1892919805]
@@ -1082,7 +1082,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="BambooFence_27_14" type="Node2D" parent="Entities" unique_id=338923265]
+[node name="BambooFence_27_14" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=338923265]
 position = Vector2(1184, 688)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/BambooFence_27_14" unique_id=925669522]
@@ -1094,7 +1094,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="BambooFence_28_14" type="Node2D" parent="Entities" unique_id=1504215188]
+[node name="BambooFence_28_14" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=1504215188]
 position = Vector2(1216, 704)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/BambooFence_28_14" unique_id=728112215]
@@ -1106,7 +1106,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="BambooFence_29_14" type="Node2D" parent="Entities" unique_id=362639749]
+[node name="BambooFence_29_14" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=362639749]
 position = Vector2(1248, 720)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/BambooFence_29_14" unique_id=180515925]
@@ -1118,7 +1118,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="WoodFence_7_18" type="Node2D" parent="Entities" unique_id=1340077701]
+[node name="WoodFence_7_18" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=1340077701]
 position = Vector2(416, 432)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/WoodFence_7_18" unique_id=1240182661]
@@ -1130,7 +1130,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="WoodFence_8_18" type="Node2D" parent="Entities" unique_id=438015506]
+[node name="WoodFence_8_18" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=438015506]
 position = Vector2(448, 448)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/WoodFence_8_18" unique_id=780678662]
@@ -1142,7 +1142,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="WoodFence_9_18" type="Node2D" parent="Entities" unique_id=1869638126]
+[node name="WoodFence_9_18" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=1869638126]
 position = Vector2(480, 464)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/WoodFence_9_18" unique_id=1022798773]
@@ -1154,7 +1154,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="WoodFence_10_18" type="Node2D" parent="Entities" unique_id=205483163]
+[node name="WoodFence_10_18" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=205483163]
 position = Vector2(512, 480)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/WoodFence_10_18" unique_id=1577213866]
@@ -1166,7 +1166,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="WoodFence_11_18" type="Node2D" parent="Entities" unique_id=968930113]
+[node name="WoodFence_11_18" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=968930113]
 position = Vector2(544, 496)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/WoodFence_11_18" unique_id=97325584]
@@ -1178,7 +1178,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="WoodFence_12_18" type="Node2D" parent="Entities" unique_id=591718577]
+[node name="WoodFence_12_18" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=591718577]
 position = Vector2(576, 512)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/WoodFence_12_18" unique_id=79822958]
@@ -1190,7 +1190,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="WoodFence_13_18" type="Node2D" parent="Entities" unique_id=1272708897]
+[node name="WoodFence_13_18" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=1272708897]
 position = Vector2(608, 528)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/WoodFence_13_18" unique_id=1620178786]
@@ -1202,7 +1202,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="WoodFence_14_18" type="Node2D" parent="Entities" unique_id=904824605]
+[node name="WoodFence_14_18" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=904824605]
 position = Vector2(640, 544)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/WoodFence_14_18" unique_id=1403040392]
@@ -1214,7 +1214,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="WoodFence_15_18" type="Node2D" parent="Entities" unique_id=285295032]
+[node name="WoodFence_15_18" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=285295032]
 position = Vector2(672, 560)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/WoodFence_15_18" unique_id=183329404]
@@ -1226,7 +1226,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="WoodFence_16_18" type="Node2D" parent="Entities" unique_id=450089872]
+[node name="WoodFence_16_18" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=450089872]
 position = Vector2(704, 576)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/WoodFence_16_18" unique_id=1843404523]
@@ -1238,7 +1238,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="WoodFence_17_18" type="Node2D" parent="Entities" unique_id=655770692]
+[node name="WoodFence_17_18" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=655770692]
 position = Vector2(736, 592)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/WoodFence_17_18" unique_id=1118772099]
@@ -1250,7 +1250,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="WoodFence_18_18" type="Node2D" parent="Entities" unique_id=447182765]
+[node name="WoodFence_18_18" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=447182765]
 position = Vector2(768, 608)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/WoodFence_18_18" unique_id=1154664494]
@@ -1262,7 +1262,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="WoodFence_19_18" type="Node2D" parent="Entities" unique_id=668950230]
+[node name="WoodFence_19_18" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=668950230]
 position = Vector2(800, 624)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/WoodFence_19_18" unique_id=696303503]
@@ -1274,7 +1274,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="WoodFence_20_18" type="Node2D" parent="Entities" unique_id=1647558249]
+[node name="WoodFence_20_18" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=1647558249]
 position = Vector2(832, 640)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/WoodFence_20_18" unique_id=509361708]
@@ -1286,7 +1286,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="WoodFence_21_18" type="Node2D" parent="Entities" unique_id=1061683599]
+[node name="WoodFence_21_18" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=1061683599]
 position = Vector2(864, 656)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/WoodFence_21_18" unique_id=643771954]
@@ -1298,7 +1298,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="WoodFence_7_19" type="Node2D" parent="Entities" unique_id=1576854162]
+[node name="WoodFence_7_19" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=1576854162]
 position = Vector2(384, 448)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/WoodFence_7_19" unique_id=828178831]
@@ -1310,7 +1310,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="WoodFence_7_20" type="Node2D" parent="Entities" unique_id=1354773126]
+[node name="WoodFence_7_20" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=1354773126]
 position = Vector2(352, 464)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/WoodFence_7_20" unique_id=1662733203]
@@ -1322,7 +1322,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="WoodFence_7_21" type="Node2D" parent="Entities" unique_id=1815533623]
+[node name="WoodFence_7_21" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=1815533623]
 position = Vector2(320, 480)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/WoodFence_7_21" unique_id=1152851408]
@@ -1334,7 +1334,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="WoodFence_7_22" type="Node2D" parent="Entities" unique_id=575173140]
+[node name="WoodFence_7_22" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=575173140]
 position = Vector2(288, 496)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/WoodFence_7_22" unique_id=224595754]
@@ -1346,7 +1346,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="WoodFence_7_23" type="Node2D" parent="Entities" unique_id=256484484]
+[node name="WoodFence_7_23" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=256484484]
 position = Vector2(256, 512)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/WoodFence_7_23" unique_id=2043829917]
@@ -1358,7 +1358,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="WoodFence_7_24" type="Node2D" parent="Entities" unique_id=657409103]
+[node name="WoodFence_7_24" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=657409103]
 position = Vector2(224, 528)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/WoodFence_7_24" unique_id=2043854217]
@@ -1370,7 +1370,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="WoodFence_7_25" type="Node2D" parent="Entities" unique_id=2114059370]
+[node name="WoodFence_7_25" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=2114059370]
 position = Vector2(192, 544)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/WoodFence_7_25" unique_id=100289816]
@@ -1382,7 +1382,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="WoodFence_7_26" type="Node2D" parent="Entities" unique_id=343772053]
+[node name="WoodFence_7_26" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=343772053]
 position = Vector2(160, 560)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/WoodFence_7_26" unique_id=1575632143]
@@ -1394,7 +1394,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="WoodFence_7_27" type="Node2D" parent="Entities" unique_id=360768410]
+[node name="WoodFence_7_27" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=360768410]
 position = Vector2(128, 576)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/WoodFence_7_27" unique_id=926040756]
@@ -1406,7 +1406,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="WoodFence_7_28" type="Node2D" parent="Entities" unique_id=2111125798]
+[node name="WoodFence_7_28" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=2111125798]
 position = Vector2(96, 592)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/WoodFence_7_28" unique_id=1943765328]
@@ -1418,7 +1418,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="WoodFence_7_29" type="Node2D" parent="Entities" unique_id=1640159071]
+[node name="WoodFence_7_29" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=1640159071]
 position = Vector2(64, 608)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/WoodFence_7_29" unique_id=1257163605]
@@ -1430,7 +1430,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="WoodFence_7_30" type="Node2D" parent="Entities" unique_id=2055867656]
+[node name="WoodFence_7_30" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=2055867656]
 position = Vector2(32, 624)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/WoodFence_7_30" unique_id=1515041661]
@@ -1442,7 +1442,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="WoodFence_21_19" type="Node2D" parent="Entities" unique_id=524330078]
+[node name="WoodFence_21_19" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=524330078]
 position = Vector2(832, 672)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/WoodFence_21_19" unique_id=1335215070]
@@ -1454,7 +1454,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="WoodFence_21_22" type="Node2D" parent="Entities" unique_id=1323475544]
+[node name="WoodFence_21_22" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=1323475544]
 position = Vector2(736, 720)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/WoodFence_21_22" unique_id=1032161028]
@@ -1466,7 +1466,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="WoodFence_21_23" type="Node2D" parent="Entities" unique_id=2079200825]
+[node name="WoodFence_21_23" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=2079200825]
 position = Vector2(704, 736)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/WoodFence_21_23" unique_id=437554867]
@@ -1478,7 +1478,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="WoodFence_21_24" type="Node2D" parent="Entities" unique_id=2052066579]
+[node name="WoodFence_21_24" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=2052066579]
 position = Vector2(672, 752)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/WoodFence_21_24" unique_id=1547290684]
@@ -1490,7 +1490,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="WoodFence_21_25" type="Node2D" parent="Entities" unique_id=57208568]
+[node name="WoodFence_21_25" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=57208568]
 position = Vector2(640, 768)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/WoodFence_21_25" unique_id=1657891255]
@@ -1502,7 +1502,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="WoodFence_21_26" type="Node2D" parent="Entities" unique_id=704046967]
+[node name="WoodFence_21_26" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=704046967]
 position = Vector2(608, 784)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/WoodFence_21_26" unique_id=331572596]
@@ -1514,7 +1514,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="WoodFence_21_27" type="Node2D" parent="Entities" unique_id=794425380]
+[node name="WoodFence_21_27" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=794425380]
 position = Vector2(576, 800)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/WoodFence_21_27" unique_id=338518333]
@@ -1526,7 +1526,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="WoodFence_21_28" type="Node2D" parent="Entities" unique_id=1569714502]
+[node name="WoodFence_21_28" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=1569714502]
 position = Vector2(544, 816)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/WoodFence_21_28" unique_id=263007987]
@@ -1538,7 +1538,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="WoodFence_21_29" type="Node2D" parent="Entities" unique_id=239440953]
+[node name="WoodFence_21_29" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=239440953]
 position = Vector2(512, 832)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/WoodFence_21_29" unique_id=928975814]
@@ -1550,7 +1550,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="WoodFence_21_30" type="Node2D" parent="Entities" unique_id=467831247]
+[node name="WoodFence_21_30" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=467831247]
 position = Vector2(480, 848)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/WoodFence_21_30" unique_id=1700356510]
@@ -1562,7 +1562,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="WoodFence_8_30" type="Node2D" parent="Entities" unique_id=493955722]
+[node name="WoodFence_8_30" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=493955722]
 position = Vector2(64, 640)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/WoodFence_8_30" unique_id=2044024394]
@@ -1574,7 +1574,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="WoodFence_9_30" type="Node2D" parent="Entities" unique_id=2066144189]
+[node name="WoodFence_9_30" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=2066144189]
 position = Vector2(96, 656)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/WoodFence_9_30" unique_id=194555882]
@@ -1586,7 +1586,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="WoodFence_10_30" type="Node2D" parent="Entities" unique_id=1295144316]
+[node name="WoodFence_10_30" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=1295144316]
 position = Vector2(128, 672)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/WoodFence_10_30" unique_id=1652087275]
@@ -1598,7 +1598,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="WoodFence_11_30" type="Node2D" parent="Entities" unique_id=209347586]
+[node name="WoodFence_11_30" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=209347586]
 position = Vector2(160, 688)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/WoodFence_11_30" unique_id=1265791003]
@@ -1610,7 +1610,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="WoodFence_12_30" type="Node2D" parent="Entities" unique_id=289484681]
+[node name="WoodFence_12_30" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=289484681]
 position = Vector2(192, 704)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/WoodFence_12_30" unique_id=1777457145]
@@ -1622,7 +1622,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="WoodFence_13_30" type="Node2D" parent="Entities" unique_id=402533002]
+[node name="WoodFence_13_30" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=402533002]
 position = Vector2(224, 720)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/WoodFence_13_30" unique_id=514391209]
@@ -1634,7 +1634,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="WoodFence_14_30" type="Node2D" parent="Entities" unique_id=1633592335]
+[node name="WoodFence_14_30" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=1633592335]
 position = Vector2(256, 736)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/WoodFence_14_30" unique_id=1178745315]
@@ -1646,7 +1646,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="WoodFence_15_30" type="Node2D" parent="Entities" unique_id=762485912]
+[node name="WoodFence_15_30" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=762485912]
 position = Vector2(288, 752)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/WoodFence_15_30" unique_id=1534805801]
@@ -1658,7 +1658,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="WoodFence_16_30" type="Node2D" parent="Entities" unique_id=1690205965]
+[node name="WoodFence_16_30" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=1690205965]
 position = Vector2(320, 768)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/WoodFence_16_30" unique_id=1643130296]
@@ -1670,7 +1670,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="WoodFence_17_30" type="Node2D" parent="Entities" unique_id=242836187]
+[node name="WoodFence_17_30" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=242836187]
 position = Vector2(352, 784)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/WoodFence_17_30" unique_id=365840101]
@@ -1682,7 +1682,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="WoodFence_18_30" type="Node2D" parent="Entities" unique_id=42089430]
+[node name="WoodFence_18_30" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=42089430]
 position = Vector2(384, 800)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/WoodFence_18_30" unique_id=707555546]
@@ -1694,7 +1694,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="WoodFence_19_30" type="Node2D" parent="Entities" unique_id=2062442226]
+[node name="WoodFence_19_30" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=2062442226]
 position = Vector2(416, 816)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/WoodFence_19_30" unique_id=2102755358]
@@ -1706,7 +1706,7 @@ scale = Vector2(0.5, 0.5)
 texture_filter = 2
 offset = Vector2(0, -96)
 
-[node name="WoodFence_20_30" type="Node2D" parent="Entities" unique_id=100334960]
+[node name="WoodFence_20_30" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=100334960]
 position = Vector2(448, 832)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/WoodFence_20_30" unique_id=1348371914]
