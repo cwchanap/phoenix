@@ -17,10 +17,6 @@ const KEYS: Array = [
     [20 * 60, Color(0.38, 0.415, 0.6)],
 ]
 
-## How much the target diamond is brightened at full night, on top of the
-## tint it sits under (see `highlight_lift()`).
-const HIGHLIGHT_LIFT := 1.0
-
 ## The light at a clock time: white before the first key, the last key after.
 static func multiplier(minutes: int) -> Color:
     if minutes <= int(KEYS[0][0]):
@@ -38,10 +34,3 @@ static func world_light(snapshot: Dictionary) -> Color:
     if snapshot.get("location") == GameRules.MapId.HOUSE:
         return Color.WHITE
     return multiplier(int(snapshot.get("time_minutes", 0)))
-
-## The target diamond is a world node, so the light darkens it with the rest
-## and a dim yellow line is easy to lose on dark ground. A `modulate` brighter
-## than white (it clamps at the pixel) keeps it readable; white in daylight.
-static func highlight_lift(light: Color) -> Color:
-    var lift := 1.0 + HIGHLIGHT_LIFT * (1.0 - light.get_luminance())
-    return Color(lift, lift, lift, 1.0)

@@ -461,6 +461,8 @@ func test_dialogue_card_shrinks_with_fewer_gifts_so_the_face_shows() -> void:
 		float(tops[0]) > float(tops[12]),
 		"an empty bag's card is shorter than twelve chips' (%s vs %s)" % [tops[0], tops[12]],
 	)
+	# The mockup's card top is ~688; lower than that and the card hides the face.
+	assert_gte(float(tops[0]), 690.0, "an empty bag's card leaves the portrait's face showing (%s)" % tops[0])
 	assert_true(
 		float(tops[2]) > float(tops[12]),
 		"two chips' card is shorter than twelve chips' (%s vs %s)" % [tops[2], tops[12]],

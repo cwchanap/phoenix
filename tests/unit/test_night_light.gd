@@ -58,11 +58,3 @@ func test_the_three_outdoor_maps_share_the_light() -> void:
         assert_eq(NightLight.world_light(snapshot), _at(21, 30))
         snapshot["time_minutes"] = 10 * 60
         assert_eq(NightLight.world_light(snapshot), Color.WHITE)
-
-func test_the_target_diamond_is_lifted_only_as_the_light_darkens() -> void:
-    assert_eq(NightLight.highlight_lift(Color.WHITE), Color.WHITE, "no lift by day")
-    var dusk := NightLight.highlight_lift(_at(18, 30))
-    var night := NightLight.highlight_lift(_at(21))
-    assert_gt(dusk.r, 1.0)
-    assert_gt(night.r, dusk.r)
-    assert_eq(night.a, 1.0)

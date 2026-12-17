@@ -570,4 +570,4 @@ func test_low_furniture_never_fades_while_a_tall_piece_does() -> void:
     assert_almost_eq((shelf.get_node("Sprite2D") as Sprite2D).self_modulate.a, 0.45, 0.001, "the shelf fades")
     world.player.global_position = WorldMath.grid_to_world(Vector2(3.0, 1.9))
     world._process(1.0)
-    assert_almost_eq((table.get_node("Sprite2D") as Sprite2D).self_modulate.a, 1.0, 0.001, "so does not the table")
+    assert_almost_eq((table.get_node("Sprite2D") as Sprite2D).self_modulate.a, 1.0, 0.001, "the low table stays solid too")

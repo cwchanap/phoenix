@@ -182,16 +182,16 @@ static func multi_entries() -> Array:
 ## default, `HillsContract.material_at` for the hills.
 static func tile_for(cell: Vector2i, material_at := Callable(WorldContract, "material_at")) -> Vector3i:
 	var own := _material_of(cell, material_at)
+	var parity := Vector2i(posmod(cell.x, 2), posmod(cell.y, 2))
+	var phase: int = parity.x + 2 * parity.y
 	if WHOLE_MATERIALS.has(own):
-		return Vector3i(FARM_MATERIALS.find(own), posmod(cell.x, 2) + 2 * posmod(cell.y, 2), 0)
+		return Vector3i(FARM_MATERIALS.find(own), phase, 0)
 	var corners: Array[String] = []
 	var distinct := {}
 	for corner in FARM_CORNERS:
 		var material := _vertex_material(cell + corner, material_at)
 		corners.append(material)
 		distinct[material] = true
-	var parity := Vector2i(posmod(cell.x, 2), posmod(cell.y, 2))
-	var phase: int = parity.x + 2 * parity.y
 	if distinct.size() == 1:
 		return Vector3i(FARM_MATERIALS.find(corners[0]), phase, 0)
 	if distinct.size() == 2:
