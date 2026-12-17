@@ -620,23 +620,30 @@ static func _has_tilled_empty_soil(farm: Array) -> bool:
 static func _has_immature_unwatered_crop(farm: Array) -> bool:
     return _unwatered_crop_count(farm) > 0
 
-static func _unwatered_crop_count(farm: Array) -> int:
+## Immature crops not watered today. With a `day`, the crops tomorrow's new
+## season clears (`GameSession._end_day()` removes them before it looks at
+## water) are left out, as watering cannot save them.
+static func _unwatered_crop_count(farm: Array, day := 0) -> int:
+    var season_changes := day > 0 and CalendarRules.is_season_start(day + 1)
     var count := 0
     for tile in farm:
         if tile["crop"] == null:
             continue
         var crop: Dictionary = tile["crop"]
+        if season_changes and not GameRules.grows_on(GameRules.CROP_KEYS.find(StringName(crop["kind"])), day + 1):
+            continue
         if not _tile_crop_is_mature(crop) and not bool(crop["watered_today"]):
             count += 1
     return count
 
 ## How many planted crops would dry out if the day ended now (HPA-992): the
 ## immature ones nobody has watered today, none when the rain waters them.
-## Ripe crops never dry out, so they never count. The market card's warning.
+## Ripe crops never dry out and a crop the coming season clears cannot be
+## saved, so neither counts. The market card's warning.
 static func dry_crop_count(snapshot: Dictionary) -> int:
     if StringName(snapshot.get("weather", &"sunny")) == GameRules.weather_key(GameRules.Weather.RAINY):
         return 0
-    return _unwatered_crop_count(snapshot.get("farm", []))
+    return _unwatered_crop_count(snapshot.get("farm", []), int(snapshot.get("day", 0)))
 
 static func _has_watered_crop(farm: Array) -> bool:
     for tile in farm:

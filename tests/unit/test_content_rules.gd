@@ -518,6 +518,23 @@ func test_dry_crop_count_counts_immature_unwatered_crops() -> void:
         snapshot["farm"][cell]["crop"]["watered_today"] = true
     assert_eq(ContentRules.dry_crop_count(snapshot), 0, "every crop watered")
 
+func test_dry_crop_count_skips_crops_the_new_season_clears() -> void:
+    # 30 November, a market day: tomorrow is the first of winter, so the
+    # unwatered pumpkin (autumn only) is cleared before water is checked.
+    var snapshot := _fresh_snapshot()
+    snapshot["day"] = SeasonFixture.WINTER_START - 1
+    assert_true(CalendarRules.is_season_start(int(snapshot["day"]) + 1))
+    for cell in 2:
+        snapshot["farm"][cell]["tilled"] = true
+    snapshot["farm"][0]["crop"] = {"kind": &"pumpkin", "growth": 0, "watered_today": false}
+    snapshot["farm"][1]["crop"] = {"kind": &"komatsuna", "growth": 0, "watered_today": false}
+    assert_eq(ContentRules.dry_crop_count(snapshot), 1, "only the komatsuna can still be saved")
+    snapshot["farm"][1]["crop"]["watered_today"] = true
+    assert_eq(ContentRules.dry_crop_count(snapshot), 0, "watering it clears the warning")
+    # Any other day, the same pumpkin is a crop that needs water.
+    snapshot["day"] = SeasonFixture.WINTER_START - 2
+    assert_eq(ContentRules.dry_crop_count(snapshot), 1, "mid-season the pumpkin counts")
+
 func test_dry_crop_count_skips_ripe_crops_and_rainy_days() -> void:
     var snapshot := _fresh_snapshot()
     _plant_crop(snapshot, 0, false)

@@ -396,7 +396,7 @@ offset = Vector2(0, -48)
 flip_h = true
 hframes = 2
 
-[node name="Mailbox" type="Node2D" parent="Entities" groups=["player_occluder"] unique_id=1276134015]
+[node name="Mailbox" type="Node2D" parent="Entities" groups=["player_occluder", "low_prop"] unique_id=1276134015]
 position = Vector2(1632, 912)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/Mailbox" unique_id=906850356]
