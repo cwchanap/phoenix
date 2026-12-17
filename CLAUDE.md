@@ -276,8 +276,9 @@ There is no JavaScript or Tauri runtime in the current checkout.
   FX stay out, and no stored references survive map swaps. HPA-992: a prop
   fades only while its art is really drawn over the farmer's
   (`scripts/world/art_cover.gd`, `ArtCover.covers()`: an opaque pixel of the
-  prop over an opaque pixel of the farmer, read from the textures, with
-  Sprite2D's own frame, region and flip rules; not the two drawn boxes), and
+  prop over an opaque pixel of the farmer, sampled through each sprite's own
+  `Sprite2D.is_pixel_opaque()`, so the engine's frame, region, flip and alpha
+  rules apply and there is no image cache; not the two drawn boxes), and
   a prop in `GameMap.LOW_PROP_GROUP` never fades however it sits against him.
   The farm's 85 fence pieces are occluders too, so a post in front of the
   farmer (the field gate) fades instead of hiding him.
@@ -511,11 +512,12 @@ There is no JavaScript or Tauri runtime in the current checkout.
   placed after the season and weather washes and before the chrome, the
   phone apps, the cards and the prologue, so only the world is darkened; the
   farmhouse (`NightLight.world_light()`) is white at every hour. The target
-  diamond is a world `Line2D` the tint darkens too, so
-  `WorldShell._refresh_from_session()` lifts its `modulate` above white by
-  `NightLight.highlight_lift()` (it clamps at the pixel), keeping its
-  green/red/yellow readable at night; prompt bubbles are HUD and never
-  tinted. No lanterns, windows or night sounds.
+  diamond is a world `Line2D` the tint darkens with the ground; it stays
+  readable because its green/red/yellow keep their hue under the multiply.
+  Never lift its `modulate` above white: `gl_compatibility` is RGBA8, so the
+  value clamps per pixel before the multiply and only the weaker channels
+  rise, turning green teal and red mauve (measured at 21:30). Prompt bubbles
+  are HUD and never tinted. No lanterns, windows or night sounds.
 - Both routes to tomorrow share `GameSession._end_day()`: sleeping, or on a
   market day `visit_harvest_market()` at the town market (`MARKET_HELD`,
   wakes at home on the farm). On a month's last day `_end_day()` also puts

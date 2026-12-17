@@ -1620,8 +1620,8 @@ func test_market_card_dry_crop_row_translates() -> void:
 	var lead := panel.find_child("Lead", true, false) as Label
 	var tail := panel.find_child("Tail", true, false) as Label
 	var expected := {
-		"zh_TW": ["農場上還有 4 株作物今天需要澆水。", "若現在就結束今天，它們會乾枯。"],
-		"ja": ["畑にまだ今日の水やりが必要な作物が 4 株あります。", "このまま一日を終えると枯れてしまいます。"],
+		"zh_TW": ["農場上還有 4 株作物今天需要澆水。", "若現在就結束今天，它們會缺水。"],
+		"ja": ["畑にまだ今日の水やりが必要な作物が 4 株あります。", "このまま一日を終えると乾いてしまいます。"],
 	}
 	for locale in LOCALES.slice(1):
 		TranslationServer.set_locale(locale)

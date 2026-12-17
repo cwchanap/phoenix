@@ -1,9 +1,11 @@
 extends GutTest
-## HPA-992: ArtCover answers from the textures' pixels, not from the two
+## HPA-992: ArtCover answers from the sprites' opaque pixels, not from the two
 ## drawn rectangles, so a prop whose box merely overlaps the farmer's does
 ## not count as covering him.
 
 const SIZE := 16
+## Well under the engine's alpha cutoff for "drawn" (BitMap's 0.1).
+const FAINT_ALPHA := 0.05
 
 ## A SIZE x SIZE texture, fully transparent but for `opaque` (pixel rect).
 func _texture(opaque: Rect2i) -> ImageTexture:
@@ -49,7 +51,7 @@ func test_boxes_that_only_touch_do_not_cover() -> void:
 
 func test_faint_pixels_do_not_count_as_drawn() -> void:
     var image := Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
-    image.fill(Color(1, 1, 1, ArtCover.OPAQUE_ALPHA * 0.5))
+    image.fill(Color(1, 1, 1, FAINT_ALPHA))
     var ghost := _sprite(ImageTexture.create_from_image(image), Vector2.ZERO)
     var under := _sprite(_texture(Rect2i(0, 0, SIZE, SIZE)), Vector2.ZERO)
     assert_false(ArtCover.covers(ghost, under))

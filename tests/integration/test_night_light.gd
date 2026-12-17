@@ -1,7 +1,7 @@
 extends GutTest
 ## HPA-992 in the running shell: one multiplying tint over the world that
 ## follows the clock, below the HUD, the phone apps and the cards, off in the
-## farmhouse, with the target diamond lifted so it stays easy to read.
+## farmhouse, and the target diamond left as it is (white `modulate`).
 
 func _world() -> WorldShell:
     var world := (load("res://scenes/world/world.tscn") as PackedScene).instantiate() as WorldShell
@@ -81,7 +81,6 @@ func test_the_farmhouse_is_never_tinted_and_the_yard_is_again_when_he_steps_out(
     world.interact()
     assert_eq(world._session.snapshot()["location"], GameRules.MapId.HOUSE)
     assert_eq(tint.color, Color.WHITE, "the farmhouse keeps its indoor look at 21:30")
-    assert_eq(world.player.target_highlight.modulate, Color.WHITE, "and the diamond is not lifted there")
     world.player.global_position = WorldMath.grid_to_world(Vector2(HouseContract.DOOR_CELL) + Vector2(0.5, 0.3))
     world.player.facing = WorldMath.Facing.UP
     await get_tree().physics_frame
@@ -101,15 +100,13 @@ func test_the_hills_and_the_town_get_the_same_light_as_the_farm() -> void:
         hud.render(snapshot)
         assert_eq(tint.color, NightLight.multiplier(20 * 60), "map %d at 21:30" % map)
 
-func test_the_target_diamond_is_brightened_at_night_and_plain_by_day() -> void:
+func test_the_target_diamond_keeps_its_own_colours_at_night() -> void:
+    # A `modulate` above white is clamped before the multiply and would turn the
+    # green and red teal and mauve, so the diamond is never touched.
     var world := _world()
     var highlight := world.player.target_highlight
-    _set_clock(world, 10)
-    assert_eq(highlight.modulate, Color.WHITE)
     _set_clock(world, 21, 30)
-    assert_gt(highlight.modulate.r, 1.0)
-    assert_eq(highlight.modulate, NightLight.highlight_lift(NightLight.multiplier(20 * 60)))
-    # The target tint is still the green/red/yellow the preview chose.
+    assert_eq(highlight.modulate, Color.WHITE)
     world.player.set_target_tint(PlayerController.TargetTint.VALID)
     assert_eq(highlight.default_color, PlayerController.TARGET_VALID)
 

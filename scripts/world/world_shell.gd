@@ -425,10 +425,6 @@ func _refresh_from_session(snapshot: Dictionary = {}) -> void:
     # Placed furniture changes the farmhouse's multi-cell occluders at runtime.
     _multi_cell_occluders = _map.multi_cell_occluders()
     hud.render(snapshot)
-    # The night light (HPA-992) darkens the diamond with the rest of the world;
-    # brighten it back so it stays easy to see.
-    if player.target_highlight != null:
-        player.target_highlight.modulate = NightLight.highlight_lift(NightLight.world_light(snapshot))
     _refresh_world_input_gate()
 
 func _refresh_world_input_gate() -> void:
