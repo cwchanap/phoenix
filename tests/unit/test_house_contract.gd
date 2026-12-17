@@ -86,6 +86,12 @@ func test_eight_furniture_rows_with_the_ticket_sizes_and_only_the_mat_flat() -> 
     for item_id in ItemRules.sellable_ids():
         assert_false(ItemRules.is_furniture(item_id), "%s is not on the bin's list" % item_id)
 
+func test_only_the_pieces_too_low_to_hide_the_farmer_are_low() -> void:
+    var low: Array[StringName] = [&"low_table", &"floor_cushion", &"stone_lantern", &"clay_brazier"]
+    for item_id in ItemRules.furniture_ids():
+        assert_eq(ItemRules.is_low(item_id), low.has(item_id), "%s low" % item_id)
+    assert_false(ItemRules.is_low(&"turnip"), "a non-furniture row is never low")
+
 func test_flipping_swaps_a_two_by_one_and_leaves_a_square_alone() -> void:
     var cell := Vector2i(2, 3)
     assert_eq(HouseContract.footprint(TABLE, cell, false), Rect2i(2, 3, 2, 1))

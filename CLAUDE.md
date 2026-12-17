@@ -273,7 +273,14 @@ There is no JavaScript or Tauri runtime in the current checkout.
   `Sprite2D.self_modulate.a` toward `FADE_ALPHA` (0.45) through
   `WorldShell._update_occluder_fade()` at the top of `_process` before every
   early return, restoring to 1.0 when clear; shadows, crops, villagers and
-  FX stay out, and no stored references survive map swaps.
+  FX stay out, and no stored references survive map swaps. HPA-992: a prop
+  fades only while its art is really drawn over the farmer's
+  (`scripts/world/art_cover.gd`, `ArtCover.covers()`: an opaque pixel of the
+  prop over an opaque pixel of the farmer, read from the textures, with
+  Sprite2D's own frame, region and flip rules; not the two drawn boxes), and
+  a prop in `GameMap.LOW_PROP_GROUP` never fades however it sits against him.
+  The farm's 85 fence pieces are occluders too, so a post in front of the
+  farmer (the field gate) fades instead of hiding him.
 - `scripts/game/game_rules.gd` is the closed rules/content source: crop
   economy, action time/stamina budgets, day/pacing/stamina/weather constants
   including `DRY_NIGHTS_TO_WITHER`, payout math, and the `CommandCode` enum
@@ -309,8 +316,10 @@ There is no JavaScript or Tauri runtime in the current checkout.
   `warehouse_level` number), and a store already over its limit may
   top up a stack it holds but never open one. HPA-1275's eight
   `ItemType.FURNITURE` rows carry a `size` (floor cells, x by y, unflipped),
-  a `flat` flag (only the tatami mat), are drawn from the world cutout of
-  their `icon`'s name, and cannot be sold. Every sellable row (the twelve
+  a `flat` flag (only the tatami mat) and, for the pieces too low to hide
+  the farmer (low table, floor cushion, stone lantern, clay brazier), a
+  `low` flag that puts them in `GameMap.LOW_PROP_GROUP` so they never fade,
+  are drawn from the world cutout of their `icon`'s name, and cannot be sold. Every sellable row (the twelve
   crops and HPA-1274's three `GOODS`) is a shipping-bin item:
   `sellable_ids()` keys the `pending_shipment`/`shipped`/`month_shipped`
   tallies and `shipment_payout()` itemizes them in table order. It also owns `sorted_stacks()`

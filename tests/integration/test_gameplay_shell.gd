@@ -8277,10 +8277,8 @@ func test_front_sort_margin_covers_a_physics_tick_plus_snap() -> void:
 func _assert_pose_overlaps(world: WorldShell, prop_name: String) -> void:
     var prop_sprite := _occluder_sprite(world, prop_name)
     assert_true(
-        _test_sprite_bounds(prop_sprite).intersects(
-            _test_sprite_bounds(world.player.player_sprite)
-        ),
-        "%s drawn bounds overlap the player sprite at this pose" % prop_name,
+        ArtCover.covers(prop_sprite, world.player.player_sprite),
+        "%s art is drawn over the player sprite at this pose" % prop_name,
     )
 
 func test_foreground_occluders_opt_into_player_occluder_group_and_fx_stay_out() -> void:
@@ -8304,12 +8302,14 @@ func test_foreground_occluders_opt_into_player_occluder_group_and_fx_stay_out() 
         (world._map.get_node("Entities/FarmCrop_15_19") as Node).is_in_group("player_occluder"),
         "crops stay out",
     )
-    # Fences are low and stay out of the fade group; the fade pass only ever
-    # touches tall foreground props.
-    assert_false(
-        (world._map.get_node("Entities/BambooFence_22_6") as Node).is_in_group("player_occluder"),
-        "fences stay out",
-    )
+    # HPA-992: every fence piece joins too, so one standing in front of the
+    # farmer (the field gate) fades instead of hiding him.
+    var fence_pieces := 0
+    for child in (world._map.get_node("Entities") as Node).get_children():
+        if String(child.name).contains("Fence_"):
+            fence_pieces += 1
+            assert_true(child.is_in_group("player_occluder"), "%s opts in" % child.name)
+    assert_eq(fence_pieces, WorldContract.fence_cells().size(), "all 85 fence pieces opt in")
     assert_false(
         world._map.get_node("FarmActionEffects").is_in_group("player_occluder"),
         "harvest FX stay out",
@@ -8445,11 +8445,13 @@ func test_multi_cell_props_sort_player_in_front_on_all_front_faces_and_fade_behi
                 root.global_position.distance_to(anchor), 0.001,
                 "%s %s preserves the root ground contact" % [prop_name, face_row["side"]],
             )
-        # Behind NW wall: prop restores its authored anchor, sorts in front, and fades.
+        # Behind the north wall (just outside the NE face, where both arts
+        # really cover the farmer): prop restores its authored anchor, sorts
+        # in front, and fades.
         _set_pose(
             world,
             WorldMath.grid_to_world(
-                Vector2(footprint.position.x - 0.3, footprint.position.y + footprint.size.y * 0.5)
+                Vector2(footprint.position.x + footprint.size.x * 0.4, footprint.position.y - 0.3)
             ),
         )
         _assert_pose_overlaps(world, prop_name)
@@ -8518,26 +8520,56 @@ func test_shipping_bin_exact_y_tie_fades() -> void:
     world._process(1.0)
     assert_almost_eq(bin.self_modulate.a, 0.45, 0.001, "an exact Y tie fades the bin")
 
-func test_bin_fade_advances_on_farming_preview_frames() -> void:
+func test_fade_advances_on_farming_preview_frames() -> void:
     var world := _world()
     if world == null:
         return
+    var gate_post := _occluder_sprite(world, "WoodFence_21_19")
     var bin := _occluder_sprite(world, "Shipping")
     # Stand inside the east edge of FARM_PATCH facing left onto the tile in
-    # front of the feet, (20, 19): Shipping overlaps the player and sorts in
-    # front while _process hits the farming-prompt early return.
+    # front of the feet, (20, 19): the field fence piece at (21, 19) is drawn
+    # over the farmer and sorts in front while _process hits the
+    # farming-prompt early return. The bin's box reaches him too, but its art
+    # does not (HPA-992), so it never starts to fade.
     _set_pose(world, WorldMath.grid_to_world(Vector2(20.8, 19.2)), WorldMath.Facing.LEFT)
-    _assert_pose_overlaps(world, "Shipping")
+    _assert_pose_overlaps(world, "WoodFence_21_19")
     assert_eq(world.player.current_target_cell(), Vector2i(20, 19))
     world._process(0.2)
     assert_eq(world.hud.prompt_text(), "[Space] Till soil · 3 stamina")
     assert_eq(world.player.target_highlight.default_color, PlayerController.TARGET_VALID)
     assert_almost_eq(
-        bin.self_modulate.a, 0.8, 0.001,
+        gate_post.self_modulate.a, 0.8, 0.001,
         "_update_occluder_fade must run before the farming-prompt early return",
     )
+    assert_almost_eq(bin.self_modulate.a, 1.0, 0.001, "the bin's box overlaps him, its art does not")
     world._process(1.0)
-    assert_almost_eq(bin.self_modulate.a, 0.45, 0.001)
+    assert_almost_eq(gate_post.self_modulate.a, 0.45, 0.001)
+    assert_almost_eq(bin.self_modulate.a, 1.0, 0.001)
+
+func test_the_field_gate_post_fades_over_the_farmer_walking_through_the_gate() -> void:
+    var world := _world()
+    if world == null:
+        return
+    # The gate is the two cells (21, 20) and (21, 21) the wooden runs leave out;
+    # the post south of it, (21, 22), used to hide all but his hat.
+    var fences := WorldContract.fence_cells()
+    assert_false(fences.has(Vector2i(21, 20)) or fences.has(Vector2i(21, 21)), "the gate is open")
+    assert_true(fences.has(Vector2i(21, 19)) and fences.has(Vector2i(21, 22)))
+    var post := _occluder_sprite(world, "WoodFence_21_22")
+    var post_root := post.get_parent() as Node2D
+    _set_pose(world, WorldMath.grid_to_world(Vector2(21.5, 21.9)), WorldMath.Facing.DOWN)
+    assert_gte(post_root.global_position.y, world.player.global_position.y, "the post sorts in front")
+    _assert_pose_overlaps(world, "WoodFence_21_22")
+    world._process(1.0)
+    assert_almost_eq(post.self_modulate.a, 0.45, 0.001, "the post fades over him")
+    # Back at the north end of the gate the post no longer covers him.
+    _set_pose(world, WorldMath.grid_to_world(Vector2(21.5, 20.2)), WorldMath.Facing.UP)
+    world._process(1.0)
+    assert_almost_eq(post.self_modulate.a, 1.0, 0.001, "and it restores once he is clear of it")
+    assert_almost_eq(
+        (post_root.get_node("Shadow") as Sprite2D).self_modulate.a, 1.0, 0.001,
+        "the post's shadow never fades",
+    )
 
 func test_scarecrow_and_truck_fade_from_reachable_poses_and_restore_in_front() -> void:
     var world := _world()

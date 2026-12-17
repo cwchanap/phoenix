@@ -185,6 +185,8 @@ func _rebuild_furniture() -> void:
             "Furniture%d" % index, footprint, _texture(item_id), not flat, not flat
         )
         (root.get_node("Sprite2D") as Sprite2D).flip_h = bool(piece["flipped"])
+        if ItemRules.is_low(item_id):
+            root.add_to_group(LOW_PROP_GROUP)
         if flat:
             _flat_pieces.add_child(root)
             continue

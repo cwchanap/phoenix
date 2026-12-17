@@ -209,6 +209,29 @@ func test_the_harvest_market_answers_all_along_the_halls_produce_front() -> void
         _face(world, WorldMath.Facing.LEFT)
         assert_ne(world.hud.prompt_text(), "[E] Harvest Market", "no market prompt beyond the hall at y=%s" % y)
 
+func test_a_stall_fades_only_where_its_art_is_drawn_over_the_farmer() -> void:
+    var world := _world()
+    await _drive_to_town(world)
+    var stall := world._map.find_child("Stall2", true, false) as Node2D
+    var sprite := stall.get_node("Sprite2D") as Sprite2D
+    assert_true(stall.is_in_group("player_occluder"), "a market stall is tall enough to fade")
+    # Well north of the stall its picture's box reaches the farmer's, but only
+    # transparent corners of it do (HPA-992): it stays solid.
+    world.player.global_position = WorldMath.grid_to_world(Vector2(27.2, 20.8))
+    assert_gt(stall.global_position.y, world.player.global_position.y, "the stall sorts in front")
+    assert_true(
+        ArtCover.bounds(sprite).intersects(ArtCover.bounds(world.player.player_sprite)),
+        "the boxes overlap",
+    )
+    assert_false(ArtCover.covers(sprite, world.player.player_sprite), "the art does not")
+    world._process(1.0)
+    assert_almost_eq(sprite.self_modulate.a, 1.0, 0.001, "so it does not fade")
+    # Right behind it the roof is drawn over him and it fades.
+    world.player.global_position = WorldMath.grid_to_world(Vector2(27.2, 21.4))
+    assert_true(ArtCover.covers(sprite, world.player.player_sprite))
+    world._process(1.0)
+    assert_almost_eq(sprite.self_modulate.a, 0.45, 0.001, "it fades once the art covers him")
+
 func test_the_river_and_the_rail_bed_stop_the_farmer() -> void:
     var world := _world()
     await _drive_to_town(world)

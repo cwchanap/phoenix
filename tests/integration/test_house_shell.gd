@@ -315,6 +315,10 @@ func test_placed_furniture_is_drawn_standing_in_entities_and_the_mat_flat() -> v
     for piece in [table, cushion, screen]:
         assert_true((piece as Node).is_in_group("player_occluder"))
         assert_not_null(piece.get_node_or_null("Shadow"))
+    # HPA-992: the table and the cushion are too low to hide the farmer.
+    assert_true(table.is_in_group(GameMap.LOW_PROP_GROUP))
+    assert_true(cushion.is_in_group(GameMap.LOW_PROP_GROUP))
+    assert_false(screen.is_in_group(GameMap.LOW_PROP_GROUP))
     assert_eq(cushion.position, WorldMath.footprint_ground_anchor(Rect2(6, 5, 1, 1)))
     assert_false((table.get_node("Sprite2D") as Sprite2D).flip_h)
     assert_true((screen.get_node("Sprite2D") as Sprite2D).flip_h, "the flipped screen is drawn mirrored")
@@ -460,20 +464,31 @@ func test_the_farmer_sorts_in_front_of_and_behind_a_table_and_a_screen() -> void
         var piece := proxy.get_child(0) as Node2D
         assert_eq(piece.global_position.round(), proxy_anchors[proxy].round(), "%s: it stays put" % entry[0])
 
-func test_the_farmer_behind_a_table_fades_it_and_in_front_does_not() -> void:
+func test_the_farmer_behind_a_screen_fades_it_and_in_front_does_not() -> void:
     var world := _world()
-    _seed(world, {}, [_piece(TABLE, Vector2i(3, 4))])
+    _seed(world, {}, [_piece(SCREEN, Vector2i(3, 4))])
     await _go_inside(world)
     var house := _house(world)
-    var table := house.get_node("Entities/Furniture0SortProxy/Furniture0") as Node2D
-    var sprite := table.get_node("Sprite2D") as Sprite2D
-    # Directly behind the table, in the shadow of its drawn height.
+    var screen := house.get_node("Entities/Furniture0SortProxy/Furniture0") as Node2D
+    var sprite := screen.get_node("Sprite2D") as Sprite2D
+    # Directly behind the screen, in the shadow of its drawn height.
     world.player.global_position = WorldMath.grid_to_world(Vector2(3.6, 3.7))
     world._update_occluder_fade(1.0)
-    assert_almost_eq(sprite.self_modulate.a, WorldShell.FADE_ALPHA, 0.01, "he shows through the table")
+    assert_almost_eq(sprite.self_modulate.a, WorldShell.FADE_ALPHA, 0.01, "he shows through the screen")
     world.player.global_position = WorldMath.grid_to_world(Vector2(3.5, 5.4))
     world._update_occluder_fade(1.0)
     assert_eq(sprite.self_modulate.a, 1.0, "in front it is opaque")
+
+func test_the_farmer_behind_a_low_table_never_fades_it() -> void:
+    var world := _world()
+    _seed(world, {}, [_piece(TABLE, Vector2i(3, 4))])
+    await _go_inside(world)
+    var table := _house(world).get_node("Entities/Furniture0SortProxy/Furniture0") as Node2D
+    var sprite := table.get_node("Sprite2D") as Sprite2D
+    world.player.global_position = WorldMath.grid_to_world(Vector2(3.6, 3.7))
+    assert_true(ArtCover.covers(sprite, world.player.player_sprite), "it is drawn over his boots")
+    world._update_occluder_fade(1.0)
+    assert_eq(sprite.self_modulate.a, 1.0, "yet a table is too low to hide him")
 
 # --- the Bag ------------------------------------------------------------------------
 
@@ -523,3 +538,36 @@ func test_the_shipping_bin_never_lists_furniture() -> void:
     for item_id in shipping.shown_items():
         assert_false(ItemRules.is_furniture(item_id), "the bin lists %s" % item_id)
     assert_true(shipping.shown_items().has(&"turnip"))
+
+# --- fading (HPA-992) -----------------------------------------------------------------
+
+func test_low_furniture_never_fades_while_a_tall_piece_does() -> void:
+    var world := _world()
+    _seed(world, {}, [
+        _piece(CUSHION, Vector2i(6, 5)),
+        _piece(&"bamboo_shelf", Vector2i(3, 5)),
+        _piece(TABLE, Vector2i(2, 2)),
+    ])
+    await _go_inside(world)
+    var entities := _house(world).get_node("Entities") as Node2D
+    var cushion := entities.get_node("Furniture0") as Node2D
+    var shelf := entities.get_node("Furniture1") as Node2D
+    var table := entities.get_node("Furniture2SortProxy/Furniture2") as Node2D
+    var farmer := world.player.player_sprite
+    # Right behind a piece's front, where its art is drawn over his legs.
+    for pose in [[cushion, Vector2(6.5, 5.2)], [shelf, Vector2(3.5, 5.2)], [table, Vector2(3.0, 1.9)]]:
+        var piece := pose[0] as Node2D
+        var sprite := piece.get_node("Sprite2D") as Sprite2D
+        world.player.global_position = WorldMath.grid_to_world(pose[1])
+        world._process(1.0)
+        assert_true(ArtCover.covers(sprite, farmer), "%s is drawn over him" % piece.name)
+        assert_gte(piece.global_position.y, world.player.global_position.y, "%s sorts in front" % piece.name)
+    world.player.global_position = WorldMath.grid_to_world(Vector2(6.5, 5.2))
+    world._process(1.0)
+    assert_almost_eq((cushion.get_node("Sprite2D") as Sprite2D).self_modulate.a, 1.0, 0.001, "the cushion stays solid")
+    world.player.global_position = WorldMath.grid_to_world(Vector2(3.5, 5.2))
+    world._process(1.0)
+    assert_almost_eq((shelf.get_node("Sprite2D") as Sprite2D).self_modulate.a, 0.45, 0.001, "the shelf fades")
+    world.player.global_position = WorldMath.grid_to_world(Vector2(3.0, 1.9))
+    world._process(1.0)
+    assert_almost_eq((table.get_node("Sprite2D") as Sprite2D).self_modulate.a, 1.0, 0.001, "so does not the table")
