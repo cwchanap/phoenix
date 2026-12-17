@@ -15,8 +15,9 @@ const CALENDAR_ICON := preload("res://assets/ui/icons/calendar.png")
 const RAIN_TILE := Color("4d8dff")
 const DIARY_HEADING_INK := Color("806479")
 const SAVE_STATUS_MAX_SHOWN := 2
-## 64 px since HPA-1339, so six shipped crops and a five-item parcel fit.
-const LOCK_CLOCK_SIZE := 64
+## 64 px since HPA-1339 (so six shipped crops and a five-item parcel fit), 44
+## since HPA-992 (so a five-item parcel listed by name does too).
+const LOCK_CLOCK_SIZE := 44
 const SAVE_STATUS_WIDTH := 420.0
 const SAVE_STATUS_SCROLL_STEP := 30
 ## Up to six shipped items sit two to a row with names and amounts
@@ -25,6 +26,9 @@ const SAVE_STATUS_SCROLL_STEP := 30
 ## Bank headline still carries the total. Both span the Bank card's full
 ## width so three-digit counts and five-digit amounts fit.
 const COMPACT_SHIPMENTS := 6
+## A parcel of up to this many items lists them one to a line; a bigger one
+## sits two to a line, so a five-item parcel still fits the phone (HPA-992).
+const SINGLE_COLUMN_PARCEL := 3
 const DENSE_COLUMNS := 5
 
 var _frame: PhoneFrame
@@ -50,7 +54,7 @@ var _dense_shipments := false
 var _shipment_empty: Label
 var _money: Label
 var _delivery_card: PanelContainer
-var _delivery_icons: HBoxContainer
+var _delivery_lines: GridContainer
 var _delivery_overflow: Label
 var _diary_line: Label
 var _diary_heading: Label
@@ -191,8 +195,9 @@ static func in_season_crops(day: int) -> Array[int]:
 				result.append(kind)
 	return result
 
-## The Kumo Mart card shows only on mornings a parcel came: one icon per
-## item, with a count when more than one arrived.
+## The Kumo Mart card shows only on mornings a parcel came: one line per
+## item, its icon, name and count (always, ×1 included), and a tool's name
+## alone (HPA-992).
 func _render_delivery(delivered: Array) -> void:
 	_delivery_card.visible = not delivered.is_empty()
 	var warehoused := 0
@@ -200,23 +205,36 @@ func _render_delivery(delivered: Array) -> void:
 		warehoused += int(line.get("warehoused", 0))
 	_delivery_overflow.visible = warehoused > 0
 	_delivery_overflow.text = tr("Bag full: %d went to the warehouse") % warehoused
-	for child in _delivery_icons.get_children():
-		_delivery_icons.remove_child(child)
+	for child in _delivery_lines.get_children():
+		_delivery_lines.remove_child(child)
 		child.queue_free()
+	_delivery_lines.columns = 1 if delivered.size() <= SINGLE_COLUMN_PARCEL else 2
 	for line in delivered:
 		var item_id := StringName(line.get("item", &""))
-		var quantity := int(line.get("quantity", 0))
-		var slot := UiStyle.hbox(3)
+		var slot := UiStyle.hbox(8)
 		slot.name = String(item_id)
-		var icon := UiStyle.icon(load(CatalogRules.icon_path(item_id)) as Texture2D, 28)
+		slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var icon := UiStyle.icon(load(CatalogRules.icon_path(item_id)) as Texture2D, 20)
 		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		slot.add_child(icon)
-		if quantity > 1:
-			var count := UiStyle.label("×%d" % quantity, 17, UiStyle.INK, 900)
+		var item_name := UiStyle.label("", 14, UiStyle.INK, 800)
+		item_name.name = "Name"
+		item_name.text = _delivered_name(item_id)
+		item_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		item_name.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		slot.add_child(item_name)
+		if not CatalogRules.is_tool_item(item_id):
+			var count := UiStyle.label("×%d" % int(line.get("quantity", 0)), 14, UiStyle.KUMO_INK, 900)
 			count.name = "Count"
 			count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			slot.add_child(count)
-		_delivery_icons.add_child(slot)
+		_delivery_lines.add_child(slot)
+
+## A delivered item's name: a seed packet reads "<crop> seeds", a tool its
+## own name; both translated.
+func _delivered_name(item_id: StringName) -> String:
+	var item_name := tr(CatalogRules.display_name(item_id))
+	return item_name if CatalogRules.is_tool_item(item_id) else tr("%s seeds") % item_name
 
 func set_save_status(status: StringName, message: String = "") -> void:
 	if status == &"idle" and _save_state == &"idle":
@@ -385,7 +403,7 @@ func _season_crop_keys() -> Array[StringName]:
 
 func _delivery_state() -> Array[String]:
 	var result: Array[String] = []
-	for slot in _delivery_icons.get_children():
+	for slot in _delivery_lines.get_children():
 		if slot.is_queued_for_deletion():
 			continue
 		var count := slot.get_node_or_null("Count") as Label
@@ -424,7 +442,7 @@ func _build() -> void:
 		layout.add_theme_constant_override("margin_" + side[0], side[1])
 	layout.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_frame.content_mount().add_child(layout)
-	var column := UiStyle.vbox(3)
+	var column := UiStyle.vbox(2)
 	column.name = "Column"
 	layout.add_child(column)
 
@@ -517,10 +535,13 @@ func _build() -> void:
 	# Shown only when the bag was full and part of the parcel went home.
 	_delivery_overflow = delivery["headline"] as Label
 	_delivery_overflow.visible = false
-	_delivery_icons = UiStyle.hbox(14)
-	_delivery_icons.name = "DeliveredIcons"
-	_delivery_icons.custom_minimum_size = Vector2(0, 30)
-	delivery["lines"].add_child(_delivery_icons)
+	_delivery_overflow.add_theme_font_size_override("font_size", 16)
+	_delivery_lines = GridContainer.new()
+	_delivery_lines.name = "DeliveredLines"
+	_delivery_lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_delivery_lines.add_theme_constant_override("h_separation", 14)
+	_delivery_lines.add_theme_constant_override("v_separation", 0)
+	delivery["lines"].add_child(_delivery_lines)
 	column.add_child(_delivery_card)
 
 	_diary_card = PanelContainer.new()
@@ -635,10 +656,10 @@ func _lock_header() -> VBoxContainer:
 	day_row.name = "DayRow"
 	day_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	header.add_child(day_row)
-	_day_line = UiStyle.shadowed_label("", 22, 800)
+	_day_line = UiStyle.shadowed_label("", 20, 800)
 	_day_line.name = "DayLine"
 	day_row.add_child(_day_line)
-	_weather_tail = UiStyle.shadowed_label("", 22, 800)
+	_weather_tail = UiStyle.shadowed_label("", 20, 800)
 	_weather_tail.name = "WeatherTail"
 	day_row.add_child(_weather_tail)
 	var clock := UiStyle.shadowed_label(

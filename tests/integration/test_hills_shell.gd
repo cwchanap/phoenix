@@ -193,8 +193,32 @@ func test_space_gathers_the_faced_spot_by_contact_and_holding_keeps_working() ->
     assert_true(hills.spot_shows_used_up(index))
     world._process(0.0)
     assert_eq(world.hud.prompt_text(), "Used up. Back in 4 nights.")
+    var sfx := world.hud.get_node("SfxPlayer") as AudioStreamPlayer
+    sfx.stream = null
     world.use_target_action()
-    assert_eq(world.hud.toast_text(), "That is used up for now.")
+    assert_eq(world.hud.prompt_text(), "Used up. Back in 4 nights.", "the bubble keeps saying when it is back")
+    assert_eq(world.hud.toast_text(), "", "and the refusal adds no red toast")
+    assert_eq(sfx.stream.resource_path, "res://assets/audio/cancel.wav", "the cancel cue still plays")
+
+func test_every_refusal_but_used_up_still_raises_its_toast() -> void:
+    var world := _world()
+    var hud := world.hud
+    var sfx := hud.get_node("SfxPlayer") as AudioStreamPlayer
+    for code: GameRules.CommandCode in [
+        GameRules.CommandCode.NOTHING_TO_GATHER,
+        GameRules.CommandCode.BAG_FULL,
+        GameRules.CommandCode.INSUFFICIENT_STAMINA,
+        GameRules.CommandCode.ACTION_TOO_LATE,
+        GameRules.CommandCode.NO_TARGET,
+    ]:
+        hud.show_feedback(code)
+        assert_eq(hud.toast_text(), hud.feedback_text(code), "code %d keeps its toast" % code)
+        assert_ne(hud.toast_text(), "")
+    sfx.stream = null
+    hud.show_feedback(GameRules.CommandCode.SPOT_USED_UP)
+    assert_eq(hud.toast_text(), "", "a used-up spot adds no toast, and clears a stale one")
+    assert_eq(sfx.stream.resource_path, "res://assets/audio/cancel.wav")
+    assert_eq(hud.feedback_text(GameRules.CommandCode.SPOT_USED_UP), "That is used up for now.", "the blocked-prompt fallback copy stays")
 
 func test_space_gather_pose_and_held_repeat_on_a_multi_hit_spot() -> void:
     # HPA-1276: animations stay enabled here so the pose proves which action a
@@ -287,7 +311,7 @@ func test_each_gathering_hit_plays_the_sound_of_its_spot_kind() -> void:
     # The last spot was a one-hit clay bank: a refusal keeps the cancel cue.
     assert_eq(GatherRules.hits(GatherRules.SpotKind.CLAY_BANK), 1, "clay banks take one hit")
     world.use_target_action()
-    assert_eq(world.hud.toast_text(), "That is used up for now.")
+    assert_eq(world.hud.toast_text(), "", "a used-up spot raises no toast")
     assert_eq(sfx.stream.resource_path, "res://assets/audio/cancel.wav")
 
 func test_space_off_a_spot_says_nothing_to_gather_and_shows_no_prompt() -> void:

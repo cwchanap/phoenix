@@ -272,7 +272,7 @@ static func gradient_surface(colors: Array[Color], radius: int = PILL_RADIUS, pa
 	return result
 
 ## A keycap: white with a heavier bottom edge, the accent gradient, or a
-## solid `tint` with a darker bottom edge.
+## solid `tint` with a darker bottom edge. Its key name never translates.
 static func keycap(key_text: String, small: bool = false, accent: bool = false, tint := Color.TRANSPARENT) -> PanelContainer:
 	var height := 30 if small else 38
 	var side := 7 if small else 10
@@ -293,6 +293,8 @@ static func keycap(key_text: String, small: bool = false, accent: bool = false, 
 	var light := accent or tint.a > 0.0
 	var caption := label(key_text, 14 if small else 17, CARD if light else INK, 800)
 	caption.name = "Key"
+	# A key is named as printed on the keyboard in every language (HPA-992).
+	caption.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	result.add_child(caption)
@@ -652,6 +654,7 @@ static func translucent_keycap(key_text: String) -> PanelContainer:
 	cap_box.set_border_width_all(1)
 	cap.add_theme_stylebox_override("panel", cap_box)
 	var cap_label := label(key_text, 15, CARD, 800)
+	cap_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	cap_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	cap_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	cap.add_child(cap_label)

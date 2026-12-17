@@ -162,7 +162,7 @@ GIFT GIVEN TODAY,今天已送過禮物,今日はもう贈り物をした
 GIVE A GIFT  ·  ONE PER DAY,送禮  ·  每天一次,贈り物  ·  1日1回
 GIVE A GIFT · ONE PER DAY,送禮 · 每天一次,贈り物 · 1日1回
 GIVE,送出,贈る
-none,沒有,なし
+No crops in your bag yet. Harvest some to bring a gift.,背包裡還沒有作物。收成一些再來送禮吧。,かばんに作物がまだない。収穫して、贈り物を持ってこよう。
 Give %s,送出%s,%sを贈る
 %s is %s's favourite — worth %d instead of %d.,%s是%s的最愛——好感度 %d，而非 %d。,%sは%sの好物——好感度は %d（通常は %d）。
 “%s”,「%s」,「%s」
@@ -309,10 +309,6 @@ in %d days,還有 %d 天,あと %d 日
 tomorrow,明天,明日
 "today — ship crops, then visit the market",今天——先出貨，再去市集,今日——出荷してから市へ
 Bin,出貨箱,出荷箱
-Space,空白鍵,スペース
-Enter,Enter 鍵,エンター
-Esc,Esc 鍵,Esc
-Tab,Tab 鍵,タブ
 · %d stamina,· 體力 %d,· スタミナ %d
 Seed Shop,種子行,種屋
 Go to bed,去睡覺,寝る

@@ -435,7 +435,7 @@ const FULLEST_DELIVERY := [
 	{"item": &"harvest_basket", "quantity": 1, "warehoused": 0},
 ]
 const FULLEST_DELIVERED_STATE := [
-	"komatsuna_seeds ×6", "eggplant_seeds ×2", "melon_seeds",
+	"komatsuna_seeds ×6", "eggplant_seeds ×2", "melon_seeds ×1",
 	"light_hoe", "harvest_basket",
 ]
 
@@ -482,9 +482,9 @@ func test_the_morning_parcel_card_shows_only_when_a_parcel_came() -> void:
 	assert_eq(header.text, "KUMO MART · DELIVERED")
 	assert_false((card.find_child("Headline", true, false) as Label).visible)
 
-	summary.present(_morning([{"item": &"harvest_basket", "quantity": 3}]))
+	summary.present(_morning([{"item": &"melon_seeds", "quantity": 1}]))
 	await _settle()
-	assert_eq(summary.summary_state()["delivered"], ["harvest_basket ×3"])
+	assert_eq(summary.summary_state()["delivered"], ["melon_seeds ×1"], "a single seed packet still shows ×1")
 	assert_eq(summary.summary_state()["delivery_overflow"], "")
 
 	# HPA-1270: a parcel that did not fit the bag says where the rest went.
@@ -492,6 +492,57 @@ func test_the_morning_parcel_card_shows_only_when_a_parcel_came() -> void:
 	await _settle()
 	assert_eq(summary.summary_state()["delivery_overflow"], "Bag full: 3 went to the warehouse")
 	assert_true((card.find_child("Headline", true, false) as Label).visible)
+
+func test_each_delivered_item_gets_one_line_with_icon_name_and_count() -> void:
+	var summary := _spawn(MORNING_SCENE) as MorningSummaryPanel
+	if summary == null:
+		return
+	var expected := [
+		[&"komatsuna_seeds", "Komatsuna seeds", "×1"],
+		[&"strawberry_seeds", "Strawberry seeds", "×4"],
+		[&"light_hoe", "Light Hoe", ""],
+	]
+	summary.present(_morning([
+		{"item": &"komatsuna_seeds", "quantity": 1, "warehoused": 0},
+		{"item": &"strawberry_seeds", "quantity": 4, "warehoused": 0},
+		{"item": &"light_hoe", "quantity": 1, "warehoused": 0},
+	]))
+	await _settle()
+	var lines := summary.find_child("DeliveredLines", true, false) as Control
+	assert_not_null(lines)
+	if lines == null:
+		return
+	assert_eq(lines.get_child_count(), 3, "one line per delivered item")
+	assert_eq(summary.summary_state()["delivered"], ["komatsuna_seeds ×1", "strawberry_seeds ×4", "light_hoe"])
+	for locale in LOCALES:
+		TranslationServer.set_locale(locale)
+		summary.present(_morning([
+			{"item": &"komatsuna_seeds", "quantity": 1, "warehoused": 0},
+			{"item": &"strawberry_seeds", "quantity": 4, "warehoused": 0},
+			{"item": &"light_hoe", "quantity": 1, "warehoused": 0},
+		]))
+		await _settle()
+		for index in expected.size():
+			var line := lines.get_child(index) as Control
+			var item_id: StringName = expected[index][0]
+			assert_eq(line.name, String(item_id))
+			var icon := line.get_child(0) as TextureRect
+			assert_eq(icon.texture.resource_path, CatalogRules.icon_path(item_id), "%s icon" % item_id)
+			var item_name := line.get_node("Name") as Label
+			var source: String = expected[index][1]
+			var shown := (
+				tr(source) if CatalogRules.is_tool_item(item_id)
+				else tr("%s seeds") % tr(source.trim_suffix(" seeds"))
+			)
+			assert_eq(item_name.text, shown, "%s name in %s" % [item_id, locale])
+			var count := line.get_node_or_null("Count") as Label
+			if expected[index][2] == "":
+				assert_null(count, "a tool shows its name only")
+			else:
+				assert_not_null(count)
+				if count != null:
+					assert_eq(count.text, expected[index][2], "%s count" % item_id)
+	TranslationServer.set_locale("en")
 
 func test_the_fullest_morning_stays_inside_the_phone_in_every_language() -> void:
 	var summary := _spawn(MORNING_SCENE) as MorningSummaryPanel
@@ -517,11 +568,11 @@ func test_the_fullest_morning_stays_inside_the_phone_in_every_language() -> void
 	var actions := summary.find_child("Actions", true, false) as Control
 	var acknowledge := summary.find_child("Acknowledge", true, false) as Control
 	var parcel_card := summary.find_child("KumoMartCard", true, false) as Control
-	var delivered_icons := summary.find_child("DeliveredIcons", true, false) as Control
+	var delivered_lines := summary.find_child("DeliveredLines", true, false) as Control
 	var lock_clock := summary.find_child("LockTime", true, false) as Control
-	for node in [diary, diary_line, actions, acknowledge, parcel_card, delivered_icons, lock_clock]:
+	for node in [diary, diary_line, actions, acknowledge, parcel_card, delivered_lines, lock_clock]:
 		assert_not_null(node)
-	if [diary, diary_line, actions, acknowledge, parcel_card, delivered_icons, lock_clock].has(null):
+	if [diary, diary_line, actions, acknowledge, parcel_card, delivered_lines, lock_clock].has(null):
 		return
 	for case in mornings.size() * LOCALES.size():
 		var fullest: Dictionary = mornings[case / LOCALES.size()]
@@ -568,7 +619,7 @@ func test_the_fullest_morning_stays_inside_the_phone_in_every_language() -> void
 			card_rect.encloses(overflow.get_global_rect()),
 			"%s: the overflow line stays inside the parcel card" % where,
 		)
-		for slot in delivered_icons.get_children() as Array[Control]:
+		for slot in delivered_lines.get_children() as Array[Control]:
 			assert_true(slot.is_visible_in_tree(), "%s: %s shows" % [where, slot.name])
 			assert_true(
 				card_rect.encloses(slot.get_global_rect()),

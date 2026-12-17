@@ -748,7 +748,7 @@ func test_morning_lock_header_hides_the_status_clock() -> void:
 	assert_not_null(clock, "big lock clock")
 	if clock != null:
 		assert_eq(clock.text, GameRules.format_time(GameRules.DAY_START_MINUTES))
-		assert_eq(clock.get_theme_font_size("font_size"), 64, "lock clock is 64px so six crops fit")
+		assert_eq(clock.get_theme_font_size("font_size"), 44, "lock clock is 44px so a five-item parcel listed by name fits")
 	var day_line := summary.find_child("DayLine", true, false) as Label
 	assert_not_null(day_line)
 	if day_line != null:
@@ -1325,7 +1325,7 @@ func test_morning_full_content_long_error_keeps_acknowledge_reachable() -> void:
 	]
 	var warehoused := 7
 	var delivered_state := [
-		"komatsuna_seeds ×6", "eggplant_seeds ×2", "melon_seeds",
+		"komatsuna_seeds ×6", "eggplant_seeds ×2", "melon_seeds ×1",
 		"light_hoe", "harvest_basket",
 	]
 	var shipped_kinds := ItemRules.sellable_ids().size()
@@ -1348,7 +1348,7 @@ func test_morning_full_content_long_error_keeps_acknowledge_reachable() -> void:
 	var save_hint := summary.find_child("ScrollHint", true, false) as Label
 	var parcel_card := summary.find_child("KumoMartCard", true, false) as Control
 	var lock_clock := summary.find_child("LockTime", true, false) as Control
-	var delivered_icons := summary.find_child("DeliveredIcons", true, false) as Control
+	var delivered_lines := summary.find_child("DeliveredLines", true, false) as Control
 	var overflow_line: Label = null
 	if parcel_card != null:
 		overflow_line = parcel_card.find_child("Headline", true, false) as Label
@@ -1367,7 +1367,7 @@ func test_morning_full_content_long_error_keeps_acknowledge_reachable() -> void:
 	assert_not_null(save_hint)
 	assert_not_null(parcel_card, "the morning summary carries the parcel card")
 	assert_not_null(lock_clock)
-	assert_not_null(delivered_icons)
+	assert_not_null(delivered_lines)
 	assert_not_null(overflow_line, "the parcel card carries the overflow headline")
 	for row in shipment_rows:
 		assert_not_null(row, "every compact shipment row exists")
@@ -1375,7 +1375,7 @@ func test_morning_full_content_long_error_keeps_acknowledge_reachable() -> void:
 		acknowledge == null or diary == null or diary_card == null
 		or diary_heading == null or frame == null
 		or save_status == null or save_card == null or save_hint == null
-		or parcel_card == null or lock_clock == null or delivered_icons == null
+		or parcel_card == null or lock_clock == null or delivered_lines == null
 		or overflow_line == null or shipment_rows.has(null)
 	):
 		return
@@ -1461,7 +1461,7 @@ func test_morning_full_content_long_error_keeps_acknowledge_reachable() -> void:
 				delivered_state,
 				"%s: all five delivered kinds are listed" % where,
 			)
-			for slot in delivered_icons.get_children() as Array[Control]:
+			for slot in delivered_lines.get_children() as Array[Control]:
 				assert_true(
 					slot.is_visible_in_tree()
 						and parcel_card.get_global_rect().grow(0.5).encloses(
