@@ -8281,6 +8281,28 @@ func _assert_pose_overlaps(world: WorldShell, prop_name: String) -> void:
         "%s art is drawn over the player sprite at this pose" % prop_name,
     )
 
+## The town builds its props from `TownContract.LOW_ART`; the farm's are
+## authored in the scene, so this holds the farm to the same list.
+func test_farm_props_drawn_from_low_art_never_fade() -> void:
+    var world := _world()
+    if world == null:
+        return
+    var checked := 0
+    for node in world._map.get_node("Entities").get_children():
+        var sprite := node.get_node_or_null("Sprite2D") as Sprite2D
+        if sprite == null or sprite.texture == null:
+            continue
+        var art := sprite.texture.resource_path.trim_prefix(TownContract.ART_DIR).trim_suffix(".png")
+        if not TownContract.LOW_ART.has(art):
+            continue
+        checked += 1
+        assert_true(
+            not node.is_in_group("player_occluder") or node.is_in_group(GameMap.LOW_PROP_GROUP),
+            "%s is low art, so it must not fade" % node.name,
+        )
+    assert_gt(checked, 3, "the farm's low props were found")
+    assert_true(world._map.get_node("Entities/Mailbox").is_in_group(GameMap.LOW_PROP_GROUP))
+
 func test_foreground_occluders_opt_into_player_occluder_group_and_fx_stay_out() -> void:
     var world := _world()
     if world == null:
@@ -8557,7 +8579,10 @@ func test_the_field_gate_post_fades_over_the_farmer_walking_through_the_gate() -
     assert_true(fences.has(Vector2i(21, 19)) and fences.has(Vector2i(21, 22)))
     var post := _occluder_sprite(world, "WoodFence_21_22")
     var post_root := post.get_parent() as Node2D
-    _set_pose(world, WorldMath.grid_to_world(Vector2(21.5, 21.9)), WorldMath.Facing.DOWN)
+    # As close to the post as its collider lets him stand: 21.8 + 0.18 stays
+    # clear of the fence at (21, 22).
+    _set_pose(world, WorldMath.grid_to_world(Vector2(21.5, 21.8)), WorldMath.Facing.DOWN)
+    assert_false(_probe_collides(GameRules.MapId.FARM, world.player.global_position), "he can really stand there")
     assert_gte(post_root.global_position.y, world.player.global_position.y, "the post sorts in front")
     _assert_pose_overlaps(world, "WoodFence_21_22")
     world._process(1.0)

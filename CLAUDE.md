@@ -278,8 +278,12 @@ There is no JavaScript or Tauri runtime in the current checkout.
   (`scripts/world/art_cover.gd`, `ArtCover.covers()`: an opaque pixel of the
   prop over an opaque pixel of the farmer, sampled through each sprite's own
   `Sprite2D.is_pixel_opaque()`, so the engine's frame, region, flip and alpha
-  rules apply and there is no image cache; not the two drawn boxes), and
-  a prop in `GameMap.LOW_PROP_GROUP` never fades however it sits against him.
+  rules apply and there is no image cache; not the two drawn boxes), sampled
+  every `SAMPLE_STEP` (2) world pixels with `covers_over()` taking the
+  farmer's bounds once per frame, and
+  a prop in `GameMap.LOW_PROP_GROUP` never fades however it sits against him
+  (the farm's mailbox is one too, like every `TownContract.LOW_ART` art; a
+  farm test holds the farm's props to that list).
   The farm's 85 fence pieces are occluders too, so a post in front of the
   farmer (the field gate) fades instead of hiding him.
 - `scripts/game/game_rules.gd` is the closed rules/content source: crop
@@ -487,7 +491,9 @@ There is no JavaScript or Tauri runtime in the current checkout.
 - HPA-992 market warning: the market confirm card shows a second warning row
   (`DryCropWarning`) when `ContentRules.dry_crop_count(snapshot)` is above
   zero — immature crops not watered today, never on a rainy day, never ripe
-  ones. It informs only; Enter still opens the market.
+  ones, and never a crop tomorrow's new season clears (`_end_day()` removes it
+  before it checks water, so watering cannot save it). It informs only; Enter
+  still opens the market.
 - HPA-1272 seasons: `CalendarRules.season_of_day()`/`season_end()`/
   `is_season_start()` drive every season rule. Planting a seed outside its
   seasons refuses with `OUT_OF_SEASON` (the prompt and toast read
