@@ -1,6 +1,9 @@
-[gd_scene load_steps=2 format=4]
+[gd_scene load_steps=3 format=4]
 
 [ext_resource type="Script" path="res://scripts/ui/game_hud.gd" id="1_hud"]
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_night"]
+blend_mode = 3
 
 [node name="GameHud" type="CanvasLayer"]
 layer = 10
@@ -34,3 +37,13 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 color = Color(1, 0.96, 0.86, 0.03)
+
+[node name="NightTint" type="ColorRect" parent="HudRoot"]
+material = SubResource("CanvasItemMaterial_night")
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
