@@ -10,7 +10,7 @@ Work test-first in the order below; each step leaves the suite green. Run GUT th
 
 ## 1. `MoneyText` (test first)
 
-- [ ] Add `tests/unit/test_money_text.gd`. It checks `MoneyText.yen()` for 0 → "¥0", 999 → "¥999", 1000 → "¥1,000", 15000 → "¥15,000", 1000000 → "¥1,000,000" and -500 → "-¥500", and `MoneyText.gain(7000)` → "+¥7,000". It checks that the output is the same under the `en`, `zh_TW` and `ja` locales.
+- [ ] Add `tests/unit/test_money_text.gd`. It checks `MoneyText.yen()` for 0 → "¥0", 999 → "¥999", 1000 → "¥1,000", 15000 → "¥15,000", 1000000 → "¥1,000,000" and -500 → "-¥500", and `MoneyText.gain()` for 7000 → "+¥7,000", 0 → "+¥0" and -500 → "-¥500" (no plus sign). It checks that the output is the same under the `en`, `zh_TW` and `ja` locales.
 - [ ] Add `scripts/ui/money_text.gd` (`class_name MoneyText extends RefCounted`) with `yen()` and `gain()`. Group the digits with a small loop; no translation, no `TextServer`.
 
 ## 2. Rules values × 100
@@ -47,16 +47,17 @@ Work test-first in the order below; each step leaves the suite green. Run GUT th
   - Re-key the 11 live rows per the spec table, keeping each zh_TW and ja translation with `%s` in place of `%dG`.
   - Delete the 3 dead rows.
   - Change the ja "種代1G" to "種代1円".
-  - Re-import the translations through the Godot editor import step; commit any `.translation` or `.import` sidecar changes the import produces.
+  - Run `godot --headless --path . --import` with `HOME` set to a temp directory. It regenerates the untracked `strings.ja.translation` and `strings.zh_TW.translation` build files; only `strings.csv` is committed.
 - [ ] Multiply by 100 every exact money string in these integration tests, written as yen: `test_gameplay_shell.gd`, `test_commerce_panels.gd` (the `money_text()` assertion becomes "¥15,000", without the "numeric contract" message), `test_kumo_mart.gd`, `test_workbench.gd`, `test_phone_panels.gd`, `test_phone_surfaces.gd`, `test_persistence_flow.gd`, `test_app_launch.gd`, `test_vn_surfaces.gd` and `test_house_shell.gd`. Where a test builds the expected text with `"%dG" % x`, build it with `MoneyText.yen(x)`.
-- [ ] Multiply by 100 the yen strings in `tests/e2e/gameplay_day_one_test.gd` ("130G" → "¥13,000", "Buy 1 · ¥20,000", "Order · ¥25,000", "Paid ¥25,000", "¥500", "Ship 2 · ¥5,200", "¥5,700") and `tests/e2e/app_launch_test.gd` ("¥15,000"). Multiply the seeded 255G save by 100 too (25500). Rename `test_kumo_komatsuna_order_survives_continue_and_ships_for_26g` to `…_ships_for_2600_yen`.
+- [ ] Multiply by 100 the yen strings in `tests/e2e/gameplay_day_one_test.gd` ("130G" → "¥13,000", "Buy 1 · ¥20,000", "Order · ¥25,000", "Paid ¥25,000", "¥500", "Ship 2 · ¥5,200", "¥5,700") and `tests/e2e/app_launch_test.gd` ("¥15,000"). Multiply the seeded 255G save by 100 too (25500). `_seed_upgrade_save` writes through `SaveRepository`, so its schema follows `SCHEMA_VERSION` with no edit. The `money_text` seam wait for `"55"` becomes `"¥5,500"`. Rename `test_kumo_komatsuna_order_survives_continue_and_ships_for_26g` to `…_ships_for_2600_yen`.
 
 ## 4. Guard: no G is left
 
 - [ ] In `tests/unit/test_localisation.gd`, add one test that fails if either holds:
   - Any `strings.csv` cell, in any column, matches `%dG` or a digit run followed by `G` as a word (`\d+G\b`).
-  - Any string literal in `res://scripts/**/*.gd` contains `%dG`, or an amount like `"0G"`.
+  - Any quoted string literal in `res://scripts/**/*.gd` matches `"[^"\n]*(%dG|\d+G\b)[^"\n]*"`. That catches `"%dG"`, `"+%dG"`, `"%dG × %d"` and `"0G"`. Comments are not string literals, so they never trip it.
   - Read the files with `FileAccess` and match with `RegEx`; no allow-list.
+  - Scenes are not scanned: every surface is built in code, and no `scenes/**/*.tscn` holds a `text =` entry.
 
 ## 5. Large balances fit (automated)
 
@@ -89,7 +90,7 @@ Work test-first in the order below; each step leaves the suite green. Run GUT th
   - `intro_acknowledged` true.
 - [ ] `tests/native_tour/mcp_acceptance_driver.gd`: add four presentation-only buttons beside `EnglishUI`:
   - `ChineseUI` and `JapaneseUI` (`TranslationServer.set_locale`);
-  - `SmallWindow`, which sets the window to 960×540;
+  - `SmallWindow`, which toggles the window between 1920×1080 and 960×540;
   - `KumoMart`, which taps `toggle_kumo_mart`.
 
   Update the header comment. Nothing else in the driver changes.
@@ -111,13 +112,13 @@ Every check below is automated and runs through MCP on **macOS only**. The chang
 
 1. **New run starts in yen.** New Game, `SkipIntro`, `DismissTutorial`, `ClockOff`. The HUD wallet reads **¥15,000**. Capture it at 1920×1080.
 2. **Large balance, HUD parity.** Run `seed_save.gd` headless with `TOUR_YEN=1` and `PHOENIX_SAVE_PATH` set to the driver's playtest save. Then Continue.
-   - In each of `EnglishUI`, `ChineseUI` and `JapaneseUI`, capture the HUD at 1920×1080 and after `SmallWindow` at 960×540. That makes six captures.
+   - Capture the HUD at 1920×1080 in each of `EnglishUI`, `ChineseUI` and `JapaneseUI`. Press `SmallWindow` and capture the three locales again at 960×540. Then press `SmallWindow` again to return to 1920×1080, and `EnglishUI`. That makes six captures, and steps 3–6 run at 1920×1080 in English unless a step names a locale.
    - Compare each with Yen.png and the HTML study (`stages/1-hud.html`, Y toggles the balance). Check that the coin is followed by **¥1,000,000** with separators, that the text does not clip, and that the Bag pill (stacks used / 40) and the market countdown ("today …") stay fully visible.
    - The overall HUD layout is expected to differ, because HPA-1113 owns it.
 3. **Buy debits in yen.** `WalkFarmTruck`, `Interact`, `Enter` (drive to town). Then `WalkShop`, `Interact`.
    - Capture the Seed Shop rows and header in all three locales.
    - Then `Enter` buys one Turnip seed. The wallet reads **¥998,000**: a debit of exactly ¥2,000.
-   - `Cancel`, `KumoMart`: capture the wallet, tiles and a receipt in English. `Cancel`.
+   - `Cancel` closes the shop. `KumoMart` opens Kumo Mart: capture the wallet and tiles. `Enter` opens the selected tile's order sheet: capture the receipt (item, delivery fee and total in yen). `Cancel` backs out of the sheet, and `KumoMart` closes the app.
 4. **Ship shows the pending payout.** `WalkTownTruck`, `Interact`, `Enter` (drive home). Then `WalkBin`, `Interact`, `Max`, `Enter`, which ships Turnip ×2.
    - The action read **"Ship 2 · ¥7,000"** before Enter. Afterwards the HUD bin pill reads **"+¥7,000 tomorrow"**. Capture both and compare the pill with Yen.png.
 5. **Workbench and warehouse card.** `WalkWorkbench`, `Interact`: capture the header money and the "Sells for ¥…" rows. `Cancel`. Then `Bag`, `TabRight`: capture the warehouse upgrade card's **¥20,000** chip. `Cancel`.

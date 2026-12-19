@@ -58,7 +58,7 @@ static func yen(amount: int) -> String
 static func gain(amount: int) -> String
 ```
 
-- The output is "¥" (U+00A5), then the digits grouped in threes with commas. "-¥500" marks a negative amount, which no view shows today. M PLUS 1 and Noto Sans TC both carry ¥.
+- The output is "¥" (U+00A5), then the digits grouped in threes with commas. A negative amount, which no view shows today, starts with an ASCII hyphen: "-¥500". `gain()` adds "+" for 0 or more ("+¥0") and returns `yen()` as is for a negative amount, so it never writes "+-". M PLUS 1 and Noto Sans TC both carry ¥.
 - `MoneyText` is not translated: all three languages write the same text, so a template row with three identical columns would only add noise. If a later locale needs another form, this one function changes.
 - `TextServer.format_number()` is not used: it localises digits but does not group them.
 - Views never format money by hand. A guard test fails on any `%dG` left in `scripts/` or `strings.csv`.
@@ -117,8 +117,8 @@ Differences in HUD layout from Yen.png are expected; HPA-1113 owns them.
 
 | What | Where |
 | --- | --- |
-| Formatter: 0, 999, 1,000, 15,000, 1,000,000, negative, `gain()` | new `tests/unit/test_money_text.gd` |
-| No `%dG`/`<digits>G` money text in `strings.csv` (all columns) or in `scripts/**/*.gd` string literals | added to `tests/unit/test_localisation.gd` |
+| Formatter: 0, 999, 1,000, 15,000, 1,000,000, negative; `gain()` for positive, 0 and negative | new `tests/unit/test_money_text.gd` |
+| No `%dG`/`<digits>G` money text in `strings.csv` (all columns) or in quoted string literals in `scripts/**/*.gd` (scenes hold no text) | added to `tests/unit/test_localisation.gd` |
 | Every surface that shows money fits a ¥1,000,000 balance and its worst-case amounts in en, zh_TW and ja | one new integration test, using the existing `get_global_rect().encloses()` pattern |
 | Rules values, sale/payout/parcel/upgrade math | existing unit tests, exact values × 100 |
 | Promising and Heart routes | `test_representative_reinvestment_route_reaches_promising()` and `test_real_command_route_reaches_heart_of_the_harvest()`: same routes, every amount × 100 |
