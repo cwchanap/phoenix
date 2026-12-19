@@ -35,7 +35,7 @@ func test_the_recipe_table_matches_the_ticket() -> void:
         &"clay_pot": [CraftRules.Kind.GOODS, 30, {&"clay": 3}, 0],
         &"sharp_axe": [CraftRules.Kind.TOOL, 60, {&"iron_ore": 3, &"wood": 2}, 0],
         &"sturdy_pickaxe": [CraftRules.Kind.TOOL, 60, {&"iron_ore": 4, &"wood": 2}, 0],
-        &"warehouse_shelves": [CraftRules.Kind.UPGRADE, 120, {&"wood": 20, &"stone": 15}, 200],
+        &"warehouse_shelves": [CraftRules.Kind.UPGRADE, 120, {&"wood": 20, &"stone": 15}, 20000],
         &"tatami_mat": [CraftRules.Kind.FURNITURE, 30, {&"reed": 6}, 0],
         &"low_table": [CraftRules.Kind.FURNITURE, 30, {&"wood": 6}, 0],
         &"floor_cushion": [CraftRules.Kind.FURNITURE, 30, {&"reed": 3}, 0],
@@ -89,7 +89,7 @@ func test_the_three_goods_are_sellable_bag_items_and_the_tools_are_workbench_too
             assert_false(stock.has(&"sharp_axe"), "no store sells the sharp axe")
             assert_false(stock.has(&"sturdy_pickaxe"), "no store sells the sturdy pickaxe")
     var session := _session()
-    _restore_with(session, {"money": 9999})
+    _restore_with(session, {"money": 999900})
     var before := session.snapshot()
     assert_eq(session.order_online(&"sharp_axe", 1), GameRules.CommandCode.NOT_SOLD_HERE)
     assert_eq(session.order_online(&"bamboo_basket", 1), GameRules.CommandCode.NOT_SOLD_HERE)
@@ -128,7 +128,7 @@ func test_every_recipe_crafts_from_materials_split_between_bag_and_warehouse() -
             bag[item_id] = 1
             warehouse[item_id] = int(needs[item_id]) - 1
         var session := _session()
-        _restore_with(session, {"bag": bag, "warehouse": warehouse, "money": 9999})
+        _restore_with(session, {"bag": bag, "warehouse": warehouse, "money": 999900})
         assert_eq(
             session.craft(recipe_id, 1, BENCH), GameRules.CommandCode.ITEM_CRAFTED, String(recipe_id)
         )
@@ -146,7 +146,7 @@ func test_every_recipe_crafts_from_materials_split_between_bag_and_warehouse() -
                 assert_true((after["owned_tools"] as Array).has(recipe_id))
             CraftRules.Kind.UPGRADE:
                 assert_eq(int(after["warehouse_level"]), 1)
-                assert_eq(int(after["money"]), 9999 - 200)
+                assert_eq(int(after["money"]), 999900 - 20000)
 
 func test_max_crafts_stops_at_materials_money_time_and_finished_recipes() -> void:
     var bag := {&"wood": 9, &"iron_ore": 8, &"stone": 40}
@@ -157,13 +157,13 @@ func test_max_crafts_stops_at_materials_money_time_and_finished_recipes() -> voi
     assert_eq(CraftRules.max_crafts(&"charcoal", bag, warehouse, 0, 0, [], -10), 0)
     assert_eq(CraftRules.max_crafts(&"sharp_axe", bag, warehouse, 0, 0, [], 600), 1, "tools make one")
     assert_eq(CraftRules.max_crafts(&"sharp_axe", bag, warehouse, 0, 0, [&"sharp_axe"], 600), 0)
-    assert_eq(CraftRules.max_crafts(&"warehouse_shelves", bag, warehouse, 199, 0, [], 600), 0, "200G")
-    assert_eq(CraftRules.max_crafts(&"warehouse_shelves", bag, warehouse, 200, 0, [], 600), 1)
+    assert_eq(CraftRules.max_crafts(&"warehouse_shelves", bag, warehouse, 19900, 0, [], 600), 0, "¥20,000")
+    assert_eq(CraftRules.max_crafts(&"warehouse_shelves", bag, warehouse, 20000, 0, [], 600), 1)
     var top := ItemRules.max_warehouse_level()
     assert_true(CraftRules.is_finished(&"warehouse_shelves", top, []))
-    assert_eq(CraftRules.max_crafts(&"warehouse_shelves", bag, warehouse, 9999, top, [], 600), 0)
+    assert_eq(CraftRules.max_crafts(&"warehouse_shelves", bag, warehouse, 999900, top, [], 600), 0)
     assert_eq(
-        CraftRules.affordable(&"warehouse_shelves", bag, warehouse, 9999, top), 0,
+        CraftRules.affordable(&"warehouse_shelves", bag, warehouse, 999900, top), 0,
         "no step is left to pay for at full size",
     )
 
@@ -200,7 +200,7 @@ func test_crafting_is_refused_with_nothing_changed() -> void:
     var session := _session()
     _restore_with(session, {
         "bag": {&"bamboo": 4, &"iron_ore": 3, &"wood": 22, &"stone": 15},
-        "money": 150,
+        "money": 15000,
     })
     var cases := [
         [&"bamboo_basket", 1, Vector2i(0, 0), GameRules.CommandCode.NOT_AT_WORKBENCH],
@@ -224,7 +224,7 @@ func test_crafting_is_refused_with_nothing_changed() -> void:
     _assert_unchanged(owned, owned_before)
 
     var full := _session()
-    _restore_with(full, {"bag": {&"wood": 99, &"stone": 99}, "money": 9999, "warehouse_level": 3})
+    _restore_with(full, {"bag": {&"wood": 99, &"stone": 99}, "money": 999900, "warehouse_level": 3})
     var full_before := full.snapshot()
     assert_eq(full.craft(&"warehouse_shelves", 1, BENCH), GameRules.CommandCode.WAREHOUSE_AT_FULL_SIZE)
     _assert_unchanged(full, full_before)
@@ -277,10 +277,10 @@ func test_sharp_axe_and_sturdy_pickaxe_cut_chopping_and_mining_to_one_stamina() 
 
 func test_three_shelf_upgrades_grow_the_warehouse_to_300_and_survive_a_save() -> void:
     var session := _session()
-    _restore_with(session, {"bag": {&"wood": 95, &"stone": 75}, "money": 1400})
+    _restore_with(session, {"bag": {&"wood": 95, &"stone": 75}, "money": 140000})
     assert_eq(session.snapshot()["warehouse_level"], 0)
     var expected_sizes := [150, 200, 300]
-    var expected_money := [1200, 800, 0]
+    var expected_money := [120000, 80000, 0]
     for step in 3:
         assert_eq(session.craft(&"warehouse_shelves", 1, BENCH), GameRules.CommandCode.ITEM_CRAFTED)
         var snapshot := session.snapshot()
@@ -324,11 +324,11 @@ func test_warehouse_level_validates() -> void:
     assert_ne(SessionStateValidator.state_error(missing), "")
 
 ## The owner's balance call (2026-12-06): stamina, not craft minutes, is what
-## a player runs out of, so no good may earn more than 15G per stamina spent
-## gathering its materials without tools (basket 25G for 2 stamina, pot 20G
+## a player runs out of, so no good may earn more than ¥1,500 per stamina spent
+## gathering its materials without tools (basket ¥2,500 for 2 stamina, pot ¥2,000
 ## for 1.5). That keeps crafting ahead of crops but not far ahead. Counted in
 ## half-stamina so the cross-product stays integer.
-func test_goods_earn_at_most_15g_per_gathering_stamina() -> void:
+func test_goods_earn_at_most_1500_yen_per_gathering_stamina() -> void:
     for recipe_id in CraftRules.ids():
         if CraftRules.kind(recipe_id) != CraftRules.Kind.GOODS:
             continue
@@ -343,8 +343,8 @@ func test_goods_earn_at_most_15g_per_gathering_stamina() -> void:
                 )
         assert_gt(half_stamina, 0, "%s comes from the hills" % recipe_id)
         assert_true(
-            2 * ItemRules.sale_value(recipe_id) <= 15 * half_stamina,
-            "%s must not earn more than 15G per gathering stamina" % recipe_id,
+            2 * ItemRules.sale_value(recipe_id) <= 1500 * half_stamina,
+            "%s must not earn more than ¥1,500 per gathering stamina" % recipe_id,
         )
 
 ## The schema-10 shipping contract end to end (owner's review, 2026-12-06):

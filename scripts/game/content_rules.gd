@@ -4,8 +4,8 @@ extends RefCounted
 enum LineKind { NARRATION, DIALOGUE, INNER_VOICE, NOTE }
 
 ## What one month's shipments must be worth for the report's titles.
-const PROMISING_SHIPPED_VALUE := 150
-const HEART_SHIPPED_VALUE := 300
+const PROMISING_SHIPPED_VALUE := 15000
+const HEART_SHIPPED_VALUE := 30000
 
 const OPENING_SPEAKER := "KENJI"
 const OPENING_ROLE := "Former software engineer"

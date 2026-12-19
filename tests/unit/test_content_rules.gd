@@ -322,7 +322,7 @@ func _result_for(
             "month_shipped": _counts(shipped),
         },
         "shipped": _counts(shipped_before),
-        "money": 150,
+        "money": 15000,
         "relationships": {
             &"shopkeeper": {"points": points[0]},
             &"farmer": {"points": points[1]},
@@ -331,13 +331,13 @@ func _result_for(
     })
 
 func test_month_report_tier_boundaries() -> void:
-    # 2 potatoes = 150G -> Promising
+    # 2 potatoes = ¥15,000 -> Promising
     assert_eq(_result_for([0, 2, 0], [0, 0, 0])["tier"], &"promising_farmer")
 
-    # 4 potatoes = 300G but no Close Friend -> still Promising
+    # 4 potatoes = ¥30,000 but no Close Friend -> still Promising
     assert_eq(_result_for([0, 4, 0], [0, 0, 0])["tier"], &"promising_farmer")
 
-    # 300G + Close Friend -> Heart
+    # ¥30,000 + Close Friend -> Heart
     assert_eq(
         _result_for([0, 4, 0], [0, 0, VillagerRules.CLOSE_FRIEND_POINTS])["tier"],
         &"heart_of_harvest",
@@ -360,7 +360,7 @@ func test_month_report_totals_count_only_this_month() -> void:
         GameRules.sale_value(GameRules.CropKind.TURNIP)
             + 2 * GameRules.sale_value(GameRules.CropKind.POTATO),
     )
-    assert_eq(result["final_money"], 150)
+    assert_eq(result["final_money"], 15000)
     assert_eq(result["market_day"], 31)
     assert_eq(result["next_day"], 32)
 
@@ -490,7 +490,7 @@ func test_prologue_copy_pins_the_fixed_gameplay_facts() -> void:
     assert_eq(GameRules.ACTION_CUTOFF_MINUTES, 22 * 60)
     assert_true(texts[35].contains("22:00"), "line 36 farming cutoff")
     assert_true(texts[41].contains("morning"), "line 42 overnight shipping")
-    assert_eq(GameRules.STARTING_MONEY, 150)
+    assert_eq(GameRules.STARTING_MONEY, 15000)
     assert_eq(seeds, 3)
     assert_true(texts[42].contains("%d packs of Turnip seeds" % seeds), "line 43 starter seeds")
 

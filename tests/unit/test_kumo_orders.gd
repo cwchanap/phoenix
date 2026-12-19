@@ -23,12 +23,12 @@ func _sleep_to(session: GameSession, day: int) -> void:
         _sleep_and_wake(session)
 
 func test_order_pays_price_and_one_fee_per_parcel_without_using_the_clock() -> void:
-    var session := _session_with({"money": 400})
+    var session := _session_with({"money": 40000})
     var before := session.snapshot()
 
     assert_eq(session.order_online(&"harvest_basket", 1), GameRules.CommandCode.ORDER_PLACED)
     var after_first := session.snapshot()
-    assert_eq(after_first["money"], 400 - 120 - CatalogRules.DELIVERY_FEE)
+    assert_eq(after_first["money"], 40000 - 12000 - CatalogRules.DELIVERY_FEE)
     assert_eq(after_first["parcel"], {&"harvest_basket": 1})
     assert_eq(after_first["time_minutes"], before["time_minutes"])
     assert_eq(after_first["stamina"], before["stamina"])
@@ -36,40 +36,40 @@ func test_order_pays_price_and_one_fee_per_parcel_without_using_the_clock() -> v
 
     assert_eq(session.order_online(&"light_hoe", 1), GameRules.CommandCode.ORDER_PLACED)
     var after_second := session.snapshot()
-    assert_eq(after_second["money"], 270 - 180)
+    assert_eq(after_second["money"], 27000 - 18000)
     assert_eq(after_second["parcel"].keys(), [&"light_hoe", &"harvest_basket"])
     assert_eq(after_second["time_minutes"], before["time_minutes"])
-    assert_eq(CatalogRules.parcel_paid(after_second["parcel"]), 310)
+    assert_eq(CatalogRules.parcel_paid(after_second["parcel"]), 31000)
 
 func test_orders_work_on_the_farm_in_town_and_after_the_cutoff() -> void:
-    var late := _session_with({"money": 400, "time_minutes": GameRules.ACTION_CUTOFF_MINUTES})
+    var late := _session_with({"money": 40000, "time_minutes": GameRules.ACTION_CUTOFF_MINUTES})
     assert_eq(late.order_online(&"harvest_basket", 1), GameRules.CommandCode.ORDER_PLACED)
     assert_eq(late.snapshot()["time_minutes"], GameRules.ACTION_CUTOFF_MINUTES)
 
-    var town := _session_with({"money": 400})
+    var town := _session_with({"money": 40000})
     assert_eq(town.travel(WorldContract.TRUCK_CELL, GameRules.MapId.TOWN), GameRules.CommandCode.TRAVELLED)
     assert_eq(town.snapshot()["location"], GameRules.MapId.TOWN)
     assert_eq(town.order_online(&"light_hoe", 1), GameRules.CommandCode.ORDER_PLACED)
 
 func test_the_delivery_fee_counts_toward_funds_on_an_empty_parcel() -> void:
-    var short := _session_with({"money": 185})
+    var short := _session_with({"money": 18500})
     var before := short.snapshot()
     assert_eq(short.order_online(&"light_hoe", 1), GameRules.CommandCode.INSUFFICIENT_FUNDS)
     assert_eq(short.snapshot(), before)
 
-    var exact := _session_with({"money": 190})
+    var exact := _session_with({"money": 19000})
     assert_eq(exact.order_online(&"light_hoe", 1), GameRules.CommandCode.ORDER_PLACED)
     assert_eq(exact.snapshot()["money"], 0)
 
     # With a parcel already started, only the price is needed.
-    var started := _session_with({"money": 310})
+    var started := _session_with({"money": 31000})
     assert_eq(started.order_online(&"harvest_basket", 1), GameRules.CommandCode.ORDER_PLACED)
-    assert_eq(started.snapshot()["money"], 180)
+    assert_eq(started.snapshot()["money"], 18000)
     assert_eq(started.order_online(&"light_hoe", 1), GameRules.CommandCode.ORDER_PLACED)
     assert_eq(started.snapshot()["money"], 0)
 
 func test_a_tool_is_ordered_once_and_never_when_owned() -> void:
-    var session := _session_with({"money": 1000})
+    var session := _session_with({"money": 100000})
     assert_eq(session.order_online(&"light_hoe", 2), GameRules.CommandCode.INVALID_QUANTITY)
     assert_eq(session.order_online(&"light_hoe", 0), GameRules.CommandCode.INVALID_QUANTITY)
     assert_eq(session.order_online(&"light_hoe", 1), GameRules.CommandCode.ORDER_PLACED)
@@ -77,13 +77,13 @@ func test_a_tool_is_ordered_once_and_never_when_owned() -> void:
     assert_eq(session.order_online(&"light_hoe", 1), GameRules.CommandCode.TOOL_ALREADY_OWNED)
     assert_eq(session.snapshot(), ordered)
 
-    var owner := _session_with({"money": 1000, "owned_tools": [&"light_hoe"]})
+    var owner := _session_with({"money": 100000, "owned_tools": [&"light_hoe"]})
     var owner_before := owner.snapshot()
     assert_eq(owner.order_online(&"light_hoe", 1), GameRules.CommandCode.TOOL_ALREADY_OWNED)
     assert_eq(owner.snapshot(), owner_before)
 
 func test_kumo_mart_refuses_what_it_does_not_sell() -> void:
-    var session := _session_with({"money": 1000})
+    var session := _session_with({"money": 100000})
     var before := session.snapshot()
     for item_id in [&"efficient_can", &"turnip_seeds", &"no_such_item"]:
         assert_eq(session.order_online(item_id, 1), GameRules.CommandCode.NOT_SOLD_HERE)
@@ -101,7 +101,7 @@ func test_kumo_mart_refuses_what_it_does_not_sell() -> void:
 ## HPA-1271: Kumo Mart never closes. A parcel ordered on the market day
 ## arrives on the first morning of the next month, beside the report.
 func test_a_market_day_parcel_arrives_on_the_first_of_the_next_month() -> void:
-    var session := _session_with({"money": 1000})
+    var session := _session_with({"money": 100000})
     _sleep_to(session, 31)
     assert_true(CalendarRules.is_market_day(31))
     assert_eq(session.order_online(&"harvest_basket", 1), GameRules.CommandCode.ORDER_PLACED)
@@ -119,14 +119,14 @@ func test_a_market_day_parcel_arrives_on_the_first_of_the_next_month() -> void:
     assert_eq(SessionStateValidator.state_error(session.state()), "")
 
 func test_a_pending_morning_blocks_orders() -> void:
-    var session := _session_with({"money": 1000})
+    var session := _session_with({"money": 100000})
     assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
     var before := session.snapshot()
     assert_eq(session.order_online(&"light_hoe", 1), GameRules.CommandCode.DAY_SUMMARY_PENDING)
     assert_eq(session.snapshot(), before)
 
 func test_sleep_delivers_the_parcel_and_tools_work_the_next_morning() -> void:
-    var session := _session_with({"money": 1000})
+    var session := _session_with({"money": 100000})
     assert_eq(session.order_online(&"light_hoe", 1), GameRules.CommandCode.ORDER_PLACED)
     assert_eq(session.order_online(&"harvest_basket", 1), GameRules.CommandCode.ORDER_PLACED)
     var money_after_orders := int(session.snapshot()["money"])
@@ -152,12 +152,12 @@ func test_sleep_delivers_the_parcel_and_tools_work_the_next_morning() -> void:
     assert_eq(session.preview_target_action(cell)["action"], GameRules.FarmingAction.SEEDS)
 
 func test_mornings_without_a_parcel_deliver_nothing() -> void:
-    var session := _session_with({"money": 1000})
+    var session := _session_with({"money": 100000})
     assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
     assert_eq(session.snapshot()["pending_morning_summary"]["delivered"], [])
 
 func test_a_parcel_and_its_delivery_round_trip_through_the_save_codec() -> void:
-    var session := _session_with({"money": 1000})
+    var session := _session_with({"money": 100000})
     assert_eq(session.order_online(&"harvest_basket", 1), GameRules.CommandCode.ORDER_PLACED)
     var ordered := session.state()
     var decoded := SaveFileCodec.decode(SaveFileCodec.encode(ordered))
@@ -184,9 +184,9 @@ func test_a_parcel_and_its_delivery_round_trip_through_the_save_codec() -> void:
 ## HPA-1339: the specialty seeds are Kumo Mart only, and the town counter
 ## refuses them.
 func test_specialty_seeds_are_sold_online_and_refused_in_town() -> void:
-    var session := _session_with({"money": 400})
+    var session := _session_with({"money": 40000})
     assert_eq(session.order_online(&"strawberry_seeds", 2), GameRules.CommandCode.ORDER_PLACED)
-    assert_eq(session.snapshot()["money"], 400 - 2 * 60 - CatalogRules.DELIVERY_FEE)
+    assert_eq(session.snapshot()["money"], 40000 - 2 * 6000 - CatalogRules.DELIVERY_FEE)
     assert_eq(session.order_online(&"strawberry_seeds", 1), GameRules.CommandCode.ORDER_PLACED,
         "seeds can be added to the same parcel again")
     assert_eq(session.snapshot()["parcel"], {&"strawberry_seeds": 3})
@@ -206,7 +206,7 @@ func test_specialty_seeds_are_sold_online_and_refused_in_town() -> void:
 ## Acceptance: order Komatsuna on Day N, it is in the Bag on N+1, ready two
 ## nights later, and the bin pays its sale value the morning after shipping.
 func test_komatsuna_ordered_today_is_planted_tomorrow_and_ships_for_its_sale_value() -> void:
-    var session := _session_with({"money": 400})
+    var session := _session_with({"money": 40000})
     assert_eq(session.order_online(&"komatsuna_seeds", 1), GameRules.CommandCode.ORDER_PLACED)
     assert_eq(session.snapshot()["seeds"][&"komatsuna"], 0, "nothing arrives before bed")
 
@@ -236,13 +236,13 @@ func test_komatsuna_ordered_today_is_planted_tomorrow_and_ships_for_its_sale_val
     )
     _sleep_and_wake(session)  # Day 5
     var paid := session.snapshot()
-    assert_eq(int(paid["money"]), money_before + 26)
+    assert_eq(int(paid["money"]), money_before + 2600)
     assert_eq(paid["shipped"][&"komatsuna"], 1)
 
 ## A month's market is no season end: a Strawberry ordered late in March
 ## grows on through the market into April.
 func test_a_late_month_strawberry_grows_through_the_market_into_the_next_month() -> void:
-    var session := _session_with({"money": 400})
+    var session := _session_with({"money": 40000})
     _sleep_to(session, 25)
     assert_false(CatalogRules.too_late_to_harvest(&"strawberry_seeds", 25))
     assert_eq(session.order_online(&"strawberry_seeds", 1), GameRules.CommandCode.ORDER_PLACED)
@@ -262,14 +262,14 @@ func test_a_late_month_strawberry_grows_through_the_market_into_the_next_month()
 ## HPA-1272: Kumo Mart stocks only the season's seeds, and a seed that is
 ## too late to ripen still sells: the warning never blocks.
 func test_kumo_mart_sells_only_the_seasons_seeds_and_late_seeds_still_sell() -> void:
-    var spring := _session_with({"money": 1000})
+    var spring := _session_with({"money": 100000})
     var before := spring.snapshot()
     for item_id in [&"eggplant_seeds", &"melon_seeds"]:
         assert_eq(spring.order_online(item_id, 1), GameRules.CommandCode.OUT_OF_SEASON)
     assert_eq(spring.snapshot(), before)
 
     var seeded := GameSession.new(func() -> float: return 0.9).state()
-    seeded["money"] = 1000
+    seeded["money"] = 100000
     SeasonFixture.on_day(seeded, 92)  # 31 May, spring's last day
     var last_day := GameSession.new(func() -> float: return 0.9)
     assert_true(last_day.restore_state(seeded))

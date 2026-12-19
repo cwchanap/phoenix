@@ -77,14 +77,14 @@ func test_turnip_lifecycle_from_seed_to_payout() -> void:
 	assert_int(_count(snapshot["harvested"], GameRules.CropKind.TURNIP)).is_equal(0)
 	assert_int(_count(snapshot["pending_shipment"], GameRules.CropKind.TURNIP)).is_equal(1)
 
-	# Sleeping settles the bin once: 150 + 35 = 185.
+	# Sleeping settles the bin once: 15,000 + 3,500 = 18,500.
 	assert_int(_sleep(session)).is_equal(GameRules.CommandCode.DAY_ADVANCED)
 	snapshot = session.snapshot()
-	assert_int(int(snapshot["money"])).is_equal(185)
+	assert_int(int(snapshot["money"])).is_equal(18500)
 	assert_int(_count(snapshot["shipped"], GameRules.CropKind.TURNIP)).is_equal(1)
 	assert_int(_count(snapshot["pending_shipment"], GameRules.CropKind.TURNIP)).is_equal(0)
 	var summary: Dictionary = snapshot["pending_morning_summary"]
-	assert_int(int(summary["shipping_income"])).is_equal(35)
+	assert_int(int(summary["shipping_income"])).is_equal(3500)
 
 
 func test_sunny_night_without_watering_does_not_grow() -> void:
@@ -139,7 +139,7 @@ func test_shop_purchase_and_guards() -> void:
 		session.buy_seeds(GameRules.CropKind.TURNIP, 2, SHOP)
 	).is_equal(GameRules.CommandCode.SEEDS_PURCHASED)
 	var snapshot := session.snapshot()
-	assert_int(int(snapshot["money"])).is_equal(150 - 2 * 20)
+	assert_int(int(snapshot["money"])).is_equal(15000 - 2 * 2000)
 	assert_int(_count(snapshot["seeds"], GameRules.CropKind.TURNIP)).is_equal(5)
 
 	assert_int(
@@ -151,7 +151,7 @@ func test_shop_purchase_and_guards() -> void:
 	assert_int(
 		session.buy_seeds(GameRules.CropKind.POTATO, 4, SHOP)
 	).is_equal(GameRules.CommandCode.INSUFFICIENT_FUNDS)
-	assert_int(int(session.snapshot()["money"])).is_equal(110)
+	assert_int(int(session.snapshot()["money"])).is_equal(11000)
 
 
 func test_social_daily_limits_and_points() -> void:

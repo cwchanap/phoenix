@@ -445,7 +445,7 @@ func test_state_error_requires_non_negative_shipping_income() -> void:
 
 func test_restored_state_remains_valid_after_pending_shipment_payout() -> void:
     var restored := GameSession.new().state()
-    restored["money"] = 999999999
+    restored["money"] = 99999999900
     restored["pending_shipment"][&"turnip"] = 1
     assert_eq(SessionStateValidator.state_error(restored), "")
 
@@ -454,7 +454,7 @@ func test_restored_state_remains_valid_after_pending_shipment_payout() -> void:
     assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
 
     var after := session.state()
-    assert_eq(int(after["money"]), 1000000034)
+    assert_eq(int(after["money"]), 100000003400)
     assert_eq(SessionStateValidator.state_error(after), "")
 
 func test_named_dictionary_value_reads_stringname_and_string_keys() -> void:

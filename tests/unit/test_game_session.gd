@@ -527,13 +527,13 @@ func test_normal_sleep_accumulates_lifetime_shipped_counts() -> void:
     assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
 
     var first := session.snapshot()
-    assert_eq(first["money"], GameRules.STARTING_MONEY + 35)
+    assert_eq(first["money"], GameRules.STARTING_MONEY + 3500)
     assert_eq(first["pending_shipment"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0, &"bamboo_basket": 0, &"charcoal": 0, &"clay_pot": 0})
     assert_eq(first["shipped"], {&"turnip": 1, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0, &"bamboo_basket": 0, &"charcoal": 0, &"clay_pot": 0})
-    assert_eq(first["pending_morning_summary"]["shipping_income"], 35)
+    assert_eq(first["pending_morning_summary"]["shipping_income"], 3500)
     assert_eq(
         first["pending_morning_summary"]["shipments"],
-        [{"item": &"turnip", "quantity": 1, "amount": 35}],
+        [{"item": &"turnip", "quantity": 1, "amount": 3500}],
     )
     assert_eq(session.acknowledge_morning_summary(), GameRules.CommandCode.DAY_STARTED)
 
@@ -546,9 +546,9 @@ func test_normal_sleep_accumulates_lifetime_shipped_counts() -> void:
 
     var second := session.snapshot()
     assert_eq(second["shipped"], {&"turnip": 2, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0, &"bamboo_basket": 0, &"charcoal": 0, &"clay_pot": 0})
-    assert_eq(second["money"], GameRules.STARTING_MONEY + 70)
-    assert_eq(second["pending_morning_summary"]["shipping_income"], 35)
-    assert_eq(second["pending_morning_summary"]["money_after_shipping"], GameRules.STARTING_MONEY + 70)
+    assert_eq(second["money"], GameRules.STARTING_MONEY + 7000)
+    assert_eq(second["pending_morning_summary"]["shipping_income"], 3500)
+    assert_eq(second["pending_morning_summary"]["money_after_shipping"], GameRules.STARTING_MONEY + 7000)
     assert_eq(session.acknowledge_morning_summary(), GameRules.CommandCode.DAY_STARTED)
 
     _grow_and_harvest_turnip(session, WorldContract.farm_cells()[2])
@@ -558,7 +558,7 @@ func test_normal_sleep_accumulates_lifetime_shipped_counts() -> void:
     assert_eq(third["harvested"][&"turnip"], 1)
     assert_eq(third["pending_shipment"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0, &"bamboo_basket": 0, &"charcoal": 0, &"clay_pot": 0})
     assert_eq(third["shipped"], {&"turnip": 2, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0, &"bamboo_basket": 0, &"charcoal": 0, &"clay_pot": 0})
-    assert_eq(third["money"], GameRules.STARTING_MONEY + 70)
+    assert_eq(third["money"], GameRules.STARTING_MONEY + 7000)
     assert_eq(third["pending_morning_summary"]["shipping_income"], 0)
     assert_eq(third["pending_morning_summary"]["shipments"], [])
 
@@ -1172,7 +1172,7 @@ func test_buy_seeds_validates_target_quantity_and_funds_atomically() -> void:
         GameRules.CommandCode.SEEDS_PURCHASED,
     )
     var purchased := session.snapshot()
-    assert_eq(purchased["money"], 90)
+    assert_eq(purchased["money"], 9000)
     assert_eq(purchased["seeds"][&"potato"], 2)
     assert_eq(
         purchased["time_minutes"],
@@ -1183,7 +1183,7 @@ func test_buy_seeds_validates_target_quantity_and_funds_atomically() -> void:
 func test_buy_tool_guards_in_order_and_purchases_atomically() -> void:
     var session := GameSession.new(func() -> float: return 0.9)
     var starter := session.snapshot()
-    assert_eq(int(starter["money"]), 150)
+    assert_eq(int(starter["money"]), 15000)
 
     # Wrong cell or the farm itself outranks insufficient funds and changes
     # nothing.
@@ -1196,7 +1196,7 @@ func test_buy_tool_guards_in_order_and_purchases_atomically() -> void:
         )
         _assert_unchanged(session, starter)
 
-    # In town, starter 150G is short of the 200G price at the counter.
+    # In town, starter ¥15,000 is short of the ¥20,000 price at the counter.
     _drive_to_town(session)
     var in_town := starter.duplicate(true)
     in_town["location"] = GameRules.MapId.TOWN
@@ -1208,8 +1208,8 @@ func test_buy_tool_guards_in_order_and_purchases_atomically() -> void:
     )
     _assert_unchanged(session, in_town)
 
-    # Exact 200G succeeds: only money, ownership, and the round trip move.
-    var funded := _session_with_money(200)
+    # Exact ¥20,000 succeeds: only money, ownership, and the round trip move.
+    var funded := _session_with_money(20000)
     var funded_before := funded.snapshot()
     _purchase_upgrade(funded)
     var expected := funded_before.duplicate(true)
@@ -1230,7 +1230,7 @@ func test_buy_tool_guards_in_order_and_purchases_atomically() -> void:
     _assert_unchanged(funded, revisit)
 
 func test_map_only_guards_reject_their_own_cells_on_the_wrong_map() -> void:
-    var funded := _session_with_money(300)
+    var funded := _session_with_money(30000)
     var funded_before := funded.snapshot()
     assert_eq(
         funded.buy_seeds(GameRules.CropKind.TURNIP, 1, TownContract.SHOP_CELL),
@@ -1277,11 +1277,11 @@ func test_map_only_guards_reject_their_own_cells_on_the_wrong_map() -> void:
     _assert_unchanged(market_day, market_day_before)
 
 func test_buy_tool_scales_with_funds_and_restores_ownership() -> void:
-    # The reference route's 255G moment: purchase lands at exactly 55G.
-    var session := _session_with_money(255)
+    # The reference route's ¥25,500 moment: purchase lands at exactly ¥5,500.
+    var session := _session_with_money(25500)
     _purchase_upgrade(session)
     var purchased := session.snapshot()
-    assert_eq(int(purchased["money"]), 55)
+    assert_eq(int(purchased["money"]), 5500)
     assert_true(purchased["owned_tools"].has(&"efficient_can"))
 
     var saved := session.state()
@@ -1621,14 +1621,14 @@ func test_sleep_settles_shipping_once_and_stores_itemized_summary() -> void:
     assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
 
     var snapshot := session.snapshot()
-    assert_eq(snapshot["money"], GameRules.STARTING_MONEY + 35)
+    assert_eq(snapshot["money"], GameRules.STARTING_MONEY + 3500)
     assert_eq(snapshot["pending_shipment"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0, &"bamboo_basket": 0, &"charcoal": 0, &"clay_pot": 0})
     assert_eq(
         snapshot["pending_morning_summary"]["shipments"],
-        [{"item": &"turnip", "quantity": 1, "amount": 35}],
+        [{"item": &"turnip", "quantity": 1, "amount": 3500}],
     )
-    assert_eq(snapshot["pending_morning_summary"]["shipping_income"], 35)
-    assert_eq(snapshot["pending_morning_summary"]["money_after_shipping"], 185)
+    assert_eq(snapshot["pending_morning_summary"]["shipping_income"], 3500)
+    assert_eq(snapshot["pending_morning_summary"]["money_after_shipping"], 18500)
 
     var before_duplicate_sleep := snapshot
     assert_eq(
@@ -1637,7 +1637,7 @@ func test_sleep_settles_shipping_once_and_stores_itemized_summary() -> void:
     )
     _assert_unchanged(session, before_duplicate_sleep)
     assert_eq(session.acknowledge_morning_summary(), GameRules.CommandCode.DAY_STARTED)
-    assert_eq(session.snapshot()["money"], 185)
+    assert_eq(session.snapshot()["money"], 18500)
 
 func test_pending_morning_summary_blocks_active_commands_without_mutation() -> void:
     var session := GameSession.new(func() -> float: return 0.9)
@@ -1827,7 +1827,7 @@ func test_market_visit_ends_the_day_and_carries_the_month_report() -> void:
     assert_eq(snapshot["shipped"][&"turnip"], 4)
     assert_eq(snapshot["month_shipped"], _empty_counts(), "April's count starts over")
     assert_eq(snapshot["pending_shipment"], _empty_counts())
-    assert_eq(snapshot["money"], GameRules.STARTING_MONEY + 35)
+    assert_eq(snapshot["money"], GameRules.STARTING_MONEY + 3500)
     var summary: Dictionary = snapshot["pending_morning_summary"]
     assert_eq(summary["completed_day"], MARKET_DAY)
     assert_eq(summary["next_day"], MARKET_DAY + 1)
@@ -1835,7 +1835,7 @@ func test_market_visit_ends_the_day_and_carries_the_month_report() -> void:
 
     var report := ContentRules.build_month_report(snapshot)
     assert_eq(report["shipped_count"], 2)
-    assert_eq(report["shipped_value"], 70)
+    assert_eq(report["shipped_value"], 7000)
     assert_eq(report["market_day"], MARKET_DAY)
     assert_eq(report["next_day"], MARKET_DAY + 1)
 
@@ -2077,14 +2077,14 @@ func test_public_potato_loop_reinvests_shipping_income() -> void:
     assert_eq(session.acknowledge_morning_summary(), GameRules.CommandCode.DAY_STARTED)
 
     var after_shipping := session.snapshot()
-    assert_eq(after_shipping["money"], 195)
+    assert_eq(after_shipping["money"], 19500)
     _drive_to_town(session)
     assert_eq(
         session.buy_seeds(GameRules.CropKind.POTATO, 1, TownContract.SHOP_CELL),
         GameRules.CommandCode.SEEDS_PURCHASED,
     )
     var reinvested := session.snapshot()
-    assert_eq(reinvested["money"], 165)
+    assert_eq(reinvested["money"], 16500)
     assert_eq(reinvested["seeds"][&"potato"], 1)
 
 func test_representative_reinvestment_route_reaches_promising() -> void:
@@ -2114,7 +2114,7 @@ func test_representative_reinvestment_route_reaches_promising() -> void:
         session.ship_item(&"turnip", 3, WorldContract.SHIPPING_CELL),
         GameRules.CommandCode.ITEMS_SHIPPED,
     )
-    _sleep_and_ack(session)  # Day 5, first 105G shipment settled
+    _sleep_and_ack(session)  # Day 5, first ¥10,500 shipment settled
 
     # Reinvest into two more Turnips on already-tilled cells.
     _drive_to_town(session)
@@ -2150,7 +2150,7 @@ func test_representative_reinvestment_route_reaches_promising() -> void:
         session.ship_item(&"turnip", 2, WorldContract.SHIPPING_CELL),
         GameRules.CommandCode.ITEMS_SHIPPED,
     )
-    _sleep_and_ack(session)  # Day 9, second 70G shipment settled
+    _sleep_and_ack(session)  # Day 9, second ¥7,000 shipment settled
 
     while int(session.snapshot()["day"]) < MARKET_DAY:
         _sleep_and_ack(session)
@@ -2163,7 +2163,7 @@ func test_representative_reinvestment_route_reaches_promising() -> void:
     )
     var result := ContentRules.build_month_report(session.snapshot())
     assert_eq(result["shipped_count"], 5)
-    assert_eq(result["shipped_value"], 175)
+    assert_eq(result["shipped_value"], 17500)
     assert_true(int(result["shipped_value"]) >= ContentRules.PROMISING_SHIPPED_VALUE)
     assert_eq(result["tier"], &"promising_farmer")
     assert_eq(result["next_day"], MARKET_DAY + 1)
@@ -2230,9 +2230,9 @@ func test_representative_reinvestment_route_reaches_promising() -> void:
 
 func test_upgrade_purchase_keeps_reinvestment_route_intact() -> void:
     # Economy-safety clone of the representative route: the same five Turnips
-    # reach the same 175G / promising_farmer report when the 200G upgrade is
+    # reach the same ¥17,500 / promising_farmer report when the ¥20,000 upgrade is
     # bought at the first-settlement seam. This proves purchase accounting
-    # does not corrupt the route; the 200G value proof itself stays with the
+    # does not corrupt the route; the ¥20,000 value proof itself stays with the
     # larger-farm throughput benchmark in test_balance_gate_*.
     var session := GameSession.new(func() -> float: return 0.9)
     var cells := [
@@ -2260,22 +2260,22 @@ func test_upgrade_purchase_keeps_reinvestment_route_intact() -> void:
         session.ship_item(&"turnip", 3, WorldContract.SHIPPING_CELL),
         GameRules.CommandCode.ITEMS_SHIPPED,
     )
-    _sleep_and_ack(session)  # Day 5, first 105G shipment settled
+    _sleep_and_ack(session)  # Day 5, first ¥10,500 shipment settled
 
-    # The purchase seam: 255G settled -> upgrade -> 55G -> two seeds -> 15G.
-    assert_eq(int(session.snapshot()["money"]), 255)
+    # The purchase seam: ¥25,500 settled -> upgrade -> ¥5,500 -> two seeds -> ¥1,500.
+    assert_eq(int(session.snapshot()["money"]), 25500)
     _drive_to_town(session)
     assert_eq(
         session.buy_tool(&"efficient_can", TownContract.SHOP_CELL),
         GameRules.CommandCode.TOOL_BOUGHT,
     )
-    assert_eq(int(session.snapshot()["money"]), 55)
+    assert_eq(int(session.snapshot()["money"]), 5500)
     assert_true(session.snapshot()["owned_tools"].has(&"efficient_can"))
     assert_eq(
         session.buy_seeds(GameRules.CropKind.TURNIP, 2, TownContract.SHOP_CELL),
         GameRules.CommandCode.SEEDS_PURCHASED,
     )
-    assert_eq(int(session.snapshot()["money"]), 15)
+    assert_eq(int(session.snapshot()["money"]), 1500)
     _drive_home(session)
 
     # Same reinvestment into two more Turnips on already-tilled cells.
@@ -2296,7 +2296,7 @@ func test_upgrade_purchase_keeps_reinvestment_route_intact() -> void:
         session.ship_item(&"turnip", 2, WorldContract.SHIPPING_CELL),
         GameRules.CommandCode.ITEMS_SHIPPED,
     )
-    _sleep_and_ack(session)  # Day 9, second 70G shipment settles into 85G
+    _sleep_and_ack(session)  # Day 9, second ¥7,000 shipment settles into ¥8,500
 
     while int(session.snapshot()["day"]) < MARKET_DAY:
         _sleep_and_ack(session)
@@ -2306,10 +2306,10 @@ func test_upgrade_purchase_keeps_reinvestment_route_intact() -> void:
     var final := session.snapshot()
     var result := ContentRules.build_month_report(final)
     assert_eq(result["shipped_count"], 5)
-    assert_eq(result["shipped_value"], 175)
+    assert_eq(result["shipped_value"], 17500)
     assert_eq(result["tier"], &"promising_farmer")
     assert_true(final["owned_tools"].has(&"efficient_can"))
-    assert_eq(int(final["money"]), 85)
+    assert_eq(int(final["money"]), 8500)
     assert_eq(int(final["day"]), MARKET_DAY + 1)
     # No ending: 1 April starts once the report and summary close.
     assert_eq(session.acknowledge_month_report(), GameRules.CommandCode.MONTH_REPORT_CLOSED)
@@ -2360,7 +2360,7 @@ func test_real_command_route_reaches_heart_of_the_harvest() -> void:
         session.buy_seeds(GameRules.CropKind.TURNIP, 1, TownContract.SHOP_CELL),
         GameRules.CommandCode.SEEDS_PURCHASED,
     )
-    assert_eq(int(session.snapshot()["money"]), 70)
+    assert_eq(int(session.snapshot()["money"]), 7000)
     _drive_home(session)
     assert_eq(
         session.ship_item(&"turnip", 1, WorldContract.SHIPPING_CELL),
@@ -2408,7 +2408,7 @@ func test_real_command_route_reaches_heart_of_the_harvest() -> void:
         session.buy_seeds(GameRules.CropKind.TURNIP, 4, TownContract.SHOP_CELL),
         GameRules.CommandCode.SEEDS_PURCHASED,
     )
-    assert_eq(int(session.snapshot()["money"]), 25)
+    assert_eq(int(session.snapshot()["money"]), 2500)
     _drive_home(session)
     _sleep_and_ack(session)
 
@@ -2489,14 +2489,14 @@ func test_real_command_route_reaches_heart_of_the_harvest() -> void:
     assert_eq(result["tier"], &"heart_of_harvest")
     assert_eq(result["title"], "Heart of the Harvest")
     assert_eq(result["shipped_count"], 7)
-    assert_eq(result["shipped_value"], 325)
+    assert_eq(result["shipped_value"], 32500)
     assert_gte(int(result["shipped_value"]), ContentRules.HEART_SHIPPED_VALUE)
     assert_eq(result["villager"], "Hana")
     assert_eq(
         session.state()["shipped"],
         {&"turnip": 5, &"potato": 2, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0, &"bamboo_basket": 0, &"charcoal": 0, &"clay_pot": 0},
     )
-    assert_eq(int(session.state()["money"]), 315)
+    assert_eq(int(session.state()["money"]), 31500)
     assert_eq(result["next_day"], MARKET_DAY + 1)
 
 func _benchmark_session(upgraded: bool) -> GameSession:
@@ -2504,8 +2504,8 @@ func _benchmark_session(upgraded: bool) -> GameSession:
     # authored farm cells already tilled
     # and empty, ten Pumpkin seeds, always-sunny weather, and no relationship
     # shortcut. It isolates stamina throughput, not seed-shop accessibility:
-    # the upgraded case starts with the can owned and the 200G already spent
-    # (money 0 vs 200), so no shop trip belongs in the route.
+    # the upgraded case starts with the can owned and the ¥20,000 already spent
+    # (money 0 vs ¥20,000), so no shop trip belongs in the route.
     var session := GameSession.new(func() -> float: return 0.9)
     var seeded := session.state()
     # Pumpkin grows in autumn (HPA-1272): the route runs from 1 September.
@@ -2667,7 +2667,7 @@ func test_passive_clock_rate_models_the_uat_reference_day() -> void:
 func test_balance_gate_two_hundred_gold_buys_real_throughput_by_day_nine() -> void:
     var baseline := _benchmark_session(false)
     var upgraded := _benchmark_session(true)
-    assert_eq(int(baseline.snapshot()["money"]), 200)
+    assert_eq(int(baseline.snapshot()["money"]), 20000)
     assert_eq(int(upgraded.snapshot()["money"]), 0)
 
     _run_benchmark_route(baseline, 6)
@@ -2689,16 +2689,16 @@ func test_balance_gate_two_hundred_gold_buys_real_throughput_by_day_nine() -> vo
     var upgraded_shipped := upgraded_crops * pumpkin_value
     assert_eq(baseline_crops, 6)
     assert_eq(upgraded_crops, 10)
-    assert_eq(baseline_shipped, 840)
-    assert_eq(upgraded_shipped, 1400)
-    assert_eq(int(baseline_result["money"]), 1040)
-    assert_eq(int(upgraded_result["money"]), 1400)
+    assert_eq(baseline_shipped, 84000)
+    assert_eq(upgraded_shipped, 140000)
+    assert_eq(int(baseline_result["money"]), 104000)
+    assert_eq(int(upgraded_result["money"]), 140000)
 
-    # The pinned advantage: +4 crops / +560G shipped / +360G final money
-    # after paying the 200G upgrade price.
+    # The pinned advantage: +4 crops / +¥56,000 shipped / +¥36,000 final money
+    # after paying the ¥20,000 upgrade price.
     assert_eq(upgraded_crops - baseline_crops, 4)
-    assert_eq(upgraded_shipped - baseline_shipped, 560)
-    assert_eq(int(upgraded_result["money"]) - int(baseline_result["money"]), 360)
+    assert_eq(upgraded_shipped - baseline_shipped, 56000)
+    assert_eq(int(upgraded_result["money"]) - int(baseline_result["money"]), 36000)
 
 func test_travel_drives_between_farm_and_town_for_thirty_minutes() -> void:
     var session := GameSession.new(func() -> float: return 0.9)

@@ -16,7 +16,7 @@ extends RefCounted
 enum Store { SEED_SHOP, KUMO_MART, WORKBENCH }
 
 ## Charged once per day's parcel, with the first order into an empty parcel.
-const DELIVERY_FEE := 10
+const DELIVERY_FEE := 1000
 
 const ITEMS: Array[Dictionary] = [
     {"id": &"turnip_seeds", "store": Store.SEED_SHOP, "crop": GameRules.CropKind.TURNIP},
@@ -35,7 +35,7 @@ const ITEMS: Array[Dictionary] = [
         "id": &"efficient_can",
         "store": Store.SEED_SHOP,
         "name": "Efficient Can",
-        "price": 200,
+        "price": 20000,
         "icon": "res://assets/ui/icons/watering-can-efficient.png",
         "action": GameRules.FarmingAction.WATERING_CAN,
         "effect": {"stamina": 1},
@@ -44,7 +44,7 @@ const ITEMS: Array[Dictionary] = [
         "id": &"light_hoe",
         "store": Store.KUMO_MART,
         "name": "Light Hoe",
-        "price": 180,
+        "price": 18000,
         "icon": "res://assets/ui/icons/light-hoe.png",
         "action": GameRules.FarmingAction.HOE,
         "effect": {"stamina": 2},
@@ -55,7 +55,7 @@ const ITEMS: Array[Dictionary] = [
         "id": &"harvest_basket",
         "store": Store.KUMO_MART,
         "name": "Harvest Basket",
-        "price": 120,
+        "price": 12000,
         "icon": "res://assets/ui/icons/harvest-basket.png",
         "action": GameRules.FarmingAction.HANDS,
         "effect": {"minutes": 10},

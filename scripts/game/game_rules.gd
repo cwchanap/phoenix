@@ -91,7 +91,7 @@ const MAX_STAMINA := 20
 ## The chance a day is rainy, by CalendarRules.Season (HPA-1272).
 const RAIN_CHANCES: Array[float] = [0.25, 0.35, 0.3, 0.15]
 const DRY_NIGHTS_TO_WITHER := 2
-const STARTING_MONEY := 150
+const STARTING_MONEY := 15000
 const TRAVEL_MINUTES := 30
 ## The maps with a parked kei truck, in MapId order.
 const TRUCK_MAPS: Array[MapId] = [MapId.FARM, MapId.TOWN, MapId.HILLS]
@@ -142,8 +142,8 @@ const CROP_SEASONS: Array[Array] = [
     [CalendarRules.Season.WINTER],
 ]
 const GROWTH_NIGHTS: Array[int] = [3, 5, 7, 2, 4, 9, 6, 4, 7, 5, 4, 6]
-const SEED_PRICES: Array[int] = [20, 30, 70, 15, 45, 110, 60, 30, 70, 35, 25, 50]
-const SALE_VALUES: Array[int] = [35, 75, 140, 26, 80, 200, 110, 60, 145, 80, 55, 110]
+const SEED_PRICES: Array[int] = [2000, 3000, 7000, 1500, 4500, 11000, 6000, 3000, 7000, 3500, 2500, 5000]
+const SALE_VALUES: Array[int] = [3500, 7500, 14000, 2600, 8000, 20000, 11000, 6000, 14500, 8000, 5500, 11000]
 ## Per FarmingAction: till, plant, water, harvest, then chop, mine, cut, dig.
 const ACTION_MINUTES: Array[int] = [30, 20, 20, 20, 20, 20, 20, 20]
 const ACTION_STAMINA: Array[int] = [3, 1, 2, 1, 2, 2, 1, 1]

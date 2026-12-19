@@ -20,7 +20,7 @@ func test_town_seed_shop_keeps_exactly_its_nine_items() -> void:
     var prices: Array[int] = []
     for id in town:
         prices.append(CatalogRules.price(id))
-    assert_eq(prices, [20, 30, 70, 30, 70, 35, 25, 50, 200])
+    assert_eq(prices, [2000, 3000, 7000, 3000, 7000, 3500, 2500, 5000, 20000])
     for kind in range(GameRules.CropKind.size()):
         assert_eq(CatalogRules.crop_for(CatalogRules.seed_item(kind)), kind)
 
@@ -30,12 +30,12 @@ func test_kumo_mart_sells_only_what_town_never_stocks() -> void:
         &"komatsuna_seeds", &"eggplant_seeds", &"melon_seeds", &"strawberry_seeds",
         &"light_hoe", &"harvest_basket",
     ])
-    assert_eq(CatalogRules.price(&"strawberry_seeds"), 60)
-    assert_eq(CatalogRules.price(&"komatsuna_seeds"), 15)
-    assert_eq(CatalogRules.price(&"eggplant_seeds"), 45)
-    assert_eq(CatalogRules.price(&"melon_seeds"), 110)
-    assert_eq(CatalogRules.price(&"light_hoe"), 180)
-    assert_eq(CatalogRules.price(&"harvest_basket"), 120)
+    assert_eq(CatalogRules.price(&"strawberry_seeds"), 6000)
+    assert_eq(CatalogRules.price(&"komatsuna_seeds"), 1500)
+    assert_eq(CatalogRules.price(&"eggplant_seeds"), 4500)
+    assert_eq(CatalogRules.price(&"melon_seeds"), 11000)
+    assert_eq(CatalogRules.price(&"light_hoe"), 18000)
+    assert_eq(CatalogRules.price(&"harvest_basket"), 12000)
     for id in kumo:
         assert_false(CatalogRules.items_for(CatalogRules.Store.SEED_SHOP).has(id))
     for id in [&"komatsuna_seeds", &"eggplant_seeds", &"melon_seeds"]:
@@ -48,10 +48,10 @@ func test_kumo_mart_sells_only_what_town_never_stocks() -> void:
         assert_true(CatalogRules.is_tool_item(id))
         assert_eq(CatalogRules.crop_for(id), -1)
     # The cheapest seed on the shelf follows the season (day 1 is 1 March).
-    assert_eq(CatalogRules.cheapest_seed_price(CatalogRules.Store.SEED_SHOP, 1), 20)
-    assert_eq(CatalogRules.cheapest_seed_price(CatalogRules.Store.SEED_SHOP, 93), 30, "summer: Tomato")
-    assert_eq(CatalogRules.cheapest_seed_price(CatalogRules.Store.KUMO_MART, 1), 15)
-    assert_eq(CatalogRules.cheapest_seed_price(CatalogRules.Store.KUMO_MART, 93), 45, "summer: Eggplant")
+    assert_eq(CatalogRules.cheapest_seed_price(CatalogRules.Store.SEED_SHOP, 1), 2000)
+    assert_eq(CatalogRules.cheapest_seed_price(CatalogRules.Store.SEED_SHOP, 93), 3000, "summer: Tomato")
+    assert_eq(CatalogRules.cheapest_seed_price(CatalogRules.Store.KUMO_MART, 1), 1500)
+    assert_eq(CatalogRules.cheapest_seed_price(CatalogRules.Store.KUMO_MART, 93), 4500, "summer: Eggplant")
 
 ## Both stores stock only the current season's seeds; tools never run out.
 func test_stock_follows_the_season() -> void:
@@ -180,12 +180,12 @@ func test_effective_cost_returns_fresh_dictionaries_over_an_unchanged_base_table
     assert_eq(GameRules.ACTION_STAMINA, [3, 1, 2, 1, 2, 2, 1, 1])
 
 func test_delivery_fee_rides_the_first_order_of_a_parcel() -> void:
-    assert_eq(CatalogRules.DELIVERY_FEE, 10)
-    assert_eq(CatalogRules.order_total(&"light_hoe", 1, true), 190)
-    assert_eq(CatalogRules.order_total(&"light_hoe", 1, false), 180)
+    assert_eq(CatalogRules.DELIVERY_FEE, 1000)
+    assert_eq(CatalogRules.order_total(&"light_hoe", 1, true), 19000)
+    assert_eq(CatalogRules.order_total(&"light_hoe", 1, false), 18000)
     assert_eq(CatalogRules.parcel_paid({}), 0)
-    assert_eq(CatalogRules.parcel_paid({&"harvest_basket": 1}), 130)
-    assert_eq(CatalogRules.parcel_paid({&"light_hoe": 1, &"harvest_basket": 1}), 310)
+    assert_eq(CatalogRules.parcel_paid({&"harvest_basket": 1}), 13000)
+    assert_eq(CatalogRules.parcel_paid({&"light_hoe": 1, &"harvest_basket": 1}), 31000)
 
 func test_canonical_shapes_use_catalog_order_and_names() -> void:
     var parcel := CatalogRules.canonical_parcel({"harvest_basket": 1, &"light_hoe": 1, &"turnip_seeds": 0})
