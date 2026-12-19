@@ -99,7 +99,7 @@ Each table holds literal whole yen (for example `const STARTING_MONEY := 15000`)
 "¥1,000,000" (10 characters) replaces strings such as "150G" (4 characters).
 
 - The HUD wallet and bin pills sit in the top-right `SIZE_SHRINK_END` column, so they grow leftward. The bag and market pills below them stay put.
-- The risk is in the fixed-width cards: the Seed Shop and shipping headers, the Kumo Mart wallet and receipt, the workbench header, the morning summary's Bank card (named rows and the five-column chips), the month report stats, and the warehouse upgrade chips.
+- The risk is in the fixed-width cards: the Seed Shop and shipping headers, the Kumo Mart wallet and receipt, the workbench header, the morning summary's Bank card (its named rows; the dense chips show counts only), the month report stats, and the warehouse upgrade chips.
 - The fix rule: when a containment test fails, shrink only that label's font size or spacing. Redesign nothing. HPA-1113 owns the HUD layout.
 
 ### Parity target
@@ -119,9 +119,9 @@ Differences in HUD layout from Yen.png are expected; HPA-1113 owns them.
 | --- | --- |
 | Formatter: 0, 999, 1,000, 15,000, 1,000,000, negative; `gain()` for positive, 0 and negative | new `tests/unit/test_money_text.gd` |
 | No `%dG`/`<digits>G` money text in `strings.csv` (all columns) or in quoted string literals in `scripts/**/*.gd` (scenes hold no text) | added to `tests/unit/test_localisation.gd` |
-| Every surface that shows money fits a ¥1,000,000 balance and its worst-case amounts in en, zh_TW and ja | one new integration test, using the existing `get_global_rect().encloses()` pattern |
-| Rules values, sale/payout/parcel/upgrade math | existing unit tests, exact values × 100 |
-| Promising and Heart routes | `test_representative_reinvestment_route_reaches_promising()` and `test_real_command_route_reaches_heart_of_the_harvest()`: same routes, every amount × 100 |
+| Every surface that shows money fits a ¥1,000,000 balance in en, zh_TW and ja, including the largest affordable actions ("Buy 500 · ¥1,000,000", "Order · ¥1,000,000"): text inside its button or card, card inside the viewport or phone | a ¥1,000,000 case added to each existing locale-loop containment test |
+| Rules values, sale/payout/parcel/upgrade math | existing unit tests, exact values × 100; a value under test stays a literal |
+| Promising and Heart routes | `test_representative_reinvestment_route_reaches_promising()`, `test_upgrade_purchase_keeps_reinvestment_route_intact()` and `test_real_command_route_reaches_heart_of_the_harvest()`: three distinct routes, every amount × 100, shipped totals as literals |
 | Buy → ship → sleep → credit with real input | existing godot-e2e scenarios, with their strings moved to yen |
 | Visual fit and parity | MCP-driven run on macOS (see the plan) |
 
