@@ -23,7 +23,7 @@ func test_table_holds_one_seed_and_one_crop_row_per_crop() -> void:
 
 func test_only_crops_sell_and_seeds_have_no_value() -> void:
     assert_eq(ItemRules.sale_value(&"turnip"), GameRules.sale_value(GameRules.CropKind.TURNIP))
-    assert_eq(ItemRules.sale_value(&"melon"), 200)
+    assert_eq(ItemRules.sale_value(&"melon"), 20000)
     assert_eq(ItemRules.sale_value(&"melon_seeds"), -1)
     assert_true(ItemRules.is_sellable(&"potato"))
     assert_false(ItemRules.is_sellable(&"potato_seeds"))
