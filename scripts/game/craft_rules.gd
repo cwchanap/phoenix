@@ -31,9 +31,9 @@ const RECIPES: Array[Dictionary] = [
         "id": &"warehouse_shelves", "kind": Kind.UPGRADE, "minutes": 120,
         "name": "Warehouse shelves",
         "steps": [
-            {"needs": {&"wood": 20, &"stone": 15}, "money": 200},
-            {"needs": {&"wood": 30, &"stone": 25}, "money": 400},
-            {"needs": {&"wood": 45, &"stone": 35}, "money": 800},
+            {"needs": {&"wood": 20, &"stone": 15}, "money": 20000},
+            {"needs": {&"wood": 30, &"stone": 25}, "money": 40000},
+            {"needs": {&"wood": 45, &"stone": 35}, "money": 80000},
         ],
     },
     {"id": &"tatami_mat", "kind": Kind.FURNITURE, "minutes": 30, "needs": {&"reed": 6}},

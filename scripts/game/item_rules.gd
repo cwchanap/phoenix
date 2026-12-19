@@ -85,17 +85,17 @@ const ITEMS: Array[Dictionary] = [
     },
     {
         "id": &"bamboo_basket", "type": ItemType.GOODS, "name": "Bamboo basket",
-        "icon": "bamboo-basket", "value": 25,
+        "icon": "bamboo-basket", "value": 2500,
         "note": "Woven at the workbench from bamboo. Sells at the shipping bin.",
     },
     {
         "id": &"charcoal", "type": ItemType.GOODS, "name": "Charcoal",
-        "icon": "charcoal", "value": 45,
+        "icon": "charcoal", "value": 4500,
         "note": "Burned at the workbench from wood. Sells at the shipping bin.",
     },
     {
         "id": &"clay_pot", "type": ItemType.GOODS, "name": "Clay pot",
-        "icon": "clay-pot", "value": 20,
+        "icon": "clay-pot", "value": 2000,
         "note": "Shaped at the workbench from clay. Sells at the shipping bin.",
     },
     {

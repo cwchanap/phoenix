@@ -64,7 +64,7 @@ func test_harvest_into_a_full_bag_is_refused_and_loses_nothing() -> void:
 
 func test_seed_shop_refuses_seeds_that_do_not_fit_and_keeps_the_money() -> void:
     var session := _session_with({
-        "money": 500,
+        "money": 50000,
         "bag": {&"turnip_seeds": 98, &"potato": FULL_BAG_POTATOES},
     })
     assert_eq(session.travel(WorldContract.TRUCK_CELL, GameRules.MapId.TOWN), GameRules.CommandCode.TRAVELLED)
@@ -138,7 +138,7 @@ func test_transfers_refuse_bad_amounts_and_full_stores() -> void:
 func test_a_parcel_that_does_not_fit_overflows_into_the_warehouse() -> void:
     # 40 stacks, but the strawberry seed stack has room for two more.
     var session := _session_with({
-        "money": 1000,
+        "money": 100000,
         "bag": {&"strawberry_seeds": 97, &"potato": FULL_BAG_POTATOES},
     })
     assert_eq(session.order_online(&"strawberry_seeds", 5), GameRules.CommandCode.ORDER_PLACED)
@@ -158,7 +158,7 @@ func test_a_parcel_that_does_not_fit_overflows_into_the_warehouse() -> void:
 func test_the_warehouse_may_go_past_its_limit_but_only_tops_up_after() -> void:
     var full_warehouse := ItemRules.STACK_SIZE * ItemRules.warehouse_stacks(0)
     var session := _session_with({
-        "money": 1000,
+        "money": 100000,
         "bag": {&"turnip_seeds": 3, &"potato": FULL_BAG_POTATOES},
         "warehouse": {&"pumpkin": full_warehouse},
     })

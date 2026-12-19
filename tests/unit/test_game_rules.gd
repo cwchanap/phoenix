@@ -5,7 +5,7 @@ func test_starter_and_day_constants_are_exact() -> void:
     assert_eq(GameRules.ACTION_CUTOFF_MINUTES, 1320)
     assert_eq(GameRules.MAX_STAMINA, 20)
     assert_eq(GameRules.RAIN_CHANCES, [0.25, 0.35, 0.3, 0.15] as Array[float])
-    assert_eq(GameRules.STARTING_MONEY, 150)
+    assert_eq(GameRules.STARTING_MONEY, 15000)
     assert_eq(GameRules.starting_seed_counts(), [3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
 
 func test_crop_table_is_closed_and_exact() -> void:
@@ -19,33 +19,33 @@ func test_crop_table_is_closed_and_exact() -> void:
     assert_eq(GameRules.crop_key(GameRules.CropKind.TURNIP), &"turnip")
     assert_eq(GameRules.crop_display_name(GameRules.CropKind.TURNIP), "Turnip")
     assert_eq(GameRules.growth_nights(GameRules.CropKind.TURNIP), 3)
-    assert_eq(GameRules.seed_price(GameRules.CropKind.TURNIP), 20)
-    assert_eq(GameRules.sale_value(GameRules.CropKind.TURNIP), 35)
+    assert_eq(GameRules.seed_price(GameRules.CropKind.TURNIP), 2000)
+    assert_eq(GameRules.sale_value(GameRules.CropKind.TURNIP), 3500)
 
     assert_eq(GameRules.crop_key(GameRules.CropKind.POTATO), &"potato")
     assert_eq(GameRules.crop_display_name(GameRules.CropKind.POTATO), "Potato")
     assert_eq(GameRules.growth_nights(GameRules.CropKind.POTATO), 5)
-    assert_eq(GameRules.seed_price(GameRules.CropKind.POTATO), 30)
-    assert_eq(GameRules.sale_value(GameRules.CropKind.POTATO), 75)
+    assert_eq(GameRules.seed_price(GameRules.CropKind.POTATO), 3000)
+    assert_eq(GameRules.sale_value(GameRules.CropKind.POTATO), 7500)
 
     assert_eq(GameRules.crop_key(GameRules.CropKind.PUMPKIN), &"pumpkin")
     assert_eq(GameRules.crop_display_name(GameRules.CropKind.PUMPKIN), "Pumpkin")
     assert_eq(GameRules.growth_nights(GameRules.CropKind.PUMPKIN), 7)
-    assert_eq(GameRules.seed_price(GameRules.CropKind.PUMPKIN), 70)
-    assert_eq(GameRules.sale_value(GameRules.CropKind.PUMPKIN), 140)
+    assert_eq(GameRules.seed_price(GameRules.CropKind.PUMPKIN), 7000)
+    assert_eq(GameRules.sale_value(GameRules.CropKind.PUMPKIN), 14000)
 
     # HPA-1339 specialty crops, sold only by Kumo Mart, then the HPA-1272
     # seasonal crops (first guesses, in the range of the others).
     var later := [
-        [GameRules.CropKind.KOMATSUNA, &"komatsuna", "Komatsuna", 2, 15, 26],
-        [GameRules.CropKind.EGGPLANT, &"eggplant", "Eggplant", 4, 45, 80],
-        [GameRules.CropKind.MELON, &"melon", "Melon", 9, 110, 200],
-        [GameRules.CropKind.STRAWBERRY, &"strawberry", "Strawberry", 6, 60, 110],
-        [GameRules.CropKind.TOMATO, &"tomato", "Tomato", 4, 30, 60],
-        [GameRules.CropKind.CORN, &"corn", "Corn", 7, 70, 145],
-        [GameRules.CropKind.SWEET_POTATO, &"sweet_potato", "Sweet potato", 5, 35, 80],
-        [GameRules.CropKind.DAIKON, &"daikon", "Daikon", 4, 25, 55],
-        [GameRules.CropKind.NAPA_CABBAGE, &"napa_cabbage", "Napa cabbage", 6, 50, 110],
+        [GameRules.CropKind.KOMATSUNA, &"komatsuna", "Komatsuna", 2, 1500, 2600],
+        [GameRules.CropKind.EGGPLANT, &"eggplant", "Eggplant", 4, 4500, 8000],
+        [GameRules.CropKind.MELON, &"melon", "Melon", 9, 11000, 20000],
+        [GameRules.CropKind.STRAWBERRY, &"strawberry", "Strawberry", 6, 6000, 11000],
+        [GameRules.CropKind.TOMATO, &"tomato", "Tomato", 4, 3000, 6000],
+        [GameRules.CropKind.CORN, &"corn", "Corn", 7, 7000, 14500],
+        [GameRules.CropKind.SWEET_POTATO, &"sweet_potato", "Sweet potato", 5, 3500, 8000],
+        [GameRules.CropKind.DAIKON, &"daikon", "Daikon", 4, 2500, 5500],
+        [GameRules.CropKind.NAPA_CABBAGE, &"napa_cabbage", "Napa cabbage", 6, 5000, 11000],
     ]
     for row in later:
         assert_eq(GameRules.crop_key(row[0]), row[1])
@@ -217,12 +217,12 @@ func test_crop_niches_have_distinct_leaders() -> void:
     assert_gt(
         profits[GameRules.CropKind.POTATO] * prices[GameRules.CropKind.TURNIP] * nights[GameRules.CropKind.TURNIP],
         profits[GameRules.CropKind.TURNIP] * prices[GameRules.CropKind.POTATO] * nights[GameRules.CropKind.POTATO],
-        "Potato must beat Turnip on profit per seed-G per night",
+        "Potato must beat Turnip on profit per seed-yen per night",
     )
     assert_gt(
         profits[GameRules.CropKind.POTATO] * prices[GameRules.CropKind.PUMPKIN] * nights[GameRules.CropKind.PUMPKIN],
         profits[GameRules.CropKind.PUMPKIN] * prices[GameRules.CropKind.POTATO] * nights[GameRules.CropKind.POTATO],
-        "Potato must beat Pumpkin on profit per seed-G per night",
+        "Potato must beat Pumpkin on profit per seed-yen per night",
     )
 
     # Pumpkin is the tending niche: strictly best profit per tending stamina
@@ -328,12 +328,12 @@ func test_shipment_payout_is_itemized_in_table_order() -> void:
         ItemRules.shipment_payout({&"charcoal": 2, &"turnip": 2, &"potato": 1, &"pumpkin": 1, &"komatsuna": 0}),
         {
             "lines": [
-                {"item": &"turnip", "quantity": 2, "amount": 70},
-                {"item": &"potato", "quantity": 1, "amount": 75},
-                {"item": &"pumpkin", "quantity": 1, "amount": 140},
-                {"item": &"charcoal", "quantity": 2, "amount": 90},
+                {"item": &"turnip", "quantity": 2, "amount": 7000},
+                {"item": &"potato", "quantity": 1, "amount": 7500},
+                {"item": &"pumpkin", "quantity": 1, "amount": 14000},
+                {"item": &"charcoal", "quantity": 2, "amount": 9000},
             ],
-            "total": 375,
+            "total": 37500,
         },
     )
 
