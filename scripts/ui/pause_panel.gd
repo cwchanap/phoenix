@@ -207,6 +207,7 @@ func _build_grid() -> GridContainer:
 	grid.columns = 3
 	grid.add_theme_constant_override("h_separation", TILE_COLUMN_GAP)
 	grid.add_theme_constant_override("v_separation", TILE_ROW_GAP)
+	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	grid.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for entry in AppShortcuts.phone_entries():
@@ -230,6 +231,7 @@ func _build_controls_card() -> PanelContainer:
 	card.name = "ControlsCard"
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.custom_minimum_size = Vector2(CONTROLS_WIDTH, 0)
+	card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	card.add_theme_stylebox_override(
 		"panel", UiStyle.card(UiStyle.HUD_CARD, 24, [20, 16, 20, 16])
