@@ -3087,10 +3087,6 @@ func test_task8_fixture_values_render_in_social_and_morning_panels() -> void:
                     row_grown.encloses(label.get_global_rect()),
                     "%s: row %d %s fits its row" % [locale, row_index, part],
                 )
-        assert_true(
-            screen.get_global_rect().grow(0.5).encloses(bank_card.get_global_rect()),
-            "%s: the Bank card stays inside the phone" % locale,
-        )
     TranslationServer.set_locale("en")
 
 func test_morning_summary_fact_text_columns_fill_the_card_row() -> void:

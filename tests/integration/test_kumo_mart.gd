@@ -370,7 +370,7 @@ func test_a_seed_too_late_for_its_season_is_flagged_but_still_orders() -> void:
 ## multi-stack held counts after delivery keep the facts row inside it.
 func test_a_full_parcel_and_the_seed_sheet_stay_inside_the_phone_in_every_language() -> void:
 	var full := {
-		&"komatsuna_seeds": 12, &"eggplant_seeds": 2, &"melon_seeds": 1,
+		&"komatsuna_seeds": 666, &"eggplant_seeds": 2, &"melon_seeds": 1,
 		&"light_hoe": 1, &"harvest_basket": 1,
 	}
 	var expected_order := {
@@ -378,12 +378,26 @@ func test_a_full_parcel_and_the_seed_sheet_stay_inside_the_phone_in_every_langua
 		"zh_TW": "下單 · ¥1,000,000",
 		"ja": "注文 · ¥1,000,000",
 	}
+	var expected_paid := {
+		"en": "Paid ¥1,050,000",
+		"zh_TW": "已付 ¥1,050,000",
+		"ja": "支払済 ¥1,050,000",
+	}
 	for locale in LOCALES:
 		TranslationServer.set_locale(locale)
 		var store := await _store({"day": 5, "money": 99900, "parcel": full})
 		if store == null:
 			return
 		assert_eq(store.parcel_state()["items"].size(), 5)
+		assert_eq(store.parcel_state()["chip"], expected_paid[locale], "%s paid parcel chip" % locale)
+		var parcel_bar := store.find_child("ParcelBar", true, false) as Control
+		var parcel_chip := parcel_bar.find_child("Chip", true, false) as Control
+		var parcel_chip_label := parcel_chip.find_child("Text", true, false) as Label
+		TextFit.assert_text_fits_label(self, parcel_chip_label, "%s paid parcel chip" % locale)
+		assert_true(
+			parcel_chip.get_global_rect().grow(0.5).encloses(parcel_chip_label.get_global_rect()),
+			"%s: paid parcel text fits its chip" % locale,
+		)
 		await _press(&"move_left")
 		_assert_inside_phone(store, "%s full parcel" % locale)
 		_labels_at_least_12px(store, "%s full parcel" % locale)
@@ -450,20 +464,21 @@ func test_a_full_parcel_and_the_seed_sheet_stay_inside_the_phone_in_every_langua
 		# HPA-955: after delivery the held count joins the sale-price chip;
 		# three chips in every locale keep the phone 560 wide and readable.
 		for held_case in [
-			[&"komatsuna_seeds", 666, 0],
-			[&"strawberry_seeds", 16, 1],
-			[&"strawberry_seeds", 166, 1],
-			[&"strawberry_seeds", 1000, 1],
+			[5, &"komatsuna_seeds", 666, 0],
+			[5, &"strawberry_seeds", 16, 1],
+			[5, &"strawberry_seeds", 166, 1],
+			[5, &"strawberry_seeds", 1000, 1],
+			[SeasonFixture.SUMMER_START, &"melon_seeds", 1000, 1],
 		]:
-			var item_id: StringName = held_case[0]
-			var held_count: int = held_case[1]
+			var item_id: StringName = held_case[1]
+			var held_count: int = held_case[2]
 			var where := "%s delivered %s ×%d" % [locale, item_id, held_count]
 			store = await _store({
-				"day": 5, "money": 1000000, "bag": {item_id: held_count},
+				"day": int(held_case[0]), "money": 1000000, "bag": {item_id: held_count},
 			})
 			if store == null:
 				return
-			for _step in int(held_case[2]):
+			for _step in int(held_case[3]):
 				await _press(&"move_right")
 			assert_eq(store.selected_item(), item_id, "%s: selection" % where)
 			assert_eq(store.wallet_text(), "¥1,000,000", "%s: wallet" % where)

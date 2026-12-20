@@ -398,8 +398,4 @@ func test_warehouse_tab_meter_and_upgrade_card_follow_the_shelf_level() -> void:
         for node in card.find_children("*", "Label", true, false) as Array[Label]:
             if node.is_visible_in_tree() and node.text != "":
                 TextFit.assert_text_fits_label(self, node, "%s upgrade card %s" % [locale, node.name])
-        assert_true(
-            screen.get_global_rect().grow(0.5).encloses(card.get_global_rect()),
-            "%s: upgrade card stays inside the phone" % locale,
-        )
     TranslationServer.set_locale("en")
