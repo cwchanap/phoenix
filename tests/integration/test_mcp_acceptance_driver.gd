@@ -1167,6 +1167,153 @@ func test_locale_buttons_rerender_and_log_the_visible_surface() -> void:
     TranslationServer.set_locale("en")
 
 
+## HPA-1113: the harness adds Almanac, Controls and Settings key taps,
+## ClockOn (the presentation-only twin of ClockOff) and the read-only
+## HudState action log: clock, wallet segments, seed, open app panels, the
+## Controls flag, translated hover text, session time and player position.
+func test_hud_buttons_and_hud_state_log() -> void:
+    TranslationServer.set_locale("en")
+    var started := await _start_driver()
+    if started == null:
+        return
+    var world: WorldShell = driver._world()
+    var hud := world.hud
+    for button in ["Almanac", "Controls", "Settings", "ClockOn", "HudState"]:
+        assert_not_null(
+            driver.get_node_or_null("DriverLayer/DriverPanel/Rows/%s" % button),
+            "%s is a button" % button,
+        )
+
+    driver._on_button("Almanac")
+    await _wait_frames(3)
+    assert_true(hud._almanac_panel.is_visible_in_tree(), "Almanac opens through the driver button")
+    driver._on_button("HudState")
+    assert_eq(
+        _log_events("hud_state").back()["panels"],
+        {
+            "bag": false, "almanac": true, "calendar": false,
+            "kumo_mart": false, "pause": false, "settings": false,
+        },
+        "HudState names only the open app panel",
+    )
+    driver._on_button("Almanac")
+    await _wait_frames(3)
+    assert_false(hud._almanac_panel.is_visible_in_tree(), "Almanac toggles closed")
+
+    assert_false(world.clock_running, "the driver pauses the clock on start")
+    driver._on_button("ClockOn")
+    assert_true(world.clock_running, "ClockOn resumes the passive clock")
+    driver._on_button("ClockOff")
+    assert_false(world.clock_running, "ClockOff pauses the passive clock again")
+    assert_eq(_log_events("clock_on").back().get("clock_running"), true)
+    assert_eq(_log_events("clock_off").back().get("clock_running"), false)
+
+    var before_state := world._session.state()
+    var before_position: Vector2 = driver.player().global_position
+    driver._on_button("HudState")
+    var states := _log_events("hud_state")
+    assert_eq(states.size(), 2, "HudState logs one event per press")
+    if states.size() != 2:
+        return
+    var reported: Dictionary = states[1]
+    var snapshot: Dictionary = world._session.snapshot()
+    var days_to_market := CalendarRules.days_to_market(int(snapshot["day"]))
+    assert_eq(reported["clock"], "06:00")
+    assert_eq(int(reported["time_minutes"]), int(snapshot["time_minutes"]))
+    assert_eq(reported["player_position"], str(before_position))
+    assert_eq(reported["wallet"]["Money"], {"text": "¥15,000", "visible": true})
+    assert_eq(reported["wallet"]["Bag"], {"text": "1 / 40", "visible": true})
+    assert_eq(reported["wallet"]["Market"], {"text": "%dd" % days_to_market, "visible": true})
+    assert_eq(reported["wallet"]["Bin"], {"text": "+¥0", "visible": false})
+    assert_eq(reported["seed"], {"name": "Turnip", "count": "×3"})
+    assert_eq(
+        reported["panels"],
+        {
+            "bag": false, "almanac": false, "calendar": false,
+            "kumo_mart": false, "pause": false, "settings": false,
+        },
+    )
+    assert_eq(reported["controls"], false)
+    assert_eq(reported["hover"]["clock"], "Sunny · Fieldwork until 22:00")
+    assert_eq(reported["hover"]["market"], "Market · in %d days" % days_to_market)
+    assert_eq(reported["hover"]["bin"], "Bin · tomorrow")
+    assert_eq(
+        reported["hover"]["shortcuts"],
+        {
+            "BagShortcut": "Bag",
+            "AlmanacShortcut": "Almanac",
+            "CalendarShortcut": "Calendar",
+            "KumoMartShortcut": "Kumo Mart",
+            "PhoneShortcut": "Phone",
+        },
+        "only the visible HUD shortcut tiles are logged",
+    )
+    assert_eq(world._session.state(), before_state, "HudState must not change game state")
+    assert_eq(driver.player().global_position, before_position)
+
+    await driver._on_button("JapaneseUI")
+    driver._on_button("HudState")
+    var japanese: Dictionary = _log_events("hud_state").back()
+    assert_eq(
+        japanese["hover"]["shortcuts"]["BagShortcut"],
+        TranslationServer.translate("Bag"),
+        "HudState reports the translated shortcut hover name",
+    )
+    assert_ne(japanese["hover"]["shortcuts"]["BagShortcut"], "Bag")
+    assert_ne(japanese["hover"]["clock"], reported["hover"]["clock"], "the clock hover line is translated")
+    assert_ne(japanese["hover"]["market"], reported["hover"]["market"], "the market hover line is translated")
+    assert_eq(
+        japanese["seed"]["name"],
+        TranslationServer.translate("Turnip"),
+        "the seed name is logged in the active locale",
+    )
+    await driver._on_button("EnglishUI")
+
+    driver._on_button("Cancel")
+    await _wait_frames(3)
+    assert_true(hud._pause_panel.is_visible_in_tree(), "Cancel opens Pause from the live world")
+    driver._on_button("HudState")
+    var paused: Dictionary = _log_events("hud_state").back()
+    assert_eq(paused["panels"]["pause"], true)
+    assert_eq(paused["controls"], false)
+    assert_eq(paused["wallet"]["Money"]["visible"], false, "the HUD chrome hides under the phone")
+    assert_eq(paused["hover"]["shortcuts"], {}, "no shortcut tile shows under the phone")
+    assert_eq(paused["hover"]["clock"], reported["hover"]["clock"])
+
+    driver._on_button("Controls")
+    await _wait_frames(3)
+    assert_true(hud._pause_panel.is_showing_controls(), "Controls taps toggle_controls from Pause")
+    driver._on_button("HudState")
+    assert_eq(_log_events("hud_state").back()["controls"], true, "HudState reports the Controls view")
+    assert_true(hud._pause_panel.is_visible_in_tree())
+
+    driver._on_button("Cancel")
+    await _wait_frames(3)
+    assert_true(hud._pause_panel.is_visible_in_tree(), "Esc in Controls leaves Pause open")
+    driver._on_button("HudState")
+    var grid: Dictionary = _log_events("hud_state").back()
+    assert_eq(grid["panels"]["pause"], true)
+    assert_eq(grid["controls"], false, "Esc returns Pause to the grid")
+
+    driver._on_button("Settings")
+    await _wait_frames(3)
+    assert_true(hud._settings_panel.is_visible_in_tree(), "Settings taps open_settings from Pause")
+    assert_false(hud._pause_panel.is_visible_in_tree(), "Settings replaces the Pause panel")
+    driver._on_button("HudState")
+    var settings: Dictionary = _log_events("hud_state").back()
+    assert_eq(settings["panels"]["settings"], true, "HudState names the open Settings panel")
+    assert_eq(settings["panels"]["pause"], false)
+
+    driver._on_button("Cancel")
+    await _wait_frames(3)
+    assert_true(hud._pause_panel.is_visible_in_tree(), "Esc from Settings returns to the Pause grid")
+    assert_false(hud._pause_panel.is_showing_controls(), "Settings returns to the grid")
+    driver._on_button("Cancel")
+    await _wait_frames(3)
+    assert_false(hud._pause_panel.is_visible_in_tree(), "Esc on the grid closes Pause")
+    TranslationServer.set_locale("en")
+
+
 ## Every displayed text of a surface's visible labels, as atr() renders them.
 func _visible_caption_texts(surface: Control) -> Array[String]:
     var texts: Array[String] = []

@@ -5,16 +5,21 @@
 # Left, Right, Max, SpaceKey and TabRight; HPA-1275 added the farmhouse walks and
 # TabLeft, Decorate, Flip and PickUp for decorate mode; HPA-1364 added the
 # three villager walks and WalkTownArrival, and every walk logs its measured
-# `walk_seconds` of physics time):
+# `walk_seconds` of physics time; HPA-1113 added Almanac, Controls, Settings,
+# ClockOn and the read-only HudState log):
 # every movement and interaction below still travels through Input actions and
 # the live WorldShell/collision path — nothing teleports or edits the session.
-# Remaining fixture controls are presentation-only: `ClockOff` pauses the
-# passive day clock, `EnglishUI`, `ChineseUI` and `JapaneseUI` set the runtime
-# locale and rebuild the screen from the last snapshot (logging the locale and
-# one translated caption from the open surface), `SmallWindow` toggles the
-# window between 1920x1080 and 960x540, `KumoMart` taps the Kumo Mart key,
-# `DismissTutorial` presses the real tip dismiss button and `ToggleUI` hides
-# this panel. They do not touch player position, facing or session state.
+# Remaining fixture controls are presentation-only: `ClockOff` pauses and
+# `ClockOn` resumes the passive day clock, `EnglishUI`, `ChineseUI` and
+# `JapaneseUI` set the runtime locale and rebuild the screen from the last
+# snapshot (logging the locale and one translated caption from the open
+# surface), `SmallWindow` toggles the window between 1920x1080 and 960x540,
+# `KumoMart`, `Almanac`, `Controls` and `Settings` tap their real Input
+# actions, `HudState` logs the HUD and phone state (clock, wallet segments,
+# seed, visible app panels, Controls flag, translated hover text, session
+# time and player position), `DismissTutorial` presses the real tip dismiss
+# button and `ToggleUI` hides this panel. They do not touch player position,
+# facing or session state.
 extends Node
 
 const APP_SCENE := preload("res://scenes/app/app.tscn")
@@ -161,7 +166,8 @@ func _build_ui() -> void:
 	box.add_child(status)
 	for action_name in [
 		"EnglishUI", "ChineseUI", "JapaneseUI", "SmallWindow", "KumoMart",
-		"SkipIntro", "DismissTutorial", "ClockOff", "ToggleUI", "Cancel", "Enter", "Calendar", "Interact", "Action", "CaptureAction",
+		"Almanac", "Controls", "Settings",
+		"SkipIntro", "DismissTutorial", "ClockOff", "ClockOn", "HudState", "ToggleUI", "Cancel", "Enter", "Calendar", "Interact", "Action", "CaptureAction",
 		"Up", "Down", "Seed", "HoldAction", "HoldFarmWalk", "Bag",
 		"Left", "Right", "Max", "SpaceKey", "TabLeft", "TabRight", "Decorate", "Flip", "PickUp", "WalkWorkbench",
 		"WalkHillsTruck", "WalkCedar", "WalkBoulder", "WalkOreVein", "WalkBambooSpot",
@@ -198,6 +204,14 @@ func _on_button(action_name: String) -> void:
 			await _toggle_small_window()
 		"KumoMart":
 			_tap(&"toggle_kumo_mart")
+		"Almanac":
+			_tap(&"toggle_almanac")
+		"Controls":
+			_tap(&"toggle_controls")
+		"Settings":
+			_tap(&"open_settings")
+		"HudState":
+			_log("hud_state", _hud_state(_world()))
 		"ToggleUI":
 			panel.visible = not panel.visible
 			_log("toggle_ui", {"visible": panel.visible})
@@ -216,6 +230,11 @@ func _on_button(action_name: String) -> void:
 			if world != null:
 				world.clock_running = false
 			_log("clock_off", {"clock_running": world.clock_running if world != null else null})
+		"ClockOn":
+			var world := _world()
+			if world != null:
+				world.clock_running = true
+			_log("clock_on", {"clock_running": world.clock_running if world != null else null})
 		"Cancel":
 			_tap(&"ui_cancel")
 		"Enter":
@@ -1670,6 +1689,67 @@ func _decorate_state(world: WorldShell) -> Variant:
 		"item": decorate.selected_item(),
 		"flipped": decorate.is_flipped(),
 	}
+
+## HPA-1113 read-only HUD and phone state for the MCP action log: clock text,
+## each Wallet segment's value and visibility, the active seed, open app
+## panels, PausePanel.is_showing_controls(), the translated hover text of the
+## clock card, Market and Bin segments and visible shortcut tiles, and the
+## live session time and player position.
+func _hud_state(world: WorldShell) -> Dictionary:
+	if world == null:
+		return {}
+	var hud := world.hud
+	var chrome := hud._chrome
+	var clock_card := chrome.get_node_or_null("ClockCard") as Control
+	var market_segment := chrome.get_node_or_null("Wallet/Market") as Control
+	var bin_segment := chrome.get_node_or_null("Wallet/Bin") as Control
+	var wallet := {}
+	for segment_name in ["Money", "Bag", "Market", "Bin"]:
+		var segment := chrome.get_node_or_null("Wallet/%s" % segment_name) as Control
+		var value := chrome.get_node_or_null("Wallet/%s/Value" % segment_name) as Label
+		wallet[segment_name] = {
+			"text": _label_text(value),
+			"visible": segment != null and segment.is_visible_in_tree(),
+		}
+	var shortcuts := {}
+	var shortcut_bar := chrome.get_node_or_null("Shortcuts") as Control
+	if shortcut_bar != null:
+		for child in shortcut_bar.get_children():
+			var tile := child as Control
+			if tile == null or not tile.is_visible_in_tree():
+				continue
+			shortcuts[String(tile.name)] = tr(tile.tooltip_text)
+	var snapshot: Dictionary = world._session.snapshot()
+	return {
+		"clock": _label_text(chrome.get_node_or_null("ClockCard/Row/Clock") as Label),
+		"wallet": wallet,
+		"seed": {
+			"name": _label_text(chrome.get_node_or_null("SeedCard/Row/Info/Name") as Label),
+			"count": _label_text(chrome.get_node_or_null("SeedCard/Row/Info/Count") as Label),
+		},
+		"panels": {
+			"bag": hud._bag_panel.is_visible_in_tree(),
+			"almanac": hud._almanac_panel.is_visible_in_tree(),
+			"calendar": hud._calendar_panel.is_visible_in_tree(),
+			"kumo_mart": hud._kumo_panel.is_visible_in_tree(),
+			"pause": hud._pause_panel.is_visible_in_tree(),
+			"settings": hud._settings_panel.is_visible_in_tree(),
+		},
+		"controls": hud._pause_panel.is_showing_controls(),
+		"hover": {
+			"clock": tr(clock_card.tooltip_text) if clock_card != null else "",
+			"market": tr(market_segment.tooltip_text) if market_segment != null else "",
+			"bin": tr(bin_segment.tooltip_text) if bin_segment != null else "",
+			"shortcuts": shortcuts,
+		},
+		"time_minutes": int(snapshot["time_minutes"]),
+		"player_position": player().global_position,
+	}
+
+## A label's displayed text, auto-translated like every HUD label, whether or
+## not the chrome is currently visible.
+func _label_text(label: Label) -> String:
+	return label.atr(label.text) if label != null else ""
 
 
 func _set_state(name: String) -> void:
