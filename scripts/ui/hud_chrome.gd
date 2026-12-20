@@ -295,13 +295,15 @@ func _build_clock_card() -> void:
 	card.add_child(_fieldwork)
 
 ## The English date fits with room to spare; winter dates in zh_TW need the
-## gaps tightened and the row nudged left to stay inside the pill.
+## gaps tightened and the row nudged left to stay inside the pill. Measure
+## with the normal gaps every time so the choice never depends on the
+## previous render's separation.
 func _layout_clock_row() -> void:
+	_clock_row.add_theme_constant_override("separation", 8)
 	if _clock_row.get_combined_minimum_size().x > CLOCK_CARD_SIZE.x - 24.0 - 16.0:
 		_clock_row.add_theme_constant_override("separation", 2)
 		_clock_row.position = Vector2(16, 14)
 	else:
-		_clock_row.add_theme_constant_override("separation", 8)
 		_clock_row.position = Vector2(24, 10)
 
 func _build_stamina() -> void:
