@@ -927,6 +927,39 @@ func test_clock_card_row_fits_the_widest_localised_date() -> void:
         "the English date line stays inside the clock card",
     )
 
+func test_clock_card_row_is_stable_for_a_near_threshold_date() -> void:
+    var world := _world()
+    if world == null:
+        return
+    var hud := _hud(world)
+    if hud == null:
+        return
+    var card := _chrome(hud).get_node("ClockCard") as Control
+    var row := card.get_node("Row") as Control
+    var snapshot := world._session.snapshot()
+    # zh_TW's 31 March date lands near the normal/compact threshold.
+    snapshot["day"] = 31
+    TranslationServer.set_locale("zh_TW")
+    hud.render(snapshot)
+    await get_tree().process_frame
+    var first_separation := row.get_theme_constant("separation")
+    var first_position := row.position
+    assert_true(
+        row.get_global_rect().end.x <= card.get_global_rect().end.x,
+        "the near-threshold date stays inside the clock card",
+    )
+    for _pass in 3:
+        hud.render(snapshot)
+        await get_tree().process_frame
+        assert_eq(row.get_theme_constant("separation"), first_separation, "row gaps stay stable")
+        assert_eq(row.position, first_position, "row position stays stable")
+        assert_true(
+            row.get_global_rect().end.x <= card.get_global_rect().end.x,
+            "repeated renders keep the date inside the clock card",
+        )
+    TranslationServer.set_locale("en")
+    hud.render(snapshot)
+
 func test_shortcuts_hold_hud_tiles_in_table_order_and_decorate_shows_only_in_the_house() -> void:
     var world := _world()
     if world == null:
