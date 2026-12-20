@@ -19,156 +19,6 @@ func _settle() -> void:
     await get_tree().process_frame
     await get_tree().process_frame
 
-func _text_fit_error(label: Label) -> String:
-    if label == null:
-        return "missing label"
-    if not label.is_visible_in_tree():
-        return "label is hidden"
-    var rendered := label.atr(label.text)
-    if label.uppercase:
-        rendered = rendered.to_upper()
-    var rendered_chars := rendered.length()
-    var visible_chars := label.get_visible_characters()
-    if visible_chars >= 0 and visible_chars < rendered_chars:
-        return "visible_characters %d hides %d of %d characters" % [
-            visible_chars, rendered_chars - visible_chars, rendered_chars,
-        ]
-    if label.visible_ratio < 1.0 - 0.0001:
-        return "visible_ratio %.3f hides characters" % label.visible_ratio
-    if label.get_lines_skipped() > 0:
-        return "lines_skipped %d hides lines" % label.get_lines_skipped()
-    var box := label.get_theme_stylebox("normal")
-    var insets := box.get_minimum_size() if box != null else Vector2.ZERO
-    var available := Vector2(
-        label.size.x - insets.x,
-        label.size.y - insets.y,
-    )
-    if available.x <= 0.0 or available.y <= 0.0:
-        return "label has no text area (%s inside %s)" % [available, label.size]
-    var font := label.get_theme_font("font")
-    if font == null:
-        return "missing font"
-    var paragraph := TextParagraph.new()
-    paragraph.width = (
-        available.x if label.autowrap_mode != TextServer.AUTOWRAP_OFF else -1.0
-    )
-    paragraph.alignment = label.horizontal_alignment
-    paragraph.line_spacing = float(label.get_theme_constant("line_spacing"))
-    match label.autowrap_mode:
-        TextServer.AUTOWRAP_ARBITRARY:
-            paragraph.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_GRAPHEME_BOUND
-        TextServer.AUTOWRAP_WORD:
-            paragraph.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND
-        TextServer.AUTOWRAP_WORD_SMART:
-            paragraph.break_flags = (
-                TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
-            )
-        _:
-            paragraph.break_flags = TextServer.BREAK_MANDATORY
-    paragraph.add_string(rendered, font, label.get_theme_font_size("font_size"))
-    var lines := paragraph.get_line_count()
-    for index in lines:
-        var line_width := paragraph.get_line_size(index).x
-        if line_width > available.x + 1.0:
-            return "line %d of \"%s\" needs %.1fpx width, label has %.1fpx" % [
-                index, rendered, line_width, available.x,
-            ]
-    var needed := paragraph.get_size()
-    if needed.x > available.x + 1.0:
-        return "text \"%s\" needs %.1fpx width, label has %.1fpx" % [
-            rendered, needed.x, available.x,
-        ]
-    if needed.y > available.y + 1.0:
-        return "text \"%s\" needs %.1fpx height, label has %.1fpx" % [
-            rendered, needed.y, available.y,
-        ]
-    if label.get_line_count() != lines:
-        return "label shapes %d lines but wrapped text needs %d" % [
-            label.get_line_count(), lines,
-        ]
-    if label.get_max_lines_visible() >= 0 and lines > label.get_max_lines_visible():
-        return "max_lines_visible %d hides %d of %d lines" % [
-            label.get_max_lines_visible(), lines - label.get_max_lines_visible(), lines,
-        ]
-    if label.get_visible_line_count() < lines:
-        return "only %d of %d lines visible" % [label.get_visible_line_count(), lines]
-    return ""
-
-func _assert_text_fits_label(label: Label, context: String) -> void:
-    var error := _text_fit_error(label)
-    assert_eq(error, "", "%s: %s" % [context, error])
-
-func test_text_fit_helper_rejects_truncation_and_translated_overflow() -> void:
-    TranslationServer.set_locale("en")
-    var label := UiStyle.label("¥1,000,000", 28, UiStyle.INK, 900)
-    add_child_autofree(label)
-    label.size = Vector2(400, 80)
-    await get_tree().process_frame
-    await get_tree().process_frame
-    assert_eq(_text_fit_error(label), "", "a fitting ¥1,000,000 label passes")
-    label.visible_characters = 2
-    await get_tree().process_frame
-    assert_ne(_text_fit_error(label), "", "visible_characters=2 is rejected")
-    label.visible_characters = -1
-    await get_tree().process_frame
-    label.autowrap_mode = TextServer.AUTOWRAP_WORD
-    label.clip_text = true
-    label.text = "Supercalifragilisticexpialidocious"
-    label.size = Vector2(40, 40)
-    await get_tree().process_frame
-    assert_ne(_text_fit_error(label), "", "a clipped unbreakable wrapped line is rejected")
-    label.clip_text = false
-    await get_tree().process_frame
-    assert_ne(_text_fit_error(label), "", "an overflowing wrapped line is rejected")
-    label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    label.text = "Ship 300 · ¥1,050,000"
-    label.size = Vector2(180, 160)
-    await get_tree().process_frame
-    assert_eq(_text_fit_error(label), "", "wrapped text that fits passes")
-    TranslationServer.set_locale("ja")
-    label.autowrap_mode = TextServer.AUTOWRAP_OFF
-    label.clip_text = true
-    label.text = "Bag"
-    await get_tree().process_frame
-    var font := label.get_theme_font("font")
-    var font_size := label.get_theme_font_size("font_size")
-    var source_width := font.get_string_size(
-        "Bag", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size
-    ).x
-    var translated_width := font.get_string_size(
-        label.atr("Bag"), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size
-    ).x
-    assert_gt(translated_width, source_width + 2.0, "ja translation is wider than the source")
-    label.size = Vector2(source_width + 4.0, 80)
-    await get_tree().process_frame
-    assert_ne(_text_fit_error(label), "", "the wider translated text is measured")
-    label.size = Vector2(translated_width + 4.0, 80)
-    await get_tree().process_frame
-    assert_eq(_text_fit_error(label), "", "the translated text fits when wide enough")
-    # A 90px label with 30px side margins has only 30px of inner width:
-    # 89px text fits the outer box but must fail against the content box.
-    TranslationServer.set_locale("en")
-    label.add_theme_font_size_override("font_size", 14)
-    label.text = "¥1,000,000."
-    var box := StyleBoxFlat.new()
-    box.content_margin_left = 30.0
-    box.content_margin_right = 30.0
-    label.add_theme_stylebox_override("normal", box)
-    label.autowrap_mode = TextServer.AUTOWRAP_WORD
-    label.clip_text = true
-    label.size = Vector2(90, 60)
-    await get_tree().process_frame
-    var outer_font := label.get_theme_font("font")
-    assert_almost_eq(
-        outer_font.get_string_size("¥1,000,000.", 0, -1, 14).x, 89.0, 0.5,
-        "the probe text measures 89px",
-    )
-    assert_ne(
-        _text_fit_error(label), "",
-        "a stylebox content margin of 30px shrinks the text area to 30px",
-    )
-    TranslationServer.set_locale("en")
-
 func _snapshot(fields: Dictionary) -> Dictionary:
     var session := GameSession.new()
     var state := session.state()
@@ -263,7 +113,7 @@ func test_rows_show_needs_held_counts_and_what_each_recipe_does() -> void:
             var money_value := money_chip.find_child("Value", true, false) as Label
             assert_not_null(money_value)
             if money_value != null:
-                _assert_text_fits_label(money_value, "%s workbench header money" % locale)
+                TextFit.assert_text_fits_label(self, money_value, "%s workbench header money" % locale)
                 assert_true(
                     money_chip.get_global_rect().grow(0.5).encloses(money_value.get_global_rect()),
                     "%s: header money fits its pill" % locale,
@@ -279,7 +129,7 @@ func test_rows_show_needs_held_counts_and_what_each_recipe_does() -> void:
             var sub := charcoal_row.find_child("Sub", true, false) as Label
             assert_not_null(sub)
             if sub != null:
-                _assert_text_fits_label(sub, "%s charcoal Sells for" % locale)
+                TextFit.assert_text_fits_label(self, sub, "%s charcoal Sells for" % locale)
                 assert_true(
                     charcoal_row.get_global_rect().grow(0.5).encloses(sub.get_global_rect()),
                     "%s: Sells for fits its row" % locale,
@@ -305,7 +155,7 @@ func test_rows_show_needs_held_counts_and_what_each_recipe_does() -> void:
         if cash_label != null:
             var cash_chip := cash_label.get_parent().get_parent() as Control
             assert_not_null(cash_chip, "%s: shelves cash chip wraps its label" % locale)
-            _assert_text_fits_label(cash_label, "%s shelves ¥80,000" % locale)
+            TextFit.assert_text_fits_label(self, cash_label, "%s shelves ¥80,000" % locale)
             if cash_chip != null:
                 assert_true(
                     cash_chip.get_global_rect().grow(0.5).encloses(cash_label.get_global_rect()),
@@ -535,7 +385,7 @@ func test_warehouse_tab_meter_and_upgrade_card_follow_the_shelf_level() -> void:
         if cash_label != null:
             var cash_chip := cash_label.get_parent().get_parent() as Control
             assert_not_null(cash_chip)
-            _assert_text_fits_label(cash_label, "%s upgrade ¥80,000" % locale)
+            TextFit.assert_text_fits_label(self, cash_label, "%s upgrade ¥80,000" % locale)
             if cash_chip != null:
                 assert_true(
                     cash_chip.get_global_rect().grow(0.5).encloses(cash_label.get_global_rect()),
@@ -547,7 +397,7 @@ func test_warehouse_tab_meter_and_upgrade_card_follow_the_shelf_level() -> void:
                 )
         for node in card.find_children("*", "Label", true, false) as Array[Label]:
             if node.is_visible_in_tree() and node.text != "":
-                _assert_text_fits_label(node, "%s upgrade card %s" % [locale, node.name])
+                TextFit.assert_text_fits_label(self, node, "%s upgrade card %s" % [locale, node.name])
         assert_true(
             screen.get_global_rect().grow(0.5).encloses(card.get_global_rect()),
             "%s: upgrade card stays inside the phone" % locale,
