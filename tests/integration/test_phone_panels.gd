@@ -30,14 +30,22 @@ func _spawn_panel_at(scene: String, window_size: Vector2i) -> Control:
 func _window_point(logical: Vector2) -> Vector2:
 	return get_window().get_final_transform() * logical
 
-func _snapshot() -> Dictionary:
+func _snapshot(fields: Dictionary = {}) -> Dictionary:
 	var session := GameSession.new()
 	var state := session.state()
 	BagFixture.seeds(state, {&"turnip": 3, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0})
 	BagFixture.harvested(state, {&"turnip": 7, &"potato": 2, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0})
 	state["pending_shipment"] = {&"turnip": 1, &"potato": 2, &"pumpkin": 1, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0, &"bamboo_basket": 0, &"charcoal": 0, &"clay_pot": 0}
+	for key in fields:
+		state[key] = fields[key]
 	assert_true(session.restore_state(state))
 	return session.snapshot()
+
+## HPA-955: a bin payout over ¥1,000,000 (150 Pumpkins at ¥14,000).
+func _large_pending_shipment() -> Dictionary:
+	var pending := ItemRules.empty_sellable_counts()
+	pending[&"pumpkin"] = 150
+	return pending
 
 func _empty_bin_snapshot() -> Dictionary:
 	var session := GameSession.new()
@@ -491,6 +499,50 @@ func test_bag_detail_preserves_rules_content() -> void:
 	assert_eq(bag.detail_title_text(), "Melon")
 	assert_eq(bag.detail_chip_texts(), ["In bag 1", "Stored 0", "Sells ¥20,000"])
 
+	# HPA-955: the highest crop value's Sells chip fits its card and phone.
+	for locale in LOCALES:
+		TranslationServer.set_locale(locale)
+		bag.open_panel(session.snapshot())
+		await _settle()
+		for _step in 3:
+			await _press("move_right")
+		await _settle()
+		assert_eq(bag.detail_title_text(), tr("Melon"), "%s: Melon detail" % locale)
+		var sells := tr("Sells %s") % MoneyText.yen(ItemRules.sale_value(&"melon"))
+		assert_eq(sells, tr("Sells %s") % "¥20,000")
+		assert_true(
+			bag.detail_chip_texts().has(sells),
+			"%s: Sells chip reads %s, got %s" % [locale, sells, bag.detail_chip_texts()],
+		)
+		var detail := bag.find_child("Detail", true, false) as Control
+		assert_not_null(detail, "%s: the Detail card exists" % locale)
+		if detail == null:
+			continue
+		var sold_label: Label = null
+		for node in detail.find_children("*", "Label", true, false) as Array[Label]:
+			if node.text == sells and node.is_visible_in_tree():
+				sold_label = node
+		assert_not_null(sold_label, "%s: the Sells chip label renders" % locale)
+		if sold_label != null:
+			var chip := sold_label.get_parent().get_parent() as Control
+			assert_not_null(chip, "%s: the Sells chip wraps its label" % locale)
+			if chip != null:
+				assert_true(
+					chip.get_global_rect().grow(0.5).encloses(sold_label.get_global_rect()),
+					"%s: the Sells text fits its chip" % locale,
+				)
+				assert_true(
+					detail.get_global_rect().grow(0.5).encloses(chip.get_global_rect()),
+					"%s: the Sells chip fits the Detail card" % locale,
+				)
+		var screen := _frame(bag).get_node("Screen") as Control
+		assert_true(
+			screen.get_global_rect().grow(0.5).encloses(detail.get_global_rect()),
+			"%s: the Detail card fits the phone" % locale,
+		)
+		_assert_descendants_inside_screen(bag, "%s Melon Sells chip" % locale)
+	TranslationServer.set_locale("en")
+
 func test_bag_info_row_shows_the_shipping_bin() -> void:
 	var bag := _spawn_panel("res://scenes/ui/bag_panel.tscn") as BagPanel
 	if bag == null:
@@ -520,6 +572,38 @@ func test_bag_info_row_shows_the_shipping_bin() -> void:
 		TranslationServer.set_locale(locale)
 		await _settle()
 		assert_eq(title.atr(title.text), expected_copy[locale], "%s: the empty bin line" % locale)
+	TranslationServer.set_locale("en")
+
+	# HPA-955: a bin payout over ¥1,000,000 fits its info card and the phone.
+	var large := _snapshot({
+		"money": 1000000,
+		"pending_shipment": _large_pending_shipment(),
+	})
+	for locale in LOCALES:
+		TranslationServer.set_locale(locale)
+		bag.open_panel(large)
+		await _settle()
+		assert_eq(bag.info_title_text(), tr("%d items in the bin") % 150, "%s: bin count" % locale)
+		assert_eq(bag.info_value_text(), "+¥2,100,000", "%s: large bin payout" % locale)
+		var info := bag.find_child("Info", true, false) as Control
+		assert_not_null(info, "%s: the Info card exists" % locale)
+		if info == null:
+			continue
+		var info_rect := info.get_global_rect().grow(0.5)
+		for part in ["Title", "Value", "Note"]:
+			var label := info.find_child(part, true, false) as Label
+			assert_not_null(label, "%s: Info %s exists" % [locale, part])
+			if label != null:
+				assert_true(
+					info_rect.encloses(label.get_global_rect()),
+					"%s: Info %s fits its card" % [locale, part],
+				)
+		var screen := _frame(bag).get_node("Screen") as Control
+		assert_true(
+			screen.get_global_rect().grow(0.5).encloses(info.get_global_rect()),
+			"%s: the Info card fits the phone" % locale,
+		)
+		_assert_descendants_inside_screen(bag, "%s ¥1,000,000 Bag info" % locale)
 	TranslationServer.set_locale("en")
 
 func test_bag_slot_click_selects_and_a_second_click_opens_the_sheet() -> void:
@@ -848,6 +932,38 @@ func test_almanac_still_pages_with_move_keys() -> void:
 		assert_eq(chip.text, "7 of 12")
 	_assert_descendants_inside_screen(almanac, "almanac with three season chips")
 
+	# HPA-955: the highest seed and sell values fit their stat cells and phone.
+	for locale in LOCALES:
+		TranslationServer.set_locale(locale)
+		almanac.open_panel(_snapshot())
+		await _settle()
+		for _step in 5:
+			await _press("move_right")
+		await _settle()
+		assert_eq(almanac.selected_kind(), GameRules.CropKind.MELON, "%s: Melon page" % locale)
+		assert_eq(almanac.crop_name_text(), "Melon", "%s: Melon name" % locale)
+		assert_eq(almanac.crop_seed_text(), "¥11,000", "%s: seed value" % locale)
+		assert_eq(almanac.crop_sell_text(), "¥20,000", "%s: sell value" % locale)
+		for cell_name in ["SeedCell", "SellCell"]:
+			var cell := almanac.find_child(cell_name, true, false) as Control
+			assert_not_null(cell, "%s: %s exists" % [locale, cell_name])
+			if cell == null:
+				continue
+			var value := cell.find_child("Value", true, false) as Label
+			assert_not_null(value)
+			if value != null:
+				assert_true(
+					cell.get_global_rect().grow(0.5).encloses(value.get_global_rect()),
+					"%s: %s value fits its cell" % [locale, cell_name],
+				)
+			var screen := _frame(almanac).get_node("Screen") as Control
+			assert_true(
+				screen.get_global_rect().grow(0.5).encloses(cell.get_global_rect()),
+				"%s: %s fits the phone" % [locale, cell_name],
+			)
+		_assert_descendants_inside_screen(almanac, "%s ¥11,000/¥20,000 almanac" % locale)
+	TranslationServer.set_locale("en")
+
 func test_almanac_page_dots_page_with_a_pointer() -> void:
 	var almanac := _spawn_panel("res://scenes/ui/almanac_panel.tscn") as AlmanacPanel
 	if almanac == null:
@@ -947,6 +1063,10 @@ func test_phone_apps_keep_localized_titles_and_fixed_jp_subtitles() -> void:
 func test_localized_phone_layouts_stay_inside_the_screen() -> void:
 	for locale in LOCALES:
 		TranslationServer.set_locale(locale)
+		var large := _snapshot({
+			"money": 1000000,
+			"pending_shipment": _large_pending_shipment(),
+		})
 		for scene in [
 			"res://scenes/ui/bag_panel.tscn",
 			"res://scenes/ui/almanac_panel.tscn",
@@ -956,8 +1076,39 @@ func test_localized_phone_layouts_stay_inside_the_screen() -> void:
 			assert_not_null(panel)
 			if panel == null:
 				continue
-			panel.call("open_panel", _snapshot())
+			panel.call("open_panel", large)
 			await _settle()
+			if scene == "res://scenes/ui/bag_panel.tscn":
+				# HPA-955: the warehouse upgrade card's ¥80,000 chip fits too.
+				var bag := panel as BagPanel
+				bag.present(_snapshot({
+					"bag": {&"wood": 40},
+					"warehouse": {&"stone": 30},
+					"money": 1000000,
+					"warehouse_level": 2,
+				}))
+				bag.select_tab(BagPanel.Tab.WAREHOUSE)
+				await _settle()
+				await _settle()
+				assert_true(
+					bag.upgrade_card_state()["chips"].has("¥80,000"),
+					"%s: the warehouse upgrade card names ¥80,000" % locale,
+				)
+				var upgrade_card := bag.find_child("Upgrade", true, false) as Control
+				assert_not_null(upgrade_card, "%s: the warehouse upgrade card exists" % locale)
+				if upgrade_card != null:
+					var screen := _frame(bag).get_node("Screen") as Control
+					var card_rect := upgrade_card.get_global_rect().grow(0.5)
+					assert_true(
+						screen.get_global_rect().grow(0.5).encloses(upgrade_card.get_global_rect()),
+						"%s: the upgrade card fits the phone" % locale,
+					)
+					for node in upgrade_card.find_children("*", "Label", true, false) as Array[Label]:
+						if node.is_visible_in_tree() and node.text != "":
+							assert_true(
+								card_rect.encloses(node.get_global_rect()),
+								"%s: upgrade %s (%s) fits its card" % [locale, node.name, node.text],
+							)
 			var screen := _frame(panel).get_node("Screen") as Control
 			assert_not_null(screen)
 			if screen == null:

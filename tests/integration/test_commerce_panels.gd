@@ -42,7 +42,7 @@ func _shop_snapshot(money: int, seeds: Dictionary = {}, upgraded := false, day :
 	return session.snapshot()
 
 func _shipping_snapshot(
-	harvested: Dictionary, day := 1, pending: Dictionary = {}
+	harvested: Dictionary, day := 1, pending: Dictionary = {}, money := -1
 ) -> Dictionary:
 	var session := GameSession.new()
 	var state := session.state()
@@ -50,6 +50,8 @@ func _shipping_snapshot(
 	state["weather_history"] = []
 	for _index in CalendarRules.day_of_month(day):
 		state["weather_history"].append(&"sunny")
+	if money >= 0:
+		state["money"] = money
 	BagFixture.harvested(state, _counts(harvested))
 	state["pending_shipment"] = _counts(pending)
 	assert_true(session.restore_state(state))
@@ -901,7 +903,31 @@ func _assert_descendants_inside_card(panel: Control, context: String) -> void:
 		)
 	assert_gt(checked, 0, "rect containment checked real descendants")
 
+func _assert_action_text_fits(action: Button, context: String) -> void:
+	assert_not_null(action, "%s: action button exists" % context)
+	if action == null:
+		return
+	var text := action.find_child("Text", true, false) as Label
+	assert_not_null(text, "%s: action text exists" % context)
+	if text == null:
+		return
+	assert_true(
+		action.get_global_rect().grow(0.5).encloses(text.get_global_rect()),
+		"%s: action text %s fits its button" % [context, text.text],
+	)
+
 func test_commerce_cards_stay_contained_in_all_locales() -> void:
+	var viewport := Rect2(Vector2.ZERO, Vector2(UiSettings.WINDOW_SIZE))
+	var expected_buy := {
+		"en": "Buy 500 · ¥1,000,000",
+		"zh_TW": "購買 500 · ¥1,000,000",
+		"ja": "買う 500 · ¥1,000,000",
+	}
+	var expected_ship := {
+		"en": "Ship 300 · ¥1,050,000",
+		"zh_TW": "出貨 300 · ¥1,050,000",
+		"ja": "出荷 300 · ¥1,050,000",
+	}
 	for locale in LOCALES:
 		TranslationServer.set_locale(locale)
 		var shop := _spawn_panel(SHOP_SCENE) as ShopPanel
@@ -917,6 +943,67 @@ func test_commerce_cards_stay_contained_in_all_locales() -> void:
 		await _settle()
 		_assert_descendants_inside_card(shop, "%s shop" % locale)
 		_assert_descendants_inside_card(shipping, "%s shipping" % locale)
+
+		# HPA-955: a ¥1,000,000 wallet fills the largest affordable action.
+		shipping.visible = false
+		shop.open_panel(_shop_snapshot(1000000, {&"turnip": 3}))
+		await _settle()
+		await _press("panel_max")
+		await _settle()
+		assert_eq(
+			shop.selected_action_text(), expected_buy[locale],
+			"%s: the largest Turnip purchase names its total" % locale,
+		)
+		var buy_action := _action_button(shop)
+		_assert_action_text_fits(buy_action, "%s shop" % locale)
+		assert_true(
+			viewport.encloses(_card(shop).get_global_rect()),
+			"%s: the shop card fits the viewport" % locale,
+		)
+		_assert_descendants_inside_card(shop, "%s ¥1,000,000 shop" % locale)
+
+		# Shipping uses the same wallet, with a multi-stack row at max.
+		shop.visible = false
+		shipping.visible = true
+		shipping.open_panel(
+			_shipping_snapshot(
+				{&"turnip": 300}, 1, {&"turnip": 300}, 1000000
+			)
+		)
+		await _settle()
+		await _press("panel_max")
+		await _settle()
+		assert_eq(
+			shipping.selected_action_text(), expected_ship[locale],
+			"%s: the multi-stack shipment names its total" % locale,
+		)
+		var ship_action := _action_button(shipping)
+		_assert_action_text_fits(ship_action, "%s shipping" % locale)
+		var pending := shipping.find_child("Pending", true, false) as Control
+		assert_not_null(pending, "%s: the pending bin pill exists" % locale)
+		if pending != null:
+			var amount := pending.find_child("Value", true, false) as Label
+			assert_not_null(amount)
+			if amount != null:
+				assert_eq(amount.text, "¥1,050,000", "%s: pending bin payout" % locale)
+				assert_true(
+					pending.get_global_rect().grow(0.5).encloses(amount.get_global_rect()),
+					"%s: pending payout fits its pill" % locale,
+				)
+		var row := _row(shipping, 0)
+		var row_value := _meta_value(row)
+		assert_not_null(row_value)
+		if row_value != null:
+			assert_eq(row_value.text, "¥1,050,000", "%s: row value at max" % locale)
+			assert_true(
+				row.get_global_rect().grow(0.5).encloses(row_value.get_global_rect()),
+				"%s: row value fits its card" % locale,
+			)
+		assert_true(
+			viewport.encloses(_card(shipping).get_global_rect()),
+			"%s: the shipping card fits the viewport" % locale,
+		)
+		_assert_descendants_inside_card(shipping, "%s ¥1,000,000 shipping" % locale)
 
 func test_action_pills_translate_in_all_locales() -> void:
 	for locale in LOCALES:
