@@ -197,10 +197,10 @@ func test_start_releases_gate_and_tutorial_card_guides_first_actions() -> void:
 
 func test_every_seed_cycle_press_advances_selected_seed() -> void:
     var world := _world()
-    var badge := _chrome(world.hud).get_node("SeedCard/Row/Tile/Badge/Count") as Label
+    var badge := _chrome(world.hud).get_node("SeedCard/Row/Info/Count") as Label
     var seed_name := _chrome(world.hud).get_node("SeedCard/Row/Info/Name") as Label
     # Starting seeds are Turnips only, so `2` has nowhere else to go.
-    assert_eq(seed_name.text, "Turnip seeds")
+    assert_eq(seed_name.text, "Turnip")
     world.cycle_seed()
     assert_eq(world._session.snapshot()["selected_seed"], &"turnip")
     assert_eq(badge.text, "×3")
@@ -211,11 +211,11 @@ func test_every_seed_cycle_press_advances_selected_seed() -> void:
     world.cycle_seed()
     assert_eq(world._session.snapshot()["selected_seed"], &"pumpkin")
     assert_eq(badge.text, "×1")
-    assert_eq(seed_name.text, "Pumpkin seeds")
+    assert_eq(seed_name.text, "Pumpkin")
     world.cycle_seed()
     assert_eq(world._session.snapshot()["selected_seed"], &"melon")
     assert_eq(badge.text, "×2")
-    assert_eq(seed_name.text, "Melon seeds")
+    assert_eq(seed_name.text, "Melon")
     world.cycle_seed()
     assert_eq(world._session.snapshot()["selected_seed"], &"turnip")
     assert_eq(badge.text, "×3")
@@ -719,85 +719,157 @@ func test_morning_summary_close_recomputes_the_tip_without_another_render() -> v
     assert_eq(_card_title(card).text, "Prepare the field")
     assert_eq(overlay._current_prompt_id, &"farm_basics")
 
-func test_market_pill_counts_down_and_bin_pill_shows_tomorrows_payout() -> void:
+func test_wallet_market_counts_down_and_bin_shows_tomorrows_payout() -> void:
     var world := _world()
     if world == null:
         return
     var hud := _hud(world)
     if hud == null:
         return
-    var market := _chrome(hud).get_node("TopRight/SubInfo/Market/Row/Label") as Label
-    var bin := _chrome(hud).get_node("TopRight/SubInfo/Bin") as Control
+    var wallet := _chrome(hud).get_node("Wallet") as Control
+    var market_segment := wallet.get_node("Market") as Control
+    var market := market_segment.get_node("Value") as Label
+    var bin := wallet.get_node("Bin") as Control
+    var bin_amount := bin.get_node("Value") as Label
+    var money := wallet.get_node("Money/Value") as Label
+    var bag := wallet.get_node("Bag/Value") as Label
     var snapshot := world._session.snapshot()
     snapshot["day"] = 1
     hud.render(snapshot)
-    assert_eq(market.text, "in 30 days", "1 March counts to the 31st")
+    assert_eq(money.text, "¥15,000")
+    assert_eq(money.text, MoneyText.yen(15000), "the wallet amount goes through MoneyText.yen()")
+    assert_eq(bag.text, "1 / 40")
+    assert_eq(market.text, "30d", "1 March counts to the 31st")
+    assert_eq(market_segment.tooltip_text, "Market · in 30 days")
+    assert_eq(market_segment.mouse_filter, Control.MOUSE_FILTER_PASS)
+    assert_null(market_segment.get("box"), "an ordinary day has no sun chip")
     assert_false(bin.visible, "an empty bin shows no payout")
     snapshot["day"] = 32
     hud.render(snapshot)
-    assert_eq(market.text, "in 29 days", "1 April counts to the 30th")
+    assert_eq(market.text, "29d", "1 April counts to the 30th")
+    assert_eq(market_segment.tooltip_text, "Market · in 29 days")
     snapshot["day"] = 30
     snapshot["pending_shipment"] = {&"turnip": 2, &"potato": 1, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0, &"bamboo_basket": 0, &"charcoal": 0, &"clay_pot": 0}
     hud.render(snapshot)
-    assert_eq(market.text, "tomorrow")
+    assert_eq(market.text, "1d")
+    assert_eq(market_segment.tooltip_text, "Market · tomorrow")
     assert_true(bin.visible)
-    assert_eq((bin.get_node("Row/Amount") as Label).text, "+¥14,500")
-    assert_eq((bin.get_node("Row/When") as Label).text, "tomorrow")
+    assert_eq(bin_amount.text, "+¥14,500")
+    assert_eq(bin_amount.text, MoneyText.gain(14500), "the payout goes through MoneyText.gain()")
+    assert_eq(bin.tooltip_text, "Bin · tomorrow")
+    assert_eq(bin.mouse_filter, Control.MOUSE_FILTER_PASS)
     snapshot["day"] = 31
     hud.render(snapshot)
-    assert_eq(market.text, "today — ship crops, then visit the market")
-    assert_eq((bin.get_node("Row/When") as Label).text, "tomorrow", "the market day bin pays tomorrow too")
+    assert_eq(market.text, "Today")
+    assert_eq(
+        market_segment.tooltip_text,
+        "Market · today — ship crops, then visit the market",
+    )
+    var sun_chip: Variant = market_segment.get("box")
+    assert_not_null(sun_chip, "market day adds the sun chip")
+    if sun_chip != null:
+        assert_eq((sun_chip as StyleBoxFlat).bg_color, UiStyle.SUN, "the chip is sun yellow")
+    assert_eq(bin_amount.text, "+¥14,500", "the market day bin pays tomorrow too")
 
-    # HPA-955: a ¥1,000,000 wallet and a pending bin stay inside the HUD.
-    var viewport := Rect2(Vector2.ZERO, Vector2(UiSettings.WINDOW_SIZE))
+    snapshot["bag"] = {
+        &"turnip_seeds": 2,
+        &"potato": ItemRules.STACK_SIZE * (ItemRules.BAG_STACKS - 1),
+    }
+    hud.render(snapshot)
+    assert_eq(bag.text, "40 / 40")
+    assert_eq(bag.get_theme_color("font_color"), UiStyle.BAD, "a full bag turns the counter red")
+
+func test_wallet_strip_holds_all_segments_and_clock_card_apart_in_every_locale() -> void:
+    var world := _world()
+    if world == null:
+        return
+    var hud := _hud(world)
+    if hud == null:
+        return
+    var snapshot := world._session.snapshot()
     snapshot["day"] = 3
     snapshot["money"] = 1000000
+    snapshot["pending_shipment"] = {&"turnip": 2, &"potato": 1, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0, &"bamboo_basket": 0, &"charcoal": 0, &"clay_pot": 0}
+    var viewport := Rect2(Vector2.ZERO, Vector2(UiSettings.WINDOW_SIZE))
     for locale in ["en", "zh_TW", "ja"]:
         TranslationServer.set_locale(locale)
         hud.render(snapshot)
         await get_tree().process_frame
         await get_tree().process_frame
         var chrome := _chrome(hud)
-        var top_right := chrome.get_node("TopRight") as Control
+        var wallet := chrome.get_node("Wallet") as Control
         var clock_card := chrome.get_node("ClockCard") as Control
-        var money_pill := top_right.get_node("Money") as Control
-        var wallet := money_pill.get_node("Row/Value") as Label
-        var bag_pill := top_right.get_node("SubInfo/Bag") as Control
-        var market_pill := top_right.get_node("SubInfo/Market") as Control
-        var bin_pill := top_right.get_node("SubInfo/Bin") as Control
-        var bin_amount := bin_pill.get_node("Row/Amount") as Label
-        assert_eq(wallet.text, "¥1,000,000", "%s: the wallet reads yen" % locale)
-        TextFit.assert_text_fits_label(self, wallet, "%s HUD wallet" % locale)
-        assert_true(
-            money_pill.get_global_rect().grow(0.5).encloses(wallet.get_global_rect()),
-            "%s: the wallet text fits its pill" % locale,
-        )
-        assert_true(bin_pill.visible, "%s: the pending bin pill shows" % locale)
-        assert_eq(bin_amount.text, "+¥14,500", "%s: the pending bin payout" % locale)
-        TextFit.assert_text_fits_label(self, bin_amount, "%s HUD bin payout" % locale)
-        assert_true(
-            bin_pill.get_global_rect().grow(0.5).encloses(bin_amount.get_global_rect()),
-            "%s: the bin payout fits its pill" % locale,
-        )
-        assert_true(bag_pill.is_visible_in_tree(), "%s: the Bag pill stays visible" % locale)
-        assert_true(market_pill.is_visible_in_tree(), "%s: the Market pill stays visible" % locale)
-        for control in [top_right, money_pill, bag_pill, market_pill, bin_pill]:
+        var money_segment := wallet.get_node("Money") as Control
+        var bag_segment := wallet.get_node("Bag") as Control
+        var market_segment := wallet.get_node("Market") as Control
+        var bin_segment := wallet.get_node("Bin") as Control
+        var money := money_segment.get_node("Value") as Label
+        var bag := bag_segment.get_node("Value") as Label
+        var market := market_segment.get_node("Value") as Label
+        var bin := bin_segment.get_node("Value") as Label
+        assert_eq(money.text, "¥1,000,000", "%s: the wallet reads yen" % locale)
+        assert_eq(bin.text, "+¥14,500", "%s: the pending bin payout" % locale)
+        for segment in [money_segment, bag_segment, market_segment, bin_segment]:
+            assert_true(
+                segment.is_visible_in_tree(),
+                "%s: %s stays visible" % [locale, segment.name],
+            )
+        for label in [money, bag, market, bin]:
+            TextFit.assert_text_fits_label(
+                self, label, "%s HUD wallet %s" % [locale, label.get_parent().name]
+            )
+            assert_true(
+                (label.get_parent() as Control).get_global_rect().grow(0.5).encloses(
+                    label.get_global_rect()
+                ),
+                "%s: %s fits its wallet segment" % [locale, label.get_parent().name],
+            )
+        for control in [wallet, clock_card]:
             assert_true(
                 viewport.encloses(control.get_global_rect()),
                 "%s: %s stays on screen at %s" % [locale, control.name, control.get_global_rect()],
             )
         assert_false(
-            top_right.get_global_rect().intersects(clock_card.get_global_rect()),
-            "%s: the top-right column clears the clock card" % locale,
+            wallet.get_global_rect().intersects(clock_card.get_global_rect()),
+            "%s: the wallet strip clears the clock card" % locale,
         )
+        var segments: Array[Control] = [money_segment, bag_segment, market_segment, bin_segment]
+        for segment in segments:
+            assert_true(
+                wallet.get_global_rect().grow(0.5).encloses(segment.get_global_rect()),
+                "%s: %s fits the wallet strip" % [locale, segment.name],
+            )
+        for index in segments.size():
+            for other in range(index + 1, segments.size()):
+                assert_false(
+                    segments[index].get_global_rect().intersects(segments[other].get_global_rect()),
+                    "%s: %s and %s never cover each other" % [
+                        locale, segments[index].name, segments[other].name,
+                    ],
+                )
+        for counter in [bag, market]:
+            for other in [money, bag, market, bin]:
+                if other == counter:
+                    continue
+                assert_false(
+                    counter.get_global_rect().intersects(other.get_global_rect()),
+                    "%s: the %s counter stays clear of %s" % [
+                        locale, counter.get_parent().name, other.get_parent().name,
+                    ],
+                )
     TranslationServer.set_locale("en")
 
 func test_clock_card_and_stamina_pill_render_the_snapshot() -> void:
     var world := _world()
     var hud := _hud(world)
     var chrome := _chrome(hud)
-    var body := chrome.get_node("ClockCard/Surface/Body")
-    var fieldwork := body.get_node("Fieldwork/Bar") as HudChrome.Bar
+    var card := chrome.get_node("ClockCard") as Control
+    var row := card.get_node("Row") as Control
+    var fieldwork := card.get_node("Fieldwork") as HudChrome.Bar
+    var weather := row.get_node("Weather") as TextureRect
+    var clock := row.get_node("Clock") as Label
+    var day_label := row.get_node("Date/Day") as Label
+    var season_label := row.get_node("Date/Season") as Label
     var stamina := chrome.get_node("Stamina/Row/Bar") as HudChrome.Bar
     var stamina_value := chrome.get_node("Stamina/Row/Numbers/Value") as Label
     var snapshot := world._session.snapshot()
@@ -806,17 +878,18 @@ func test_clock_card_and_stamina_pill_render_the_snapshot() -> void:
     snapshot["stamina"] = 14
     snapshot["money"] = 15000
     hud.render(snapshot)
-    assert_eq((body.get_node("Row/Clock") as Label).text, "14:00")
-    assert_eq((body.get_node("Row/Meta/DayTag/DayRow/Day") as Label).text, "Wed 3 Mar")
-    assert_eq((body.get_node("Row/Meta/DayTag/DayRow/Season") as Label).text, "Spring")
-    assert_eq((body.get_node("Row/Meta/Weather/Row/Label") as Label).text, "Sunny")
-    assert_eq((body.get_node("Fieldwork/Label") as Label).text, "Fieldwork until 22:00")
+    assert_eq(card.mouse_filter, Control.MOUSE_FILTER_PASS)
+    assert_eq(card.tooltip_text, "Sunny · Fieldwork until 22:00")
+    assert_eq(weather.texture, HudChrome.SUN_ICON)
+    assert_eq(clock.text, "14:00")
+    assert_eq(day_label.text, "Wed 3 Mar")
+    assert_eq(season_label.text, "Spring")
     assert_almost_eq(fieldwork.ratio, 0.5, 0.001)
     assert_false(_fill_is(fieldwork, UiStyle.SUN), "before 18:00 the bar keeps its own hue")
     assert_almost_eq(stamina.ratio, 0.7, 0.001)
     assert_eq(stamina_value.text, "14")
     assert_eq(stamina_value.get_theme_color("font_color"), UiStyle.LEAF_DEEP)
-    assert_eq((chrome.get_node("TopRight/Money/Row/Value") as Label).text, "¥15,000")
+    assert_eq((chrome.get_node("Wallet/Money/Value") as Label).text, "¥15,000")
 
     snapshot["time_minutes"] = 18 * 60 + 40
     snapshot["stamina"] = 1
@@ -825,7 +898,210 @@ func test_clock_card_and_stamina_pill_render_the_snapshot() -> void:
     assert_true(_fill_is(fieldwork, UiStyle.SUN), "late in the day the bar turns amber")
     assert_true(_fill_is(stamina, UiStyle.BAD), "low stamina turns red")
     assert_eq(stamina_value.get_theme_color("font_color"), UiStyle.BAD)
-    assert_eq((body.get_node("Row/Meta/Weather/Row/Label") as Label).text, "Rainy")
+    assert_eq(weather.texture, HudChrome.RAIN_ICON)
+    assert_eq(card.tooltip_text, "Rainy · Fieldwork until 22:00")
+
+func test_clock_card_row_fits_the_widest_localised_date() -> void:
+    var world := _world()
+    if world == null:
+        return
+    var hud := _hud(world)
+    if hud == null:
+        return
+    var card := _chrome(hud).get_node("ClockCard") as Control
+    var row := card.get_node("Row") as Control
+    var snapshot := world._session.snapshot()
+    snapshot["day"] = 306
+    TranslationServer.set_locale("zh_TW")
+    hud.render(snapshot)
+    await get_tree().process_frame
+    assert_true(
+        row.get_global_rect().end.x <= card.get_global_rect().end.x,
+        "zh_TW's 12月31日 date line stays inside the clock card",
+    )
+    TranslationServer.set_locale("en")
+    hud.render(snapshot)
+    await get_tree().process_frame
+    assert_true(
+        row.get_global_rect().end.x <= card.get_global_rect().end.x,
+        "the English date line stays inside the clock card",
+    )
+
+func test_shortcuts_hold_hud_tiles_in_table_order_and_decorate_shows_only_in_the_house() -> void:
+    var world := _world()
+    if world == null:
+        return
+    var shortcuts := _chrome(_hud(world)).get_node("Shortcuts") as Control
+    assert_eq(
+        shortcuts.get_children().map(func(child: Node) -> String: return String(child.name)),
+        [
+            "BagShortcut", "AlmanacShortcut", "CalendarShortcut", "KumoMartShortcut",
+            "DecorateShortcut", "PhoneShortcut",
+        ],
+    )
+    var expected_tooltips := {
+        "BagShortcut": "Bag", "AlmanacShortcut": "Almanac",
+        "CalendarShortcut": "Calendar", "KumoMartShortcut": "Kumo Mart",
+        "DecorateShortcut": "Decorate", "PhoneShortcut": "Phone",
+    }
+    for tile in shortcuts.get_children():
+        assert_true(tile is Button, "%s is a Button" % tile.name)
+        if tile is Button:
+            assert_eq((tile as Button).focus_mode, Control.FOCUS_NONE)
+            assert_eq((tile as Button).tooltip_text, expected_tooltips[String(tile.name)])
+    var decorate := shortcuts.get_node("DecorateShortcut") as Control
+    assert_false(decorate.visible, "Decorate is hidden outside the house")
+    await _go_inside(world)
+    await get_tree().process_frame
+    assert_true(decorate.visible, "Decorate shows inside the house")
+    world._session.use_door(HouseContract.DOOR_CELL)
+    world.load_map(GameMap.Arrival.DOOR)
+    await get_tree().process_frame
+    assert_false(decorate.visible, "Decorate hides again outside")
+
+func test_hud_geometry_matches_the_design() -> void:
+    var world := _world()
+    if world == null:
+        return
+    await get_tree().process_frame
+    await get_tree().process_frame
+    var chrome := _chrome(_hud(world))
+    var screen := Vector2(UiSettings.WINDOW_SIZE)
+    var clock_card := chrome.get_node("ClockCard") as Control
+    var stamina := chrome.get_node("Stamina") as Control
+    var wallet := chrome.get_node("Wallet") as Control
+    var seed_card := chrome.get_node("SeedCard") as Control
+    var shortcuts := chrome.get_node("Shortcuts") as Control
+    _assert_rect_near(clock_card.get_global_rect(), Rect2(32, 28, 453, 104), "ClockCard")
+    _assert_rect_near(stamina.get_global_rect(), Rect2(32, 148, 384, 52), "Stamina")
+    var wallet_rect := wallet.get_global_rect()
+    assert_almost_eq(wallet_rect.position.y, 28.0, 2.0, "Wallet top")
+    assert_almost_eq(wallet_rect.end.x, screen.x - 32.0, 2.0, "Wallet right edge")
+    assert_almost_eq(wallet_rect.size.y, 68.0, 2.0, "Wallet height")
+    var seed_rect := seed_card.get_global_rect()
+    assert_almost_eq(seed_rect.position.x, 32.0, 2.0, "SeedCard left edge")
+    assert_almost_eq(seed_rect.end.y, screen.y - 28.0, 2.0, "SeedCard bottom edge")
+    assert_almost_eq(seed_rect.size.y, 96.0, 2.0, "SeedCard height")
+    var shortcuts_rect := shortcuts.get_global_rect()
+    assert_almost_eq(shortcuts_rect.end.x, screen.x - 38.0, 2.0, "Shortcuts right edge")
+    assert_almost_eq(shortcuts_rect.end.y, screen.y - 33.0, 2.0, "Shortcuts bottom edge")
+    var visible_tiles := shortcuts.get_children().filter(
+        func(child: Node) -> bool: return (child as Control).visible
+    )
+    assert_gte(visible_tiles.size(), 2, "the HUD shows its tiles")
+    for index in visible_tiles.size():
+        var tile := visible_tiles[index] as Control
+        assert_almost_eq(tile.size.x, 96.0, 2.0, "tile %d width" % index)
+        assert_almost_eq(tile.size.y, 96.0, 2.0, "tile %d height" % index)
+        if index > 0:
+            var previous := visible_tiles[index - 1] as Control
+            assert_almost_eq(
+                tile.get_global_rect().position.x - previous.get_global_rect().end.x,
+                16.0,
+                2.0,
+                "tile %d gap" % index,
+            )
+
+func _assert_rect_near(rect: Rect2, expected: Rect2, label: String) -> void:
+    assert_almost_eq(rect.position.x, expected.position.x, 2.0, "%s x" % label)
+    assert_almost_eq(rect.position.y, expected.position.y, 2.0, "%s y" % label)
+    assert_almost_eq(rect.size.x, expected.size.x, 2.0, "%s width" % label)
+    assert_almost_eq(rect.size.y, expected.size.y, 2.0, "%s height" % label)
+
+func test_hud_shortcut_tiles_open_their_apps_and_keys_close_them() -> void:
+    var world := _world()
+    if world == null:
+        return
+    var hud := _hud(world)
+    if hud == null:
+        return
+    var shortcuts := _chrome(hud).get_node("Shortcuts") as Control
+    var runner_gui := _hide_runner_gui()
+    await get_tree().process_frame
+    for entry in [
+        {"tile": "BagShortcut", "panel": "BagPanel", "action": &"toggle_bag"},
+        {"tile": "AlmanacShortcut", "panel": "AlmanacPanel", "action": &"toggle_almanac"},
+        {"tile": "CalendarShortcut", "panel": "CalendarPanel", "action": &"toggle_calendar"},
+        {"tile": "KumoMartShortcut", "panel": "KumoMartPanel", "action": &"toggle_kumo_mart"},
+    ]:
+        var tile := shortcuts.get_node(entry["tile"]) as Button
+        assert_not_null(tile, entry["tile"])
+        await _click_control(tile)
+        assert_true(_panel(hud, entry["panel"]).visible, "%s opens %s" % [entry["tile"], entry["panel"]])
+        assert_false(world._world_input_enabled, "%s closes the world gate" % entry["tile"])
+        var visible_count := 0
+        for panel in hud._primary_modals:
+            if panel.visible:
+                visible_count += 1
+        assert_eq(visible_count, 1, "%s opens exactly its app" % entry["tile"])
+        await _press_panel_action(entry["action"])
+        assert_false(_panel(hud, entry["panel"]).visible, "%s closes on its key" % entry["panel"])
+        assert_true(world._world_input_enabled)
+
+    var phone_tile := shortcuts.get_node("PhoneShortcut") as Button
+    assert_not_null(phone_tile)
+    await _click_control(phone_tile)
+    assert_true(_panel(hud, "PausePanel").visible, "PhoneShortcut opens Pause")
+    assert_false(world._world_input_enabled)
+    await _press_escape()
+    assert_false(_panel(hud, "PausePanel").visible)
+    assert_true(world._world_input_enabled)
+    if runner_gui != null:
+        runner_gui.visible = true
+
+func test_phone_toggle_is_ignored_while_another_modal_blocks() -> void:
+    var world := _world()
+    if world == null:
+        return
+    var hud := _hud(world)
+    if hud == null:
+        return
+    hud.open_bag()
+    assert_true(_panel(hud, "BagPanel").visible)
+    hud._toggle_app(&"phone")
+    assert_false(_panel(hud, "PausePanel").visible, "the phone guard leaves the modal stack alone")
+    assert_true(_panel(hud, "BagPanel").visible)
+    assert_false(world._world_input_enabled)
+
+func test_decorate_shortcut_emits_request_and_opens_decorate_in_the_house() -> void:
+    var world := _world()
+    if world == null:
+        return
+    var hud := _hud(world)
+    if hud == null:
+        return
+    var tile := _chrome(hud).get_node("Shortcuts/DecorateShortcut") as Button
+    assert_not_null(tile)
+    assert_false(tile.visible, "outside the house the tile is hidden")
+    var requests := [0]
+    hud.decorate_requested.connect(func() -> void: requests[0] += 1)
+    await _go_inside(world)
+    await get_tree().process_frame
+    assert_true(tile.visible, "inside the house the tile shows")
+    var runner_gui := _hide_runner_gui()
+    await get_tree().process_frame
+    await _click_control(tile)
+    if runner_gui != null:
+        runner_gui.visible = true
+    assert_eq(requests[0], 1, "DecorateShortcut emits decorate_requested")
+    assert_true(hud.is_decorating(), "the house fixture enters decorate mode")
+    assert_false(world._world_input_enabled)
+
+func test_toggle_controls_in_the_live_world_opens_nothing() -> void:
+    var world := _world()
+    if world == null:
+        return
+    var hud := _hud(world)
+    if hud == null:
+        return
+    await _press_panel_action(&"toggle_controls")
+    assert_false(hud.has_blocking_modal(), "toggle_controls opens nothing from the HUD")
+    assert_true(world._world_input_enabled)
+    for panel in hud._primary_modals:
+        assert_false(panel.visible, "%s stays hidden" % panel.name)
+    await _press_physical_key(KEY_SLASH)
+    assert_false(hud.has_blocking_modal(), "a physical / opens nothing in the live world")
+    assert_true(world._world_input_enabled)
 
 func _fill_is(bar: HudChrome.Bar, color: Color) -> bool:
     var texture := (bar.fill.get_node("Gradient") as TextureRect).texture as GradientTexture2D
@@ -2772,7 +3048,10 @@ func test_kumo_mart_order_chain_charges_once_and_returns_to_the_grid() -> void:
     if hud == null:
         return
     var chrome := hud.get_node("HudRoot/Chrome") as Control
-    assert_not_null(chrome.find_child("Kumo Mart", true, false), "the K key pill sits on the HUD")
+    var kumo_shortcut := chrome.find_child("KumoMartShortcut", true, false) as Button
+    assert_not_null(kumo_shortcut, "the K kumo mart shortcut tile sits on the HUD")
+    if kumo_shortcut != null:
+        assert_eq(kumo_shortcut.tooltip_text, "Kumo Mart")
     var state := world._session.state()
     state["money"] = 40000
     assert_true(world._session.restore_state(state))
@@ -3198,14 +3477,23 @@ func test_seed_card_click_advances_seed_and_is_gated_under_modals() -> void:
     var hud := _hud(world)
     if hud == null:
         return
-    var card := _chrome(hud).get_node("SeedCard") as Control
-    assert_eq(card.mouse_filter, Control.MOUSE_FILTER_STOP)
+    var chrome := _chrome(hud)
+    var card := chrome.get_node("SeedCard") as Button
+    assert_not_null(card, "the seed card is a Button")
+    assert_eq(card.focus_mode, Control.FOCUS_NONE, "the card never keeps focus")
+    assert_eq((chrome.get_node("SeedCard/Row/Info/Name") as Label).text, "Turnip")
+    assert_eq((chrome.get_node("SeedCard/Row/Info/Count") as Label).text, "×3")
+    var keycap := card.find_child("Key", true, false) as Label
+    assert_not_null(keycap, "the card carries its 2 keycap")
+    if keycap != null:
+        assert_eq(keycap.text, "2")
+    var cycle := card.find_child("Cycle", true, false) as TextureRect
+    assert_not_null(cycle, "the card carries the cycle icon")
+    if cycle != null:
+        assert_eq(cycle.texture, HudChrome.CYCLE_ICON)
     _give_seeds(world, {&"potato": 1, &"pumpkin": 1})
-    var click := InputEventMouseButton.new()
-    click.button_index = MOUSE_BUTTON_LEFT
-    click.pressed = true
-    card.gui_input.emit(click)
-    assert_eq(world._session.snapshot()["selected_seed"], &"potato")
+    card.pressed.emit()
+    assert_eq(world._session.snapshot()["selected_seed"], &"potato", "one press advances one held seed")
 
     hud.open_shop()
     assert_false(_chrome(hud).visible)
@@ -5722,7 +6010,7 @@ func test_passive_clock_ticks_pauses_and_keeps_late_day_interactive() -> void:
     if hud == null:
         return
     var session := world._session
-    var time_label := _chrome(hud).get_node("ClockCard/Surface/Body/Row/Clock") as Label
+    var time_label := _chrome(hud).get_node("ClockCard/Row/Clock") as Label
     var overlay := hud.get_node("HudRoot/OnboardingOverlay") as OnboardingOverlay
     var card := overlay.get_node("TutorialCard") as Control
 

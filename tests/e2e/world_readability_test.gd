@@ -15,7 +15,7 @@ const GAME_HUD := WORLD + "/GameHud"
 const HUD := GAME_HUD + "/HudRoot"
 const PLAYER := WORLD + "/%Player"
 const TARGET_HIGHLIGHT := WORLD + "/TargetHighlight"
-const DAY := HUD + "/Chrome/ClockCard/Surface/Body/Row/Meta/DayTag/DayRow/Day"
+const DAY := HUD + "/Chrome/ClockCard/Row/Date/Day"
 
 const CONTACT_REACH_PX := WorldContract.INTERACT_REACH_PIXELS
 const POSE_STANDOFF_PX := 8.0

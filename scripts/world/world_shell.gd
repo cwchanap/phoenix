@@ -109,6 +109,7 @@ func _ready() -> void:
     hud.sleep_requested.connect(_on_sleep_requested)
     hud.market_confirmed.connect(_on_market_confirmed)
     hud.travel_requested.connect(_on_travel_requested)
+    hud.decorate_requested.connect(open_decorate)
     hud.decorate_cursor_changed.connect(_on_decorate_cursor_changed)
     hud.decorate_place_requested.connect(_on_decorate_place_requested)
     hud.decorate_pick_up_requested.connect(_on_decorate_pick_up_requested)

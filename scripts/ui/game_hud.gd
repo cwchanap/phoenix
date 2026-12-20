@@ -13,6 +13,7 @@ signal sleep_requested
 signal market_confirmed
 signal travel_requested(destination: int)
 signal gift_requested(villager_id: int, crop_kind: int)
+signal decorate_requested
 signal decorate_cursor_changed(item_id: StringName, cell: Vector2i, flipped: bool)
 signal decorate_place_requested(item_id: StringName, cell: Vector2i, flipped: bool)
 signal decorate_pick_up_requested(cell: Vector2i)
@@ -178,6 +179,7 @@ func _ready() -> void:
     _chrome = HudChrome.new()
     _root.add_child(_chrome)
     _chrome.seed_card_pressed.connect(_on_seed_card_pressed)
+    _chrome.app_requested.connect(_toggle_app)
     _build_modals()
     _build_toast()
     _primary_modals = [
@@ -537,6 +539,38 @@ func open_pause() -> void:
 
 func close_pause() -> void:
     _close_modal(_pause_panel)
+
+## One route for app clicks and keys (HPA-1113): HUD tile presses and the
+## global shortcut loop both arrive here.
+func _toggle_app(id: StringName) -> void:
+    match id:
+        &"bag":
+            if _bag_panel.visible:
+                close_bag()
+            elif not has_blocking_modal() or _pause_panel.visible:
+                open_bag()
+        &"almanac":
+            if _almanac_panel.visible:
+                close_almanac()
+            elif not has_blocking_modal() or _pause_panel.visible:
+                open_almanac()
+        &"calendar":
+            if _calendar_panel.visible:
+                close_calendar()
+            elif not has_blocking_modal() or _pause_panel.visible:
+                open_calendar()
+        &"kumo_mart":
+            if _kumo_panel.visible:
+                close_kumo_mart()
+            elif not has_blocking_modal() or _pause_panel.visible:
+                open_kumo_mart()
+        &"settings":
+            open_settings()
+        &"phone":
+            if not has_blocking_modal():
+                open_pause()
+        &"decorate":
+            decorate_requested.emit()
 
 ## Tears down every open user modal in one transaction on map replacement.
 ## A swap is not a user close, so no CONFIRM_SFX plays; the session-driven
@@ -1161,34 +1195,11 @@ func _set_hud_chrome_visible(is_visible: bool) -> void:
     _chrome.visible = is_visible
 
 func _unhandled_input(event: InputEvent) -> void:
-    if event.is_action_pressed("toggle_bag"):
-        if _bag_panel.visible:
-            close_bag()
-        elif not has_blocking_modal() or _pause_panel.visible:
-            open_bag()
-        get_viewport().set_input_as_handled()
-        return
-    if event.is_action_pressed("toggle_almanac"):
-        if _almanac_panel.visible:
-            close_almanac()
-        elif not has_blocking_modal() or _pause_panel.visible:
-            open_almanac()
-        get_viewport().set_input_as_handled()
-        return
-    if event.is_action_pressed("toggle_calendar"):
-        if _calendar_panel.visible:
-            close_calendar()
-        elif not has_blocking_modal() or _pause_panel.visible:
-            open_calendar()
-        get_viewport().set_input_as_handled()
-        return
-    if event.is_action_pressed("toggle_kumo_mart"):
-        if _kumo_panel.visible:
-            close_kumo_mart()
-        elif not has_blocking_modal() or _pause_panel.visible:
-            open_kumo_mart()
-        get_viewport().set_input_as_handled()
-        return
+    for entry in AppShortcuts.global_toggle_entries():
+        if event.is_action_pressed(entry["action"]):
+            _toggle_app(entry["id"])
+            get_viewport().set_input_as_handled()
+            return
     if not event.is_action_pressed("ui_cancel"):
         return
     for entry in _esc_close_order:
