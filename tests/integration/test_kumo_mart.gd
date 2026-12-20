@@ -108,33 +108,128 @@ func _labels_at_least_12px(panel: Control, context: String) -> void:
 				"%s: %s is under 12px" % [context, label.get_path()],
 			)
 
-func _assert_text_fits_label(label: Label, context: String) -> void:
-	assert_not_null(label, "%s: label exists" % context)
+func _text_fit_error(label: Label) -> String:
 	if label == null:
-		return
-	assert_true(label.is_visible_in_tree(), "%s: label is visible" % context)
+		return "missing label"
+	if not label.is_visible_in_tree():
+		return "label is hidden"
+	var rendered := label.atr(label.text)
+	if label.uppercase:
+		rendered = rendered.to_upper()
+	var rendered_chars := rendered.length()
+	var visible_chars := label.get_visible_characters()
+	if visible_chars >= 0 and visible_chars < rendered_chars:
+		return "visible_characters %d hides %d of %d characters" % [
+			visible_chars, rendered_chars - visible_chars, rendered_chars,
+		]
+	if label.visible_ratio < 1.0 - 0.0001:
+		return "visible_ratio %.3f hides characters" % label.visible_ratio
+	if label.get_lines_skipped() > 0:
+		return "lines_skipped %d hides lines" % label.get_lines_skipped()
+	var available := label.size
+	if available.x <= 0.0 or available.y <= 0.0:
+		return "label has no area (%s)" % available
+	var font := label.get_theme_font("font")
+	if font == null:
+		return "missing font"
+	var paragraph := TextParagraph.new()
+	paragraph.width = (
+		available.x if label.autowrap_mode != TextServer.AUTOWRAP_OFF else -1.0
+	)
+	paragraph.alignment = label.horizontal_alignment
+	paragraph.line_spacing = float(label.get_theme_constant("line_spacing"))
+	match label.autowrap_mode:
+		TextServer.AUTOWRAP_ARBITRARY:
+			paragraph.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_GRAPHEME_BOUND
+		TextServer.AUTOWRAP_WORD:
+			paragraph.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND
+		TextServer.AUTOWRAP_WORD_SMART:
+			paragraph.break_flags = (
+				TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+			)
+		_:
+			paragraph.break_flags = TextServer.BREAK_MANDATORY
+	paragraph.add_string(rendered, font, label.get_theme_font_size("font_size"))
+	var lines := paragraph.get_line_count()
+	for index in lines:
+		var line_width := paragraph.get_line_size(index).x
+		if line_width > available.x + 1.0:
+			return "line %d of \"%s\" needs %.1fpx width, label has %.1fpx" % [
+				index, rendered, line_width, available.x,
+			]
+	var needed := paragraph.get_size()
+	if needed.x > available.x + 1.0:
+		return "text \"%s\" needs %.1fpx width, label has %.1fpx" % [
+			rendered, needed.x, available.x,
+		]
+	if needed.y > available.y + 1.0:
+		return "text \"%s\" needs %.1fpx height, label has %.1fpx" % [
+			rendered, needed.y, available.y,
+		]
+	if label.get_line_count() != lines:
+		return "label shapes %d lines but wrapped text needs %d" % [
+			label.get_line_count(), lines,
+		]
+	if label.get_max_lines_visible() >= 0 and lines > label.get_max_lines_visible():
+		return "max_lines_visible %d hides %d of %d lines" % [
+			label.get_max_lines_visible(), lines - label.get_max_lines_visible(), lines,
+		]
+	if label.get_visible_line_count() < lines:
+		return "only %d of %d lines visible" % [label.get_visible_line_count(), lines]
+	return ""
+
+func _assert_text_fits_label(label: Label, context: String) -> void:
+	var error := _text_fit_error(label)
+	assert_eq(error, "", "%s: %s" % [context, error])
+
+func test_text_fit_helper_rejects_truncation_and_translated_overflow() -> void:
+	TranslationServer.set_locale("en")
+	var label := UiStyle.label("¥1,000,000", 28, UiStyle.INK, 900)
+	add_child_autofree(label)
+	label.size = Vector2(400, 80)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_eq(_text_fit_error(label), "", "a fitting ¥1,000,000 label passes")
+	label.visible_characters = 2
+	await get_tree().process_frame
+	assert_ne(_text_fit_error(label), "", "visible_characters=2 is rejected")
+	label.visible_characters = -1
+	await get_tree().process_frame
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD
+	label.clip_text = true
+	label.text = "Supercalifragilisticexpialidocious"
+	label.size = Vector2(40, 40)
+	await get_tree().process_frame
+	assert_ne(_text_fit_error(label), "", "a clipped unbreakable wrapped line is rejected")
+	label.clip_text = false
+	await get_tree().process_frame
+	assert_ne(_text_fit_error(label), "", "an overflowing wrapped line is rejected")
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.text = "Ship 300 · ¥1,050,000"
+	label.size = Vector2(180, 160)
+	await get_tree().process_frame
+	assert_eq(_text_fit_error(label), "", "wrapped text that fits passes")
+	TranslationServer.set_locale("ja")
+	label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	label.clip_text = true
+	label.text = "Bag"
+	await get_tree().process_frame
 	var font := label.get_theme_font("font")
 	var font_size := label.get_theme_font_size("font_size")
-	var needed := font.get_string_size(
-		label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size
-	)
-	if label.autowrap_mode == TextServer.AUTOWRAP_OFF:
-		assert_lte(
-			needed.x, label.size.x + 1.0,
-			"%s: text \"%s\" needs %.1fpx but its label has %.1fpx" % [
-				context, label.text, needed.x, label.size.x,
-			],
-		)
-		assert_lte(
-			needed.y, label.size.y + 1.0,
-			"%s: text \"%s\" needs %.1fpx height but its label has %.1fpx" % [
-				context, label.text, needed.y, label.size.y,
-			],
-		)
-	assert_eq(
-		label.get_visible_line_count(), label.get_line_count(),
-		"%s: \"%s\" is not truncated" % [context, label.text],
-	)
+	var source_width := font.get_string_size(
+		"Bag", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size
+	).x
+	var translated_width := font.get_string_size(
+		label.atr("Bag"), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size
+	).x
+	assert_gt(translated_width, source_width + 2.0, "ja translation is wider than the source")
+	label.size = Vector2(source_width + 4.0, 80)
+	await get_tree().process_frame
+	assert_ne(_text_fit_error(label), "", "the wider translated text is measured")
+	label.size = Vector2(translated_width + 4.0, 80)
+	await get_tree().process_frame
+	assert_eq(_text_fit_error(label), "", "the translated text fits when wide enough")
+	TranslationServer.set_locale("en")
 
 func test_browse_is_a_picture_grid_with_one_facts_row_and_an_empty_parcel() -> void:
 	var store := await _store()
