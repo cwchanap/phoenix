@@ -52,11 +52,11 @@ func test_rows_show_needs_held_counts_and_what_each_recipe_does() -> void:
     panel.open_panel(_snapshot({
         "bag": {&"bamboo": 2, &"wood": 12, &"iron_ore": 1, &"stone": 4},
         "warehouse": {&"bamboo": 1, &"wood": 8, &"stone": 8},
-        "money": 450,
+        "money": 45000,
     }))
     await _settle()
     assert_eq(panel.recipes().size(), 14, "six old rows plus the eight furniture recipes")
-    assert_eq(panel.money_text(), "450G")
+    assert_eq(panel.money_text(), "¥45,000")
     assert_eq(panel.row_state(&"bamboo_basket"), {
         "name": "Bamboo basket",
         "kind": "Goods",
@@ -70,7 +70,7 @@ func test_rows_show_needs_held_counts_and_what_each_recipe_does() -> void:
     assert_false(panel.action_enabled(), "the selected row stays readable; its Craft pill greys out")
     var charcoal := panel.row_state(&"charcoal")
     assert_eq(charcoal["chips"], ["20 / 3"], "bag and warehouse wood count together")
-    assert_eq(charcoal["sub"], "Sells for %dG" % ItemRules.sale_value(&"charcoal"))
+    assert_eq(charcoal["sub"], "Sells for %s" % MoneyText.yen(ItemRules.sale_value(&"charcoal")))
     assert_false(charcoal["dimmed"])
     assert_false(charcoal["stepper"], "only the selected row shows its stepper")
     var axe := panel.row_state(&"sharp_axe")
@@ -82,7 +82,7 @@ func test_rows_show_needs_held_counts_and_what_each_recipe_does() -> void:
     assert_eq(panel.row_state(&"sturdy_pickaxe")["sub"], "Mine 2 → 1 stamina")
     var shelves := panel.row_state(&"warehouse_shelves")
     assert_eq(shelves["kind"], "Upgrade")
-    assert_eq(shelves["chips"], ["20 / 20", "12 / 15", "200G"])
+    assert_eq(shelves["chips"], ["20 / 20", "12 / 15", "¥20,000"])
     assert_eq(shelves["sub"], "Warehouse 100 → 150 stacks")
     assert_eq(shelves["time"], "120 min")
     assert_true(shelves["dimmed"], "three stone short")
@@ -238,7 +238,7 @@ func test_warehouse_tab_meter_and_upgrade_card_follow_the_shelf_level() -> void:
     var bag := _spawn(BAG_SCENE) as BagPanel
     bag.open_panel(_snapshot({
         "bag": {&"wood": 20, &"stone": 12},
-        "money": 250,
+        "money": 25000,
     }))
     await _settle()
     assert_eq(bag.upgrade_card_state(), {}, "the Bag tab has no upgrade card")
@@ -248,14 +248,14 @@ func test_warehouse_tab_meter_and_upgrade_card_follow_the_shelf_level() -> void:
     assert_eq(bag.upgrade_card_state(), {
         "caption": "NEXT SIZE · BUILD AT THE WORKBENCH",
         "title": "Warehouse 100 → 150 stacks",
-        "chips": ["20 / 20", "12 / 15", "200G"],
+        "chips": ["20 / 20", "12 / 15", "¥20,000"],
     })
 
     bag.present(_snapshot({"warehouse_level": 1, "warehouse": {&"stone": 5}}))
     await _settle()
     assert_eq(bag.meter_text(), "1 / 150")
     assert_eq(bag.upgrade_card_state()["title"], "Warehouse 150 → 200 stacks")
-    assert_eq(bag.upgrade_card_state()["chips"], ["0 / 30", "5 / 25", "400G"])
+    assert_eq(bag.upgrade_card_state()["chips"], ["0 / 30", "5 / 25", "¥40,000"])
 
     bag.present(_snapshot({"warehouse_level": 3}))
     await _settle()

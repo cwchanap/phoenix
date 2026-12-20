@@ -388,7 +388,7 @@ func test_continue_on_a_report_morning_shows_the_month_report_in_game() -> void:
     seeded["intro_acknowledged"] = true
     seeded["shipped"] = {&"turnip": 4, &"potato": 3, &"pumpkin": 2, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0, &"bamboo_basket": 0, &"charcoal": 0, &"clay_pot": 0}
     seeded["month_shipped"] = seeded["shipped"].duplicate()
-    seeded["money"] = 505
+    seeded["money"] = 50500
     seeded["relationships"][&"shopkeeper"]["points"] = VillagerRules.FRIEND_POINTS
     seeded["relationships"][&"resident"]["points"] = VillagerRules.CLOSE_FRIEND_POINTS
     assert_true(session.restore_state(seeded))
@@ -397,7 +397,7 @@ func test_continue_on_a_report_morning_shows_the_month_report_in_game() -> void:
     assert_eq(SessionStateValidator.state_error(report_morning), "")
     var expected := ContentRules.build_month_report(session.snapshot())
     assert_eq(expected["shipped_count"], 9)
-    assert_eq(expected["shipped_value"], 645)
+    assert_eq(expected["shipped_value"], 64500)
     assert_eq(expected["tier"], &"heart_of_harvest")
     assert_eq(expected["villager"], "Hana")
     assert_eq(repository.save(report_morning), OK)
@@ -431,8 +431,8 @@ func test_continue_on_a_report_morning_shows_the_month_report_in_game() -> void:
         result_state["stats"],
         [
             "%d" % int(expected["shipped_count"]),
-            "%dG" % int(expected["shipped_value"]),
-            "%dG" % int(expected["final_money"]),
+            MoneyText.yen(int(expected["shipped_value"])),
+            MoneyText.yen(int(expected["final_money"])),
         ],
     )
     var villagers: Dictionary = expected["villagers"]

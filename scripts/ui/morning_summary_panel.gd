@@ -118,7 +118,7 @@ func present(summary: Dictionary) -> void:
 
 	var income := int(summary.get("shipping_income", 0))
 	_card_values[2].text = (
-		tr("Shipping payout +%dG") % income if income > 0 else "No shipping payout"
+		tr("Shipping payout %s") % MoneyText.gain(income) if income > 0 else "No shipping payout"
 	)
 
 	var shipments: Array = summary.get("shipments", [])
@@ -136,7 +136,7 @@ func present(summary: Dictionary) -> void:
 		if (row["row"] as Control).visible:
 			_render_shipment_row(row, shipments[index], _dense_shipments)
 
-	_money.text = "%dG" % int(summary.get("money_after_shipping", 0))
+	_money.text = MoneyText.yen(int(summary.get("money_after_shipping", 0)))
 	_render_delivery(summary.get("delivered", []))
 	_diary_heading.text = tr("Diary · %s") % DateText.short(next_day)
 	_diary_line.text = ContentRules.diary_line(next_day)
@@ -151,7 +151,7 @@ func _render_shipment_row(row: Dictionary, shipment: Dictionary, dense := false)
 		"×%d" % quantity if dense
 		else "%s ×%d" % [tr(ItemRules.display_name(item_id)), quantity]
 	)
-	(row["amount"] as Label).text = "%dG" % int(shipment.get("amount", 0))
+	(row["amount"] as Label).text = MoneyText.yen(int(shipment.get("amount", 0)))
 	(row["amount"] as Label).visible = not dense
 	(row["icon"] as TextureRect).texture = load(ItemRules.icon_path(item_id)) as Texture2D
 
@@ -498,12 +498,12 @@ func _build() -> void:
 	_shipment_compact.name = "CompactShipmentRows"
 	_shipment_compact.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_shipment_compact.columns = 2
-	_shipment_compact.add_theme_constant_override("h_separation", 6)
+	_shipment_compact.add_theme_constant_override("h_separation", 4)
 	_shipment_compact.add_theme_constant_override("v_separation", 4)
 	_shipment_compact.visible = false
 	shipments.add_child(_shipment_compact)
 	for index in ItemRules.sellable_ids().size():
-		var row := _shipment_row("Row_%d" % index, 16, 13, 13)
+		var row := _shipment_row("Row_%d" % index, 16, 12, 12)
 		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.visible = false
 		_shipment_compact.add_child(row)
@@ -746,7 +746,7 @@ func _shipment_row(row_name: String, icon_size: int, name_size: int, amount_size
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var box := UiStyle.card(UiStyle.SOFT, 12, [8, 4, 8, 4], false)
 	row.add_theme_stylebox_override("panel", box)
-	var hbox := UiStyle.hbox(8)
+	var hbox := UiStyle.hbox(4)
 	hbox.name = "Row"
 	row.add_child(hbox)
 	var icon := UiStyle.icon(null, icon_size)

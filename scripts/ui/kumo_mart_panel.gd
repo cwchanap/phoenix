@@ -334,7 +334,7 @@ func _purchase(item_id: StringName) -> Dictionary:
 		return {"enabled": false, "text": tr("Ordered")}
 	var total := _total(item_id)
 	if _money() < total:
-		return {"enabled": false, "text": tr("Need %dG") % total}
+		return {"enabled": false, "text": tr("Need %s") % MoneyText.yen(total)}
 	return {"enabled": true, "text": tr("Buy")}
 
 func _build() -> void:
@@ -353,7 +353,7 @@ func _build() -> void:
 	var coin := UiStyle.icon(COIN_ICON, 22)
 	coin.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	wallet_row.add_child(coin)
-	_wallet = UiStyle.label("0G", 18, UiStyle.CARD, 900)
+	_wallet = UiStyle.label(MoneyText.yen(0), 18, UiStyle.CARD, 900)
 	_wallet.name = "Value"
 	wallet_row.add_child(_wallet)
 
@@ -443,7 +443,7 @@ func _tile(item_id: StringName) -> Panel:
 	item_name.name = "Name"
 	item_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(item_name)
-	var price := UiStyle.label("%dG" % CatalogRules.price(item_id), 21, UiStyle.INK, 900)
+	var price := UiStyle.label(MoneyText.yen(CatalogRules.price(item_id)), 21, UiStyle.INK, 900)
 	price.name = "Price"
 	price.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(price)
@@ -578,7 +578,7 @@ func _fact_chip(icon: Texture2D, text_value: String, late: bool = false) -> Pane
 	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	chip.custom_minimum_size = Vector2(0, 40)
 	chip.add_theme_stylebox_override(
-		"panel", UiStyle.card(UiStyle.WARN if late else UiStyle.SOFT, 14, [8, 0, 14, 0], false)
+		"panel", UiStyle.card(UiStyle.WARN if late else UiStyle.SOFT, 14, [6, 0, 10, 0], false)
 	)
 	var row := UiStyle.hbox(7)
 	chip.add_child(row)
@@ -604,7 +604,7 @@ func _fill_fact_chips(row: Container, item_id: StringName, with_held: bool) -> v
 		if CatalogRules.too_late_to_harvest(item_id, _day()):
 			row.add_child(_fact_chip(WARNING_ICON, tr("Too late to harvest"), true))
 			return
-		row.add_child(_fact_chip(COIN_ICON, tr("Sells %dG") % GameRules.sale_value(crop)))
+		row.add_child(_fact_chip(COIN_ICON, tr("Sells %s") % MoneyText.yen(GameRules.sale_value(crop))))
 		if with_held:
 			var seeds: Dictionary = _snapshot.get("seeds", {})
 			var held := int(seeds.get(GameRules.crop_key(crop), 0))
@@ -680,7 +680,7 @@ func _parcel_bar() -> PanelContainer:
 	_parcel_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_parcel_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_parcel_open.add_child(_parcel_chip)
-	_parcel_chip_label = UiStyle.label("", 14, UiStyle.INK_MUTED, 900)
+	_parcel_chip_label = UiStyle.label("", 12, UiStyle.INK_MUTED, 900)
 	_parcel_chip_label.name = "Text"
 	_parcel_chip.add_child(_parcel_chip_label)
 	return bar
@@ -819,7 +819,7 @@ func _build_sheet() -> void:
 	_receipt_item_value = item_line.get_node("Value") as Label
 	_receipt_delivery = _receipt_line("Delivery")
 	_receipt_delivery.name = "DeliveryLine"
-	(_receipt_delivery.get_node("Value") as Label).text = "%dG" % CatalogRules.DELIVERY_FEE
+	(_receipt_delivery.get_node("Value") as Label).text = MoneyText.yen(CatalogRules.DELIVERY_FEE)
 	lines.add_child(_receipt_delivery)
 	var rule := ColorRect.new()
 	rule.name = "Rule"
@@ -943,7 +943,7 @@ func _receipt_line(caption_text: String) -> HBoxContainer:
 func _update_view() -> void:
 	if _frame == null:
 		return
-	_wallet.text = "%dG" % _money()
+	_wallet.text = MoneyText.yen(_money())
 	var parcel := _parcel()
 	for item_id in _tiles:
 		var tile: Dictionary = _tiles[item_id]
@@ -992,11 +992,11 @@ func _update_parcel(parcel: Dictionary) -> void:
 		(slot["count"] as Label).text = "%d" % quantity if quantity > 1 else ""
 	var chip_box: StyleBoxFlat
 	if parcel.is_empty():
-		_parcel_chip_label.text = tr("%dG delivery") % CatalogRules.DELIVERY_FEE
+		_parcel_chip_label.text = tr("%s delivery") % MoneyText.yen(CatalogRules.DELIVERY_FEE)
 		_parcel_chip_label.add_theme_color_override("font_color", UiStyle.INK_MUTED)
 		chip_box = UiStyle.card(UiStyle.SOFT, UiStyle.PILL_RADIUS, [12, 4, 12, 4], false)
 	else:
-		_parcel_chip_label.text = tr("Paid %dG") % CatalogRules.parcel_paid(parcel)
+		_parcel_chip_label.text = tr("Paid %s") % MoneyText.yen(CatalogRules.parcel_paid(parcel))
 		_parcel_chip_label.add_theme_color_override("font_color", UiStyle.LEAF_DEEP)
 		chip_box = UiStyle.card(UiStyle.MINT, UiStyle.PILL_RADIUS, [12, 4, 12, 4], false)
 	_parcel_chip.add_theme_stylebox_override("panel", chip_box)
@@ -1026,14 +1026,14 @@ func _update_sheet(parcel: Dictionary) -> void:
 	_receipt_item.text = (
 		CatalogRules.display_name(item_id)
 		if is_tool
-		else "%dG × %d" % [price, _quantity]
+		else "%s × %d" % [MoneyText.yen(price), _quantity]
 	)
-	_receipt_item_value.text = "%dG" % (price * _quantity)
+	_receipt_item_value.text = MoneyText.yen(price * _quantity)
 	_receipt_delivery.visible = parcel.is_empty()
 	var total := _total(item_id, _quantity)
-	_receipt_total.text = "%dG" % total
+	_receipt_total.text = MoneyText.yen(total)
 	var purchase := _purchase(item_id)
-	_set_action(_order_button, tr("Order · %dG") % total, bool(purchase["enabled"]))
+	_set_action(_order_button, tr("Order · %s") % MoneyText.yen(total), bool(purchase["enabled"]))
 
 func _set_action(button: Button, text_value: String, enabled: bool) -> void:
 	UiStyle.set_primary_action(button, text_value, enabled, UiStyle.KUMO_ACTION_GRADIENT)

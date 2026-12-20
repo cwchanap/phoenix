@@ -24,7 +24,7 @@ func _spawn(scene: String) -> Control:
 func _snapshot(fields: Dictionary = {}) -> Dictionary:
 	var session := GameSession.new(func() -> float: return 0.9)
 	var state := session.state()
-	state["money"] = 400
+	state["money"] = 40000
 	for key in fields:
 		state[key] = fields[key]
 	if fields.has("day"):
@@ -112,21 +112,21 @@ func test_browse_is_a_picture_grid_with_one_facts_row_and_an_empty_parcel() -> v
 	var store := await _store()
 	if store == null:
 		return
-	assert_eq(store.wallet_text(), "400G")
+	assert_eq(store.wallet_text(), "¥40,000")
 	assert_eq(store.selected_item(), &"komatsuna_seeds")
-	assert_eq(store.facts_texts(), ["2 nights", "Sells 26G", "0 held"])
+	assert_eq(store.facts_texts(), ["2 nights", "Sells ¥2,600", "0 held"])
 	assert_not_null(store.find_child("SeedsShelf", true, false))
 	assert_not_null(store.find_child("ToolsShelf", true, false))
 	await _press(&"move_right")
 	assert_eq(store.selected_item(), &"strawberry_seeds")
-	assert_eq(store.facts_texts(), ["6 nights", "Sells 110G", "0 held"])
+	assert_eq(store.facts_texts(), ["6 nights", "Sells ¥11,000", "0 held"])
 	await _press(&"move_right")
 	assert_eq(store.selected_item(), &"komatsuna_seeds", "seed columns wrap")
 
 	await _to_tools()
 	assert_eq(store.selected_item(), &"light_hoe")
 	var hoe := store.tile_state(&"light_hoe")
-	assert_eq(hoe["price"], "180G")
+	assert_eq(hoe["price"], "¥18,000")
 	assert_false(hoe["price_red"])
 	assert_false(hoe["in_parcel"])
 	assert_false(hoe["owned"])
@@ -136,7 +136,7 @@ func test_browse_is_a_picture_grid_with_one_facts_row_and_an_empty_parcel() -> v
 	assert_eq(parcel["kicker"], "TOMORROW")
 	assert_true(parcel["empty"])
 	assert_eq(parcel["items"], [])
-	assert_eq(parcel["chip"], "10G delivery")
+	assert_eq(parcel["chip"], "¥1,000 delivery")
 	assert_eq(store.buy_text(), "Buy")
 	assert_true(store.buy_enabled())
 	_labels_at_least_12px(store, "browse")
@@ -157,11 +157,11 @@ func test_enter_opens_the_order_sheet_enter_orders_and_esc_goes_back() -> void:
 	assert_true(store.is_sheet_open())
 	var receipt := store.receipt_state()
 	assert_eq(receipt["item"], "Light Hoe")
-	assert_eq(receipt["item_value"], "180G")
+	assert_eq(receipt["item_value"], "¥18,000")
 	assert_true(receipt["delivery"], "the first order of the day shows the fee")
-	assert_eq(receipt["total"], "190G")
+	assert_eq(receipt["total"], "¥19,000")
 	assert_eq(receipt["chips"], ["Till 3 → 2", "One only"])
-	assert_eq(store.order_text(), "Order · 190G")
+	assert_eq(store.order_text(), "Order · ¥19,000")
 	var sheet := store.find_child("Sheet", true, false) as Control
 	assert_true(sheet.is_visible_in_tree())
 	assert_true(_screen_rect(store).grow(0.5).encloses(sheet.get_global_rect()))
@@ -199,13 +199,13 @@ func test_space_never_opens_the_sheet_or_orders_and_keypad_enter_does() -> void:
 	assert_signal_emitted_with_parameters(store, "order_requested", [&"light_hoe", 1])
 
 func test_the_fee_counts_when_money_is_short() -> void:
-	var store := await _store({"money": 185})
+	var store := await _store({"money": 18500})
 	if store == null:
 		return
 	await _to_tools()
 	var hoe := store.tile_state(&"light_hoe")
 	assert_true(hoe["price_red"])
-	assert_eq(store.buy_text(), "Need 190G")
+	assert_eq(store.buy_text(), "Need ¥19,000")
 	assert_false(store.buy_enabled())
 	await _press_key(KEY_ENTER)
 	assert_false(store.is_sheet_open(), "an unaffordable tile has no order sheet")
@@ -213,14 +213,14 @@ func test_the_fee_counts_when_money_is_short() -> void:
 	assert_false(basket["price_red"])
 
 func test_a_started_parcel_badges_the_tile_and_skips_the_fee() -> void:
-	var store := await _store({"money": 270, "parcel": {&"harvest_basket": 1}})
+	var store := await _store({"money": 27000, "parcel": {&"harvest_basket": 1}})
 	if store == null:
 		return
 	assert_true(store.tile_state(&"harvest_basket")["in_parcel"])
 	var parcel := store.parcel_state()
 	assert_false(parcel["empty"])
 	assert_eq(parcel["items"], [&"harvest_basket"])
-	assert_eq(parcel["chip"], "Paid 130G")
+	assert_eq(parcel["chip"], "Paid ¥13,000")
 	await _to_tools()
 	await _press(&"move_right")
 	assert_eq(store.buy_text(), "Ordered")
@@ -229,8 +229,8 @@ func test_a_started_parcel_badges_the_tile_and_skips_the_fee() -> void:
 	await _press_key(KEY_ENTER)
 	var receipt := store.receipt_state()
 	assert_false(receipt["delivery"])
-	assert_eq(receipt["total"], "180G")
-	assert_eq(store.order_text(), "Order · 180G")
+	assert_eq(receipt["total"], "¥18,000")
+	assert_eq(store.order_text(), "Order · ¥18,000")
 
 func test_owned_tools_show_a_check_and_cannot_be_ordered() -> void:
 	var store := await _store({"owned_tools": [&"light_hoe"]})
@@ -259,14 +259,14 @@ func test_the_market_day_still_takes_orders() -> void:
 ## HPA-1339 seed tiles: a seed in the parcel shows a blue "+N" badge and
 ## stays orderable; a second order of the same seed adds to it.
 func test_seed_tiles_badge_the_parcel_count_and_stay_orderable() -> void:
-	var store := await _store({"money": 300, "parcel": {&"komatsuna_seeds": 6}})
+	var store := await _store({"money": 30000, "parcel": {&"komatsuna_seeds": 6}})
 	if store == null:
 		return
 	var komatsuna := store.tile_state(&"komatsuna_seeds")
 	assert_true(komatsuna["in_parcel"])
 	assert_eq(komatsuna["parcel_count"], "+6")
 	assert_false(komatsuna["price_red"])
-	assert_eq(store.facts_texts(), ["2 nights", "Sells 26G", "0 held"])
+	assert_eq(store.facts_texts(), ["2 nights", "Sells ¥2,600", "0 held"])
 	assert_eq(store.buy_text(), "Buy", "a seed already in the parcel can be ordered again")
 	assert_true(store.buy_enabled())
 	assert_false(store.tile_state(&"eggplant_seeds")["in_parcel"])
@@ -277,7 +277,7 @@ func test_seed_tiles_badge_the_parcel_count_and_stay_orderable() -> void:
 ## The order sheet steps a seed's quantity with A/D, M picks the most the
 ## wallet affords (fee included on an empty parcel), and Enter orders it.
 func test_the_seed_sheet_steps_quantity_and_orders_that_many() -> void:
-	var store := await _store({"money": 100, "day": SeasonFixture.SUMMER_START})
+	var store := await _store({"money": 10000, "day": SeasonFixture.SUMMER_START})
 	if store == null:
 		return
 	watch_signals(store)
@@ -286,20 +286,20 @@ func test_the_seed_sheet_steps_quantity_and_orders_that_many() -> void:
 	assert_true(store.is_sheet_open())
 	var receipt := store.receipt_state()
 	assert_eq(receipt["quantity"], "×1")
-	assert_eq(receipt["item"], "45G × 1")
-	assert_eq(receipt["total"], "55G")
-	assert_eq(receipt["chips"], ["4 nights", "Sells 80G"])
-	assert_eq(store.order_text(), "Order · 55G")
+	assert_eq(receipt["item"], "¥4,500 × 1")
+	assert_eq(receipt["total"], "¥5,500")
+	assert_eq(receipt["chips"], ["4 nights", "Sells ¥8,000"])
+	assert_eq(store.order_text(), "Order · ¥5,500")
 
 	await _press(&"move_left")
 	assert_eq(store.selected_quantity(), 1, "the stepper never drops below one")
 	await _press(&"move_right")
 	assert_eq(store.selected_quantity(), 2)
-	assert_eq(store.receipt_state()["item"], "45G × 2")
-	assert_eq(store.receipt_state()["item_value"], "90G")
-	assert_eq(store.order_text(), "Order · 100G")
+	assert_eq(store.receipt_state()["item"], "¥4,500 × 2")
+	assert_eq(store.receipt_state()["item_value"], "¥9,000")
+	assert_eq(store.order_text(), "Order · ¥10,000")
 	await _press(&"move_right")
-	assert_eq(store.selected_quantity(), 2, "100G affords two Eggplant seeds plus the fee")
+	assert_eq(store.selected_quantity(), 2, "¥10,000 affords two Eggplant seeds plus the fee")
 	await _press(&"move_left")
 	await _press(&"panel_max")
 	assert_eq(store.selected_quantity(), 2)
@@ -353,7 +353,7 @@ func test_a_seed_too_late_for_its_season_is_flagged_but_still_orders() -> void:
 		return
 	assert_eq(store.selected_item(), &"komatsuna_seeds")
 	assert_false(store.tile_state(&"komatsuna_seeds")["too_late"])
-	assert_eq(store.facts_texts(), ["2 nights", "Sells 26G", "0 held"])
+	assert_eq(store.facts_texts(), ["2 nights", "Sells ¥2,600", "0 held"])
 	await _press(&"move_right")
 	assert_eq(store.selected_item(), &"strawberry_seeds")
 	assert_true(store.tile_state(&"strawberry_seeds")["too_late"])
@@ -373,7 +373,7 @@ func test_a_full_parcel_and_the_seed_sheet_stay_inside_the_phone_in_every_langua
 	}
 	for locale in LOCALES:
 		TranslationServer.set_locale(locale)
-		var store := await _store({"day": 5, "money": 999, "parcel": full})
+		var store := await _store({"day": 5, "money": 99900, "parcel": full})
 		if store == null:
 			return
 		assert_eq(store.parcel_state()["items"].size(), 5)
@@ -389,7 +389,7 @@ func test_the_store_keeps_one_height_whatever_the_parcel_holds() -> void:
 	var rects: Array[Rect2] = []
 	for fields in [
 		{},
-		{"money": 90, "parcel": {&"light_hoe": 1, &"harvest_basket": 1}},
+		{"money": 9000, "parcel": {&"light_hoe": 1, &"harvest_basket": 1}},
 		{"day": 31},
 	]:
 		var store := await _store(fields)
@@ -406,7 +406,7 @@ func test_store_and_sheet_stay_inside_the_phone_in_every_language() -> void:
 	var expected_title := {"en": "Kumo Mart", "zh_TW": "雲朵商城", "ja": "くもマート"}
 	for locale in LOCALES:
 		TranslationServer.set_locale(locale)
-		var store := await _store({"money": 270, "parcel": {&"harvest_basket": 1}})
+		var store := await _store({"money": 27000, "parcel": {&"harvest_basket": 1}})
 		if store == null:
 			return
 		var title := store.find_child("AppTitle", true, false) as Label
@@ -455,7 +455,7 @@ func _morning(
 		"stamina_restored": GameRules.MAX_STAMINA,
 		"shipments": shipments,
 		"shipping_income": income,
-		"money_after_shipping": income + 420,
+		"money_after_shipping": income + 42000,
 		"delivered": delivered,
 	}
 

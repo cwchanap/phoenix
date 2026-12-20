@@ -156,7 +156,7 @@ func render(snapshot: Dictionary) -> void:
 
 	for pill in _house_pills:
 		pill.visible = snapshot["location"] == GameRules.MapId.HOUSE
-	_money.text = "%dG" % int(snapshot["money"])
+	_money.text = MoneyText.yen(int(snapshot["money"]))
 	var bag_used := ItemRules.stacks_used(ItemRules.canonical(snapshot.get("bag", {})))
 	_bag_used.text = "%d" % bag_used
 	_bag_box.bg_color = UiStyle.BAD if bag_used >= ItemRules.BAG_STACKS else UiStyle.ORANGE
@@ -169,7 +169,7 @@ func render(snapshot: Dictionary) -> void:
 		_market.text = tr("in %d days") % days_left
 	var payout := int(ItemRules.shipment_payout(snapshot["pending_shipment"])["total"])
 	_bin.visible = payout > 0
-	_bin_amount.text = "+%dG" % payout
+	_bin_amount.text = MoneyText.gain(payout)
 	# The bin pays out the next morning, market day included.
 	_bin_when.text = "tomorrow"
 
@@ -350,7 +350,7 @@ func _build_top_right() -> void:
 	money.size_flags_horizontal = Control.SIZE_SHRINK_END
 	column.add_child(money)
 	money.get_node("Row").add_child(UiStyle.icon(COIN_ICON))
-	_money = UiStyle.label("0G", 32, UiStyle.CARD, 900)
+	_money = UiStyle.label(MoneyText.yen(0), 32, UiStyle.CARD, 900)
 	_money.name = "Value"
 	money.get_node("Row").add_child(_money)
 

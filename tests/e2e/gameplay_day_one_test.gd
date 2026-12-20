@@ -258,7 +258,7 @@ func test_day_one_town_trip_farming_loop_and_sleep() -> void:
 	assert_bool(await game.input_action("ui_accept", false)).is_true()
 	assert_bool(
 		await game.wait_for_property(
-			CHROME + "/TopRight/Money/Row/Value", "text", "130G", 5.0
+			CHROME + "/TopRight/Money/Row/Value", "text", "¥13,000", 5.0
 		)
 	).is_true()
 	assert_bool(await game.input_action("ui_cancel", true)).is_true()
@@ -486,7 +486,7 @@ func test_shop_purchase_updates_money() -> void:
 	assert_bool(await game.input_action("ui_accept", true)).is_true()
 	assert_bool(await game.input_action("ui_accept", false)).is_true()
 	assert_bool(
-		await game.wait_for_property(CHROME + "/TopRight/Money/Row/Value", "text", "130G", 5.0)
+		await game.wait_for_property(CHROME + "/TopRight/Money/Row/Value", "text", "¥13,000", 5.0)
 	).is_true()
 	assert_bool(await game.input_action("ui_cancel", true)).is_true()
 	assert_bool(await game.input_action("ui_cancel", false)).is_true()
@@ -548,7 +548,7 @@ func test_hills_trip_works_a_boulder_with_held_space() -> void:
 	assert_array(await _bag_stacks(game)).contains(["stone ×3"])
 
 
-# One valid save seeded before launch: 255G, unowned efficient can,
+# One valid save seeded before launch: ¥25,500, unowned efficient can,
 # intro acknowledged, and one tilled/planted/unwatered Turnip on the first
 # contract farm cell. `bag_items` (item id -> count) is merged into the Bag.
 func _seed_upgrade_save(
@@ -556,7 +556,7 @@ func _seed_upgrade_save(
 ) -> void:
 	var session := GameSession.new(func() -> float: return 0.9)
 	var seeded := session.state()
-	seeded["money"] = 255
+	seeded["money"] = 25500
 	for key in extra_seeds:
 		seeded["bag"][StringName("%s_seeds" % key)] = extra_seeds[key]
 	for item in bag_items:
@@ -612,8 +612,8 @@ func _continue_save(expected_day: int) -> Variant:
 	return game
 
 
-# Single-launch purchase proof: Continue into the seeded 255G save, buy the
-# 200G Efficient Can through the real shop rows (one Enter), then verify the
+# Single-launch purchase proof: Continue into the seeded ¥25,500 save, buy the
+# ¥20,000 Efficient Can through the real shop rows (one Enter), then verify the
 # ownership signals and one real watering. Stop there — no relaunch, no
 # sleep; the Task 3 integration tests own persistence.
 func test_continue_seeded_save_buys_upgrade_and_waters_with_one_stamina() -> void:
@@ -639,14 +639,14 @@ func test_continue_seeded_save_buys_upgrade_and_waters_with_one_stamina() -> voi
 		assert_bool(await game.input_action("move_down", false)).is_true()
 	assert_str(
 		await game.call_method(HUD + "/ShopPanel", "selected_action_text")
-	).is_equal("Buy 1 · 200G")
+	).is_equal("Buy 1 · ¥20,000")
 
-	# One Enter buys through the real panel request path: 255 - 200 = 55.
+	# One Enter buys through the real panel request path: 25,500 - 20,000 = ¥5,500.
 	assert_bool(await game.input_action("ui_accept", true)).is_true()
 	assert_bool(await game.input_action("ui_accept", false)).is_true()
 	assert_str(
-		await _wait_for_call_value(game, HUD + "/ShopPanel", "money_text", "55")
-	).is_equal("55")
+		await _wait_for_call_value(game, HUD + "/ShopPanel", "money_text", "¥5,500")
+	).is_equal("¥5,500")
 	assert_str(
 		await game.call_method(HUD + "/ShopPanel", "selected_action_text")
 	).is_equal("OWNED")
@@ -740,8 +740,8 @@ func _water_unless_raining(game, cell: Vector2i) -> void:
 
 # HPA-1339 cross-layer proof with real keys only: order a non-unit quantity of
 # Komatsuna on the phone (K, Enter, D/A, M, Enter), sleep, quit on the morning,
-# Continue, then plant, grow, harvest and ship the delivered seeds for 26G each.
-func test_kumo_komatsuna_order_survives_continue_and_ships_for_26g() -> void:
+# Continue, then plant, grow, harvest and ship the delivered seeds for ¥2,600 each.
+func test_kumo_komatsuna_order_survives_continue_and_ships_for_2600_yen() -> void:
 	var game = await _continue_seeded_game()
 	if game == null or is_failure():
 		return
@@ -758,19 +758,19 @@ func test_kumo_komatsuna_order_survives_continue_and_ships_for_26g() -> void:
 	assert_int(int(await game.call_method(KUMO, "selected_quantity"))).is_equal(3)
 	await _tap_key(game, KEY_A)
 	assert_int(int(await game.call_method(KUMO, "selected_quantity"))).is_equal(2)
-	# M takes the most 255G affords with the 10G delivery fee: 16 x 15G + 10G.
+	# M takes the most ¥25,500 affords with the ¥1,000 delivery fee: 16 × ¥1,500 + ¥1,000.
 	await _tap_key(game, KEY_M)
 	assert_int(int(await game.call_method(KUMO, "selected_quantity"))).is_equal(16)
-	assert_str(await game.call_method(KUMO, "order_text")).is_equal("Order · 250G")
+	assert_str(await game.call_method(KUMO, "order_text")).is_equal("Order · ¥25,000")
 	await _capture(game, "01-kumo-sheet-komatsuna-x16")
 	await _tap_key(game, KEY_ENTER)
-	assert_bool(await game.wait_for_property(MONEY, "text", "5G", 5.0)).is_true()
+	assert_bool(await game.wait_for_property(MONEY, "text", "¥500", 5.0)).is_true()
 	assert_bool(await game.call_method(KUMO, "is_sheet_open")).is_false()
 	var tile: Dictionary = await game.call_method(KUMO, "tile_state", [&"komatsuna_seeds"])
 	assert_str(str(tile.get("parcel_count", ""))).is_equal("+16")
 	var parcel: Dictionary = await game.call_method(KUMO, "parcel_state")
-	assert_str(str(parcel.get("chip", ""))).is_equal("Paid 250G")
-	await _capture(game, "02-kumo-parcel-paid-250g")
+	assert_str(str(parcel.get("chip", ""))).is_equal("Paid ¥25,000")
+	await _capture(game, "02-kumo-parcel-paid-25000-yen")
 	await _tap_key(game, KEY_K)
 	assert_bool(await game.wait_for_property(KUMO, "visible", false, 5.0)).is_true()
 
@@ -860,7 +860,7 @@ func test_kumo_komatsuna_order_survives_continue_and_ships_for_26g() -> void:
 	await _tap_key(game, KEY_M)
 	assert_str(
 		await game.call_method(SHIPPING, "selected_action_text")
-	).is_equal("Ship 2 · 52G")
+	).is_equal("Ship 2 · ¥5,200")
 	await _capture(game, "06-shipping-komatsuna-x2")
 	assert_bool(await game.input_action("ui_accept", true)).is_true()
 	assert_bool(await game.input_action("ui_accept", false)).is_true()
@@ -871,15 +871,15 @@ func test_kumo_komatsuna_order_survives_continue_and_ships_for_26g() -> void:
 	assert_bool(await game.input_action("ui_cancel", false)).is_true()
 	assert_bool(await game.wait_for_property(SHIPPING, "visible", false, 5.0)).is_true()
 
-	# The bin pays 26G per Komatsuna overnight: 5G + 52G.
+	# The bin pays ¥2,600 per Komatsuna overnight: ¥500 + ¥5,200.
 	await _sleep_to_morning(game, 5)
 	morning = await game.call_method(MORNING, "summary_state")
 	assert_array(morning.get("shipments", [])).is_equal(
-		[{"name": "Komatsuna ×2", "amount": "52G"}]
+		[{"name": "Komatsuna ×2", "amount": "¥5,200"}]
 	)
-	await _capture(game, "07-morning-day5-paid-52g")
+	await _capture(game, "07-morning-day5-paid-yen")
 	await _start_the_day(game)
-	assert_bool(await game.wait_for_property(MONEY, "text", "57G", 5.0)).is_true()
+	assert_bool(await game.wait_for_property(MONEY, "text", "¥5,700", 5.0)).is_true()
 
 
 # The saved store (item id -> count) with plain String keys, for comparison.
@@ -976,7 +976,7 @@ func test_full_bag_send_and_parcel_overflow_survive_continue() -> void:
 	await _tap_key(game, KEY_I)
 	assert_bool(await game.wait_for_property(BAG, "visible", false, 5.0)).is_true()
 
-	# K, Enter, M orders 16 Komatsuna seeds (250G): the Bag has room for 4.
+	# K, Enter, M orders 16 Komatsuna seeds (¥25,000): the Bag has room for 4.
 	await _tap_key(game, KEY_K)
 	assert_bool(await game.wait_for_property(KUMO, "visible", true, 5.0)).is_true()
 	assert_str(str(await game.call_method(KUMO, "selected_item"))).is_equal("komatsuna_seeds")
@@ -984,7 +984,7 @@ func test_full_bag_send_and_parcel_overflow_survive_continue() -> void:
 	await _tap_key(game, KEY_M)
 	assert_int(int(await game.call_method(KUMO, "selected_quantity"))).is_equal(16)
 	await _tap_key(game, KEY_ENTER)
-	assert_bool(await game.wait_for_property(MONEY, "text", "5G", 5.0)).is_true()
+	assert_bool(await game.wait_for_property(MONEY, "text", "¥500", 5.0)).is_true()
 	await _tap_key(game, KEY_K)
 	assert_bool(await game.wait_for_property(KUMO, "visible", false, 5.0)).is_true()
 

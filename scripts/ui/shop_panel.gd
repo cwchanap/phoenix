@@ -98,7 +98,7 @@ func row_for(item_id: StringName) -> int:
 	return _items.find(item_id)
 
 func money_text() -> String:
-	return _money.text.trim_suffix("G")
+	return _money.text
 
 func stepper_button(row_index: int, part: StringName) -> Button:
 	return _rows[row_index][part] as Button
@@ -266,7 +266,7 @@ func _header() -> PanelContainer:
 	var coin := UiStyle.icon(COIN_ICON, 32)
 	coin.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	money_row.add_child(coin)
-	_money = UiStyle.label("0G", 28, UiStyle.CARD, 900)
+	_money = UiStyle.label(MoneyText.yen(0), 28, UiStyle.CARD, 900)
 	_money.name = "Value"
 	money_row.add_child(_money)
 	return band
@@ -409,10 +409,10 @@ func _footer() -> PanelContainer:
 func _update_rows() -> void:
 	var money := int(_snapshot.get("money", 0))
 	_sub.text = tr("Seeds and tools")
-	_money.text = "%dG" % money
+	_money.text = MoneyText.yen(money)
 	if not _is_tool_row(_selected_row):
-		_action.text = tr("Buy %d · %dG") % [
-			_quantity, GameRules.seed_price(_selected_kind) * _quantity,
+		_action.text = tr("Buy %d · %s") % [
+			_quantity, MoneyText.yen(GameRules.seed_price(_selected_kind) * _quantity),
 		]
 	var seeds: Dictionary = _snapshot.get("seeds", {})
 	for index in _items.size():
@@ -425,13 +425,13 @@ func _update_rows() -> void:
 		var held := int(seeds.get(GameRules.crop_key(kind), 0))
 		var price := GameRules.seed_price(kind)
 		(row["name"] as Label).text = GameRules.crop_display_name(kind)
-		(row["sub"] as Label).text = tr("%dG each · %d nights · %d held") % [
-			price, GameRules.growth_nights(kind), held,
+		(row["sub"] as Label).text = tr("%s each · %d nights · %d held") % [
+			MoneyText.yen(price), GameRules.growth_nights(kind), held,
 		]
 		(row["quantity"] as Label).text = "×%d" % _quantity
 		(row["meta_caption"] as Label).text = "TOTAL" if selected else "EACH"
 		(row["meta_value"] as Label).text = (
-			"%dG" % (price * _quantity) if selected else "%dG" % price
+			MoneyText.yen(price * _quantity) if selected else MoneyText.yen(price)
 		)
 		(row["icon"] as TextureRect).texture = load(CatalogRules.icon_path(_items[index])) as Texture2D
 		(row["stepper"] as Control).visible = selected
@@ -482,10 +482,10 @@ func _update_tool_row(index: int) -> void:
 	(row["icon"] as TextureRect).texture = load(CatalogRules.icon_path(item_id)) as Texture2D
 	(row["stepper"] as Control).visible = false
 	(row["need"] as Control).visible = unaffordable
-	(row["need_text"] as Label).text = tr("Need %dG") % price
+	(row["need_text"] as Label).text = tr("Need %s") % MoneyText.yen(price)
 	(row["meta_caption"] as Label).text = "" if owned else "PRICE"
-	(row["meta_value"] as Label).text = tr("OWNED") if owned else "%dG" % price
+	(row["meta_value"] as Label).text = tr("OWNED") if owned else MoneyText.yen(price)
 	(row["panel"] as Control).modulate = DIMMED if unaffordable else Color.WHITE
 	_style_row(index, selected)
 	if selected:
-		_action.text = "OWNED" if owned else tr("Buy %d · %dG") % [1, price]
+		_action.text = "OWNED" if owned else tr("Buy %d · %s") % [1, MoneyText.yen(price)]

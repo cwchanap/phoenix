@@ -130,7 +130,7 @@ func test_new_game_enter_advances_a_typed_page_and_escape_skips_to_day_one() -> 
 	).is_equal("Mon 1 Mar")
 	assert_str(
 		await game.get_property(chrome + "/TopRight/Money/Row/Value", "text")
-	).is_equal("150G")
+	).is_equal("¥15,000")
 	assert_str(
 		await game.get_property(chrome + "/SeedCard/Row/Tile/Badge/Count", "text")
 	).is_equal("×3")
