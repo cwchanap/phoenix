@@ -20,6 +20,25 @@ func _rows() -> Array[PackedStringArray]:
         rows.append(row)
     return rows
 
+func _gd_files(root: String) -> Array[String]:
+    var result: Array[String] = []
+    var dir := DirAccess.open(root)
+    if dir == null:
+        return result
+    dir.list_dir_begin()
+    var entry := dir.get_next()
+    while entry != "":
+        var path := root.path_join(entry)
+        if dir.current_is_dir():
+            if not entry.begins_with("."):
+                result.append_array(_gd_files(path))
+        elif entry.ends_with(".gd"):
+            result.append(path)
+        entry = dir.get_next()
+    dir.list_dir_end()
+    result.sort()
+    return result
+
 func _placeholders(text: String) -> Array[String]:
     var regex := RegEx.create_from_string("%[sd]")
     var result: Array[String] = []
@@ -281,6 +300,32 @@ func test_sato_san_reads_as_male_in_zh_tw() -> void:
         if String(row[0]).contains("asked me to drop this off"):
             assert_string_contains(row[1], "他說第一次免費")
     assert_gt(mentions, 3, "the name row and the three sentences that use it")
+
+## HPA-955: every amount is displayed in yen, so no G money text may remain.
+func test_no_g_money_text_is_left() -> void:
+    var csv_g := RegEx.create_from_string("%dG|\\d+G\\b")
+    var literal_g := RegEx.create_from_string("\"[^\"\\n]*(%dG|\\d+G\\b)[^\"\\n]*\"")
+    var offenders := PackedStringArray()
+    var rows := _rows()
+    for row_index in range(rows.size()):
+        var row := rows[row_index]
+        for column in range(row.size()):
+            if csv_g.search(row[column]) != null:
+                offenders.append(
+                    "strings.csv row %d column %d: %s" % [row_index + 1, column, row[column]]
+                )
+    for path in _gd_files("res://scripts"):
+        var file := FileAccess.open(path, FileAccess.READ)
+        assert_not_null(file, "%s must open" % path)
+        if file == null:
+            continue
+        var text := file.get_as_text()
+        for found in literal_g.search_all(text):
+            offenders.append("%s: %s" % [path, found.get_string()])
+    assert_true(
+        offenders.is_empty(),
+        "money must use MoneyText (yen), not G:\n%s" % "\n".join(offenders),
+    )
 
 ## HPA-1271: each language orders day, month and year its own way.
 func test_dates_read_naturally_in_each_locale() -> void:
