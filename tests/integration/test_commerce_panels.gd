@@ -715,12 +715,11 @@ func test_shipping_with_every_sellable_item_scrolls_six_rows_at_a_time() -> void
 		await _settle()
 		assert_eq(shipping.selected_quantity(), 300, "%s: the multi-stack row at max" % locale)
 		assert_eq(shipping.selected_action_text(), expected_ship[locale], where)
-		_assert_action_text_fits(_action_button(shipping), where)
+		var action_button := _action_button(shipping)
+		_assert_action_text_fits(action_button, where)
 		var full_card := _card(shipping)
 		assert_true(viewport.encloses(full_card.get_global_rect()), "%s: the card fits the viewport" % locale)
 		var full_card_rect := full_card.get_global_rect().grow(0.5)
-		var action_button := _action_button(shipping)
-		_assert_action_text_fits(action_button, where)
 		assert_true(
 			full_card_rect.encloses(action_button.get_global_rect()),
 			"%s: the action button fits the card" % locale,

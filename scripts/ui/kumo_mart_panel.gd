@@ -678,16 +678,13 @@ func _parcel_bar() -> PanelContainer:
 	_parcel_empty.name = "Empty"
 	_parcel_empty.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_parcel_open.add_child(_parcel_empty)
-	var inside := UiStyle.hbox(4)
+	var inside := UiStyle.hbox(3)
 	inside.name = "Inside"
+	inside.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	inside.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_parcel_open.add_child(inside)
 	for item_id in CatalogRules.items_for(CatalogRules.Store.KUMO_MART):
 		inside.add_child(_parcel_slot(item_id))
-	var spacer := Control.new()
-	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_parcel_open.add_child(spacer)
 	_parcel_chip = PanelContainer.new()
 	_parcel_chip.name = "Chip"
 	_parcel_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1011,7 +1008,7 @@ func _update_parcel(parcel: Dictionary) -> void:
 	else:
 		_parcel_chip_label.text = tr("Paid %s") % MoneyText.yen(CatalogRules.parcel_paid(parcel))
 		_parcel_chip_label.add_theme_color_override("font_color", UiStyle.LEAF_DEEP)
-		chip_box = UiStyle.card(UiStyle.MINT, UiStyle.PILL_RADIUS, [12, 4, 12, 4], false)
+		chip_box = UiStyle.card(UiStyle.MINT, UiStyle.PILL_RADIUS, [8, 4, 8, 4], false)
 	_parcel_chip.add_theme_stylebox_override("panel", chip_box)
 
 func _update_sheet(parcel: Dictionary) -> void:

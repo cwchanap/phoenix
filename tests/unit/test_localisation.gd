@@ -384,6 +384,7 @@ func test_g_guard_ignores_quoted_amounts_in_comments_and_catches_literals() -> v
         "var good := \"¥100\" # old label \"250G\"",
         "var double_g := \"0G\"",
         "var single_g := '+%dG'",
+        "var cjk_g := \"種代1Gあたり\"",
         'var escaped_g := "say \\"100G\\""',
         'var raw_g := r"raw 100G"',
         'var raw_escaped_g := r"foo\\"# 100G"',
@@ -398,6 +399,7 @@ func test_g_guard_ignores_quoted_amounts_in_comments_and_catches_literals() -> v
         [
             "0G",
             "+%dG",
+            "種代1Gあたり",
             'say \\"100G\\"',
             "raw 100G",
             'foo\\"# 100G',
