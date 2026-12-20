@@ -20,23 +20,80 @@ func _rows() -> Array[PackedStringArray]:
         rows.append(row)
     return rows
 
-func _gd_files(root: String) -> Array[String]:
-    var result: Array[String] = []
+func _collect_gd_files(root: String, files: Array[String], errors: Array[String]) -> void:
     var dir := DirAccess.open(root)
     if dir == null:
-        return result
+        errors.append("cannot open directory %s (error %d)" % [root, DirAccess.get_open_error()])
+        return
+    dir.include_hidden = true
     dir.list_dir_begin()
     var entry := dir.get_next()
     while entry != "":
         var path := root.path_join(entry)
         if dir.current_is_dir():
-            if not entry.begins_with("."):
-                result.append_array(_gd_files(path))
+            _collect_gd_files(path, files, errors)
         elif entry.ends_with(".gd"):
-            result.append(path)
+            files.append(path)
         entry = dir.get_next()
     dir.list_dir_end()
-    result.sort()
+
+func _is_identifier_char(character: String) -> bool:
+    return (
+        character == "_"
+        or "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789".contains(character)
+    )
+
+func _is_quote(character: String) -> bool:
+    return character == "\"" or character == "'"
+
+## Extracts string literal contents (unquoted) while ignoring comments and escapes.
+func _string_literals(source: String) -> Array[String]:
+    var result: Array[String] = []
+    var index := 0
+    while index < source.length():
+        var character := source[index]
+        if character == "#":
+            while index < source.length() and source[index] != "\n":
+                index += 1
+            continue
+        var raw := false
+        if (
+            character == "r"
+            and index + 1 < source.length()
+            and _is_quote(source[index + 1])
+            and (index == 0 or not _is_identifier_char(source[index - 1]))
+        ):
+            raw = true
+            index += 1
+            character = source[index]
+        if _is_quote(character):
+            var quote := character
+            var triple := source.substr(index, 3) == quote.repeat(3)
+            var closing := quote.repeat(3) if triple else quote
+            index += closing.length()
+            var content := ""
+            while index < source.length():
+                if not raw and source[index] == "\\" and index + 1 < source.length():
+                    content += source.substr(index, 2)
+                    index += 2
+                    continue
+                if source.substr(index, closing.length()) == closing:
+                    index += closing.length()
+                    break
+                if not triple and source[index] == "\n":
+                    break
+                content += source[index]
+                index += 1
+            result.append(content)
+            continue
+        index += 1
+    return result
+
+func _g_money_literals(source: String, money_g: RegEx) -> Array[String]:
+    var result: Array[String] = []
+    for literal in _string_literals(source):
+        if money_g.search(literal) != null:
+            result.append(literal)
     return result
 
 func _placeholders(text: String) -> Array[String]:
@@ -303,28 +360,93 @@ func test_sato_san_reads_as_male_in_zh_tw() -> void:
 
 ## HPA-955: every amount is displayed in yen, so no G money text may remain.
 func test_no_g_money_text_is_left() -> void:
-    var csv_g := RegEx.create_from_string("%dG|\\d+G\\b")
-    var literal_g := RegEx.create_from_string("\"[^\"\\n]*(%dG|\\d+G\\b)[^\"\\n]*\"")
+    var money_g := RegEx.create_from_string("%dG|\\d+G\\b")
     var offenders := PackedStringArray()
     var rows := _rows()
     for row_index in range(rows.size()):
         var row := rows[row_index]
         for column in range(row.size()):
-            if csv_g.search(row[column]) != null:
+            if money_g.search(row[column]) != null:
                 offenders.append(
                     "strings.csv row %d column %d: %s" % [row_index + 1, column, row[column]]
                 )
-    for path in _gd_files("res://scripts"):
+    var files: Array[String] = []
+    var errors: Array[String] = []
+    _collect_gd_files("res://scripts", files, errors)
+    files.sort()
+    for path in files:
         var file := FileAccess.open(path, FileAccess.READ)
-        assert_not_null(file, "%s must open" % path)
         if file == null:
+            errors.append("cannot open script %s (error %d)" % [path, FileAccess.get_open_error()])
             continue
         var text := file.get_as_text()
-        for found in literal_g.search_all(text):
-            offenders.append("%s: %s" % [path, found.get_string()])
+        for literal in _g_money_literals(text, money_g):
+            offenders.append("%s: \"%s\"" % [path, literal])
+    assert_true(
+        errors.is_empty(),
+        "could not scan every script:\n%s" % "\n".join(errors),
+    )
     assert_true(
         offenders.is_empty(),
         "money must use MoneyText (yen), not G:\n%s" % "\n".join(offenders),
+    )
+
+func test_g_guard_ignores_quoted_amounts_in_comments_and_catches_literals() -> void:
+    var money_g := RegEx.create_from_string("%dG|\\d+G\\b")
+    var source := "\n".join(PackedStringArray([
+        "# Previously displayed \"100G\" and '50G' and \"%dG\"",
+        "var good := \"¥100\" # old label \"250G\"",
+        "var double_g := \"0G\"",
+        "var single_g := '+%dG'",
+        'var escaped_g := "say \\"100G\\""',
+        'var raw_g := r"raw 100G"',
+        'var triple_g := """',
+        "100G",
+        '"""',
+        'var hash_in_string := "# 100G"',
+    ]))
+    assert_eq(
+        _g_money_literals(source, money_g),
+        [
+            "0G",
+            "+%dG",
+            'say \\"100G\\"',
+            "raw 100G",
+            "\n100G\n",
+            "# 100G",
+        ],
+    )
+
+func test_gd_file_collection_includes_hidden_directories_and_reports_open_errors() -> void:
+    var root := "user://hpa-955-gd-files"
+    var hidden := root.path_join(".hidden")
+    assert_eq(
+        DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(hidden)),
+        OK,
+        "fixture directory must be created",
+    )
+    var probe_path := hidden.path_join("probe.gd")
+    var probe := FileAccess.open(probe_path, FileAccess.WRITE)
+    assert_not_null(probe, "fixture script must open")
+    probe.store_string("extends RefCounted\n")
+    probe.close()
+    var files: Array[String] = []
+    var errors: Array[String] = []
+    _collect_gd_files(root, files, errors)
+    assert_true(errors.is_empty(), "existing fixture tree opens: %s" % [errors])
+    assert_eq(files, [probe_path], "hidden directories are included")
+    DirAccess.remove_absolute(ProjectSettings.globalize_path(probe_path))
+    DirAccess.remove_absolute(ProjectSettings.globalize_path(hidden))
+    DirAccess.remove_absolute(ProjectSettings.globalize_path(root))
+    var missing_files: Array[String] = []
+    var missing_errors: Array[String] = []
+    _collect_gd_files("user://hpa-955-missing-dir", missing_files, missing_errors)
+    assert_true(missing_files.is_empty())
+    assert_eq(missing_errors.size(), 1, "a directory that cannot be opened must be reported")
+    assert_string_contains(
+        missing_errors[0],
+        "user://hpa-955-missing-dir",
+        "the error names the directory that failed to open",
     )
 
 ## HPA-1271: each language orders day, month and year its own way.
