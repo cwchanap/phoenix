@@ -15,9 +15,13 @@ const BOTTOM_MIN_HEIGHT := 112
 const NOTCH_SIZE := Vector2(130, 36)
 const NOTCH_TOP := 14.0
 const BAR_HEIGHTS: Array[float] = [6.0, 9.0, 12.0, 16.0]
+const PAUSE_BAR_SIZE := Vector2(7, 20)
+const PAUSE_BAR_GAP := 6
 
 var _status_time: Label
 var _status_bars: Array[Panel] = []
+var _pause_mark: HBoxContainer
+var _pause_bars: Array[Panel] = []
 var _battery_outline: StyleBoxFlat
 var _battery_fill: StyleBoxFlat
 var _backplate: TextureRect
@@ -184,6 +188,23 @@ func _status_row() -> MarginContainer:
 	_status_time.name = "Time"
 	_status_time.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(_status_time)
+	_pause_mark = UiStyle.hbox(PAUSE_BAR_GAP)
+	_pause_mark.name = "PauseMark"
+	_pause_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pause_mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_pause_mark.visible = false
+	row.add_child(_pause_mark)
+	for index in 2:
+		var pause_bar := Panel.new()
+		pause_bar.name = "Bar_%d" % index
+		pause_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pause_bar.custom_minimum_size = PAUSE_BAR_SIZE
+		pause_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		pause_bar.add_theme_stylebox_override(
+			"panel", UiStyle.card(UiStyle.INK, 3, [0, 0, 0, 0], false)
+		)
+		_pause_mark.add_child(pause_bar)
+		_pause_bars.append(pause_bar)
 	var spacer := Control.new()
 	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -316,6 +337,10 @@ func status_time_text() -> String:
 func set_status_time_visible(is_visible: bool) -> void:
 	_status_time.visible = is_visible
 
+func set_status_paused(paused: bool) -> void:
+	_pause_mark.visible = paused
+	_status_time.visible = not paused
+
 func set_screen_backplate(
 	texture: Texture2D = null,
 	fill := Color(0.0, 0.0, 0.0, 0.0),
@@ -344,6 +369,8 @@ func clear_screen_backplate() -> void:
 func set_status_tint(color: Color) -> void:
 	_status_time.add_theme_color_override("font_color", color)
 	for bar in _status_bars:
+		(bar.get_theme_stylebox("panel") as StyleBoxFlat).bg_color = color
+	for bar in _pause_bars:
 		(bar.get_theme_stylebox("panel") as StyleBoxFlat).bg_color = color
 	_battery_outline.border_color = color
 	_battery_fill.bg_color = color

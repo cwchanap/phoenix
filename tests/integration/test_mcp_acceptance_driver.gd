@@ -1091,6 +1091,73 @@ func test_locale_buttons_rerender_and_log_the_visible_surface() -> void:
         )
     assert_eq(hud._kumo_panel.buy_text(), "Buy", "the Kumo Mart surface is back in English")
 
+    driver._on_button("Cancel")
+    await _wait_frames(3)
+    assert_false(hud._kumo_panel.is_visible_in_tree(), "Cancel closes Kumo Mart")
+    driver._on_button("Cancel")
+    await _wait_frames(3)
+    assert_true(hud._pause_panel.is_visible_in_tree(), "Cancel opens Pause from the live world")
+    assert_false(hud._pause_panel.is_showing_controls(), "Pause opens on the grid")
+    var pause_english := String(driver._surface_caption(world))
+    assert_eq(pause_english, "Resume", "the Pause grid logs its Resume action")
+    await driver._on_button("ChineseUI")
+    var pause_chinese_event: Dictionary = _log_events("chinese_ui").back()
+    assert_eq(pause_chinese_event.get("locale"), "zh_TW")
+    var pause_chinese := String(pause_chinese_event.get("caption", ""))
+    assert_ne(pause_chinese, pause_english, "the Pause grid caption re-renders in Chinese")
+    assert_true(
+        _visible_caption_texts(hud._pause_panel).has(pause_chinese),
+        "the Pause grid locale log reads a visible label on the open panel",
+    )
+    await driver._on_button("JapaneseUI")
+    var pause_japanese_event: Dictionary = _log_events("japanese_ui").back()
+    assert_eq(pause_japanese_event.get("locale"), "ja")
+    var pause_japanese := String(pause_japanese_event.get("caption", ""))
+    assert_ne(pause_japanese, pause_english, "the Pause grid caption re-renders in Japanese")
+    assert_true(
+        _visible_caption_texts(hud._pause_panel).has(pause_japanese),
+        "the Pause grid Japanese caption is visible on the open panel",
+    )
+    driver._tap(&"toggle_controls")
+    await _wait_frames(3)
+    assert_true(
+        hud._pause_panel.is_showing_controls(),
+        "toggle_controls opens Controls from Pause",
+    )
+    var controls_japanese := String(driver._surface_caption(world))
+    assert_eq(controls_japanese, "操作方法", "the Controls view logs its Japanese title")
+    assert_true(
+        _visible_caption_texts(hud._pause_panel).has(controls_japanese),
+        "the Controls Japanese caption is visible on the open panel",
+    )
+    await driver._on_button("EnglishUI")
+    var controls_english_event: Dictionary = _log_events("english_ui").back()
+    assert_eq(controls_english_event.get("locale"), "en")
+    var controls_english := String(controls_english_event.get("caption", ""))
+    assert_eq(controls_english, "Controls", "the Controls view logs its English title")
+    assert_true(
+        _visible_caption_texts(hud._pause_panel).has(controls_english),
+        "the Controls English caption is visible on the open panel",
+    )
+    await driver._on_button("ChineseUI")
+    var controls_chinese_event: Dictionary = _log_events("chinese_ui").back()
+    var controls_chinese := String(controls_chinese_event.get("caption", ""))
+    assert_eq(controls_chinese, "操作說明", "the Controls view logs its Chinese title")
+    assert_true(
+        _visible_caption_texts(hud._pause_panel).has(controls_chinese),
+        "the Controls Chinese caption is visible on the open panel",
+    )
+    driver._on_button("Cancel")
+    await _wait_frames(3)
+    assert_true(hud._pause_panel.is_visible_in_tree(), "Esc in Controls leaves Pause open")
+    assert_false(
+        hud._pause_panel.is_showing_controls(),
+        "Esc in Controls returns to the grid",
+    )
+    driver._on_button("Cancel")
+    await _wait_frames(3)
+    assert_false(hud._pause_panel.is_visible_in_tree(), "Esc on the grid closes Pause")
+
     await driver._on_button("SmallWindow")
     assert_eq(get_window().size, UiSettings.MIN_WINDOW_SIZE, "SmallWindow shrinks to the minimum window")
     await driver._on_button("SmallWindow")
