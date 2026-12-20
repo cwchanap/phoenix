@@ -823,28 +823,216 @@ func _set_ui_locale(locale: String, event_name: String) -> void:
 	})
 
 
+## Reads the translated caption of the topmost visible surface. Hidden controls
+## never count; the HUD bag meter is only the fallback while the HUD chrome is
+## up with no blocking modal.
 func _surface_caption(world: WorldShell) -> String:
 	if world == null:
 		return ""
-	var shop := world.hud.find_child("ShopPanel", true, false) as ShopPanel
-	if shop != null and shop.is_visible_in_tree():
-		return shop.selected_action_text()
-	var kumo := world.hud.find_child("KumoMartPanel", true, false) as KumoMartPanel
-	if kumo != null and kumo.is_visible_in_tree():
-		return kumo.order_text() if kumo.is_sheet_open() else kumo.buy_text()
-	var shipping := world.hud.find_child("ShippingPanel", true, false) as ShippingPanel
-	if shipping != null and shipping.is_visible_in_tree():
-		return shipping.selected_action_text()
-	var workbench := world.hud.find_child("WorkbenchPanel", true, false) as WorkbenchPanel
-	if workbench != null and workbench.is_visible_in_tree():
-		return workbench.selected_action_text()
-	var report := world.hud.find_child("MonthReportPanel", true, false) as MonthReportPanel
-	if report != null and report.is_visible_in_tree():
-		return String(report.report_state()["start"])
-	var summary := world.hud.find_child("MorningSummaryPanel", true, false) as MorningSummaryPanel
-	if summary != null and summary.is_visible_in_tree():
-		return String(summary.summary_state()["action_text"])
-	return world.hud._chrome.bag_meter_text()
+	var hud := world.hud
+	var overlay := hud._onboarding_overlay
+	if overlay != null and overlay.is_opening_visible():
+		return _prologue_caption(overlay)
+	# Topmost visible modal surface first, so a panel over another one wins.
+	var root_children := hud._root.get_children()
+	for index in range(root_children.size() - 1, -1, -1):
+		var child := root_children[index] as Control
+		if child == null or child == overlay or not child.is_visible_in_tree():
+			continue
+		var caption := _panel_caption(hud, child)
+		if caption != "":
+			return caption
+	if (
+		hud._chrome != null
+		and hud._chrome.is_visible_in_tree()
+		and not hud.has_blocking_modal()
+	):
+		return hud._chrome.bag_meter_text()
+	return ""
+
+
+func _panel_caption(hud: GameHud, surface: Control) -> String:
+	if surface == hud._shop_panel:
+		return _first_label_caption([
+			hud._shop_panel._action,
+			hud._shop_panel.find_child("Title", true, false) as Label,
+		])
+	if surface == hud._shipping_panel:
+		return _first_label_caption([hud._shipping_panel._action, hud._shipping_panel._sub])
+	if surface == hud._bag_panel:
+		return _bag_caption(hud._bag_panel)
+	if surface == hud._almanac_panel:
+		return _almanac_caption(hud._almanac_panel)
+	if surface == hud._calendar_panel:
+		return _calendar_caption(hud._calendar_panel)
+	if surface == hud._kumo_panel:
+		return _kumo_caption(hud._kumo_panel)
+	if surface == hud._sleep_panel:
+		return _first_label_caption([hud._sleep_panel._question, hud._sleep_panel._wake_day])
+	if surface == hud._market_panel:
+		return _market_caption(hud._market_panel)
+	if surface == hud._truck_panel:
+		return _truck_caption(hud._truck_panel)
+	if surface == hud._workbench_panel:
+		return _first_label_caption([hud._workbench_panel._action])
+	if surface == hud._decorate_panel:
+		return _decorate_caption(hud._decorate_panel)
+	if surface == hud._dialogue_panel:
+		return _dialogue_caption(hud._dialogue_panel)
+	if surface == hud._morning_summary_panel:
+		return _first_label_caption([hud._morning_summary_panel._action_text])
+	if surface == hud._month_report_panel:
+		return _month_report_caption(hud._month_report_panel)
+	if surface == hud._travel_overlay:
+		return _first_label_caption([
+			hud._travel_overlay._title,
+			hud._travel_overlay._duration,
+		])
+	if surface == hud._settings_panel:
+		return _settings_caption(hud._settings_panel)
+	if surface == hud._pause_panel:
+		return _first_label_caption([hud._pause_panel._paused_tail, hud._pause_panel._weather])
+	return ""
+
+
+func _prologue_caption(overlay: OnboardingOverlay) -> String:
+	var opening := overlay.get_node("OpeningPanel") as Control
+	if opening == null or not opening.is_visible_in_tree():
+		return ""
+	var caption := _first_label_caption([
+		overlay._narration,
+		overlay._body,
+		overlay._note_text,
+	])
+	if caption != "":
+		return caption
+	return _label_caption(opening.find_child("Prologue", true, false) as Label)
+
+
+func _bag_caption(bag: BagPanel) -> String:
+	if bag.is_sheet_open():
+		var sheet := _first_label_caption([bag._sheet_name])
+		if sheet != "":
+			return sheet
+		return _button_caption(bag._confirm_button)
+	var caption := _first_label_caption([bag._detail_title, bag._detail_description])
+	if caption != "":
+		return caption
+	if bag._info_card.is_visible_in_tree():
+		return _label_caption(bag._info_title)
+	return ""
+
+
+func _almanac_caption(almanac: AlmanacPanel) -> String:
+	var caption := _label_caption(almanac._name)
+	if caption != "":
+		return caption
+	var growth := almanac.find_child("Growth", true, false) as Control
+	if growth != null:
+		return _label_caption(growth.find_child("Caption", true, false) as Label)
+	return ""
+
+
+func _calendar_caption(calendar: CalendarPanel) -> String:
+	var caption := _first_label_caption([calendar._month_title, calendar._market_note])
+	if caption != "":
+		return caption
+	var coming_up := calendar.find_child("ComingUp", true, false) as Control
+	if coming_up != null:
+		return _label_caption(coming_up.find_child("Title", true, false) as Label)
+	return ""
+
+
+func _kumo_caption(kumo: KumoMartPanel) -> String:
+	if kumo.is_sheet_open():
+		var sheet := _first_label_caption([kumo._sheet_name])
+		if sheet != "":
+			return sheet
+		return _button_caption(kumo._order_button)
+	var button := _button_caption(kumo._buy_button)
+	if button != "":
+		return button
+	var tile: Dictionary = kumo._tiles.get(kumo.selected_item(), {})
+	return _label_caption(tile.get("name") as Label)
+
+
+func _market_caption(market: MarketConfirmPanel) -> String:
+	var caption := _label_caption(market._day)
+	if caption != "":
+		return caption
+	var title := market.find_child("Title", true, false) as Label
+	if title != null:
+		caption = _label_caption(title)
+		if caption != "":
+			return caption
+	return _button_caption(market.find_child("Confirm", true, false) as Button)
+
+
+func _truck_caption(truck: TruckPanel) -> String:
+	var caption := _label_caption(truck._subtitle)
+	if caption != "":
+		return caption
+	return _button_caption(truck._drive)
+
+
+func _decorate_caption(decorate: DecoratePanel) -> String:
+	var caption := _label_caption(decorate._count_label)
+	if caption != "":
+		return caption
+	caption = _label_caption(decorate._empty_label)
+	if caption != "":
+		return caption
+	var tag := decorate.find_child("Tag", true, false) as Control
+	if tag != null:
+		return _label_caption(tag.find_child("Text", true, false) as Label)
+	return ""
+
+
+func _dialogue_caption(dialogue: DialoguePanel) -> String:
+	return _first_label_caption([
+		dialogue._esc_text,
+		dialogue._action_text,
+		dialogue._line,
+	])
+
+
+func _month_report_caption(report: MonthReportPanel) -> String:
+	for caption_label in report._captions:
+		var caption := _label_caption(caption_label as Label)
+		if caption != "":
+			return caption
+	return _button_caption(report._start)
+
+
+func _settings_caption(settings: SettingsPanel) -> String:
+	for row_name in settings._row_names:
+		var caption := _label_caption(row_name as Label)
+		if caption != "":
+			return caption
+	return ""
+
+
+func _first_label_caption(labels: Array) -> String:
+	for value in labels:
+		var caption := _label_caption(value as Label)
+		if caption != "":
+			return caption
+	return ""
+
+
+## Only a visible label counts as evidence; atr() gives the displayed text for
+## labels auto-translating raw source keys.
+func _label_caption(label: Label) -> String:
+	if label == null or not label.is_visible_in_tree():
+		return ""
+	var shown := label.atr(label.text)
+	return shown if shown.strip_edges() != "" else ""
+
+
+func _button_caption(button: Button) -> String:
+	if button == null or not button.is_visible_in_tree():
+		return ""
+	return _label_caption(button.find_child("Text", true, false) as Label)
 
 
 ## HPA-955: toggles the main window between the 1920x1080 design canvas and
