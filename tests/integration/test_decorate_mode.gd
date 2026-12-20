@@ -678,27 +678,27 @@ func test_a_full_bag_refuses_the_pick_up_and_keeps_the_piece() -> void:
     assert_eq(_layout(world), [_piece(CUSHION, Vector2i(3, 3))], "the piece stays on the floor")
     assert_eq(_bag(world), full)
 
-# --- the HUD pill ---------------------------------------------------------------------------
+# --- the HUD shortcut -----------------------------------------------------------------------
 
-func test_the_decorate_key_pill_shows_only_in_the_house() -> void:
+func test_the_decorate_shortcut_shows_only_in_the_house() -> void:
     var world := _world()
-    var pill := world.hud.get_node("HudRoot/Chrome/Keys/Decorate") as Control
-    assert_false(pill.visible, "not on the farm")
-    var keycap := pill.find_child("Key", true, false) as Label
+    var tile := world.hud.get_node("HudRoot/Chrome/Shortcuts/DecorateShortcut") as Control
+    assert_false(tile.visible, "not on the farm")
+    var keycap := tile.find_child("Key", true, false) as Label
     assert_eq(keycap.text, "F")
+    assert_eq((tile as Button).tooltip_text, "Decorate")
     _inside(world, {})
-    assert_true(pill.visible, "in the house")
-    var caption_texts := pill.get_node("Row").get_children().filter(
-        func(child: Node) -> bool: return child is Label
-    ).map(func(label: Label) -> String: return label.text)
-    assert_eq(caption_texts, ["Decorate"])
-    var keys := world.hud.get_node("HudRoot/Chrome/Keys") as Control
+    assert_true(tile.visible, "in the house")
+    var shortcuts := world.hud.get_node("HudRoot/Chrome/Shortcuts") as Control
     assert_eq(
-        keys.get_children().filter(func(child: Control) -> bool: return child.visible).map(
+        shortcuts.get_children().filter(func(child: Control) -> bool: return child.visible).map(
             func(child: Control) -> String: return String(child.name)
         ),
-        ["Bag", "Almanac", "Calendar", "Kumo Mart", "Decorate", "Phone"],
+        [
+            "BagShortcut", "AlmanacShortcut", "CalendarShortcut", "KumoMartShortcut",
+            "DecorateShortcut", "PhoneShortcut",
+        ],
     )
     world._session.use_door(HouseContract.DOOR_CELL)
     world.load_map(GameMap.Arrival.DOOR)
-    assert_false(pill.visible, "gone again outside")
+    assert_false(tile.visible, "gone again outside")

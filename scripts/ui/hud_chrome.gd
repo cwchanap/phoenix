@@ -1,11 +1,14 @@
 class_name HudChrome
 extends Control
-## The always-visible City Pop HUD (HPA-681), drawn natively at 1920x1080:
-## clock card, stamina pill, money and market/bin pills, the floating
-## context prompt, the seed card, and the key pills. Code-built like
-## DialoguePanel; it renders snapshots and owns no gameplay state.
+## The always-visible City Pop HUD (HPA-681, HPA-1113), drawn natively at
+## 1920x1080: the night clock card, the leaf stamina pill, the cream wallet
+## strip, the seed card, the shortcut tiles, and the floating context prompt.
+## Code-built like DialoguePanel; it renders snapshots and owns no gameplay
+## state.
 
 signal seed_card_pressed
+## A HUD shortcut tile was pressed: the id is its AppShortcuts entry id.
+signal app_requested(id: StringName)
 
 const MARGIN := 32.0
 const TOP := 28.0
@@ -16,6 +19,17 @@ const POINTER_SIZE := 11.0
 const STAMINA_LOW := GameRules.MAX_STAMINA / 5
 # From 18:00 the fieldwork bar turns amber: four hours to the cutoff.
 const FIELDWORK_LATE_MINUTES := 18 * 60
+const SEASON_PINK := Color("ff83aa")
+const CLOCK_CARD_SIZE := Vector2(453, 104)
+const STAMINA_SIZE := Vector2(384, 52)
+const WALLET_HEIGHT := 68.0
+const WALLET_PADDING := 20.0
+const WALLET_GAP := 12.0
+const WALLET_DIVIDER_SIZE := Vector2(2, 32)
+const SEED_CARD_HEIGHT := 96.0
+const SHORTCUT_SIZE := 96
+const SHORTCUT_GAP := 16
+const SHORTCUT_MARGIN := Vector2(38, 33)
 
 const SUN_ICON := preload("res://assets/ui/icons/sun.png")
 const RAIN_ICON := preload("res://assets/ui/icons/rain.png")
@@ -23,27 +37,8 @@ const STAMINA_ICON := preload("res://assets/ui/icons/stamina.png")
 const COIN_ICON := preload("res://assets/ui/icons/coin.png")
 const SHIPPING_ICON := preload("res://assets/ui/icons/shipping.png")
 const BAG_ICON := preload("res://assets/ui/icons/bag.png")
-# One hue per crop, indexed by GameRules.CropKind: the seed card's outline,
-# tile, and active dot follow the selected seed.
-const SEED_COLORS: Array[Color] = [
-	UiStyle.VIOLET, Color("d9922e"), UiStyle.ORANGE,
-	Color("1f9e6e"), Color("6a35a8"), Color("8dbb22"),
-	Color("e64980"), Color("d9412b"), Color("e0a91a"),
-	Color("a14a7f"), Color("4fa3c7"), Color("4c8f2f"),
-]
-## The key pills along the bottom right. `house_only` ones (HPA-1275's
-## Decorate) show only inside the farmhouse.
-const KEY_PILLS := [
-	{"key": "I", "caption": "Bag", "color": UiStyle.ACCENT},
-	{"key": "B", "caption": "Almanac", "color": UiStyle.BLUE},
-	{"key": "C", "caption": "Calendar", "color": UiStyle.VIOLET},
-	{"key": "K", "caption": "Kumo Mart", "color": UiStyle.SKY},
-	{"key": "F", "caption": "Decorate", "color": UiStyle.LEAF, "house_only": true},
-	{"key": "Esc", "caption": "Phone", "color": UiStyle.ORANGE},
-]
-const SUNNY_CHIP := [UiStyle.WARN, UiStyle.WARN_INK]
-const RAINY_CHIP := [Color("dff4ff"), UiStyle.BLUE]
-const BIN_AMOUNT := Color("fff36b")
+const MARKET_ICON := preload("res://assets/ui/icons/market.png")
+const CYCLE_ICON := preload("res://assets/ui/icons/cycle.svg")
 
 ## A rounded track with a fill pill; `ratio` is the filled share.
 class Bar extends Panel:
@@ -72,41 +67,53 @@ class Bar extends Panel:
 		fill.position = Vector2.ZERO
 		fill.size = Vector2(maxf(width, size.y), size.y)
 
+## An HBoxContainer that paints an optional rounded chip behind its children;
+## the Wallet's Market segment uses it for the market-day sun chip.
+class ChipRow extends HBoxContainer:
+	var box: StyleBoxFlat
+	var chip_padding := Vector2.ZERO
+
+	func _draw() -> void:
+		if box != null:
+			draw_style_box(box, Rect2(-chip_padding, size + chip_padding * 2.0))
+
+	func set_chip(style: StyleBoxFlat, padding: Vector2) -> void:
+		box = style
+		chip_padding = padding
+		queue_redraw()
+
 var _field_fill := UiStyle.gradient_texture(UiStyle.FIELDWORK_GRADIENT)
 var _sun_fill := UiStyle.gradient_texture([UiStyle.SUN, UiStyle.SUN])
 var _leaf_fill := UiStyle.gradient_texture(UiStyle.STAMINA_GRADIENT)
 var _bad_fill := UiStyle.gradient_texture([UiStyle.BAD, UiStyle.BAD])
-var _dot_off := UiStyle.card(UiStyle.LINE, 5, [0, 0, 0, 0], false)
+var _market_chip := UiStyle.card(UiStyle.SUN, UiStyle.PILL_RADIUS, [0, 0, 0, 0], false)
 
+var _clock_card: Control
+var _clock_row: HBoxContainer
 var _clock: Label
 var _day: Label
 var _season: Label
-var _weather_box: StyleBoxFlat
 var _weather_icon: TextureRect
-var _weather: Label
 var _fieldwork: Bar
-var _fieldwork_label: Label
 var _stamina_box: StyleBoxFlat
 var _stamina: Bar
 var _stamina_value: Label
-var _money: Label
-var _market: Label
-var _bag_box: StyleBoxFlat
-var _bag_used: Label
-var _bag_limit: Label
+var _wallet: Control
+var _money_segment: Control
+var _bag_segment: Control
+var _market_segment: ChipRow
 var _bin: Control
+var _money: Label
+var _bag_value: Label
+var _market: Label
 var _bin_amount: Label
-var _bin_when: Label
-## The `house_only` key pills, shown only while the farmer is in the farmhouse.
-var _house_pills: Array[Control] = []
-var _seed_box: StyleBoxFlat
-var _seed_tile_box: StyleBoxFlat
-var _seed_dot_on: StyleBoxFlat
+var _wallet_segments: Array[Control] = []
+var _wallet_dividers: Array[ColorRect] = []
+## The `house_only` shortcut tiles, shown only while the farmer is in the farmhouse.
+var _house_shortcuts: Array[Control] = []
 var _seed_packet: TextureRect
-var _seed_badge: PanelContainer
 var _seed_count: Label
 var _seed_name: Label
-var _seed_dots: Array[Panel] = []
 var _prompt: Control
 var _prompt_bubble: PanelContainer
 var _prompt_key: Control
@@ -121,9 +128,9 @@ func _init() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	_build_clock_card()
 	_build_stamina()
-	_build_top_right()
+	_build_wallet()
 	_build_seed_card()
-	_build_keys()
+	_build_shortcuts()
 	_build_prompt()
 
 func render(snapshot: Dictionary) -> void:
@@ -132,18 +139,18 @@ func render(snapshot: Dictionary) -> void:
 	_clock.text = GameRules.format_time(time)
 	_day.text = DateText.with_weekday(day)
 	_season.text = DateText.season(day)
+	_layout_clock_row()
 	var rainy: bool = snapshot["weather"] == GameRules.weather_key(GameRules.Weather.RAINY)
 	_weather_icon.texture = RAIN_ICON if rainy else SUN_ICON
-	_weather.text = "Rainy" if rainy else "Sunny"
-	var chip: Array = RAINY_CHIP if rainy else SUNNY_CHIP
-	_weather_box.bg_color = chip[0]
-	_weather.add_theme_color_override("font_color", chip[1])
+	var fieldwork_text := tr("Fieldwork until %s") % GameRules.format_time(
+		GameRules.ACTION_CUTOFF_MINUTES
+	)
+	_clock_card.tooltip_text = "%s · %s" % [tr("Rainy") if rainy else tr("Sunny"), fieldwork_text]
 	var span := float(GameRules.ACTION_CUTOFF_MINUTES - GameRules.DAY_START_MINUTES)
 	_fieldwork.set_value(
 		float(time - GameRules.DAY_START_MINUTES) / span,
 		_sun_fill if time >= FIELDWORK_LATE_MINUTES else _field_fill,
 	)
-	_fieldwork_label.text = tr("Fieldwork until %s") % GameRules.format_time(GameRules.ACTION_CUTOFF_MINUTES)
 
 	var stamina := int(snapshot["stamina"])
 	var low := stamina <= STAMINA_LOW
@@ -154,41 +161,50 @@ func render(snapshot: Dictionary) -> void:
 	_stamina_value.text = "%d" % stamina
 	_stamina_value.add_theme_color_override("font_color", UiStyle.BAD if low else UiStyle.LEAF_DEEP)
 
-	for pill in _house_pills:
-		pill.visible = snapshot["location"] == GameRules.MapId.HOUSE
+	for tile in _house_shortcuts:
+		tile.visible = snapshot["location"] == GameRules.MapId.HOUSE
+
 	_money.text = MoneyText.yen(int(snapshot["money"]))
 	var bag_used := ItemRules.stacks_used(ItemRules.canonical(snapshot.get("bag", {})))
-	_bag_used.text = "%d" % bag_used
-	_bag_box.bg_color = UiStyle.BAD if bag_used >= ItemRules.BAG_STACKS else UiStyle.ORANGE
+	_bag_value.text = "%d / %d" % [bag_used, ItemRules.BAG_STACKS]
+	_bag_value.add_theme_color_override(
+		"font_color",
+		UiStyle.BAD if bag_used >= ItemRules.BAG_STACKS else UiStyle.INK,
+	)
 	var days_left := CalendarRules.days_to_market(day)
+	var market_hint := ""
 	if days_left <= 0:
-		_market.text = "today — ship crops, then visit the market"
+		_market.text = tr("Today")
+		market_hint = tr("today — ship crops, then visit the market")
 	elif days_left == 1:
-		_market.text = "tomorrow"
+		_market.text = tr("%dd") % days_left
+		market_hint = tr("tomorrow")
 	else:
-		_market.text = tr("in %d days") % days_left
+		_market.text = tr("%dd") % days_left
+		market_hint = tr("in %d days") % days_left
+	_market_segment.tooltip_text = tr("Market · %s") % market_hint
+	_market.add_theme_color_override(
+		"font_color", UiStyle.SUN_INK if days_left <= 0 else UiStyle.INK
+	)
+	if days_left <= 0:
+		_market_segment.set_chip(_market_chip, Vector2(10, 4))
+	else:
+		_market_segment.set_chip(null, Vector2.ZERO)
 	var payout := int(ItemRules.shipment_payout(snapshot["pending_shipment"])["total"])
 	_bin.visible = payout > 0
 	_bin_amount.text = MoneyText.gain(payout)
 	# The bin pays out the next morning, market day included.
-	_bin_when.text = "tomorrow"
+	_bin.tooltip_text = "%s · %s" % [tr("Bin"), tr("tomorrow")]
+	_layout_wallet()
 
 	var kind := GameRules.CROP_KEYS.find(snapshot["selected_seed"])
 	_seed_packet.texture = UiStyle.seed_packet_texture(kind)
 	_seed_count.text = "×%d" % int(snapshot["seeds"].get(snapshot["selected_seed"], 0))
-	_seed_name.text = tr("%s seeds") % tr(GameRules.crop_display_name(kind))
-	var hue := SEED_COLORS[kind]
-	_seed_box.border_color = hue
-	_seed_tile_box.bg_color = hue.lerp(UiStyle.CARD, 0.82)
-	_seed_dot_on.bg_color = hue
-	for index in _seed_dots.size():
-		_seed_dots[index].add_theme_stylebox_override("panel", _seed_dot_on if index == kind else _dot_off)
-	_seed_badge.reset_size()
-	_seed_badge.position = Vector2(90, 90) - _seed_badge.size
+	_seed_name.text = tr(GameRules.crop_display_name(kind))
 
 ## The HUD bag meter as one line ("Bag 9 / 40"); a test seam.
 func bag_meter_text() -> String:
-	return "%s %s %s" % [tr("Bag"), _bag_used.text, _bag_limit.text]
+	return "%s %s" % [tr("Bag"), _bag_value.text]
 
 ## Shows the prompt bubble with its pointer tip above `anchor`, the target
 ## cell's centre in screen coordinates. Empty parts are hidden.
@@ -228,44 +244,24 @@ func prompt_icon() -> Texture2D:
 	return _prompt_icon.texture if _prompt.visible and _prompt_icon.visible else null
 
 func _build_clock_card() -> void:
-	var card := PanelContainer.new()
+	var card := Panel.new()
 	card.name = "ClockCard"
-	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.add_theme_stylebox_override("panel", UiStyle.card(UiStyle.NIGHT))
+	card.mouse_filter = Control.MOUSE_FILTER_PASS
+	card.add_theme_stylebox_override("panel", UiStyle.card(UiStyle.NIGHT, UiStyle.PILL_RADIUS))
 	card.position = Vector2(MARGIN, TOP)
-	card.custom_minimum_size = Vector2(420, 0)
+	card.custom_minimum_size = CLOCK_CARD_SIZE
 	add_child(card)
-	# A card-shaped mask clips the gradient band to the rounded top edge. It
-	# is a sibling of the content: Godot does not nest clip_children, and the
-	# day tag and fieldwork bar inside clip their own gradients.
-	var band_mask := PanelContainer.new()
-	band_mask.name = "BandMask"
-	band_mask.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	band_mask.add_theme_stylebox_override("panel", UiStyle.card(UiStyle.CARD, 22, [0, 0, 0, 0], false))
-	band_mask.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
-	card.add_child(band_mask)
-	var band := UiStyle.gradient_rect(UiStyle.HEADER_GRADIENT)
-	band.name = "Band"
-	band_mask.add_child(band)
-	band_mask.sort_children.connect(func() -> void:
-		band.position = Vector2.ZERO
-		band.size = Vector2(band_mask.size.x, 6)
-	)
-	var surface := MarginContainer.new()
-	surface.name = "Surface"
-	surface.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for side in [["left", 24], ["top", 18], ["right", 24], ["bottom", 18]]:
-		surface.add_theme_constant_override("margin_" + side[0], side[1])
-	card.add_child(surface)
-	var body := UiStyle.vbox(12)
-	body.name = "Body"
-	surface.add_child(body)
+	_clock_card = card
 
-	var row := UiStyle.hbox(18)
-	row.name = "Row"
-	row.alignment = BoxContainer.ALIGNMENT_BEGIN
-	body.add_child(row)
-	_clock = UiStyle.label("06:00", 64, UiStyle.CARD, 900)
+	_clock_row = UiStyle.hbox(8)
+	_clock_row.name = "Row"
+	_clock_row.position = Vector2(24, 10)
+	card.add_child(_clock_row)
+	_weather_icon = UiStyle.icon(SUN_ICON, 56)
+	_weather_icon.name = "Weather"
+	_weather_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_clock_row.add_child(_weather_icon)
+	_clock = UiStyle.label("06:00", 54, UiStyle.CARD, 900)
 	_clock.name = "Clock"
 	# The mockup sets the clock at line-height 0.9; trim M PLUS 1's tall
 	# default line box to match.
@@ -273,61 +269,53 @@ func _build_clock_card() -> void:
 	clock_font.spacing_top = -16
 	clock_font.spacing_bottom = -16
 	_clock.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	row.add_child(_clock)
-	var meta := UiStyle.vbox(6)
-	meta.name = "Meta"
-	meta.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_child(meta)
-	var day_tag := UiStyle.gradient_surface(UiStyle.ACCENT_GRADIENT, UiStyle.PILL_RADIUS, [12, 0, 12, 0])
-	day_tag.name = "DayTag"
-	day_tag.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	meta.add_child(day_tag)
-	var day_row := UiStyle.hbox(4)
-	day_row.name = "DayRow"
-	day_tag.add_child(day_row)
-	_day = UiStyle.label("", 20, UiStyle.CARD, 900)
+	_clock_row.add_child(_clock)
+	var divider := ColorRect.new()
+	divider.name = "Divider"
+	divider.color = Color(1, 1, 1, 0.22)
+	divider.custom_minimum_size = Vector2(2, 36)
+	divider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	divider.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_clock_row.add_child(divider)
+	var date := UiStyle.vbox(0)
+	date.name = "Date"
+	date.alignment = BoxContainer.ALIGNMENT_CENTER
+	_clock_row.add_child(date)
+	_day = UiStyle.label("", 23, UiStyle.CARD, 900)
 	_day.name = "Day"
-	day_row.add_child(_day)
-	_season = UiStyle.label("", 15, Color(1, 1, 1, 0.85), 900)
+	date.add_child(_day)
+	_season = UiStyle.label("", 19, SEASON_PINK, 800)
 	_season.name = "Season"
-	_season.size_flags_vertical = Control.SIZE_SHRINK_END
-	day_row.add_child(_season)
-	var weather := PanelContainer.new()
-	weather.name = "Weather"
-	weather.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	weather.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	_weather_box = UiStyle.card(SUNNY_CHIP[0], UiStyle.PILL_RADIUS, [8, 2, 14, 2], false)
-	weather.add_theme_stylebox_override("panel", _weather_box)
-	meta.add_child(weather)
-	var weather_row := UiStyle.hbox(6)
-	weather_row.name = "Row"
-	weather.add_child(weather_row)
-	_weather_icon = UiStyle.icon(SUN_ICON)
-	_weather_icon.name = "Icon"
-	weather_row.add_child(_weather_icon)
-	_weather = UiStyle.label("Sunny", 18, SUNNY_CHIP[1], 800)
-	_weather.name = "Label"
-	weather_row.add_child(_weather)
+	date.add_child(_season)
 
-	var fieldwork := UiStyle.vbox(6)
-	fieldwork.name = "Fieldwork"
-	body.add_child(fieldwork)
-	_fieldwork = Bar.new(6, 0, Color(1, 1, 1, 0.16))
-	_fieldwork.name = "Bar"
-	fieldwork.add_child(_fieldwork)
-	_fieldwork_label = UiStyle.label("", 14, Color(1, 1, 1, 0.7), 700)
-	_fieldwork_label.name = "Label"
-	fieldwork.add_child(_fieldwork_label)
+	_fieldwork = Bar.new(8, 0, Color(1, 1, 1, 0.16))
+	_fieldwork.name = "Fieldwork"
+	_fieldwork.position = Vector2(28, 82)
+	_fieldwork.custom_minimum_size = Vector2(395, 8)
+	card.add_child(_fieldwork)
+
+## The English date fits with room to spare; winter dates in zh_TW need the
+## gaps tightened and the row nudged left to stay inside the pill.
+func _layout_clock_row() -> void:
+	if _clock_row.get_combined_minimum_size().x > CLOCK_CARD_SIZE.x - 24.0 - 16.0:
+		_clock_row.add_theme_constant_override("separation", 2)
+		_clock_row.position = Vector2(16, 14)
+	else:
+		_clock_row.add_theme_constant_override("separation", 8)
+		_clock_row.position = Vector2(24, 10)
 
 func _build_stamina() -> void:
-	var pill := _pill("Stamina", [12, 10, 18, 10], 12)
+	var pill := _pill("Stamina", [12, 10, 16, 10], 8)
 	_stamina_box = UiStyle.outlined(pill.get_theme_stylebox("panel") as StyleBoxFlat, UiStyle.LEAF)
 	_stamina_box.bg_color = UiStyle.MINT
-	pill.position = Vector2(MARGIN, 200)
+	pill.position = Vector2(MARGIN, 148)
+	pill.custom_minimum_size = STAMINA_SIZE
 	add_child(pill)
 	var row := pill.get_node("Row")
-	row.add_child(UiStyle.icon(STAMINA_ICON))
-	_stamina = Bar.new(14, 260, UiStyle.MINT_TRACK)
+	var leaf := UiStyle.icon(STAMINA_ICON, 32)
+	leaf.name = "Icon"
+	row.add_child(leaf)
+	_stamina = Bar.new(16, 228, UiStyle.MINT_TRACK)
 	_stamina.name = "Bar"
 	_stamina.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(_stamina)
@@ -337,144 +325,194 @@ func _build_stamina() -> void:
 	_stamina_value = UiStyle.label("20", 20, UiStyle.LEAF_DEEP, 900)
 	_stamina_value.name = "Value"
 	numbers.add_child(_stamina_value)
-	var max_label := UiStyle.label("/ %d" % GameRules.MAX_STAMINA, 16, UiStyle.INK_MUTED, 900)
-	max_label.size_flags_vertical = Control.SIZE_SHRINK_END
+	var max_label := UiStyle.label("/ %d" % GameRules.MAX_STAMINA, 20, UiStyle.INK_MUTED, 900)
+	max_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	numbers.add_child(max_label)
 
-func _build_top_right() -> void:
-	var column := UiStyle.vbox(8)
-	column.name = "TopRight"
-	UiStyle.pin(column, CORNER_TOP_RIGHT, Vector2(MARGIN, TOP))
-	add_child(column)
-	var money := _pill("Money", [12, 10, 22, 10], 10, false, UiStyle.ACCENT)
-	money.size_flags_horizontal = Control.SIZE_SHRINK_END
-	column.add_child(money)
-	money.get_node("Row").add_child(UiStyle.icon(COIN_ICON))
-	_money = UiStyle.label(MoneyText.yen(0), 32, UiStyle.CARD, 900)
-	_money.name = "Value"
-	money.get_node("Row").add_child(_money)
+func _build_wallet() -> void:
+	var wallet := Panel.new()
+	wallet.name = "Wallet"
+	wallet.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wallet.add_theme_stylebox_override("panel", UiStyle.card(UiStyle.CREAM, 22))
+	UiStyle.pin(wallet, CORNER_TOP_RIGHT, Vector2(MARGIN, TOP))
+	add_child(wallet)
+	_wallet = wallet
 
-	var sub := UiStyle.vbox(8)
-	sub.name = "SubInfo"
-	sub.size_flags_horizontal = Control.SIZE_SHRINK_END
-	column.add_child(sub)
-	# HPA-1270: bag stacks used of the limit, red once the bag is full.
-	var bag := _pill("Bag", [14, 6, 18, 6], 8, true, UiStyle.ORANGE)
-	bag.size_flags_horizontal = Control.SIZE_SHRINK_END
-	_bag_box = bag.get_theme_stylebox("panel") as StyleBoxFlat
-	sub.add_child(bag)
-	var bag_row := bag.get_node("Row")
-	bag_row.add_child(UiStyle.icon(BAG_ICON, 28))
-	bag_row.add_child(UiStyle.label("Bag", 17, UiStyle.CARD, 800))
-	_bag_used = UiStyle.label("", 20, UiStyle.CARD, 900)
-	_bag_used.name = "Used"
-	bag_row.add_child(_bag_used)
-	_bag_limit = UiStyle.label("/ %d" % ItemRules.BAG_STACKS, 15, Color(1.0, 1.0, 1.0, 0.85), 800)
-	_bag_limit.name = "Limit"
-	bag_row.add_child(_bag_limit)
-	var market := _pill("Market", [16, 6, 16, 6], 8, true, UiStyle.BLUE)
-	market.size_flags_horizontal = Control.SIZE_SHRINK_END
-	sub.add_child(market)
-	var market_tag := SlantTag.new("MARKET", [UiStyle.SUN], UiStyle.SUN_INK)
-	market_tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	market.get_node("Row").add_child(market_tag)
-	_market = UiStyle.label("", 17, UiStyle.CARD, 800)
-	_market.name = "Label"
-	market.get_node("Row").add_child(_market)
+	_money_segment = UiStyle.hbox(8)
+	_money_segment.name = "Money"
+	_money_segment.alignment = BoxContainer.ALIGNMENT_CENTER
+	_money = _wallet_parts(_money_segment, COIN_ICON, 48, 29)
+	wallet.add_child(_money_segment)
+	_wallet_segments.append(_money_segment)
 
-	_bin = _pill("Bin", [16, 6, 16, 6], 8, true, UiStyle.LEAF)
-	_bin.size_flags_horizontal = Control.SIZE_SHRINK_END
-	sub.add_child(_bin)
-	var bin_row := _bin.get_node("Row")
-	bin_row.add_child(UiStyle.icon(SHIPPING_ICON))
-	bin_row.add_child(UiStyle.label("Bin", 17, UiStyle.CARD, 800))
-	_bin_amount = UiStyle.label("", 17, BIN_AMOUNT, 900)
-	_bin_amount.name = "Amount"
-	bin_row.add_child(_bin_amount)
-	_bin_when = UiStyle.label("", 17, UiStyle.CARD, 800)
-	_bin_when.name = "When"
-	bin_row.add_child(_bin_when)
+	var divider_money := _wallet_divider("DividerMoneyBag")
+	wallet.add_child(divider_money)
+	_wallet_dividers.append(divider_money)
+
+	_bag_segment = UiStyle.hbox(8)
+	_bag_segment.name = "Bag"
+	_bag_segment.alignment = BoxContainer.ALIGNMENT_CENTER
+	_bag_value = _wallet_parts(_bag_segment, BAG_ICON, 44, 26)
+	wallet.add_child(_bag_segment)
+	_wallet_segments.append(_bag_segment)
+
+	var divider_bag := _wallet_divider("DividerBagMarket")
+	wallet.add_child(divider_bag)
+	_wallet_dividers.append(divider_bag)
+
+	_market_segment = ChipRow.new()
+	_market_segment.name = "Market"
+	_market_segment.mouse_filter = Control.MOUSE_FILTER_PASS
+	_market_segment.alignment = BoxContainer.ALIGNMENT_CENTER
+	_market_segment.add_theme_constant_override("separation", 8)
+	_market = _wallet_parts(_market_segment, MARKET_ICON, 46, 26)
+	wallet.add_child(_market_segment)
+	_wallet_segments.append(_market_segment)
+
+	var divider_market := _wallet_divider("DividerMarketBin")
+	wallet.add_child(divider_market)
+	_wallet_dividers.append(divider_market)
+
+	_bin = UiStyle.hbox(8)
+	_bin.name = "Bin"
+	_bin.alignment = BoxContainer.ALIGNMENT_CENTER
+	_bin.mouse_filter = Control.MOUSE_FILTER_PASS
+	_bin.visible = false
+	_bin_amount = _wallet_parts(_bin, SHIPPING_ICON, 44, 26)
+	wallet.add_child(_bin)
+	_wallet_segments.append(_bin)
+
+func _wallet_parts(segment: HBoxContainer, texture: Texture2D, icon_size: int, text_size: int) -> Label:
+	var icon := UiStyle.icon(texture, icon_size)
+	icon.name = "Icon"
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	segment.add_child(icon)
+	var value := UiStyle.label("", text_size, UiStyle.INK, 900)
+	value.name = "Value"
+	value.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	segment.add_child(value)
+	return value
+
+func _wallet_divider(node_name: String) -> ColorRect:
+	var divider := ColorRect.new()
+	divider.name = node_name
+	divider.color = UiStyle.LINE
+	divider.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	divider.custom_minimum_size = WALLET_DIVIDER_SIZE
+	divider.visible = false
+	return divider
+
+func _layout_wallet() -> void:
+	var x := WALLET_PADDING
+	var divider_index := 0
+	for segment in _wallet_segments:
+		if not segment.visible:
+			continue
+		if x > WALLET_PADDING:
+			var divider := _wallet_dividers[divider_index]
+			divider.visible = true
+			x += WALLET_GAP
+			divider.position = Vector2(x, (WALLET_HEIGHT - WALLET_DIVIDER_SIZE.y) / 2.0)
+			divider.size = WALLET_DIVIDER_SIZE
+			x += WALLET_DIVIDER_SIZE.x + WALLET_GAP
+			divider_index += 1
+		var segment_size := segment.get_combined_minimum_size()
+		segment.size = segment_size
+		segment.position = Vector2(x, (WALLET_HEIGHT - segment_size.y) / 2.0)
+		x += segment_size.x
+	for index in range(divider_index, _wallet_dividers.size()):
+		_wallet_dividers[index].visible = false
+	_market_segment.queue_redraw()
+	_wallet.custom_minimum_size = Vector2(x + WALLET_PADDING, WALLET_HEIGHT)
 
 func _build_seed_card() -> void:
-	var card := PanelContainer.new()
-	card.name = "SeedCard"
-	card.mouse_filter = Control.MOUSE_FILTER_STOP
-	card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	_seed_box = UiStyle.outlined(UiStyle.card(UiStyle.HUD_CARD, 22, [12, 12, 22, 12]), SEED_COLORS[0])
-	card.add_theme_stylebox_override("panel", _seed_box)
-	UiStyle.pin(card, CORNER_BOTTOM_LEFT, Vector2(MARGIN, TOP))
-	card.gui_input.connect(func(event: InputEvent) -> void:
-		var click := event as InputEventMouseButton
-		if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
-			seed_card_pressed.emit()
-	)
-	add_child(card)
-	var row := UiStyle.hbox(16)
+	var row := UiStyle.hbox(14)
 	row.name = "Row"
-	card.add_child(row)
-
-	var tile := Panel.new()
-	tile.name = "Tile"
-	tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tile.custom_minimum_size = Vector2(84, 84)
-	_seed_tile_box = UiStyle.card(UiStyle.SOFT, 16, [0, 0, 0, 0], false)
-	tile.add_theme_stylebox_override("panel", _seed_tile_box)
-	row.add_child(tile)
-	_seed_packet = UiStyle.icon(UiStyle.seed_packet_texture(GameRules.CropKind.TURNIP), 64)
+	var pad_left := Control.new()
+	pad_left.name = "PadLeft"
+	pad_left.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(pad_left)
+	_seed_packet = UiStyle.icon(
+		UiStyle.seed_packet_texture(GameRules.CropKind.TURNIP), 80
+	)
 	_seed_packet.name = "Packet"
-	_seed_packet.position = Vector2(10, 10)
-	_seed_packet.size = Vector2(64, 64)
-	tile.add_child(_seed_packet)
-	_seed_badge = UiStyle.gradient_surface(UiStyle.ACCENT_GRADIENT, UiStyle.PILL_RADIUS, [9, 0, 9, 0])
-	_seed_badge.name = "Badge"
-	tile.add_child(_seed_badge)
-	_seed_count = UiStyle.label("×0", 16, UiStyle.CARD, 900)
-	_seed_count.name = "Count"
-	_seed_badge.add_child(_seed_count)
+	_seed_packet.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(_seed_packet)
 
-	var info := UiStyle.vbox(8)
+	var info := UiStyle.vbox(0)
 	info.name = "Info"
 	info.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_child(info)
-	_seed_name = UiStyle.label("", 22, UiStyle.INK, 900)
+	_seed_name = UiStyle.label("", 25, UiStyle.INK, 900)
 	_seed_name.name = "Name"
 	info.add_child(_seed_name)
-	var hint := UiStyle.hbox(10)
-	hint.name = "Hint"
-	info.add_child(hint)
-	var dots := UiStyle.hbox(6)
-	dots.name = "Dots"
-	dots.alignment = BoxContainer.ALIGNMENT_CENTER
-	hint.add_child(dots)
-	_seed_dot_on = UiStyle.card(SEED_COLORS[0], 5, [0, 0, 0, 0], false)
-	_seed_dots.clear()
-	for kind in range(GameRules.CropKind.size()):
-		var dot := Panel.new()
-		dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		dot.custom_minimum_size = Vector2(10, 10)
-		dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		dots.add_child(dot)
-		_seed_dots.append(dot)
-	hint.add_child(UiStyle.keycap("2", true))
-	var switch_label := UiStyle.label("switch", 15, UiStyle.INK_MUTED, 800)
-	switch_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	hint.add_child(switch_label)
+	_seed_count = UiStyle.label("×0", 19, UiStyle.CARD, 900)
+	_seed_count.name = "Count"
+	_seed_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_seed_count.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	var count_box := StyleBoxTexture.new()
+	count_box.texture = UiStyle.rounded_gradient_texture(
+		UiStyle.ACCENT_GRADIENT, Vector2i(96, 32), 16
+	)
+	count_box.texture_margin_left = 16
+	count_box.texture_margin_right = 16
+	count_box.texture_margin_top = 16
+	count_box.texture_margin_bottom = 16
+	count_box.content_margin_left = 10
+	count_box.content_margin_top = 2
+	count_box.content_margin_right = 10
+	count_box.content_margin_bottom = 2
+	_seed_count.add_theme_stylebox_override("normal", count_box)
+	info.add_child(_seed_count)
 
-func _build_keys() -> void:
-	var keys := UiStyle.hbox(10)
-	keys.name = "Keys"
-	UiStyle.pin(keys, CORNER_BOTTOM_RIGHT, Vector2(MARGIN, TOP))
-	add_child(keys)
-	for entry in KEY_PILLS:
-		var pill := _pill(entry["caption"], [6, 6, 14, 6], 8, true)
-		keys.add_child(pill)
-		pill.get_node("Row").add_child(UiStyle.keycap(entry["key"], true, false, entry["color"]))
-		var caption := UiStyle.label(entry["caption"], 16, UiStyle.INK, 800)
-		caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		pill.get_node("Row").add_child(caption)
-		if entry.get("house_only", false):
-			_house_pills.append(pill)
-			pill.visible = false
+	var divider := ColorRect.new()
+	divider.name = "Divider"
+	divider.color = UiStyle.LINE
+	divider.custom_minimum_size = Vector2(2, 36)
+	divider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	divider.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(divider)
+	var keycap := UiStyle.keycap("2", true)
+	keycap.name = "Keycap"
+	keycap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(keycap)
+	var cycle := UiStyle.icon(CYCLE_ICON, 26)
+	cycle.name = "Cycle"
+	cycle.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(cycle)
+	var pad_right := Control.new()
+	pad_right.name = "PadRight"
+	pad_right.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(pad_right)
+
+	var card := UiStyle.hit_button(row, Vector2(0, SEED_CARD_HEIGHT))
+	card.name = "SeedCard"
+	UiStyle.pin(card, CORNER_BOTTOM_LEFT, Vector2(MARGIN, TOP))
+	var background := Panel.new()
+	background.name = "Background"
+	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	background.add_theme_stylebox_override("panel", UiStyle.card(UiStyle.CREAM, 22))
+	card.add_child(background)
+	card.move_child(background, 0)
+	background.set_anchors_preset(Control.PRESET_FULL_RECT)
+	card.pressed.connect(func() -> void: seed_card_pressed.emit())
+	add_child(card)
+
+func _build_shortcuts() -> void:
+	var shortcuts := UiStyle.hbox(SHORTCUT_GAP)
+	shortcuts.name = "Shortcuts"
+	UiStyle.pin(shortcuts, CORNER_BOTTOM_RIGHT, SHORTCUT_MARGIN)
+	add_child(shortcuts)
+	for entry in AppShortcuts.hud_entries():
+		var tile := AppShortcuts.tile(entry, SHORTCUT_SIZE, UiStyle.CREAM, false)
+		tile.pressed.connect(_on_shortcut_pressed.bind(entry["id"] as StringName))
+		shortcuts.add_child(tile)
+		if entry["house_only"]:
+			_house_shortcuts.append(tile)
+			tile.visible = false
+
+func _on_shortcut_pressed(id: StringName) -> void:
+	app_requested.emit(id)
 
 func _build_prompt() -> void:
 	_prompt = Control.new()

@@ -3,7 +3,7 @@
 extends GdUnitE2ETestSuite
 
 const DAY := (
-	"/root/AppRoot/World/GameHud/HudRoot/Chrome/ClockCard/Surface/Body/Row/Meta/DayTag/DayRow/Day"
+	"/root/AppRoot/World/GameHud/HudRoot/Chrome/ClockCard/Row/Date/Day"
 )
 
 func test_new_game_reaches_world() -> void:
@@ -125,14 +125,14 @@ func test_new_game_enter_advances_a_typed_page_and_escape_skips_to_day_one() -> 
 	assert_bool(await game.get_property(hud + "/PausePanel", "visible")).is_false()
 	assert_str(
 		await game.get_property(
-			chrome + "/ClockCard/Surface/Body/Row/Meta/DayTag/DayRow/Day", "text"
+			chrome + "/ClockCard/Row/Date/Day", "text"
 		)
 	).is_equal("Mon 1 Mar")
 	assert_str(
-		await game.get_property(chrome + "/TopRight/Money/Row/Value", "text")
+		await game.get_property(chrome + "/Wallet/Money/Value", "text")
 	).is_equal("¥15,000")
 	assert_str(
-		await game.get_property(chrome + "/SeedCard/Row/Tile/Badge/Count", "text")
+		await game.get_property(chrome + "/SeedCard/Row/Info/Count", "text")
 	).is_equal("×3")
 
 	# The shell's single input gate is open again, with no timed wait to flake on

@@ -7,16 +7,16 @@ const WORLD := "/root/AppRoot/World"
 const GAME_HUD := WORLD + "/GameHud"
 const HUD := GAME_HUD + "/HudRoot"
 const CHROME := HUD + "/Chrome"
-const DAY := CHROME + "/ClockCard/Surface/Body/Row/Meta/DayTag/DayRow/Day"
+const DAY := CHROME + "/ClockCard/Row/Date/Day"
 const STAMINA := CHROME + "/Stamina/Row/Numbers/Value"
 const PLAYER := WORLD + "/%Player"
 const UP := WorldMath.Facing.UP
 const RIGHT := WorldMath.Facing.RIGHT
 const LEFT := WorldMath.Facing.LEFT
 const DOWN := WorldMath.Facing.DOWN
-const MONEY := CHROME + "/TopRight/Money/Row/Value"
+const MONEY := CHROME + "/Wallet/Money/Value"
 const SEED_NAME := CHROME + "/SeedCard/Row/Info/Name"
-const SEED_COUNT := CHROME + "/SeedCard/Row/Tile/Badge/Count"
+const SEED_COUNT := CHROME + "/SeedCard/Row/Info/Count"
 const KUMO := HUD + "/KumoMartPanel"
 const BAG := HUD + "/BagPanel"
 const BAG_SCROLL := BAG + "/Center/PhoneFrame/Screen/Column/Content/Layout/Column/Stacks/Rows/Scroll"
@@ -230,7 +230,7 @@ func test_day_one_town_trip_farming_loop_and_sleep() -> void:
 		return
 
 	assert_bool(await game.set_property(WORLD, "clock_running", false)).is_true()
-	var clock_path := CHROME + "/ClockCard/Surface/Body/Row/Clock"
+	var clock_path := CHROME + "/ClockCard/Row/Clock"
 	var start_clock: String = await game.get_property(clock_path, "text")
 	var start_parts := start_clock.split(":")
 	var expected_clock := GameRules.format_time(
@@ -258,7 +258,7 @@ func test_day_one_town_trip_farming_loop_and_sleep() -> void:
 	assert_bool(await game.input_action("ui_accept", false)).is_true()
 	assert_bool(
 		await game.wait_for_property(
-			CHROME + "/TopRight/Money/Row/Value", "text", "¥13,000", 5.0
+			CHROME + "/Wallet/Money/Value", "text", "¥13,000", 5.0
 		)
 	).is_true()
 	assert_bool(await game.input_action("ui_cancel", true)).is_true()
@@ -316,7 +316,7 @@ func test_day_one_town_trip_farming_loop_and_sleep() -> void:
 		return
 	assert_int(int(await game.get_property(bought_soil, "frame"))).is_equal(1)
 	assert_str(
-		await game.get_property(CHROME + "/SeedCard/Row/Tile/Badge/Count", "text")
+		await game.get_property(CHROME + "/SeedCard/Row/Info/Count", "text")
 	).is_equal("×2")
 	await _assert_stamina(game, 8)
 	assert_bool(
@@ -444,7 +444,7 @@ func test_day_one_held_row_works_three_cells() -> void:
 			await game.get_property(_crop_path(cell) + "/Sprite2D", "visible")
 		).is_true()
 	assert_str(
-		await game.get_property(CHROME + "/SeedCard/Row/Tile/Badge/Count", "text")
+		await game.get_property(CHROME + "/SeedCard/Row/Info/Count", "text")
 	).is_equal("×0")
 	await _assert_stamina(game, 2)
 
@@ -486,7 +486,7 @@ func test_shop_purchase_updates_money() -> void:
 	assert_bool(await game.input_action("ui_accept", true)).is_true()
 	assert_bool(await game.input_action("ui_accept", false)).is_true()
 	assert_bool(
-		await game.wait_for_property(CHROME + "/TopRight/Money/Row/Value", "text", "¥13,000", 5.0)
+		await game.wait_for_property(CHROME + "/Wallet/Money/Value", "text", "¥13,000", 5.0)
 	).is_true()
 	assert_bool(await game.input_action("ui_cancel", true)).is_true()
 	assert_bool(await game.input_action("ui_cancel", false)).is_true()
@@ -804,9 +804,9 @@ func test_kumo_komatsuna_order_survives_continue_and_ships_for_2600_yen() -> voi
 	await _start_the_day(game)
 
 	# 2 skips to the next held seed: Turnip -> Komatsuna.
-	assert_str(await game.get_property(SEED_NAME, "text")).is_equal("Turnip seeds")
+	assert_str(await game.get_property(SEED_NAME, "text")).is_equal("Turnip")
 	await _tap_key(game, KEY_2)
-	assert_bool(await game.wait_for_property(SEED_NAME, "text", "Komatsuna seeds", 5.0)).is_true()
+	assert_bool(await game.wait_for_property(SEED_NAME, "text", "Komatsuna", 5.0)).is_true()
 	assert_str(await game.get_property(SEED_COUNT, "text")).is_equal("×16")
 
 	var cells: Array[Vector2i] = [
@@ -1104,7 +1104,7 @@ func _send_specs(game, specs: Array) -> void:
 func _run_travel_beat(
 	game, target: Vector2i, facing: int, dest_map: String, arrival: Vector2i
 ) -> void:
-	var clock_path := CHROME + "/ClockCard/Surface/Body/Row/Clock"
+	var clock_path := CHROME + "/ClockCard/Row/Clock"
 	var overlay_path := HUD + "/TravelOverlay"
 	var tutorial_path := HUD + "/OnboardingOverlay/TutorialCard"
 	var seed_name_path := CHROME + "/SeedCard/Row/Info/Name"
