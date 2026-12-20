@@ -13,6 +13,9 @@ const LINE := Color("f4dbe4")
 const SOFT := Color("fff3f1")
 const CARD := Color("ffffff")
 const HUD_CARD := Color(1.0, 1.0, 1.0, 0.95)
+# HUD shortcut tiles and the phone key badges (HPA-1113).
+const CREAM := Color("fff2df")
+const BADGE := Color("412444")
 const SUN := Color("ffbf1a")
 const SUN_INK := Color("2a1a00")
 const LEAF := Color("12b673")
@@ -654,6 +657,24 @@ static func translucent_keycap(key_text: String) -> PanelContainer:
 	cap_box.set_border_width_all(1)
 	cap.add_theme_stylebox_override("panel", cap_box)
 	var cap_label := label(key_text, 15, CARD, 800)
+	cap_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	cap_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cap_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	cap.add_child(cap_label)
+	return cap
+
+## A dark plum shortcut key badge (HPA-1113): 36 px tall, 3 px white border,
+## and an 18 px white key name that never auto-translates.
+static func badge_keycap(key_text: String) -> PanelContainer:
+	var cap := PanelContainer.new()
+	cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cap.custom_minimum_size = Vector2(36, 36)
+	var cap_box := card(BADGE, 12, [10, 0, 10, 0], false)
+	cap_box.border_color = CARD
+	cap_box.set_border_width_all(3)
+	cap.add_theme_stylebox_override("panel", cap_box)
+	var cap_label := label(key_text, 18, CARD, 800)
+	cap_label.name = "Key"
 	cap_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	cap_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	cap_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

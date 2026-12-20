@@ -181,6 +181,8 @@ func _rules_strings() -> Array[String]:
         ContentRules.OPENING_ROLE,
     ]:
         result.append(opening_text)
+    for shortcut in AppShortcuts.APPS:
+        result.append(String(shortcut["caption"]))
     return result
 
 func test_every_rules_string_is_translated() -> void:

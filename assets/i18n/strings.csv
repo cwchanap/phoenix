@@ -632,3 +632,11 @@ pick up,收起,片付ける
 %d crops on the farm still need water today.,農場上還有 %d 株作物今天需要澆水。,畑にまだ今日の水やりが必要な作物が %d 株あります。
 It dries out if the day ends now.,若現在就結束今天，它會缺水。,このまま一日を終えると乾いてしまいます。
 They dry out if the day ends now.,若現在就結束今天，它們會缺水。,このまま一日を終えると乾いてしまいます。
+Controls,操作說明,操作方法
+Move & face,移動與面向,移動・向き
+Work (hold),工作（長按）,作業（長押し）
+Interact,互動,調べる
+Resume,繼續,再開
+Back,返回,戻る
+Cycle through seeds in your bag.,依序切換背包裡的種子。,かばんの種を順に切り替える。
+%dd,%d天,%d日
