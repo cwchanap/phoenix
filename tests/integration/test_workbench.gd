@@ -37,9 +37,14 @@ func _text_fit_error(label: Label) -> String:
         return "visible_ratio %.3f hides characters" % label.visible_ratio
     if label.get_lines_skipped() > 0:
         return "lines_skipped %d hides lines" % label.get_lines_skipped()
-    var available := label.size
+    var box := label.get_theme_stylebox("normal")
+    var insets := box.get_minimum_size() if box != null else Vector2.ZERO
+    var available := Vector2(
+        label.size.x - insets.x,
+        label.size.y - insets.y,
+    )
     if available.x <= 0.0 or available.y <= 0.0:
-        return "label has no area (%s)" % available
+        return "label has no text area (%s inside %s)" % [available, label.size]
     var font := label.get_theme_font("font")
     if font == null:
         return "missing font"
@@ -140,6 +145,28 @@ func test_text_fit_helper_rejects_truncation_and_translated_overflow() -> void:
     label.size = Vector2(translated_width + 4.0, 80)
     await get_tree().process_frame
     assert_eq(_text_fit_error(label), "", "the translated text fits when wide enough")
+    # A 90px label with 30px side margins has only 30px of inner width:
+    # 89px text fits the outer box but must fail against the content box.
+    TranslationServer.set_locale("en")
+    label.add_theme_font_size_override("font_size", 14)
+    label.text = "¥1,000,000."
+    var box := StyleBoxFlat.new()
+    box.content_margin_left = 30.0
+    box.content_margin_right = 30.0
+    label.add_theme_stylebox_override("normal", box)
+    label.autowrap_mode = TextServer.AUTOWRAP_WORD
+    label.clip_text = true
+    label.size = Vector2(90, 60)
+    await get_tree().process_frame
+    var outer_font := label.get_theme_font("font")
+    assert_almost_eq(
+        outer_font.get_string_size("¥1,000,000.", 0, -1, 14).x, 89.0, 0.5,
+        "the probe text measures 89px",
+    )
+    assert_ne(
+        _text_fit_error(label), "",
+        "a stylebox content margin of 30px shrinks the text area to 30px",
+    )
     TranslationServer.set_locale("en")
 
 func _snapshot(fields: Dictionary) -> Dictionary:
