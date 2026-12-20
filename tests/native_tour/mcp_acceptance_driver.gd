@@ -9,9 +9,12 @@
 # every movement and interaction below still travels through Input actions and
 # the live WorldShell/collision path — nothing teleports or edits the session.
 # Remaining fixture controls are presentation-only: `ClockOff` pauses the
-# passive day clock, `EnglishUI` changes the runtime locale, `DismissTutorial`
-# presses the real tip dismiss button and `ToggleUI` hides this panel. They do
-# not touch player position, facing or session state.
+# passive day clock, `EnglishUI`, `ChineseUI` and `JapaneseUI` set the runtime
+# locale and rebuild the screen from the last snapshot (logging the locale and
+# one translated caption from the open surface), `SmallWindow` toggles the
+# window between 1920x1080 and 960x540, `KumoMart` taps the Kumo Mart key,
+# `DismissTutorial` presses the real tip dismiss button and `ToggleUI` hides
+# this panel. They do not touch player position, facing or session state.
 extends Node
 
 const APP_SCENE := preload("res://scenes/app/app.tscn")
@@ -157,7 +160,8 @@ func _build_ui() -> void:
 	status.text = "MCP acceptance driver"
 	box.add_child(status)
 	for action_name in [
-		"EnglishUI", "SkipIntro", "DismissTutorial", "ClockOff", "ToggleUI", "Cancel", "Enter", "Calendar", "Interact", "Action", "CaptureAction",
+		"EnglishUI", "ChineseUI", "JapaneseUI", "SmallWindow", "KumoMart",
+		"SkipIntro", "DismissTutorial", "ClockOff", "ToggleUI", "Cancel", "Enter", "Calendar", "Interact", "Action", "CaptureAction",
 		"Up", "Down", "Seed", "HoldAction", "HoldFarmWalk", "Bag",
 		"Left", "Right", "Max", "SpaceKey", "TabLeft", "TabRight", "Decorate", "Flip", "PickUp", "WalkWorkbench",
 		"WalkHillsTruck", "WalkCedar", "WalkBoulder", "WalkOreVein", "WalkBambooSpot",
@@ -185,8 +189,15 @@ func _on_button(action_name: String) -> void:
 		return
 	match action_name:
 		"EnglishUI":
-			TranslationServer.set_locale("en")
-			_log("english_ui", {})
+			await _set_ui_locale("en", "english_ui")
+		"ChineseUI":
+			await _set_ui_locale("zh_TW", "chinese_ui")
+		"JapaneseUI":
+			await _set_ui_locale("ja", "japanese_ui")
+		"SmallWindow":
+			await _toggle_small_window()
+		"KumoMart":
+			_tap(&"toggle_kumo_mart")
 		"ToggleUI":
 			panel.visible = not panel.visible
 			_log("toggle_ui", {"visible": panel.visible})
@@ -790,6 +801,62 @@ func _tap(action: StringName) -> void:
 	Input.parse_input_event(event)
 	await get_tree().process_frame
 	_log("tap", {"action": action})
+
+
+## HPA-955: the locale buttons rebuild from the HUD's last snapshot the way
+## _on_settings_changed() does, minus apply_settings() because no setting is
+## stored. The log names the locale and one translated caption from the open
+## surface so the MCP run can verify the language took before capturing.
+func _set_ui_locale(locale: String, event_name: String) -> void:
+	TranslationServer.set_locale(locale)
+	var world := _world()
+	if world != null:
+		var hud := world.hud
+		if not hud._last_snapshot.is_empty():
+			hud.render(hud._last_snapshot)
+		hud._reconcile_modal_presentation()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_log(event_name, {
+		"locale": TranslationServer.get_locale(),
+		"caption": _surface_caption(world),
+	})
+
+
+func _surface_caption(world: WorldShell) -> String:
+	if world == null:
+		return ""
+	var shop := world.hud.find_child("ShopPanel", true, false) as ShopPanel
+	if shop != null and shop.is_visible_in_tree():
+		return shop.selected_action_text()
+	var kumo := world.hud.find_child("KumoMartPanel", true, false) as KumoMartPanel
+	if kumo != null and kumo.is_visible_in_tree():
+		return kumo.order_text() if kumo.is_sheet_open() else kumo.buy_text()
+	var shipping := world.hud.find_child("ShippingPanel", true, false) as ShippingPanel
+	if shipping != null and shipping.is_visible_in_tree():
+		return shipping.selected_action_text()
+	var workbench := world.hud.find_child("WorkbenchPanel", true, false) as WorkbenchPanel
+	if workbench != null and workbench.is_visible_in_tree():
+		return workbench.selected_action_text()
+	var report := world.hud.find_child("MonthReportPanel", true, false) as MonthReportPanel
+	if report != null and report.is_visible_in_tree():
+		return String(report.report_state()["start"])
+	var summary := world.hud.find_child("MorningSummaryPanel", true, false) as MorningSummaryPanel
+	if summary != null and summary.is_visible_in_tree():
+		return String(summary.summary_state()["action_text"])
+	return world.hud._chrome.bag_meter_text()
+
+
+## HPA-955: toggles the main window between the 1920x1080 design canvas and
+## its 960x540 minimum; presentation only.
+func _toggle_small_window() -> void:
+	var window := get_window()
+	window.size = (
+		UiSettings.WINDOW_SIZE if window.size == UiSettings.MIN_WINDOW_SIZE
+		else UiSettings.MIN_WINDOW_SIZE
+	)
+	await get_tree().process_frame
+	_log("small_window", {"size": window.size})
 
 
 func _set_move(action: StringName, pressed: bool) -> void:
