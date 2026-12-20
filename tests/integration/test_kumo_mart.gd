@@ -108,6 +108,34 @@ func _labels_at_least_12px(panel: Control, context: String) -> void:
 				"%s: %s is under 12px" % [context, label.get_path()],
 			)
 
+func _assert_text_fits_label(label: Label, context: String) -> void:
+	assert_not_null(label, "%s: label exists" % context)
+	if label == null:
+		return
+	assert_true(label.is_visible_in_tree(), "%s: label is visible" % context)
+	var font := label.get_theme_font("font")
+	var font_size := label.get_theme_font_size("font_size")
+	var needed := font.get_string_size(
+		label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size
+	)
+	if label.autowrap_mode == TextServer.AUTOWRAP_OFF:
+		assert_lte(
+			needed.x, label.size.x + 1.0,
+			"%s: text \"%s\" needs %.1fpx but its label has %.1fpx" % [
+				context, label.text, needed.x, label.size.x,
+			],
+		)
+		assert_lte(
+			needed.y, label.size.y + 1.0,
+			"%s: text \"%s\" needs %.1fpx height but its label has %.1fpx" % [
+				context, label.text, needed.y, label.size.y,
+			],
+		)
+	assert_eq(
+		label.get_visible_line_count(), label.get_line_count(),
+		"%s: \"%s\" is not truncated" % [context, label.text],
+	)
+
 func test_browse_is_a_picture_grid_with_one_facts_row_and_an_empty_parcel() -> void:
 	var store := await _store()
 	if store == null:
@@ -400,6 +428,7 @@ func test_a_full_parcel_and_the_seed_sheet_stay_inside_the_phone_in_every_langua
 		assert_eq(store.wallet_text(), "¥1,000,000", "%s wallet" % locale)
 		var wallet := store.find_child("Wallet", true, false) as Control
 		var wallet_value := wallet.find_child("Value", true, false) as Label
+		_assert_text_fits_label(wallet_value, "%s wallet" % locale)
 		assert_true(
 			wallet.get_global_rect().grow(0.5).encloses(wallet_value.get_global_rect()),
 			"%s wallet text fits its pill" % locale,
@@ -426,6 +455,7 @@ func test_a_full_parcel_and_the_seed_sheet_stay_inside_the_phone_in_every_langua
 			var receipt_rect := receipt_card.get_global_rect().grow(0.5)
 			for node in receipt_card.find_children("*", "Label", true, false) as Array[Label]:
 				if node.is_visible_in_tree():
+					_assert_text_fits_label(node, "%s receipt label" % locale)
 					assert_true(
 						receipt_rect.encloses(node.get_global_rect()),
 						"%s: %s (%s) fits the receipt" % [locale, node.name, node.text],
@@ -436,6 +466,7 @@ func test_a_full_parcel_and_the_seed_sheet_stay_inside_the_phone_in_every_langua
 			var order_text := order_button.find_child("Text", true, false) as Label
 			assert_not_null(order_text)
 			if order_text != null:
+				_assert_text_fits_label(order_text, "%s order text" % locale)
 				assert_true(
 					order_button.get_global_rect().grow(0.5).encloses(order_text.get_global_rect()),
 					"%s: order text fits its button" % locale,

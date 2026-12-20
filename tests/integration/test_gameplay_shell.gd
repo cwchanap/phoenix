@@ -767,12 +767,14 @@ func test_market_pill_counts_down_and_bin_pill_shows_tomorrows_payout() -> void:
         var bin_pill := top_right.get_node("SubInfo/Bin") as Control
         var bin_amount := bin_pill.get_node("Row/Amount") as Label
         assert_eq(wallet.text, "¥1,000,000", "%s: the wallet reads yen" % locale)
+        _assert_text_fits_label(wallet, "%s HUD wallet" % locale)
         assert_true(
             money_pill.get_global_rect().grow(0.5).encloses(wallet.get_global_rect()),
             "%s: the wallet text fits its pill" % locale,
         )
         assert_true(bin_pill.visible, "%s: the pending bin pill shows" % locale)
         assert_eq(bin_amount.text, "+¥14,500", "%s: the pending bin payout" % locale)
+        _assert_text_fits_label(bin_amount, "%s HUD bin payout" % locale)
         assert_true(
             bin_pill.get_global_rect().grow(0.5).encloses(bin_amount.get_global_rect()),
             "%s: the bin payout fits its pill" % locale,
@@ -1562,6 +1564,34 @@ func _chrome(hud: GameHud) -> Control:
 func _card_title(card: Control) -> Label:
     return card.find_child("Title", true, false) as Label
 
+func _assert_text_fits_label(label: Label, context: String) -> void:
+    assert_not_null(label, "%s: label exists" % context)
+    if label == null:
+        return
+    assert_true(label.is_visible_in_tree(), "%s: label is visible" % context)
+    var font := label.get_theme_font("font")
+    var font_size := label.get_theme_font_size("font_size")
+    var needed := font.get_string_size(
+        label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size
+    )
+    if label.autowrap_mode == TextServer.AUTOWRAP_OFF:
+        assert_lte(
+            needed.x, label.size.x + 1.0,
+            "%s: text \"%s\" needs %.1fpx but its label has %.1fpx" % [
+                context, label.text, needed.x, label.size.x,
+            ],
+        )
+        assert_lte(
+            needed.y, label.size.y + 1.0,
+            "%s: text \"%s\" needs %.1fpx height but its label has %.1fpx" % [
+                context, label.text, needed.y, label.size.y,
+            ],
+        )
+    assert_eq(
+        label.get_visible_line_count(), label.get_line_count(),
+        "%s: \"%s\" is not truncated" % [context, label.text],
+    )
+
 func test_interaction_targets_open_only_their_modal() -> void:
     var world := _world()
     if world == null:
@@ -2027,6 +2057,7 @@ func test_market_day_confirmation_cancel_restores_identical_state() -> void:
             var card_rect := card.get_global_rect().grow(0.5)
             for node in card.find_children("*", "Label", true, false) as Array[Label]:
                 if node.is_visible_in_tree() and node.text != "":
+                    _assert_text_fits_label(node, "%s month report stat %d %s" % [locale, index, node.name])
                     assert_true(
                         card_rect.encloses(node.get_global_rect()),
                         "%s: stat card %d %s (%s) fits its card" % [
@@ -3059,6 +3090,7 @@ func test_task8_fixture_values_render_in_social_and_morning_panels() -> void:
         var bank_rect := bank_card.get_global_rect().grow(0.5)
         for node in bank_card.find_children("*", "Label", true, false) as Array[Label]:
             if node.is_visible_in_tree() and node.text != "":
+                _assert_text_fits_label(node, "%s Bank card %s" % [locale, node.name])
                 assert_true(
                     bank_rect.encloses(node.get_global_rect()),
                     "%s: %s (%s) fits the Bank card" % [locale, node.name, node.text],
@@ -3078,6 +3110,7 @@ func test_task8_fixture_values_render_in_social_and_morning_panels() -> void:
                     label.is_visible_in_tree(),
                     "%s: row %d %s shows" % [locale, row_index, part],
                 )
+                _assert_text_fits_label(label, "%s named row %d %s" % [locale, row_index, part])
                 assert_true(
                     row_grown.encloses(label.get_global_rect()),
                     "%s: row %d %s fits its row" % [locale, row_index, part],

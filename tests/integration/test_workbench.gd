@@ -19,6 +19,34 @@ func _settle() -> void:
     await get_tree().process_frame
     await get_tree().process_frame
 
+func _assert_text_fits_label(label: Label, context: String) -> void:
+    assert_not_null(label, "%s: label exists" % context)
+    if label == null:
+        return
+    assert_true(label.is_visible_in_tree(), "%s: label is visible" % context)
+    var font := label.get_theme_font("font")
+    var font_size := label.get_theme_font_size("font_size")
+    var needed := font.get_string_size(
+        label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size
+    )
+    if label.autowrap_mode == TextServer.AUTOWRAP_OFF:
+        assert_lte(
+            needed.x, label.size.x + 1.0,
+            "%s: text \"%s\" needs %.1fpx but its label has %.1fpx" % [
+                context, label.text, needed.x, label.size.x,
+            ],
+        )
+        assert_lte(
+            needed.y, label.size.y + 1.0,
+            "%s: text \"%s\" needs %.1fpx height but its label has %.1fpx" % [
+                context, label.text, needed.y, label.size.y,
+            ],
+        )
+    assert_eq(
+        label.get_visible_line_count(), label.get_line_count(),
+        "%s: \"%s\" is not truncated" % [context, label.text],
+    )
+
 func _snapshot(fields: Dictionary) -> Dictionary:
     var session := GameSession.new()
     var state := session.state()
@@ -113,6 +141,7 @@ func test_rows_show_needs_held_counts_and_what_each_recipe_does() -> void:
             var money_value := money_chip.find_child("Value", true, false) as Label
             assert_not_null(money_value)
             if money_value != null:
+                _assert_text_fits_label(money_value, "%s workbench header money" % locale)
                 assert_true(
                     money_chip.get_global_rect().grow(0.5).encloses(money_value.get_global_rect()),
                     "%s: header money fits its pill" % locale,
@@ -128,6 +157,7 @@ func test_rows_show_needs_held_counts_and_what_each_recipe_does() -> void:
             var sub := charcoal_row.find_child("Sub", true, false) as Label
             assert_not_null(sub)
             if sub != null:
+                _assert_text_fits_label(sub, "%s charcoal Sells for" % locale)
                 assert_true(
                     charcoal_row.get_global_rect().grow(0.5).encloses(sub.get_global_rect()),
                     "%s: Sells for fits its row" % locale,
@@ -153,6 +183,7 @@ func test_rows_show_needs_held_counts_and_what_each_recipe_does() -> void:
         if cash_label != null:
             var cash_chip := cash_label.get_parent().get_parent() as Control
             assert_not_null(cash_chip, "%s: shelves cash chip wraps its label" % locale)
+            _assert_text_fits_label(cash_label, "%s shelves ¥80,000" % locale)
             if cash_chip != null:
                 assert_true(
                     cash_chip.get_global_rect().grow(0.5).encloses(cash_label.get_global_rect()),
@@ -382,6 +413,7 @@ func test_warehouse_tab_meter_and_upgrade_card_follow_the_shelf_level() -> void:
         if cash_label != null:
             var cash_chip := cash_label.get_parent().get_parent() as Control
             assert_not_null(cash_chip)
+            _assert_text_fits_label(cash_label, "%s upgrade ¥80,000" % locale)
             if cash_chip != null:
                 assert_true(
                     cash_chip.get_global_rect().grow(0.5).encloses(cash_label.get_global_rect()),
@@ -391,6 +423,9 @@ func test_warehouse_tab_meter_and_upgrade_card_follow_the_shelf_level() -> void:
                     card.get_global_rect().grow(0.5).encloses(cash_chip.get_global_rect()),
                     "%s: upgrade chip fits its card" % locale,
                 )
+        for node in card.find_children("*", "Label", true, false) as Array[Label]:
+            if node.is_visible_in_tree() and node.text != "":
+                _assert_text_fits_label(node, "%s upgrade card %s" % [locale, node.name])
         assert_true(
             screen.get_global_rect().grow(0.5).encloses(card.get_global_rect()),
             "%s: upgrade card stays inside the phone" % locale,
