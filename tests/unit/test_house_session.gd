@@ -415,7 +415,7 @@ func _full_layout() -> Array:
     ]
 
 func test_a_layout_survives_the_save_file() -> void:
-    assert_eq(SaveFileCodec.SCHEMA_VERSION, 11)
+    assert_eq(SaveFileCodec.SCHEMA_VERSION, 12)
     var session := _indoors({&"wood": 4}, _full_layout())
     var original := session.state()
     assert_eq(SessionStateValidator.state_error(original), "")
