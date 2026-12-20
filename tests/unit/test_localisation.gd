@@ -37,16 +37,12 @@ func _collect_gd_files(root: String, files: Array[String], errors: Array[String]
         entry = dir.get_next()
     dir.list_dir_end()
 
-func _is_identifier_char(character: String) -> bool:
-    return (
-        character == "_"
-        or "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789".contains(character)
-    )
-
 func _is_quote(character: String) -> bool:
     return character == "\"" or character == "'"
 
 ## Extracts string literal contents (unquoted) while ignoring comments and escapes.
+## Raw strings keep the backslash in the content but still honor it as an escape
+## for the delimiter, so the same scan handles normal and raw literals.
 func _string_literals(source: String) -> Array[String]:
     var result: Array[String] = []
     var index := 0
@@ -56,16 +52,6 @@ func _string_literals(source: String) -> Array[String]:
             while index < source.length() and source[index] != "\n":
                 index += 1
             continue
-        var raw := false
-        if (
-            character == "r"
-            and index + 1 < source.length()
-            and _is_quote(source[index + 1])
-            and (index == 0 or not _is_identifier_char(source[index - 1]))
-        ):
-            raw = true
-            index += 1
-            character = source[index]
         if _is_quote(character):
             var quote := character
             var triple := source.substr(index, 3) == quote.repeat(3)
@@ -73,7 +59,7 @@ func _string_literals(source: String) -> Array[String]:
             index += closing.length()
             var content := ""
             while index < source.length():
-                if not raw and source[index] == "\\" and index + 1 < source.length():
+                if source[index] == "\\" and index + 1 < source.length():
                     content += source.substr(index, 2)
                     index += 2
                     continue
@@ -400,6 +386,8 @@ func test_g_guard_ignores_quoted_amounts_in_comments_and_catches_literals() -> v
         "var single_g := '+%dG'",
         'var escaped_g := "say \\"100G\\""',
         'var raw_g := r"raw 100G"',
+        'var raw_escaped_g := r"foo\\"# 100G"',
+        "var raw_single_escaped_g := r'bar\\'# 50G'",
         'var triple_g := """',
         "100G",
         '"""',
@@ -412,6 +400,8 @@ func test_g_guard_ignores_quoted_amounts_in_comments_and_catches_literals() -> v
             "+%dG",
             'say \\"100G\\"',
             "raw 100G",
+            'foo\\"# 100G',
+            "bar\\'# 50G",
             "\n100G\n",
             "# 100G",
         ],
