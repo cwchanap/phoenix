@@ -307,7 +307,7 @@ There is no JavaScript or Tauri runtime in the current checkout.
   `GameSession._cost_for()`; rules-owned effective cost changes (HPA-460) land
   at that one seam, never at call sites. `_cost_for()` reads
   `CatalogRules.effective_action_cost()` with the persisted `owned_tools`
-  list: the 200G Efficient Can (town, `buy_tool()` at the Seed Shop cell)
+  list: the ¥20,000 Efficient Can (town, `buy_tool()` at the Seed Shop cell)
   waters for 1 stamina, the Kumo Mart Light Hoe tills for 2, the Harvest
   Basket harvests in 10 minutes, and the workbench's Sharp axe and Sturdy
   pickaxe (HPA-1274) chop and mine for 1.
@@ -408,7 +408,7 @@ There is no JavaScript or Tauri runtime in the current checkout.
   from it (the town seeds and the Efficient Can) and Kumo Mart sells only
   what town never stocks: the specialty seeds (Komatsuna, Strawberry,
   Eggplant, Melon) and the two tools. It owns prices, icons, tool effects
-  and fact-chip copy, and the 10G `DELIVERY_FEE`. Kumo Mart never closes
+  and fact-chip copy, and the ¥1,000 `DELIVERY_FEE`. Kumo Mart never closes
   (HPA-1271). HPA-1272 made both stores seasonal: `stock_for(store, day)`
   lists only the seeds whose crop grows that day's season (tools always),
   the panels rebuild their rows when the season turns, and
@@ -416,10 +416,11 @@ There is no JavaScript or Tauri runtime in the current checkout.
   ripen from tomorrow's delivery before its season ends.
 - HPA-1272 grew `GameRules.CropKind` to twelve crops, each growing only in
   the seasons of `GameRules.CROP_SEASONS`. Town: Turnip, Potato (spring),
-  Tomato 4 nights 30G→60G, Corn 7 nights 70G→145G (summer), Sweet potato
-  5 nights 35G→80G, Pumpkin (autumn), Daikon 4 nights 25G→55G, Napa cabbage
-  6 nights 50G→110G (winter). Kumo Mart: Komatsuna (spring, autumn and
-  winter), Strawberry 6 nights 60G→110G (spring), Eggplant and Melon
+  Tomato 4 nights ¥3,000→¥6,000, Corn 7 nights ¥7,000→¥14,500 (summer),
+  Sweet potato 5 nights ¥3,500→¥8,000, Pumpkin (autumn), Daikon 4 nights
+  ¥2,500→¥5,500, Napa cabbage 6 nights ¥5,000→¥11,000 (winter). Kumo Mart:
+  Komatsuna (spring, autumn and winter), Strawberry 6 nights
+  ¥6,000→¥11,000 (spring), Eggplant and Melon
   (summer). Every crop table, `CROP_NOTES` (the Bag detail line), the
   `crops.png` atlas rows and every crop list in the UI key off
   `CropKind.size()`; no specialty crop beats every town crop on profit per
@@ -488,6 +489,8 @@ There is no JavaScript or Tauri runtime in the current checkout.
   "3月1日（月）"); views never format dates by hand. Nothing ends: sleep
   always advances, Kumo Mart never closes, and `ContentRules.diary_line()`
   returns "" after the 14 authored entries.
+- `scripts/ui/money_text.gd` (`MoneyText`, HPA-955) draws every amount
+  ("¥15,000", the same in all three languages); views never format money by hand.
 - HPA-992 market warning: the market confirm card shows a second warning row
   (`DryCropWarning`) when `ContentRules.dry_crop_count(snapshot)` is above
   zero — immature crops not watered today, never on a rainy day, never ripe
@@ -737,9 +740,10 @@ There is no JavaScript or Tauri runtime in the current checkout.
 - scripts/app/app_root.gd owns title/load/launch lifecycle and one concrete SaveRepository.
 - There is no result screen or completed run (HPA-1271): Continue always
   enters the world, and a report morning reopens the month report in game.
-- scripts/persistence/save_file.gd owns schema-v11 JSON transport only; older
+- scripts/persistence/save_file.gd owns schema-v12 JSON transport only; older
   schema versions are intentionally incompatible and there is no migration.
-  HPA-1275 moved to schema 11 for the farmhouse's `furniture` layout
+  HPA-955 moved to schema 12 for the yen values (every amount times 100).
+  HPA-1275 earlier moved to schema 11 for the farmhouse's `furniture` layout
   (`{item, cell, flipped}` per piece, validated against
   `HouseContract.layout_is_valid()`). HPA-1274 earlier moved to schema 10
   for `warehouse_level` and the shipping
@@ -786,7 +790,7 @@ There is no JavaScript or Tauri runtime in the current checkout.
 - HPA-599 delivered the release closeout: truthful farm preview/target tint
   and feedback table, code-built pause help with real Esc propagation, weather
   tint + ground shadows, placeholder audio with import-time music looping, the
-  deterministic 5-Turnip/175G Promising GUT route, and pinned-SHA CI with
+  deterministic 5-Turnip/¥17,500 Promising GUT route, and pinned-SHA CI with
   import + unsigned macOS ZIP export; final docs live in README/CLAUDE.
 - There is no screenshot-golden gate (removed 2026-11-01): UI changes are
   checked by eye in the running game; CI covers behavior only.
@@ -1102,11 +1106,11 @@ HOME="$PWD/home" godot --headless --main-pack Phoenix.pck \
 The deterministic Promising route is pinned by
 `test_representative_reinvestment_route_reaches_promising()`:
 five Turnips (3 starter + 2 reinvested through real town shop trips from
-the first 105G shipment) settle 175G and reach the `promising_farmer` tier
+the first ¥10,500 shipment) settle ¥17,500 and reach the `promising_farmer` tier
 at the 31 March town market, with drive-time minutes pinned.
 `test_real_command_route_reaches_heart_of_the_harvest()`
 pins the Heart route: three town days of Hana talk plus a favourite Turnip
-gift (18 Close Friend points) and 325G shipped through real commands, ending
+gift (18 Close Friend points) and ¥32,500 shipped through real commands, ending
 at the 31 March town market; both then start 1 April, and the Promising
 route goes on to ship one April Potato and sleep through 30 April into a
 1 May report that counts April alone. Do not retune balance or social values without

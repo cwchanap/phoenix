@@ -46,14 +46,15 @@ godot --path .
 ## Player contract
 
 Phoenix opens on a title screen. New Game starts a fresh run without deleting
-the current slot. Continue is enabled only for a schema-11 save accepted by
+the current slot. Continue is enabled only for a schema-12 save accepted by
 current GameSession rules at user://phoenix-save.json. Successful sleep
 advances gameplay first, then synchronously writes the completed next-morning
 state and pending morning summary. Continue restores gameplay at the authored
 farm spawn `(23.5,11.5)`. Invalid/incompatible loads and save failures never
 block New Game or roll back an already completed day.
 
-Farm saves use schema 11 (HPA-1275: the farmhouse's furniture layout;
+Farm saves use schema 12 (HPA-955: yen values; HPA-1275: the farmhouse's
+furniture layout;
 HPA-1274: the warehouse size and shipped counts
 for crafted goods; HPA-1273: the hills gathering spots; HPA-1272:
 twelve seasonal crops; HPA-1271: the
@@ -69,7 +70,7 @@ the lottery, left his software job in Tokyo, and bought a neglected field on
 1 March, thirty days before the first monthly Harvest Market. Enter or Space
 advances one line (a click does too), Esc or Skip acknowledges from any page,
 and the last page's Begin Day 1 starts Monday 1 March, Year 1 at 06:00 with
-150 gold and three Turnip seeds, followed by dismissible, contextual help for
+¥15,000 and three Turnip seeds, followed by dismissible, contextual help for
 the current step. The first fortnight's overnight advances (2–14 March) put
 that day's authored diary line in the blocking morning summary; later
 mornings have no diary. The game never ends: the year runs on, and 28
@@ -181,7 +182,7 @@ renders when a town resident is the E target.
    steps from the town truck) sells the season's two town
    seeds (Turnip and Potato in spring, Tomato and Corn in summer, Sweet
    potato and Pumpkin in autumn, Daikon and Napa cabbage in winter) plus the
-   200G Efficient Can upgrade on the last row, which makes every watering
+   ¥20,000 Efficient Can upgrade on the last row, which makes every watering
    cost 1 stamina for the rest of the run.
    Each item is sold by exactly one store (`CatalogRules`).
    Sato-san, Gen-san, and Hana stand at their own cells for the daily talk
@@ -189,15 +190,16 @@ renders when a town resident is the E target.
    opens on the last day of every month.
 4. **Order online.** Press `K` (or the fifth phone tile) anywhere, any hour,
    to open Kumo Mart. It sells what town never stocks: the season's specialty
-   seeds (Komatsuna, 2 nights, 15G, sells 26G, in spring, autumn and winter;
-   Strawberry, 6 nights, 60G, sells 110G, in spring; Eggplant, 4 nights, 45G,
-   sells 80G, and Melon, 9 nights, 110G, sells 200G, in summer). A seed that
+   seeds (Komatsuna, 2 nights, ¥1,500, sells ¥2,600, in spring, autumn and
+   winter; Strawberry, 6 nights, ¥6,000, sells ¥11,000, in spring; Eggplant,
+   4 nights, ¥4,500, sells ¥8,000, and Melon, 9 nights, ¥11,000, sells
+   ¥20,000, in summer). A seed that
    could not ripen before its season ends shows "Too late to harvest" but
-   still orders. It also sells the 180G Light Hoe (till for 2 stamina
-   instead of 3) and the 120G Harvest Basket (harvest in 10 minutes instead
+   still orders. It also sells the ¥18,000 Light Hoe (till for 2 stamina
+   instead of 3) and the ¥12,000 Harvest Basket (harvest in 10 minutes instead
    of 20). WASD picks a tile, Enter opens the order sheet, A/D or M set a
    seed quantity, Enter orders, Esc backs out. Orders cost no clock time and are paid at
-   once; the first item in a day's parcel adds a 10G delivery fee, which
+   once; the first item in a day's parcel adds a ¥1,000 delivery fee, which
    counts toward what you can afford. Tools are one each. The parcel arrives
    at 06:00 in the same sleep that pays shipping, and the morning summary
    shows a Kumo Mart card only on mornings a parcel came. The store never
@@ -274,8 +276,8 @@ the bin pays out, the next morning (the 1st of the next month) is saved, and
 an in-game month report opens before the morning summary: crops and crafted
 goods shipped that month, the month's earnings, the balance, the three residents, and one of
 three titles — New Beginning, Promising Farmer, or Heart of the Harvest —
-from that month's shipped value and friendships (150G reaches Promising
-Farmer; 300G plus at least one Close Friend reaches Heart of the Harvest).
+from that month's shipped value and friendships (¥15,000 reaches Promising
+Farmer; ¥30,000 plus at least one Close Friend reaches Heart of the Harvest).
 Only items deposited in the shipping bin count — items carried in the bag do
 not. The Calendar app (C) shows one month page at a time, and Q/E turn the
 page through the year. The exhaustive crop
