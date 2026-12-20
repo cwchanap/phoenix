@@ -2416,10 +2416,10 @@ func test_read_only_panels_render_rules_and_only_known_calendar_weather() -> voi
     assert_eq(almanac.selected_kind(), GameRules.CropKind.POTATO)
     assert_eq(almanac.crop_seed_text(), "¥3,000")
     assert_eq(almanac.crop_sell_text(), "¥7,500")
-    assert_eq(almanac.crop_margin_text(), "+4500")
+    assert_eq(almanac.crop_margin_text(), "+¥4,500")
     await _press_panel_action("move_right")
     assert_eq(almanac.selected_kind(), GameRules.CropKind.PUMPKIN)
-    assert_eq(almanac.crop_margin_text(), "+7000")
+    assert_eq(almanac.crop_margin_text(), "+¥7,000")
     hud.close_almanac()
 
     hud.open_calendar()

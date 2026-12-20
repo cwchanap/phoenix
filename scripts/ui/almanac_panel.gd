@@ -379,7 +379,7 @@ func _update_page() -> void:
 		(pip["off"] as Control).visible = index >= growth
 	_seed_value.text = MoneyText.yen(GameRules.seed_price(kind))
 	_sell_value.text = MoneyText.yen(GameRules.sale_value(kind))
-	_margin_value.text = "+%d" % (
+	_margin_value.text = MoneyText.gain(
 		GameRules.sale_value(kind) - GameRules.seed_price(kind)
 	)
 	for index in _dots.size():
