@@ -5,6 +5,7 @@
 **Baseline:** main `d0336753034640a58509a1eb9cc0fd84fc6b912e`
 **Branch:** `jack65786656/hpa-1113-simplify-the-farm-hud-and-phone-home`
 **Scope:** one PR. It rebuilds two views (`HudChrome`, `PausePanel`), adds one small table file, changes the `GameHud` routing and one `WorldShell` hookup, and updates the tests and harness.
+**Related:** HPA-955 owns yen formatting, so the wallet and the payout both use `MoneyText`. HPA-957 owns Messages (J), so this PR ships the six apps shown. The app interiors keep their HPA-844 and HPA-1337 behavior.
 
 Work test-first in the order below. Run GUT the way CLAUDE.md "Headless workflow" says, with `HOME` set to a temp directory. Every step leaves the full suite green: the copy lands before the three-locale fit tests that measure it, the HUD route lands with the HUD, the Pause route lands with the phone, and dead copy goes last.
 
@@ -63,10 +64,10 @@ Nothing uses the table yet, so the suite stays green.
     - `ClockCard.tooltip_text` reads "Sunny · Fieldwork until 22:00" (and "Rainy · …"), with `mouse_filter == MOUSE_FILTER_PASS`.
   - **`Stamina`:** keeps `Stamina/Row/Numbers/Value` ("20") and its "/ 20" label, so ~802 and ~817 stay as they are.
   - **`Wallet`:**
-    - `Wallet/Money/Value` reads "¥15,000".
+    - `Wallet/Money/Value` reads "¥15,000" and goes through `MoneyText.yen()`; no hand-built amounts.
     - `Wallet/Bag/Value` reads "1 / 40" and turns `UiStyle.BAD` at 40 stacks.
     - `Wallet/Market/Value` reads "30d", "1d" or "Today", with the sun chip on market day. The `Wallet/Market` segment (not the label) carries the "Market · …" `tooltip_text` and `MOUSE_FILTER_PASS`.
-    - `Wallet/Bin` is visible only with a pending sellable shipment, reads "+¥7,000", and carries "Bin · tomorrow".
+    - `Wallet/Bin` is visible only with a pending sellable shipment, reads "+¥7,000" through `MoneyText.gain()`, and carries "Bin · tomorrow".
   - **`SeedCard`:**
     - It is a `Button` with `focus_mode == FOCUS_NONE`.
     - `SeedCard/Row/Info/Name` reads "Turnip" and `…/Info/Count` reads "×3".
@@ -74,7 +75,7 @@ Nothing uses the table yet, so the suite stays green.
     - Rewrite the seed-card test at ~3201–3216 to press the button (`pressed.emit()`) instead of emitting a raw `gui_input` event; one press advances one held seed.
   - **`Shortcuts`:** holds the HUD tiles in table order, and `DecorateShortcut` is visible only in the house.
   - **Paths:** replace the `TopRight`/`SubInfo` paths (~729–767), the `SeedCard/Row/Tile/Badge/Count` and `Info/Name` paths (~200), and the `ClockCard/Surface/Body…` paths (~799–828).
-  - **Containment:** keep the ¥1,000,000 HUD test (~761), retargeted. The wallet strip and clock card stay on screen and apart, and the Bag and Market segments are visible, in all three locales. The new CSV rows exist since step 1, so this measures real CJK text.
+  - **Containment:** keep the ¥1,000,000 HUD test (~761), retargeted. It keeps a pending shipment visible, so all four wallet segments show at once: Money "¥1,000,000", Bag, Market and Bin (the payout). The strip and clock card stay on screen and apart, and no segment clips or covers the Bag and Market counters, in all three locales. The new CSV rows exist since step 1, so this measures real CJK text.
   - **Geometry:** add one test at 1920×1080 that checks the spec's places and sizes within ±2 px:
     - `ClockCard` at (32, 28), 453×104;
     - `Stamina` at (32, 148), 384×52;
@@ -175,6 +176,7 @@ Nothing uses the table yet, so the suite stays green.
 - [ ] Extend `tests/integration/test_mcp_acceptance_driver.gd` to cover the five new buttons, the same way it covers `KumoMart`.
 - [ ] `tests/native_tour/seed_save.gd`: add a `TOUR_HUD=1` fixture, seeded through the real `GameSession`, `SessionStateValidator` and `SaveRepository` like the others:
   - day 31 (31 March, a market day) at 19:30, rainy weather and 31 `weather_history` entries;
+  - money ¥1,000,000, so the widest wallet balance and the pending payout show together (the HPA-955 `Yen.png` state);
   - 3 stamina (low) and `intro_acknowledged` true;
   - a bag of exactly 40 stacks (full) that holds Turnip and Potato seeds, so `2` has somewhere to go;
   - a `pending_shipment` of Turnip ×2.
@@ -208,7 +210,7 @@ Every check runs through MCP on **macOS only**; the change is shared UI with not
 
 **Before every language capture,** press the target language button and read the language log back through the bridge. Its locale must match and its caption must come from the visible surface; otherwise the step fails and nothing is captured (the HPA-955 rule).
 
-**Parity targets:** `hud.png`, `phone.png` and `help.png` from the ticket, and `Phoenix.html` (Esc switches views). For each capture, compare:
+**Parity targets:** `hud.png`, `phone.png` and `help.png` from the ticket, `Yen.png` from HPA-955 for the wallet strip at a large balance with the pending payout, and `Phoenix.html` (Esc switches views). For each capture, compare:
 - the layout, spacing and the spec's places and sizes;
 - icon and key badge placement: bottom right on the HUD, top right on the phone;
 - contrast, and that captions are readable and do not clip.
@@ -244,8 +246,9 @@ Expected differences: the money reads in yen (HPA-955), and the strip shows the 
    - **Full bag:** "40 / 40" in red.
    - **Market day:** "Today" on the sun chip, and `HudState` gives the full market line as its hover.
    - **Pending payout:** the Bin segment reads "+¥7,000".
+   - **Large balance:** the Money segment reads "¥1,000,000" next to the pending payout, matching `Yen.png`.
 
-   The strip stays on one line, does not clip and stays clear of the clock card.
+   The strip stays on one line, does not clip, does not cover the Bag or Market counters, and stays clear of the clock card, at both sizes and in all three locales.
 3. **Seed cycle, one per input.** Click `SeedCard` once: `HudState` shows the seed went from Turnip to Potato, with the right count. Press `Seed` once: it goes back to Turnip. Capture both.
 4. **Payout clears after settlement.** Press `WalkHouseDoor`, `Interact`, `WalkBed`, `Interact` and `Enter` (sleep). Dismiss the month report and morning summary with `Enter`. `HudState` shows the Bin segment hidden and the money up by ¥7,000. Capture the HUD.
 
@@ -270,4 +273,5 @@ Expected differences: the money reads in yen (HPA-955), and the strip shows the 
 | Movement and time stop in the phone and resume on exit | MCP A8; existing modal-gate tests |
 | Controls → Back → Resume, Settings and app shortcuts from the grid; Esc backs out one level | MCP A5, A6; step 3 input test |
 | Rain, late fieldwork, low stamina, full bag, market day, pending payout; payout clears after settlement | MCP B2, B4; step 2 state tests |
+| ¥1,000,000 and the pending payout fit together without clipping or hiding the Bag and Market counters, compared with `Yen.png` at 1920×1080 and 960×540 in en, zh_TW and ja | MCP B2; step 2 containment test |
 | Godot regression tests pass; parity screenshots in the PR | step 7; MCP evidence attached to the PR |

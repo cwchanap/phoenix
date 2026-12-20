@@ -5,8 +5,9 @@
 **Baseline:** main `d0336753034640a58509a1eb9cc0fd84fc6b912e` (2026-12-20 planning).
 **Relations:**
 - HPA-1113 is blocked by [HPA-1115](https://linear.app/cwchanap/issue/HPA-1115) [Art], which adds the phone, cycle and play icons. Building starts once those files are on main.
-- HPA-955 (yen) is done, so every amount uses `MoneyText`. The mockup's "150G" means ¥15,000.
+- HPA-955 (yen) is done, so every amount uses `MoneyText` — the wallet and the pending payout both. The mockup's "150G" means ¥15,000, and the wallet strip is checked against its `Yen.png` at ¥1,000,000 with a pending payout.
 - HPA-957 (Messages, J, unread state, banner) builds on the shortcut table added here. This ticket ships the six apps shown.
+- HPA-844 and HPA-1337 own the phone app and Kumo Mart behavior; this ticket keeps those interiors unchanged.
 
 **Plan:** [2026-12-20-phoenix-hud-icon-shortcuts-implementation.md](../plans/2026-12-20-phoenix-hud-icon-shortcuts-implementation.md)
 
@@ -14,7 +15,7 @@
 
 Leave more of the farm visible. Show actions as the same pictures on the HUD and the phone. Keep the numbers a player needs on screen, and move explanations into hover hints and a Controls view. One PR.
 
-**Visual targets** (attached to the ticket): `hud.png`, `phone.png` and `help.png` at 1920×1080, plus `Phoenix.html` from `Phoenix-mockup.zip`. Esc switches the HUD and phone views; hold V to see the old layout. The sizes in this spec come from that HTML's CSS. The app interiors in the mockup are previews only.
+**Visual targets** (attached to the ticket): `hud.png`, `phone.png` and `help.png` at 1920×1080, plus `Phoenix.html` from `Phoenix-mockup.zip`. For the wallet strip at ¥1,000,000 with a pending payout, compare with `Yen.png` from HPA-955. Esc switches the HUD and phone views; hold V to see the old layout. The sizes in this spec come from that HTML's CSS. The app interiors in the mockup are previews only.
 
 **In scope**
 
