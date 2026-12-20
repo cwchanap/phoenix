@@ -783,7 +783,7 @@ func test_almanac_renders_reference_surface() -> void:
 	assert_eq(almanac.crop_name_text(), "Turnip")
 	assert_eq(almanac.crop_seed_text(), "¥2,000")
 	assert_eq(almanac.crop_sell_text(), "¥3,500")
-	assert_eq(almanac.crop_margin_text(), "+1500")
+	assert_eq(almanac.crop_margin_text(), "+¥1,500")
 	var pips := almanac.find_child("GrowthPips", true, false) as Control
 	assert_not_null(pips)
 	if pips != null:
@@ -808,7 +808,7 @@ func test_almanac_still_pages_with_move_keys() -> void:
 	assert_eq(almanac.crop_name_text(), "Potato")
 	assert_eq(almanac.crop_seed_text(), "¥3,000")
 	assert_eq(almanac.crop_sell_text(), "¥7,500")
-	assert_eq(almanac.crop_margin_text(), "+4500")
+	assert_eq(almanac.crop_margin_text(), "+¥4,500")
 	var chip := _frame(almanac).find_child("PageChip", true, false) as Label
 	assert_not_null(chip)
 	if chip != null:
@@ -822,7 +822,7 @@ func test_almanac_still_pages_with_move_keys() -> void:
 	assert_eq(almanac.crop_name_text(), "Melon")
 	assert_eq(almanac.crop_seed_text(), "¥11,000")
 	assert_eq(almanac.crop_sell_text(), "¥20,000")
-	assert_eq(almanac.crop_margin_text(), "+9000")
+	assert_eq(almanac.crop_margin_text(), "+¥9,000")
 	assert_true(almanac.store_tag_visible())
 	assert_eq(almanac.store_tag_text(), "Kumo Mart")
 	assert_eq(almanac.season_chip_names(), ["Summer"])
