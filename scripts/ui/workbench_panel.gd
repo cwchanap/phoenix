@@ -280,7 +280,7 @@ func _header() -> PanelContainer:
 	var coin := UiStyle.icon(COIN_ICON, 32)
 	coin.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	money_row.add_child(coin)
-	_money = UiStyle.label("0G", 28, UiStyle.CARD, 900)
+	_money = UiStyle.label(MoneyText.yen(0), 28, UiStyle.CARD, 900)
 	_money.name = "Value"
 	money_row.add_child(_money)
 	# Modals hide the HUD clock, and every craft costs time, so the card
@@ -457,7 +457,7 @@ func _footer() -> PanelContainer:
 func _update_rows() -> void:
 	if _rows.is_empty():
 		return
-	_money.text = "%dG" % int(_snapshot.get("money", 0))
+	_money.text = MoneyText.yen(int(_snapshot.get("money", 0)))
 	_clock.text = GameRules.format_time(_time_minutes())
 	var bag: Dictionary = _snapshot.get("bag", {})
 	var warehouse: Dictionary = _snapshot.get("warehouse", {})
@@ -518,7 +518,7 @@ func _sub_text(recipe_id: StringName) -> String:
 			if CraftRules.kind(recipe_id) == CraftRules.Kind.FURNITURE:
 				var size := ItemRules.furniture_size(recipe_id)
 				return tr("Takes %d × %d floor cells") % [size.x, size.y]
-			return tr("Sells for %dG") % ItemRules.sale_value(recipe_id)
+			return tr("Sells for %s") % MoneyText.yen(ItemRules.sale_value(recipe_id))
 		CraftRules.Kind.TOOL:
 			if _owned(recipe_id):
 				return tr("Owned")

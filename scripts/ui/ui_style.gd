@@ -377,7 +377,7 @@ static func need_chips(
 	if cash > 0:
 		result.append(need_chip(
 			preload("res://assets/ui/icons/coin.png"),
-			"%dG" % cash,
+			MoneyText.yen(cash),
 			money >= cash,
 			text_size,
 			false,

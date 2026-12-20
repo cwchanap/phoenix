@@ -974,7 +974,7 @@ func _fill_chips(flow: HFlowContainer, item_id: StringName, with_economy: bool) 
 	if not with_economy or type == ItemRules.ItemType.MATERIAL or type == ItemRules.ItemType.FURNITURE:
 		return
 	if ItemRules.is_sellable(item_id):
-		flow.add_child(_chip(COIN_ICON, tr("Sells %dG") % ItemRules.sale_value(item_id), UiStyle.WARN))
+		flow.add_child(_chip(COIN_ICON, tr("Sells %s") % MoneyText.yen(ItemRules.sale_value(item_id)), UiStyle.WARN))
 	else:
 		flow.add_child(_chip(
 			GROWTH_ICON,
@@ -1092,7 +1092,7 @@ func _update_info() -> void:
 		_info_title.text = tr("%d items in the bin") % count if count > 0 else "The bin is empty"
 		_info_note.text = "Pays out tomorrow morning"
 		_info_value.visible = count > 0
-		_info_value.text = "+%dG" % payout
+		_info_value.text = MoneyText.gain(payout)
 
 func _update_upgrade_card() -> void:
 	var level := _warehouse_level()

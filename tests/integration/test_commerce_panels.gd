@@ -176,37 +176,37 @@ func test_shop_action_pill_names_quantity_and_total() -> void:
 	var shop := _spawn_panel(SHOP_SCENE) as ShopPanel
 	if shop == null:
 		return
-	shop.open_panel(_shop_snapshot(150, {&"turnip": 3}))
+	shop.open_panel(_shop_snapshot(15000, {&"turnip": 3}))
 	await _settle()
 	assert_eq(
 		shop.selected_action_text(),
-		"Buy 1 · 20G",
+		"Buy 1 · ¥2,000",
 		"pill names the exact purchase: quantity and total",
 	)
 	await _press("move_right")
-	assert_eq(shop.selected_action_text(), "Buy 2 · 40G")
+	assert_eq(shop.selected_action_text(), "Buy 2 · ¥4,000")
 	await _press("panel_max")
 	assert_eq(shop.selected_quantity(), 7)
-	assert_eq(shop.selected_action_text(), "Buy 7 · 140G")
+	assert_eq(shop.selected_action_text(), "Buy 7 · ¥14,000")
 	await _press("move_left")
 	await _press("move_left")
-	assert_eq(shop.selected_action_text(), "Buy 5 · 100G")
+	assert_eq(shop.selected_action_text(), "Buy 5 · ¥10,000")
 
 func test_shop_action_pill_at_zero_and_unaffordable() -> void:
 	var shop := _spawn_panel(SHOP_SCENE) as ShopPanel
 	if shop == null:
 		return
-	shop.open_panel(_shop_snapshot(15, {}))
+	shop.open_panel(_shop_snapshot(1500, {}))
 	await _settle()
 	assert_eq(shop.selected_quantity(), 0)
-	assert_eq(shop.selected_action_text(), "Buy 0 · 0G")
+	assert_eq(shop.selected_action_text(), "Buy 0 · ¥0")
 	assert_true(
 		(shop.stepper_button(0, &"minus") as Button).disabled,
 		"cannot step below zero",
 	)
 	assert_true(
 		(shop.stepper_button(0, &"plus") as Button).disabled,
-		"cannot afford one turnip at 15G",
+		"cannot afford one turnip at ¥1,500",
 	)
 	assert_true((shop.stepper_button(0, &"max") as Button).disabled)
 
@@ -220,16 +220,16 @@ func test_shipping_action_pill_names_quantity_and_total() -> void:
 	await _settle()
 	assert_eq(shipping.shown_items(), [&"turnip", &"pumpkin"], "only items in the bag get a row")
 	assert_false(_row(shipping, GameRules.CropKind.POTATO).visible)
-	assert_eq(shipping.selected_action_text(), "Ship 1 · 35G")
+	assert_eq(shipping.selected_action_text(), "Ship 1 · ¥3,500")
 	await _press("move_right")
-	assert_eq(shipping.selected_action_text(), "Ship 2 · 70G")
+	assert_eq(shipping.selected_action_text(), "Ship 2 · ¥7,000")
 	await _press("panel_max")
 	assert_eq(shipping.selected_quantity(), 7)
-	assert_eq(shipping.selected_action_text(), "Ship 7 · 245G")
+	assert_eq(shipping.selected_action_text(), "Ship 7 · ¥24,500")
 	await _press("move_down")
 	assert_eq(shipping.selected_item(), &"pumpkin", "W/S skip crops the bag lacks")
 	assert_eq(shipping.selected_quantity(), 2)
-	assert_eq(shipping.selected_action_text(), "Ship 2 · 280G")
+	assert_eq(shipping.selected_action_text(), "Ship 2 · ¥28,000")
 	await _press("move_down")
 	assert_eq(shipping.selected_item(), &"turnip", "the list wraps")
 
@@ -303,7 +303,7 @@ func test_shop_header_is_a_large_gradient_band() -> void:
 	var shop := _spawn_panel(SHOP_SCENE) as ShopPanel
 	if shop == null:
 		return
-	shop.open_panel(_shop_snapshot(150, {&"turnip": 3}))
+	shop.open_panel(_shop_snapshot(15000, {&"turnip": 3}))
 	await _settle()
 	_assert_gradient_header_band(shop)
 	var band := _card(shop).find_child("HeaderBand", true, false) as Control
@@ -320,14 +320,14 @@ func test_shop_header_is_a_large_gradient_band() -> void:
 	assert_not_null(sub, "a subtitle line rides under the title")
 	if sub != null:
 		assert_eq(sub.text, "Seeds and tools", "subtitle describes real stock")
-	assert_eq(shop.money_text(), "150", "money_text keeps its numeric contract")
+	assert_eq(shop.money_text(), "¥15,000")
 	var money := band.find_child("Money", true, false) as Control
 	assert_not_null(money, "the money chip rides in the header")
 	if money != null:
 		var value := money.find_child("Value", true, false) as Label
 		assert_not_null(value)
 		if value != null:
-			assert_eq(value.text, "150G", "money pill reads like the reference")
+			assert_eq(value.text, "¥15,000", "money pill reads like the reference")
 
 func test_shop_title_and_subtitle_render_translated_in_each_locale() -> void:
 	var expected := {
@@ -341,7 +341,7 @@ func test_shop_title_and_subtitle_render_translated_in_each_locale() -> void:
 		assert_not_null(shop)
 		if shop == null:
 			continue
-		shop.open_panel(_shop_snapshot(150, {&"turnip": 3}))
+		shop.open_panel(_shop_snapshot(15000, {&"turnip": 3}))
 		await _settle()
 		var band := _card(shop).find_child("HeaderBand", true, false) as Control
 		assert_not_null(band)
@@ -424,7 +424,7 @@ func test_shipping_header_is_a_large_gradient_band() -> void:
 	var pending := band.find_child("Value", true, false) as Label
 	assert_not_null(pending, "the in-bin pill lives in the header")
 	if pending != null:
-		assert_eq(pending.text, "140G", "4 turnips in the bin pend 140G")
+		assert_eq(pending.text, "¥14,000", "4 turnips in the bin pend ¥14,000")
 
 func test_shipping_title_translates_as_the_sentence_case_bin_label() -> void:
 	var expected := {"en": "Shipping bin", "zh_TW": "出貨箱", "ja": "出荷箱"}
@@ -477,7 +477,7 @@ func test_commerce_cards_match_reference_width_and_rows() -> void:
 	var shipping := _spawn_panel(SHIPPING_SCENE) as ShippingPanel
 	if shop == null or shipping == null:
 		return
-	shop.open_panel(_shop_snapshot(150, {&"turnip": 3}))
+	shop.open_panel(_shop_snapshot(15000, {&"turnip": 3}))
 	shipping.open_panel(
 		_shipping_snapshot({&"turnip": 7, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0})
 	)
@@ -520,7 +520,7 @@ func test_selected_row_uses_reference_border_and_stepper_box() -> void:
 	var shop := _spawn_panel(SHOP_SCENE) as ShopPanel
 	if shop == null:
 		return
-	shop.open_panel(_shop_snapshot(150, {&"turnip": 3}))
+	shop.open_panel(_shop_snapshot(15000, {&"turnip": 3}))
 	await _settle()
 	var row := _row(shop, 0)
 	var box := row.get_theme_stylebox("panel") as StyleBoxFlat
@@ -560,19 +560,19 @@ func test_shop_rows_list_price_nights_and_held() -> void:
 	if shop == null:
 		return
 	shop.open_panel(
-		_shop_snapshot(150, {&"turnip": 3, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0})
+		_shop_snapshot(15000, {&"turnip": 3, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0})
 	)
 	await _settle()
 	assert_eq(
 		shop.display_price_for_row(0),
-		"20",
+		"2000",
 		"display_price_for_row keeps its numeric contract",
 	)
-	assert_eq(shop.display_price_for_row(1), "30")
-	assert_eq(shop.display_price_for_row(2), "200", "spring stocks two seeds, then the can")
+	assert_eq(shop.display_price_for_row(1), "3000")
+	assert_eq(shop.display_price_for_row(2), "20000", "spring stocks two seeds, then the can")
 	for entry in [
-		[0, "20G each · 3 nights · 3 held"],
-		[1, "30G each · 5 nights · 0 held"],
+		[0, "¥2,000 each · 3 nights · 3 held"],
+		[1, "¥3,000 each · 5 nights · 0 held"],
 	]:
 		var sub := _row_part(_row(shop, entry[0]), "Sub") as Label
 		assert_not_null(sub)
@@ -589,8 +589,8 @@ func test_shop_rows_list_price_nights_and_held() -> void:
 	if selected_caption != null and selected_value != null:
 		assert_eq(selected_caption.text, "TOTAL")
 		assert_eq(
-			selected_value.text, "20G",
-			"selected row total carries the G unit",
+			selected_value.text, "¥2,000",
+			"selected row total carries the yen unit",
 		)
 	var idle := _row(shop, 1)
 	var idle_caption := _meta_caption(idle)
@@ -602,7 +602,7 @@ func test_shop_rows_list_price_nights_and_held() -> void:
 			idle_caption.text, "EACH",
 			"unselected rows show the unit price",
 		)
-		assert_eq(idle_value.text, "30G")
+		assert_eq(idle_value.text, "¥3,000")
 
 ## HPA-1272: the counter holds only the season's two town seeds and the can,
 ## and its header chip names the season.
@@ -618,7 +618,7 @@ func test_shop_stocks_only_the_seasons_seeds() -> void:
 		return
 	for day in expected:
 		var row: Array = expected[day]
-		shop.open_panel(_shop_snapshot(500, {}, false, day))
+		shop.open_panel(_shop_snapshot(50000, {}, false, day))
 		await _settle()
 		assert_eq(shop.season_stock_text(), row[0])
 		assert_eq(shop.items(), [row[1], row[2], &"efficient_can"], row[0])
@@ -682,7 +682,7 @@ func test_shipping_with_every_sellable_item_scrolls_six_rows_at_a_time() -> void
 	var value := _meta_value(last)
 	assert_not_null(value)
 	if value != null:
-		assert_eq(value.text, "%dG" % (held * ItemRules.sale_value(&"clay_pot")))
+		assert_eq(value.text, MoneyText.yen(held * ItemRules.sale_value(&"clay_pot")))
 	var action := _action_button(shipping)
 	if action == null:
 		return
@@ -695,13 +695,13 @@ func test_shop_upgrade_row_matches_reference() -> void:
 	var shop := _spawn_panel(SHOP_SCENE) as ShopPanel
 	if shop == null:
 		return
-	shop.open_panel(_shop_snapshot(150))
+	shop.open_panel(_shop_snapshot(15000))
 	await _settle()
 	for _i in range(2):
 		await _press("move_down")
 	assert_eq(shop.selected_row(), 2)
 	assert_eq(
-		shop.selected_action_text(), "Buy 1 · 200G",
+		shop.selected_action_text(), "Buy 1 · ¥20,000",
 		"upgrade pill names the one-time purchase",
 	)
 	var row := _row(shop, 2)
@@ -721,14 +721,14 @@ func test_shop_upgrade_row_matches_reference() -> void:
 		var text := need.find_child("Text", true, false) as Label
 		assert_not_null(text)
 		if text != null:
-			assert_eq(text.text, "Need 200G")
+			assert_eq(text.text, "Need ¥20,000")
 	var meta_value := _meta_value(row)
 	assert_not_null(meta_value)
 	if meta_value != null:
-		assert_eq(meta_value.text, "200G", "upgrade row shows its price")
+		assert_eq(meta_value.text, "¥20,000", "upgrade row shows its price")
 	assert_eq(
 		shop.display_price_for_row(2),
-		"200",
+		"20000",
 		"display_price_for_row keeps its numeric contract on the upgrade row",
 	)
 
@@ -736,7 +736,7 @@ func test_shop_upgrade_row_affordable_and_owned_states() -> void:
 	var shop := _spawn_panel(SHOP_SCENE) as ShopPanel
 	if shop == null:
 		return
-	shop.open_panel(_shop_snapshot(255))
+	shop.open_panel(_shop_snapshot(25500))
 	await _settle()
 	var row := _row(shop, 2)
 	var need := _row_part(row, "NeedChip") as Control
@@ -749,7 +749,7 @@ func test_shop_upgrade_row_affordable_and_owned_states() -> void:
 	var owned_shop := _spawn_panel(SHOP_SCENE) as ShopPanel
 	if owned_shop == null:
 		return
-	owned_shop.open_panel(_shop_snapshot(55, {}, true))
+	owned_shop.open_panel(_shop_snapshot(5500, {}, true))
 	await _settle()
 	for _i in range(2):
 		await _press("move_down")
@@ -760,7 +760,7 @@ func test_unaffordable_and_empty_rows_dim_like_the_reference() -> void:
 	var shipping := _spawn_panel(SHIPPING_SCENE) as ShippingPanel
 	if shop == null or shipping == null:
 		return
-	shop.open_panel(_shop_snapshot(15))
+	shop.open_panel(_shop_snapshot(1500))
 	shipping.open_panel(
 		_shipping_snapshot({&"turnip": 7, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0})
 	)
@@ -781,7 +781,7 @@ func test_off_rows_fade_pale_like_the_reference_not_dark_tint() -> void:
 	var shipping := _spawn_panel(SHIPPING_SCENE) as ShippingPanel
 	if shop == null or shipping == null:
 		return
-	shop.open_panel(_shop_snapshot(15))
+	shop.open_panel(_shop_snapshot(1500))
 	shipping.open_panel(
 		_shipping_snapshot({&"turnip": 7, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0})
 	)
@@ -872,7 +872,7 @@ func test_shop_footer_matches_reference() -> void:
 	var shop := _spawn_panel(SHOP_SCENE) as ShopPanel
 	if shop == null:
 		return
-	shop.open_panel(_shop_snapshot(150))
+	shop.open_panel(_shop_snapshot(15000))
 	await _settle()
 	_assert_footer_matches_reference(shop, "max")
 
@@ -908,7 +908,7 @@ func test_commerce_cards_stay_contained_in_all_locales() -> void:
 		var shipping := _spawn_panel(SHIPPING_SCENE) as ShippingPanel
 		if shop == null or shipping == null:
 			return
-		shop.open_panel(_shop_snapshot(150, {&"turnip": 3}))
+		shop.open_panel(_shop_snapshot(15000, {&"turnip": 3}))
 		shipping.open_panel(
 			_shipping_snapshot(
 				{&"turnip": 7, &"potato": 2, &"pumpkin": 1, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0}, 31
@@ -925,21 +925,21 @@ func test_action_pills_translate_in_all_locales() -> void:
 		var shipping := _spawn_panel(SHIPPING_SCENE) as ShippingPanel
 		if shop == null or shipping == null:
 			return
-		shop.open_panel(_shop_snapshot(150))
+		shop.open_panel(_shop_snapshot(15000))
 		shipping.open_panel(_shipping_snapshot({&"turnip": 7}))
 		await _settle()
 		var buy_text := shop.selected_action_text()
 		var ship_text := shipping.selected_action_text()
 		match locale:
 			"en":
-				assert_eq(buy_text, "Buy 1 · 20G")
-				assert_eq(ship_text, "Ship 1 · 35G")
+				assert_eq(buy_text, "Buy 1 · ¥2,000")
+				assert_eq(ship_text, "Ship 1 · ¥3,500")
 			"zh_TW":
-				assert_eq(buy_text, "購買 1 · 20G")
-				assert_eq(ship_text, "出貨 1 · 35G")
+				assert_eq(buy_text, "購買 1 · ¥2,000")
+				assert_eq(ship_text, "出貨 1 · ¥3,500")
 			"ja":
-				assert_eq(buy_text, "買う 1 · 20G")
-				assert_eq(ship_text, "出荷 1 · 35G")
+				assert_eq(buy_text, "買う 1 · ¥2,000")
+				assert_eq(ship_text, "出荷 1 · ¥3,500")
 		var band := _card(shop).find_child("HeaderBand", true, false) as Control
 		if band == null:
 			continue
@@ -959,7 +959,7 @@ func test_shop_action_pill_is_a_native_button_over_the_painted_pill() -> void:
 	var shop := _spawn_panel(SHOP_SCENE) as ShopPanel
 	if shop == null:
 		return
-	shop.open_panel(_shop_snapshot(150, {&"turnip": 3}))
+	shop.open_panel(_shop_snapshot(15000, {&"turnip": 3}))
 	await _settle()
 	var action := _action_button(shop)
 	if action == null:
@@ -989,7 +989,7 @@ func test_shop_action_button_click_buys_the_shown_quantity() -> void:
 	var shop := _spawn_panel(SHOP_SCENE) as ShopPanel
 	if shop == null:
 		return
-	shop.open_panel(_shop_snapshot(150, {&"turnip": 3}))
+	shop.open_panel(_shop_snapshot(15000, {&"turnip": 3}))
 	await _settle()
 	var action := _action_button(shop)
 	if action == null:
@@ -1045,7 +1045,7 @@ func test_shop_action_button_release_outside_cancels() -> void:
 	var shop := _spawn_panel(SHOP_SCENE) as ShopPanel
 	if shop == null:
 		return
-	shop.open_panel(_shop_snapshot(150, {&"turnip": 3}))
+	shop.open_panel(_shop_snapshot(15000, {&"turnip": 3}))
 	await _settle()
 	var action := _action_button(shop)
 	if action == null:
@@ -1075,7 +1075,7 @@ func test_shop_action_button_click_outside_does_not_buy() -> void:
 	var shop := _spawn_panel(SHOP_SCENE) as ShopPanel
 	if shop == null:
 		return
-	shop.open_panel(_shop_snapshot(150, {&"turnip": 3}))
+	shop.open_panel(_shop_snapshot(15000, {&"turnip": 3}))
 	await _settle()
 	var action := _action_button(shop)
 	if action == null:
@@ -1095,7 +1095,7 @@ func test_shop_action_button_zero_quantity_stays_inert() -> void:
 	var shop := _spawn_panel(SHOP_SCENE) as ShopPanel
 	if shop == null:
 		return
-	shop.open_panel(_shop_snapshot(15))
+	shop.open_panel(_shop_snapshot(1500))
 	await _settle()
 	assert_eq(shop.selected_quantity(), 0)
 	var action := _action_button(shop)
@@ -1135,7 +1135,7 @@ func test_shop_action_button_upgrade_click_emits_upgrade() -> void:
 	var shop := _spawn_panel(SHOP_SCENE) as ShopPanel
 	if shop == null:
 		return
-	shop.open_panel(_shop_snapshot(255))
+	shop.open_panel(_shop_snapshot(25500))
 	await _settle()
 	for _i in range(2):
 		await _press("move_down")
@@ -1153,7 +1153,7 @@ func test_shop_action_button_owned_upgrade_click_emits_nothing() -> void:
 	var shop := _spawn_panel(SHOP_SCENE) as ShopPanel
 	if shop == null:
 		return
-	shop.open_panel(_shop_snapshot(55, {}, true))
+	shop.open_panel(_shop_snapshot(5500, {}, true))
 	await _settle()
 	for _i in range(2):
 		await _press("move_down")
@@ -1171,7 +1171,7 @@ func test_action_buttons_do_nothing_while_the_panel_is_hidden() -> void:
 	var shipping := _spawn_panel(SHIPPING_SCENE) as ShippingPanel
 	if shop == null or shipping == null:
 		return
-	shop.open_panel(_shop_snapshot(150))
+	shop.open_panel(_shop_snapshot(15000))
 	shipping.open_panel(_shipping_snapshot({&"turnip": 7}))
 	await _settle()
 	var shop_action := _action_button(shop)
@@ -1197,7 +1197,7 @@ func test_shop_enter_activates_the_focused_button_exactly_once() -> void:
 	var shop := _spawn_panel(SHOP_SCENE) as ShopPanel
 	if shop == null:
 		return
-	shop.open_panel(_shop_snapshot(150, {&"turnip": 3}))
+	shop.open_panel(_shop_snapshot(15000, {&"turnip": 3}))
 	await _settle()
 	var action := _action_button(shop)
 	if action == null:
@@ -1252,7 +1252,7 @@ func test_shop_disabled_steppers_ignore_clicks() -> void:
 	var shop := _spawn_panel(SHOP_SCENE) as ShopPanel
 	if shop == null:
 		return
-	shop.open_panel(_shop_snapshot(15))
+	shop.open_panel(_shop_snapshot(1500))
 	await _settle()
 	var minus := shop.stepper_button(0, &"minus")
 	var plus := shop.stepper_button(0, &"plus")
@@ -1277,7 +1277,7 @@ func test_action_button_click_works_in_all_locales() -> void:
 			var shop := _spawn_panel_at(SHOP_SCENE, size) as ShopPanel
 			if shop == null:
 				return
-			shop.open_panel(_shop_snapshot(150, {&"turnip": 3}))
+			shop.open_panel(_shop_snapshot(15000, {&"turnip": 3}))
 			await _settle()
 			assert_eq(
 				get_window().size, size,
@@ -1319,7 +1319,7 @@ func test_action_button_edges_cancel_and_enter_at_both_sizes() -> void:
 			var shop := _spawn_panel_at(SHOP_SCENE, size) as ShopPanel
 			if shop == null:
 				return
-			shop.open_panel(_shop_snapshot(150, {&"turnip": 3}))
+			shop.open_panel(_shop_snapshot(15000, {&"turnip": 3}))
 			await _settle()
 			assert_eq(
 				get_window().size, size,
@@ -1465,7 +1465,7 @@ func test_shop_row_click_selects_the_clicked_crop() -> void:
 	var shop := _spawn_panel(SHOP_SCENE) as ShopPanel
 	if shop == null:
 		return
-	shop.open_panel(_shop_snapshot(255, {&"turnip": 3}))
+	shop.open_panel(_shop_snapshot(25500, {&"turnip": 3}))
 	await _settle()
 	watch_signals(shop)
 	var potato := _row(shop, 1)
@@ -1476,7 +1476,7 @@ func test_shop_row_click_selects_the_clicked_crop() -> void:
 	assert_eq(shop.selected_row(), 1, "the click selects the potato row")
 	assert_eq(shop.selected_kind(), GameRules.CropKind.POTATO)
 	assert_eq(
-		shop.selected_action_text(), "Buy 1 · 30G",
+		shop.selected_action_text(), "Buy 1 · ¥3,000",
 		"the action pill follows the clicked crop",
 	)
 	var action := _action_button(shop)
@@ -1492,7 +1492,7 @@ func test_shop_upgrade_row_click_selects_the_efficient_can() -> void:
 	var shop := _spawn_panel(SHOP_SCENE) as ShopPanel
 	if shop == null:
 		return
-	shop.open_panel(_shop_snapshot(255))
+	shop.open_panel(_shop_snapshot(25500))
 	await _settle()
 	watch_signals(shop)
 	var upgrade := _row(shop, shop.row_for(&"efficient_can"))
@@ -1505,7 +1505,7 @@ func test_shop_upgrade_row_click_selects_the_efficient_can() -> void:
 		"the click selects the Efficient Can row",
 	)
 	assert_eq(
-		shop.selected_action_text(), "Buy 1 · 200G",
+		shop.selected_action_text(), "Buy 1 · ¥20,000",
 		"the action pill paints the one-time can purchase",
 	)
 	var action := _action_button(shop)
@@ -1532,7 +1532,7 @@ func test_shipping_row_click_selects_the_clicked_crop() -> void:
 	await _click(_tile(potato))
 	assert_eq(shipping.selected_item(), &"potato")
 	assert_eq(
-		shipping.selected_action_text(), "Ship 1 · 75G",
+		shipping.selected_action_text(), "Ship 1 · ¥7,500",
 		"the action pill follows the clicked crop",
 	)
 	var action := _action_button(shipping)
@@ -1549,7 +1549,7 @@ func test_commerce_row_clicks_do_nothing_while_the_panels_are_hidden() -> void:
 	var shipping := _spawn_panel(SHIPPING_SCENE) as ShippingPanel
 	if shop == null or shipping == null:
 		return
-	shop.open_panel(_shop_snapshot(255))
+	shop.open_panel(_shop_snapshot(25500))
 	shipping.open_panel(_shipping_snapshot({&"turnip": 7, &"potato": 2}))
 	await _settle()
 	var shop_tile := _tile(_row(shop, 2))

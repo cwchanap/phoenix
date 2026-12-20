@@ -190,9 +190,9 @@ func _morning_summary() -> Dictionary:
 		"crops_withered": 0,
 		"next_weather": GameRules.weather_key(GameRules.Weather.RAINY),
 		"stamina_restored": GameRules.MAX_STAMINA,
-		"shipments": [{"item": &"turnip", "quantity": 2, "amount": 70}],
-		"shipping_income": 70,
-		"money_after_shipping": 220,
+		"shipments": [{"item": &"turnip", "quantity": 2, "amount": 7000}],
+		"shipping_income": 7000,
+		"money_after_shipping": 22000,
 	}
 
 func _sleep_panel(day: int = 4) -> SleepPanel:
@@ -804,7 +804,7 @@ func test_morning_notification_cards_carry_real_facts() -> void:
 	)
 	assert_eq(
 		(bank_card.find_child("Headline", true, false) as Label).text,
-		"Shipping payout +70G",
+		"Shipping payout +¥7,000",
 	)
 	assert_eq(
 		(bank_card.find_child("Header", true, false) as Label).text, "BANK"
@@ -879,11 +879,11 @@ func test_morning_bank_card_renders_empty_and_three_shipments() -> void:
 
 	var full := _morning_summary()
 	full["shipments"] = [
-		{"item": &"turnip", "quantity": 2, "amount": 70},
-		{"item": &"potato", "quantity": 1, "amount": 80},
-		{"item": &"pumpkin", "quantity": 3, "amount": 300},
+		{"item": &"turnip", "quantity": 2, "amount": 7000},
+		{"item": &"potato", "quantity": 1, "amount": 8000},
+		{"item": &"pumpkin", "quantity": 3, "amount": 30000},
 	]
-	full["shipping_income"] = 450
+	full["shipping_income"] = 45000
 	var packed := _morning_panel(full)
 	if packed == null:
 		return
@@ -1403,7 +1403,7 @@ func test_morning_full_content_long_error_keeps_acknowledge_reachable() -> void:
 			var dense := shipped > MorningSummaryPanel.COMPACT_SHIPMENTS
 			full["shipments"] = lines
 			full["shipping_income"] = MorningFixture.income(lines)
-			full["money_after_shipping"] = MorningFixture.income(lines) + 420
+			full["money_after_shipping"] = MorningFixture.income(lines) + 42000
 			full["completed_day"] = day - 1
 			full["next_day"] = day
 			full["season_withered"] = 3 if CalendarRules.is_season_start(day) else 0
@@ -1743,9 +1743,9 @@ func test_market_day_morning_summary_stays_inside_the_phone() -> void:
 	market_eve["completed_day"] = MARKET_DAY - 1
 	market_eve["next_day"] = MARKET_DAY
 	market_eve["shipments"] = [
-		{"item": &"turnip", "quantity": 2, "amount": 70},
-		{"item": &"potato", "quantity": 1, "amount": 80},
-		{"item": &"pumpkin", "quantity": 3, "amount": 300},
+		{"item": &"turnip", "quantity": 2, "amount": 7000},
+		{"item": &"potato", "quantity": 1, "amount": 8000},
+		{"item": &"pumpkin", "quantity": 3, "amount": 30000},
 	]
 	var summary := _morning_panel(market_eve)
 	if summary == null:

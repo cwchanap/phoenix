@@ -249,7 +249,7 @@ func _header() -> PanelContainer:
 	var caption := UiStyle.label("PENDING", 14, Color(1.0, 1.0, 1.0, 0.85), 800)
 	caption.name = "Caption"
 	pending_text.add_child(caption)
-	_pending = UiStyle.label("0G", 28, UiStyle.CARD, 900)
+	_pending = UiStyle.label(MoneyText.yen(0), 28, UiStyle.CARD, 900)
 	_pending.name = "Value"
 	pending_text.add_child(_pending)
 	return band
@@ -404,9 +404,9 @@ func _update_rows() -> void:
 		else ""
 	)
 	_sub.text = tr("Pays out tomorrow morning")
-	_pending.text = "%dG" % _pending_value()
-	_action.text = tr("Ship %d · %dG") % [
-		_quantity, ItemRules.sale_value(_selected_item) * _quantity,
+	_pending.text = MoneyText.yen(_pending_value())
+	_action.text = tr("Ship %d · %s") % [
+		_quantity, MoneyText.yen(ItemRules.sale_value(_selected_item) * _quantity),
 	]
 	_action_button.disabled = _quantity <= 0
 	_action_button.modulate = DIMMED if _action_button.disabled else Color.WHITE
@@ -423,10 +423,10 @@ func _update_rows() -> void:
 		var held := _max_quantity(item_id)
 		var value := ItemRules.sale_value(item_id)
 		(row["name"] as Label).text = ItemRules.display_name(item_id)
-		(row["sub"] as Label).text = tr("%d in bag · %dG each") % [held, value]
+		(row["sub"] as Label).text = tr("%d in bag · %s each") % [held, MoneyText.yen(value)]
 		(row["quantity"] as Label).text = "×%d" % _quantity
 		(row["meta_caption"] as Label).text = "VALUE" if selected else ""
-		(row["meta_value"] as Label).text = "%dG" % (value * _quantity) if selected else "—"
+		(row["meta_value"] as Label).text = MoneyText.yen(value * _quantity) if selected else "—"
 		(row["icon"] as TextureRect).texture = load(ItemRules.icon_path(item_id)) as Texture2D
 		(row["stepper"] as Control).visible = selected
 		(row["minus"] as Button).disabled = _quantity <= 0

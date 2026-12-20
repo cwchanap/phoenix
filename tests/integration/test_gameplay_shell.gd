@@ -741,7 +741,7 @@ func test_market_pill_counts_down_and_bin_pill_shows_tomorrows_payout() -> void:
     hud.render(snapshot)
     assert_eq(market.text, "tomorrow")
     assert_true(bin.visible)
-    assert_eq((bin.get_node("Row/Amount") as Label).text, "+145G")
+    assert_eq((bin.get_node("Row/Amount") as Label).text, "+¥14,500")
     assert_eq((bin.get_node("Row/When") as Label).text, "tomorrow")
     snapshot["day"] = 31
     hud.render(snapshot)
@@ -760,7 +760,7 @@ func test_clock_card_and_stamina_pill_render_the_snapshot() -> void:
     snapshot["time_minutes"] = 14 * 60
     snapshot["day"] = 3
     snapshot["stamina"] = 14
-    snapshot["money"] = 150
+    snapshot["money"] = 15000
     hud.render(snapshot)
     assert_eq((body.get_node("Row/Clock") as Label).text, "14:00")
     assert_eq((body.get_node("Row/Meta/DayTag/DayRow/Day") as Label).text, "Wed 3 Mar")
@@ -772,7 +772,7 @@ func test_clock_card_and_stamina_pill_render_the_snapshot() -> void:
     assert_almost_eq(stamina.ratio, 0.7, 0.001)
     assert_eq(stamina_value.text, "14")
     assert_eq(stamina_value.get_theme_color("font_color"), UiStyle.LEAF_DEEP)
-    assert_eq((chrome.get_node("TopRight/Money/Row/Value") as Label).text, "150G")
+    assert_eq((chrome.get_node("TopRight/Money/Row/Value") as Label).text, "¥15,000")
 
     snapshot["time_minutes"] = 18 * 60 + 40
     snapshot["stamina"] = 1
@@ -1572,7 +1572,7 @@ func test_shop_keyboard_rows_update_quantity_max_and_enter_request() -> void:
     )
 
     var snapshot := world._session.snapshot()
-    snapshot["money"] = 150
+    snapshot["money"] = 15000
     snapshot["seeds"] = {&"turnip": 3, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0}
     hud.render(snapshot)
     hud.open_shop()
@@ -1580,15 +1580,15 @@ func test_shop_keyboard_rows_update_quantity_max_and_enter_request() -> void:
     assert_true(panel.has_method("display_price_for_row"))
     assert_eq(
         String(panel.call("display_price_for_row", 0)),
-        "20",
+        "2000",
     )
     assert_eq(
         String(panel.call("display_price_for_row", 1)),
-        "30",
+        "3000",
     )
     assert_eq(
         String(panel.call("display_price_for_row", 2)),
-        "200",
+        "20000",
         "spring stocks two town seeds, then the can",
     )
     assert_true(panel.has_method("selected_kind"))
@@ -1649,7 +1649,7 @@ func test_shop_upgrade_row_ignores_quantity_keys_and_unaffordable_enter_requests
     var requests: Array[bool] = []
     hud.tool_requested.connect(func(_item: StringName) -> void: requests.append(true))
     var snapshot := world._session.snapshot()
-    snapshot["money"] = 150
+    snapshot["money"] = 15000
     hud.render(snapshot)
     hud.open_shop()
     var panel := _panel(hud, "ShopPanel")
@@ -1659,7 +1659,7 @@ func test_shop_upgrade_row_ignores_quantity_keys_and_unaffordable_enter_requests
     assert_true(panel.has_method("selected_action_text"))
     assert_eq(
         String(panel.call("selected_action_text")),
-        "Buy 1 · %dG" % CatalogRules.price(&"efficient_can"),
+        "Buy 1 · %s" % MoneyText.yen(CatalogRules.price(&"efficient_can")),
     )
     var quantity_before := int(panel.call("selected_quantity"))
 
@@ -1669,14 +1669,14 @@ func test_shop_upgrade_row_ignores_quantity_keys_and_unaffordable_enter_requests
     assert_eq(int(panel.call("selected_quantity")), quantity_before, "A/D/M no-op on the can row")
     assert_eq(
         String(panel.call("selected_action_text")),
-        "Buy 1 · %dG" % CatalogRules.price(&"efficient_can"),
+        "Buy 1 · %s" % MoneyText.yen(CatalogRules.price(&"efficient_can")),
     )
 
     await _press_panel_action("ui_accept")
     assert_eq(requests.size(), 1, "unaffordable Enter still emits one upgrade request")
     hud.close_shop()
 
-func test_shop_upgrade_purchase_refreshes_open_shop_to_55g_owned_and_owned_enter_emits_nothing() -> void:
+func test_shop_upgrade_purchase_refreshes_open_shop_to_5500_yen_owned_and_owned_enter_emits_nothing() -> void:
     var world := _world()
     if world == null:
         return
@@ -1684,7 +1684,7 @@ func test_shop_upgrade_purchase_refreshes_open_shop_to_55g_owned_and_owned_enter
     if hud == null:
         return
     var state := world._session.state()
-    state["money"] = 255
+    state["money"] = 25500
     assert_true(world._session.restore_state(state))
     world._refresh_from_session()
     await _drive_to_town(world)
@@ -1699,16 +1699,16 @@ func test_shop_upgrade_purchase_refreshes_open_shop_to_55g_owned_and_owned_enter
     await _press_panel_action("ui_accept")
     assert_eq(
         int(world._session.snapshot()["money"]),
-        255 - CatalogRules.price(&"efficient_can"),
+        25500 - CatalogRules.price(&"efficient_can"),
     )
-    assert_eq(String(shop.call("money_text")), "55")
+    assert_eq(String(shop.call("money_text")), "¥5,500")
     assert_eq(String(shop.call("selected_action_text")), "OWNED")
 
     var requests: Array[bool] = []
     hud.tool_requested.connect(func(_item: StringName) -> void: requests.append(true))
     await _press_panel_action("ui_accept")
     assert_eq(requests.size(), 0, "owned row Enter emits nothing")
-    assert_eq(int(world._session.snapshot()["money"]), 55)
+    assert_eq(int(world._session.snapshot()["money"]), 5500)
     hud.close_shop()
 
 func test_shop_stepper_mouse_press_cancel_and_bound_disabled_states() -> void:
@@ -1720,7 +1720,7 @@ func test_shop_stepper_mouse_press_cancel_and_bound_disabled_states() -> void:
         return
 
     var snapshot := world._session.snapshot()
-    snapshot["money"] = 40
+    snapshot["money"] = 4000
     hud.render(snapshot)
     hud.open_shop()
     var panel := _panel(hud, "ShopPanel")
@@ -1751,11 +1751,11 @@ func test_shop_stepper_mouse_press_cancel_and_bound_disabled_states() -> void:
     assert_true(minus.disabled)
     assert_false(plus.disabled)
     assert_false(max_button.disabled)
-    assert_eq(String(panel.call("selected_action_text")), "Buy 0 · 0G")
+    assert_eq(String(panel.call("selected_action_text")), "Buy 0 · ¥0")
 
     await _click_control(max_button)
     assert_eq(int(panel.call("selected_quantity")), 2)
-    assert_eq(String(panel.call("selected_action_text")), "Buy 2 · 40G")
+    assert_eq(String(panel.call("selected_action_text")), "Buy 2 · ¥4,000")
     hud.close_shop()
 
 func test_shop_stepper_disabled_and_enter_never_requests_a_zero_buy() -> void:
@@ -1771,7 +1771,7 @@ func test_shop_stepper_disabled_and_enter_never_requests_a_zero_buy() -> void:
     )
 
     var snapshot := world._session.snapshot()
-    snapshot["money"] = 15
+    snapshot["money"] = 1500
     hud.render(snapshot)
     hud.open_shop()
     var panel := _panel(hud, "ShopPanel")
@@ -1782,7 +1782,7 @@ func test_shop_stepper_disabled_and_enter_never_requests_a_zero_buy() -> void:
     assert_true(minus.disabled)
     assert_true(plus.disabled)
     assert_true(max_button.disabled)
-    assert_eq(String(panel.call("selected_action_text")), "Buy 0 · 0G")
+    assert_eq(String(panel.call("selected_action_text")), "Buy 0 · ¥0")
 
     await get_tree().process_frame
     await _click_control(plus)
@@ -1816,14 +1816,14 @@ func test_shipping_keyboard_rows_update_quantity_max_and_enter_request() -> void
     assert_true(panel.has_method("selected_action_text"))
     assert_eq(StringName(panel.call("selected_item")), &"turnip")
     assert_eq(int(panel.call("selected_quantity")), 1)
-    assert_eq(String(panel.call("selected_action_text")), "Ship 1 · 35G")
+    assert_eq(String(panel.call("selected_action_text")), "Ship 1 · ¥3,500")
 
     await _press_panel_action("move_right")
     assert_eq(int(panel.call("selected_quantity")), 2)
-    assert_eq(String(panel.call("selected_action_text")), "Ship 2 · 70G")
+    assert_eq(String(panel.call("selected_action_text")), "Ship 2 · ¥7,000")
     await _press_panel_action("panel_max")
     assert_eq(int(panel.call("selected_quantity")), 7)
-    assert_eq(String(panel.call("selected_action_text")), "Ship 7 · 245G")
+    assert_eq(String(panel.call("selected_action_text")), "Ship 7 · ¥24,500")
     await _press_panel_action("ui_accept")
     assert_eq(requests, [{"item": &"turnip", "quantity": 7}])
 
@@ -1848,20 +1848,20 @@ func test_shipping_stepper_mouse_cancel_click_and_empty_stock_disabled() -> void
     assert_not_null(minus)
     assert_not_null(plus)
     assert_not_null(max_button)
-    assert_eq(String(panel.call("selected_action_text")), "Ship 1 · 35G")
+    assert_eq(String(panel.call("selected_action_text")), "Ship 1 · ¥3,500")
 
     await _press_and_release_outside(max_button)
     assert_eq(int(panel.call("selected_quantity")), 1)
 
     await _click_control(plus)
     assert_eq(int(panel.call("selected_quantity")), 2)
-    assert_eq(String(panel.call("selected_action_text")), "Ship 2 · 70G")
+    assert_eq(String(panel.call("selected_action_text")), "Ship 2 · ¥7,000")
     assert_false(plus.disabled)
     assert_false(max_button.disabled)
 
     await _click_control(max_button)
     assert_eq(int(panel.call("selected_quantity")), 7)
-    assert_eq(String(panel.call("selected_action_text")), "Ship 7 · 245G")
+    assert_eq(String(panel.call("selected_action_text")), "Ship 7 · ¥24,500")
     assert_true(plus.disabled)
     assert_true(max_button.disabled)
     assert_false(minus.disabled)
@@ -1873,14 +1873,14 @@ func test_shipping_stepper_mouse_cancel_click_and_empty_stock_disabled() -> void
     assert_eq(StringName(panel.call("selected_item")), &"turnip")
     await _click_control(max_button)
     assert_eq(int(panel.call("selected_quantity")), 7)
-    assert_eq(String(panel.call("selected_action_text")), "Ship 7 · 245G")
+    assert_eq(String(panel.call("selected_action_text")), "Ship 7 · ¥24,500")
     assert_false(minus.disabled)
 
     snapshot["harvested"] = {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0}
     snapshot["bag"] = {}
     hud.render(snapshot)
     assert_eq(int(panel.call("selected_quantity")), 0)
-    assert_eq(String(panel.call("selected_action_text")), "Ship 0 · 0G")
+    assert_eq(String(panel.call("selected_action_text")), "Ship 0 · ¥0")
     assert_true(minus.disabled)
     assert_true(plus.disabled)
     assert_true(max_button.disabled)
@@ -2125,7 +2125,7 @@ func test_bag_bin_line_tracks_live_snapshots_without_closing() -> void:
     hud.render(loaded.snapshot())
     assert_true(bag.visible, "a snapshot refresh keeps the bag open")
     assert_eq(bag.info_title_text(), "4 items in the bin")
-    assert_eq(bag.info_value_text(), "+325G")
+    assert_eq(bag.info_value_text(), "+¥32,500")
     assert_eq(bag.info_note_text(), "Pays out tomorrow morning")
 
 func test_calendar_readiness_preserves_mixed_crop_kinds_per_day() -> void:
@@ -2380,7 +2380,7 @@ func test_read_only_panels_render_rules_and_only_known_calendar_weather() -> voi
     assert_eq(bag.detail_favourite_text(), "Hana's favourite")
     assert_eq(bag.detail_description_text(), "Cheapest and fastest of the town seeds.")
     assert_eq(bag.info_title_text(), "4 items in the bin")
-    assert_eq(bag.info_value_text(), "+140G")
+    assert_eq(bag.info_value_text(), "+¥14,000")
     assert_eq(bag.info_note_text(), "Pays out tomorrow morning")
     hud.close_bag()
 
@@ -2414,12 +2414,12 @@ func test_read_only_panels_render_rules_and_only_known_calendar_weather() -> voi
     assert_eq(almanac.crop_name_text(), "Turnip")
     await _press_panel_action("move_right")
     assert_eq(almanac.selected_kind(), GameRules.CropKind.POTATO)
-    assert_eq(almanac.crop_seed_text(), "30G")
-    assert_eq(almanac.crop_sell_text(), "75G")
-    assert_eq(almanac.crop_margin_text(), "+45")
+    assert_eq(almanac.crop_seed_text(), "¥3,000")
+    assert_eq(almanac.crop_sell_text(), "¥7,500")
+    assert_eq(almanac.crop_margin_text(), "+4500")
     await _press_panel_action("move_right")
     assert_eq(almanac.selected_kind(), GameRules.CropKind.PUMPKIN)
-    assert_eq(almanac.crop_margin_text(), "+70")
+    assert_eq(almanac.crop_margin_text(), "+7000")
     hud.close_almanac()
 
     hud.open_calendar()
@@ -2628,7 +2628,7 @@ func test_successful_shop_refresh_preserves_modal_mask_until_close() -> void:
 
     assert_eq(
         int(world._session.snapshot()["money"]),
-        150 - GameRules.seed_price(GameRules.CropKind.TURNIP),
+        15000 - GameRules.seed_price(GameRules.CropKind.TURNIP),
     )
     assert_true(shop.visible)
     assert_false(chrome.visible)
@@ -2654,18 +2654,18 @@ func test_upgrade_request_chain_gates_target_and_refreshes_hud() -> void:
     hud.tool_requested.emit(&"efficient_can")
     assert_eq(hud.toast_text(), "Stand at the shop.")
     assert_false(world._session.snapshot()["owned_tools"].has(&"efficient_can"))
-    assert_eq(int(world._session.snapshot()["money"]), 150)
+    assert_eq(int(world._session.snapshot()["money"]), 15000)
 
     # Funded and standing at the shop: real command runs, HUD refreshes.
     var state := world._session.state()
-    state["money"] = 250
+    state["money"] = 25000
     assert_true(world._session.restore_state(state))
     world._refresh_from_session()
     await _drive_to_town(world)
     await _place_target(world, TownContract.SHOP_CELL, WorldMath.Facing.UP)
     hud.tool_requested.emit(&"efficient_can")
     assert_true(world._session.snapshot()["owned_tools"].has(&"efficient_can"))
-    assert_eq(int(world._session.snapshot()["money"]), 250 - CatalogRules.price(&"efficient_can"))
+    assert_eq(int(world._session.snapshot()["money"]), 25000 - CatalogRules.price(&"efficient_can"))
     assert_eq(hud.toast_text(), "", "a success clears the refusal toast")
     assert_eq(sfx.stream.resource_path, "res://assets/audio/commerce.wav")
     assert_eq(
@@ -2677,7 +2677,7 @@ func test_upgrade_request_chain_gates_target_and_refreshes_hud() -> void:
     hud.tool_requested.emit(&"efficient_can")
     assert_eq(hud.toast_text(), "You already have that tool.")
     assert_eq(sfx.stream.resource_path, "res://assets/audio/cancel.wav")
-    assert_eq(int(world._session.snapshot()["money"]), 250 - CatalogRules.price(&"efficient_can"))
+    assert_eq(int(world._session.snapshot()["money"]), 25000 - CatalogRules.price(&"efficient_can"))
 
 func test_kumo_mart_order_chain_charges_once_and_returns_to_the_grid() -> void:
     var world := _world()
@@ -2689,7 +2689,7 @@ func test_kumo_mart_order_chain_charges_once_and_returns_to_the_grid() -> void:
     var chrome := hud.get_node("HudRoot/Chrome") as Control
     assert_not_null(chrome.find_child("Kumo Mart", true, false), "the K key pill sits on the HUD")
     var state := world._session.state()
-    state["money"] = 400
+    state["money"] = 40000
     assert_true(world._session.restore_state(state))
     world._refresh_from_session()
     var before := world._session.snapshot()
@@ -2707,18 +2707,18 @@ func test_kumo_mart_order_chain_charges_once_and_returns_to_the_grid() -> void:
     assert_true(store.is_sheet_open())
     await _press_physical_key(KEY_SPACE)
     assert_true(store.is_sheet_open(), "Space never places an order")
-    assert_eq(int(world._session.snapshot()["money"]), 400)
+    assert_eq(int(world._session.snapshot()["money"]), 40000)
     await _press_physical_key(KEY_ENTER)
     assert_false(store.is_sheet_open(), "a placed order returns to the grid")
     assert_true(store.visible)
     var after := world._session.snapshot()
-    assert_eq(int(after["money"]), 400 - 190)
+    assert_eq(int(after["money"]), 40000 - 19000)
     assert_eq(after["parcel"], {&"light_hoe": 1})
     assert_eq(after["time_minutes"], before["time_minutes"], "ordering costs no clock")
     assert_eq(after["location"], GameRules.MapId.FARM)
     assert_true(store.tile_state(&"light_hoe")["in_parcel"])
-    assert_eq(store.parcel_state()["chip"], "Paid 190G")
-    assert_eq(store.wallet_text(), "210G")
+    assert_eq(store.parcel_state()["chip"], "Paid ¥19,000")
+    assert_eq(store.wallet_text(), "¥21,000")
     var sfx := hud.get_node("SfxPlayer") as AudioStreamPlayer
     assert_eq(sfx.stream.resource_path, "res://assets/audio/commerce.wav")
     assert_eq(hud.toast_text(), "")
@@ -2726,7 +2726,7 @@ func test_kumo_mart_order_chain_charges_once_and_returns_to_the_grid() -> void:
     # A refused order (the session's own guard) toasts and leaves money alone.
     hud.order_requested.emit(&"light_hoe", 1)
     assert_eq(hud.toast_text(), "You already have that tool.")
-    assert_eq(int(world._session.snapshot()["money"]), 210)
+    assert_eq(int(world._session.snapshot()["money"]), 21000)
 
     await _press_panel_action(&"toggle_kumo_mart")
     assert_false(store.visible)
@@ -2857,9 +2857,9 @@ func test_task8_fixture_values_render_in_social_and_morning_panels() -> void:
         "crops_withered": 0,
         "next_weather": GameRules.weather_key(GameRules.Weather.RAINY),
         "stamina_restored": GameRules.MAX_STAMINA,
-        "shipments": [{"item": &"turnip", "quantity": 2, "amount": 70}],
-        "shipping_income": 70,
-        "money_after_shipping": 220,
+        "shipments": [{"item": &"turnip", "quantity": 2, "amount": 7000}],
+        "shipping_income": 7000,
+        "money_after_shipping": 22000,
     }
     hud.render(summary_snapshot)
     var summary := _panel(hud, "MorningSummaryPanel") as MorningSummaryPanel
@@ -2868,13 +2868,13 @@ func test_task8_fixture_values_render_in_social_and_morning_panels() -> void:
     assert_eq(state["day_text"], "3 Mar → 4 Mar")
     assert_eq(
         state["card_values"],
-        ["Rain all day", "2 crops grew overnight", "Shipping payout +70G"],
+        ["Rain all day", "2 crops grew overnight", "Shipping payout +¥7,000"],
     )
     assert_eq(state["shipment_mode"], "single")
     assert_eq(state["shipments"].size(), 1)
     assert_eq(state["shipments"][0]["name"], "Turnip ×2")
-    assert_eq(state["shipments"][0]["amount"], "70G")
-    assert_eq(state["money_text"], "220G")
+    assert_eq(state["shipments"][0]["amount"], "¥7,000")
+    assert_eq(state["money_text"], "¥22,000")
 
     summary_snapshot["pending_morning_summary"]["crops_withered"] = 1
     hud.render(summary_snapshot)
@@ -2894,20 +2894,20 @@ func test_task8_fixture_values_render_in_social_and_morning_panels() -> void:
     assert_false(state["withered_visible"])
 
     summary_snapshot["pending_morning_summary"]["shipments"] = [
-        {"item": &"turnip", "quantity": 2, "amount": 70},
-        {"item": &"potato", "quantity": 1, "amount": 80},
-        {"item": &"pumpkin", "quantity": 3, "amount": 300},
+        {"item": &"turnip", "quantity": 2, "amount": 7000},
+        {"item": &"potato", "quantity": 1, "amount": 8000},
+        {"item": &"pumpkin", "quantity": 3, "amount": 30000},
     ]
     hud.render(summary_snapshot)
     state = summary.summary_state()
     assert_eq(state["shipment_mode"], "compact")
     assert_eq(state["shipments"].size(), 3)
     assert_eq(state["shipments"][0]["name"], "Turnip ×2")
-    assert_eq(state["shipments"][0]["amount"], "70G")
+    assert_eq(state["shipments"][0]["amount"], "¥7,000")
     assert_eq(state["shipments"][1]["name"], "Potato ×1")
-    assert_eq(state["shipments"][1]["amount"], "80G")
+    assert_eq(state["shipments"][1]["amount"], "¥8,000")
     assert_eq(state["shipments"][2]["name"], "Pumpkin ×3")
-    assert_eq(state["shipments"][2]["amount"], "300G")
+    assert_eq(state["shipments"][2]["amount"], "¥30,000")
 
     await get_tree().process_frame
     await get_tree().process_frame
@@ -5137,7 +5137,7 @@ func test_upgraded_watering_hold_costs_one_stamina_per_cell() -> void:
         assert_eq(session.hoe(cells[index]), GameRules.CommandCode.SOIL_TILLED)
         assert_eq(session.plant(cells[index]), GameRules.CommandCode.CROP_PLANTED)
     var state := session.state()
-    state["money"] = 250
+    state["money"] = 25000
     state["stamina"] = 20
     assert_true(session.restore_state(state))
     await _drive_to_town(world)
@@ -5827,7 +5827,7 @@ func test_overnight_save_restores_upgrade_and_efficient_watering() -> void:
     assert_eq(session.hoe(cell), GameRules.CommandCode.SOIL_TILLED)
     assert_eq(session.plant(cell), GameRules.CommandCode.CROP_PLANTED)
     var funded := session.state()
-    funded["money"] = 250
+    funded["money"] = 25000
     assert_true(session.restore_state(funded))
 
     # Acquire through the real ownership command, then sleep at the bed so
@@ -7948,7 +7948,7 @@ func test_shop_contact_panel_submit_re_resolves_canonical_shop_cell() -> void:
     # shell still stands in town, and the authoritative buy guard would
     # refuse every submit.
     var state := session.state()
-    state["money"] = 250
+    state["money"] = 25000
     assert_true(session.restore_state(state))
     world._refresh_from_session()
     await _drive_to_town(world)
@@ -7982,7 +7982,7 @@ func test_shop_contact_panel_submit_re_resolves_canonical_shop_cell() -> void:
         session.snapshot()["owned_tools"].has(&"efficient_can"),
         "the contact-pose submit must upgrade through the canonical shop cell",
     )
-    assert_eq(int(session.snapshot()["money"]), money_before - GameRules.seed_price(GameRules.CropKind.TURNIP) - 200)
+    assert_eq(int(session.snapshot()["money"]), money_before - GameRules.seed_price(GameRules.CropKind.TURNIP) - 20000)
     hud.close_modals()
     assert_false(hud.has_blocking_modal())
 
@@ -8942,7 +8942,7 @@ func test_modal_submit_reuses_saved_interact_target_even_if_player_moves_or_turn
     var hud := world.hud
     var session := world._session
     var state := session.state()
-    state["money"] = 250
+    state["money"] = 25000
     assert_true(session.restore_state(state))
     world._refresh_from_session()
 

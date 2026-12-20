@@ -108,7 +108,7 @@ HARVESTED,收成品,収穫物
 IN THE SHIPPING BIN,出貨箱內,出荷箱の中
 %s seeds,%s種子,%sの種
 Cheapest and fastest of the town seeds.,鎮上種子裡最便宜、長得最快的。,町の種の中で一番安くて早い。
-Best return per seed coin.,每塊種子錢的報酬最高。,種代1Gあたりの儲けが一番大きい。
+Best return per seed coin.,每塊種子錢的報酬最高。,種代1円あたりの儲けが一番大きい。
 Autumn's biggest earner per night.,秋天每晚賺最多的作物。,秋に一晩あたり一番稼げる作物。
 "Fastest crop: two nights from seed to harvest. A good late planting.",長得最快的作物：從播種到收成只要兩晚，適合季末補種。,一番早い作物。種まきから収穫まで2晩。終盤の植え付けに向く。
 Four nights to grow; a steady summer middle ground.,四晚就能收成，是夏天穩穩的中間選擇。,4晩で育つ。夏の手堅い中間どころ。
@@ -121,7 +121,6 @@ The bin is empty,出貨箱是空的,出荷箱は空です
 %d seeds · %d crops,種子 %d · 作物 %d,種 %d · 作物 %d
 %d of %d,%d / %d,%d / %d
 %d nights,%d 晚,%d 晩
-%dG buy · %dG sell,買價 %dG · 賣價 %dG,買値 %dG · 売値 %dG
 %s's favourite,%s的最愛,%sの好物
 move,移動,移動
 close,關閉,閉じる
@@ -217,7 +216,7 @@ No crops grew overnight,夜裡沒有作物生長,一晩で育った作物はな�
 %d crop grew overnight,夜裡有 %d 株作物生長,一晩で %d 株が育った
 %d crops grew overnight,夜裡有 %d 株作物生長,一晩で %d 株が育った
 Stamina is back to %d.,體力回復到 %d。,スタミナが %d に回復。
-Shipping payout +%dG,出貨收入 +%dG,出荷の支払い +%dG
+Shipping payout %s,出貨收入 %s,出荷の支払い %s
 No shipping payout,沒有出貨收入,出荷の支払いなし
 Balance,餘額,残高
 %d CROP WITHERED,%d 株作物枯萎了,作物が %d 株枯れた
@@ -255,8 +254,6 @@ Settings,設定,設定
 Items shipped in %s,%s出貨的品項,%sに出荷した品物
 %s earnings,%s收入,%sの売上
 Title,標題畫面,タイトル
-Shipped: %d crops · %dG,出貨：%d 個作物 · %dG,出荷：作物 %d 個 · %dG
-Final money: %dG,最終金錢：%dG,最終所持金：%dG
 Closest villager: %s,最親近的村民：%s,一番親しい村人：%s
 SETTINGS,設定,設定
 Music,音樂,音楽
@@ -277,25 +274,25 @@ change,調整,変更
 done,完成,完了
 Shipping bin,出貨箱,出荷箱
 Harvest Market day. Only items shipped here count in this month's report; items left in the bag do not.,今天是豐收市集日。只有放進這裡的物品才會計入本月報告，留在背包裡的不算。,今日は収穫市の日。ここに入れた品だけが今月のレポートに数えられ、かばんに残ったものは数えられない。
-%d in bag · %dG each,背包內 %d 個 · 每個 %dG,所持 %d 個 · 1個 %dG
+%d in bag · %s each,背包內 %d 個 · 每個 %s,所持 %d 個 · 1個 %s
 M ALL,M 全部,M 全部
 VALUE,價值,金額
 choose crop,選擇作物,作物を選ぶ
 choose gift,選擇禮物,贈り物を選ぶ
 choose item,選擇物品,品物を選ぶ
-Ship %d · %dG,出貨 %d · %dG,出荷 %d · %dG
+Ship %d · %s,出貨 %d · %s,出荷 %d · %s
 Seed shop,種子行,種屋
 Seeds and tools,種子與工具,種と道具
-%dG each · %d nights · %d held,每個 %dG · %d 晚 · 持有 %d,1個 %dG · %d 晩 · 所持 %d
+%s each · %d nights · %d held,每個 %s · %d 晚 · 持有 %d,1個 %s · %d 晩 · 所持 %d
 EACH,每個,1個
 M\nMAX,M\n最多,M\n最大
 TOTAL,總計,合計
 PRICE,價格,価格
 Efficient Can,省力澆水壺,省力じょうろ
 Watering costs %d stamina instead of %d. One-time.,澆水消耗 %d 體力，而非 %d。一次性升級。,水やりの消費スタミナが %d（通常 %d）。買い切り。
-Need %dG,需要 %dG,%dG 必要
+Need %s,需要 %s,%s 必要
 OWNED,已擁有,購入済み
-Buy %d · %dG,購買 %d · %dG,買う %d · %dG
+Buy %d · %s,購買 %d · %s,買う %d · %s
 Sleep until morning?,要睡到早上嗎？,朝まで眠りますか？
 Sleep through the market?,要睡過市集嗎？,収穫市を寝て過ごしますか？
 Sleep,睡覺,眠る
@@ -408,12 +405,12 @@ Harvest Basket,採收籃,収穫カゴ
 TOOLS,工具,道具
 TOMORROW,明天,明日
 Empty,空的,空っぽ
-%dG delivery,運費 %dG,送料 %dG
-Paid %dG,已付 %dG,支払済 %dG
+%s delivery,運費 %s,送料 %s
+Paid %s,已付 %s,支払済 %s
 Buy,購買,買う
 back,返回,戻る
 Delivery,運費,送料
-Order · %dG,下單 · %dG,注文 · %dG
+Order · %s,下單 · %s,注文 · %s
 Tomorrow 06:00,明天 06:00,明日 06:00
 Till %d → %d,翻土 %d → %d,耕す %d → %d
 Harvest %d → %d min,收成 %d → %d 分,収穫 %d → %d 分
@@ -423,7 +420,7 @@ Ordered,已下單,注文済み
 You already have that tool.,你已經有這個工具了。,その道具はもう持っている。
 That isn't sold here.,這裡沒有賣這個。,ここでは売っていない。
 KUMO MART · DELIVERED,雲朵商城 · 已送達,くもマート · 配達済み
-Sells %dG,售價 %dG,売値 %dG
+Sells %s,售價 %s,売値 %s
 %d held,持有 %d,所持 %d
 Bag full. Send items home with I.,背包滿了。按 I 把東西送回家。,かばんがいっぱい。I で家に送ろう。
 "Bag full. Close the shop, then send items home with I.",背包滿了。先關掉商店，再按 I 把東西送回家。,かばんがいっぱい。店を閉じてから I で家に送ろう。
@@ -587,7 +584,7 @@ TIME,時間,時間
 recipe,配方,レシピ
 max %d,最多 %d,最大 %d
 Craft %d · %d min,製作 %d · %d 分鐘,つくる %d · %d分
-Sells for %dG,售價 %dG,売値 %dG
+Sells for %s,售價 %s,売値 %s
 Need %d more %s,還差 %d 個%s,あと %d 個の%sが必要
 Warehouse %d → %d stacks,倉庫 %d → %d 格,倉庫 %d → %d 枠
 Warehouse %d stacks,倉庫 %d 格,倉庫 %d 枠

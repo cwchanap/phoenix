@@ -283,7 +283,7 @@ func test_market_settles_the_bin_once_and_keeps_carried_crops() -> void:
     world.hud.market_confirmed.emit()
 
     var state := world._session.state()
-    assert_eq(int(state["money"]), GameRules.STARTING_MONEY + 2 * 35)
+    assert_eq(int(state["money"]), GameRules.STARTING_MONEY + 2 * 3500)
     assert_eq(state["shipped"], {&"turnip": 3, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0, &"bamboo_basket": 0, &"charcoal": 0, &"clay_pot": 0})
     assert_eq(state["pending_shipment"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0, &"bamboo_basket": 0, &"charcoal": 0, &"clay_pot": 0})
     assert_eq(state["bag"], {&"turnip_seeds": 3, &"turnip": 3}, "carried crops stay in the bag")
@@ -294,8 +294,8 @@ func test_market_settles_the_bin_once_and_keeps_carried_crops() -> void:
         report["stats"],
         [
             "%d" % int(expected["shipped_count"]),
-            "%dG" % int(expected["shipped_value"]),
-            "%dG" % int(expected["final_money"]),
+            MoneyText.yen(int(expected["shipped_value"])),
+            MoneyText.yen(int(expected["final_money"])),
         ],
     )
     assert_eq(report["start"], "Start 1 April")
@@ -492,7 +492,7 @@ func _day_two_morning_slot(money: int) -> Dictionary:
 ## payment included, exactly like a town purchase; sleeping delivers the
 ## parcel and the morning save keeps the delivered tool, charged once.
 func test_kumo_order_rides_the_sleep_save_and_arrives_once_after_continue() -> void:
-    var slot := _day_two_morning_slot(400)
+    var slot := _day_two_morning_slot(40000)
     var repository := CountingSaveRepository.new(TEST_PATH)
 
     # Day 2: acknowledge the saved morning, order, then quit before bed.
@@ -501,7 +501,7 @@ func test_kumo_order_rides_the_sleep_save_and_arrives_once_after_continue() -> v
     world.hud.morning_summary_acknowledged.emit()
     await _order_light_hoe_by_keys(world)
     var ordered := world._session.state()
-    assert_eq(int(ordered["money"]), 400 - 180 - CatalogRules.DELIVERY_FEE)
+    assert_eq(int(ordered["money"]), 40000 - 18000 - CatalogRules.DELIVERY_FEE)
     assert_eq(ordered["parcel"], {&"light_hoe": 1})
     assert_eq(repository.save_calls, 0, "an order writes nothing")
     app.queue_free()
@@ -513,7 +513,7 @@ func test_kumo_order_rides_the_sleep_save_and_arrives_once_after_continue() -> v
     world = app.get_node("World") as WorldShell
     world.hud.morning_summary_acknowledged.emit()
     var rolled_back := world._session.state()
-    assert_eq(int(rolled_back["money"]), 400, "quitting before bed refunds nothing it kept")
+    assert_eq(int(rolled_back["money"]), 40000, "quitting before bed refunds nothing it kept")
     assert_eq(rolled_back["parcel"], {})
     assert_eq(rolled_back["owned_tools"], [])
 
@@ -524,7 +524,7 @@ func test_kumo_order_rides_the_sleep_save_and_arrives_once_after_continue() -> v
     assert_eq(repository.save_calls, 1)
     var saved := _slot_state(repository)
     assert_eq(int(saved["day"]), 3)
-    assert_eq(int(saved["money"]), 210, "price plus one fee, charged once")
+    assert_eq(int(saved["money"]), 21000, "price plus one fee, charged once")
     assert_eq(saved["parcel"], {})
     assert_eq(saved["owned_tools"], [&"light_hoe"])
     assert_eq(
@@ -543,7 +543,7 @@ func test_kumo_order_rides_the_sleep_save_and_arrives_once_after_continue() -> v
     assert_eq(summary.summary_state()["delivered"], ["light_hoe"])
     world.hud.morning_summary_acknowledged.emit()
     var day_three := world._session.state()
-    assert_eq(int(day_three["money"]), 210)
+    assert_eq(int(day_three["money"]), 21000)
     assert_eq(day_three["owned_tools"], [&"light_hoe"])
     var cell: Vector2i = WorldContract.farm_cells()[0]
     var stamina := int(day_three["stamina"])
@@ -557,5 +557,5 @@ func test_kumo_order_rides_the_sleep_save_and_arrives_once_after_continue() -> v
     var day_four := _slot_state(repository)
     assert_eq(day_four["pending_morning_summary"]["delivered"], [])
     assert_eq(day_four["owned_tools"], [&"light_hoe"])
-    assert_eq(int(day_four["money"]), 210)
+    assert_eq(int(day_four["money"]), 21000)
     assert_false(summary.summary_state()["delivery_visible"])

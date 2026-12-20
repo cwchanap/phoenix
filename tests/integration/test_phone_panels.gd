@@ -486,10 +486,10 @@ func test_bag_detail_preserves_rules_content() -> void:
 	await _press("move_right")
 	assert_eq(bag.detail_title_text(), "Turnip")
 	assert_eq(bag.detail_type_text(), "Crop")
-	assert_eq(bag.detail_chip_texts(), ["In bag 7", "Stored 12", "Sells 35G"])
+	assert_eq(bag.detail_chip_texts(), ["In bag 7", "Stored 12", "Sells ¥3,500"])
 	await _press("move_right")
 	assert_eq(bag.detail_title_text(), "Melon")
-	assert_eq(bag.detail_chip_texts(), ["In bag 1", "Stored 0", "Sells 200G"])
+	assert_eq(bag.detail_chip_texts(), ["In bag 1", "Stored 0", "Sells ¥20,000"])
 
 func test_bag_info_row_shows_the_shipping_bin() -> void:
 	var bag := _spawn_panel("res://scenes/ui/bag_panel.tscn") as BagPanel
@@ -499,7 +499,7 @@ func test_bag_info_row_shows_the_shipping_bin() -> void:
 	await _settle()
 	assert_eq(bag.info_title_text(), "4 items in the bin")
 	assert_eq(bag.info_note_text(), "Pays out tomorrow morning")
-	assert_eq(bag.info_value_text(), "+325G")
+	assert_eq(bag.info_value_text(), "+¥32,500")
 
 	bag.present(_empty_bin_snapshot())
 	await _settle()
@@ -781,9 +781,9 @@ func test_almanac_renders_reference_surface() -> void:
 	if name_label != null:
 		assert_true(name_label.get_theme_font_size("font_size") >= 30)
 	assert_eq(almanac.crop_name_text(), "Turnip")
-	assert_eq(almanac.crop_seed_text(), "20G")
-	assert_eq(almanac.crop_sell_text(), "35G")
-	assert_eq(almanac.crop_margin_text(), "+15")
+	assert_eq(almanac.crop_seed_text(), "¥2,000")
+	assert_eq(almanac.crop_sell_text(), "¥3,500")
+	assert_eq(almanac.crop_margin_text(), "+1500")
 	var pips := almanac.find_child("GrowthPips", true, false) as Control
 	assert_not_null(pips)
 	if pips != null:
@@ -806,9 +806,9 @@ func test_almanac_still_pages_with_move_keys() -> void:
 	await _press("move_right")
 	assert_eq(almanac.selected_kind(), GameRules.CropKind.POTATO)
 	assert_eq(almanac.crop_name_text(), "Potato")
-	assert_eq(almanac.crop_seed_text(), "30G")
-	assert_eq(almanac.crop_sell_text(), "75G")
-	assert_eq(almanac.crop_margin_text(), "+45")
+	assert_eq(almanac.crop_seed_text(), "¥3,000")
+	assert_eq(almanac.crop_sell_text(), "¥7,500")
+	assert_eq(almanac.crop_margin_text(), "+4500")
 	var chip := _frame(almanac).find_child("PageChip", true, false) as Label
 	assert_not_null(chip)
 	if chip != null:
@@ -820,9 +820,9 @@ func test_almanac_still_pages_with_move_keys() -> void:
 		await _press("move_right")
 	assert_eq(almanac.selected_kind(), GameRules.CropKind.MELON)
 	assert_eq(almanac.crop_name_text(), "Melon")
-	assert_eq(almanac.crop_seed_text(), "110G")
-	assert_eq(almanac.crop_sell_text(), "200G")
-	assert_eq(almanac.crop_margin_text(), "+90")
+	assert_eq(almanac.crop_seed_text(), "¥11,000")
+	assert_eq(almanac.crop_sell_text(), "¥20,000")
+	assert_eq(almanac.crop_margin_text(), "+9000")
 	assert_true(almanac.store_tag_visible())
 	assert_eq(almanac.store_tag_text(), "Kumo Mart")
 	assert_eq(almanac.season_chip_names(), ["Summer"])

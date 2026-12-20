@@ -160,7 +160,7 @@ func _report_snapshot(shipped: Dictionary, money: int, points: Array) -> Diction
 func _report_data() -> Dictionary:
 	return ContentRules.build_month_report(_report_snapshot(
 		{&"turnip": 4, &"potato": 3, &"pumpkin": 2, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0},
-		505,
+		50500,
 		[VillagerRules.FRIEND_POINTS, 0, VillagerRules.CLOSE_FRIEND_POINTS],
 	))
 
@@ -170,12 +170,12 @@ func _tier_report_data(tier: StringName) -> Dictionary:
 		&"promising_farmer":
 			return ContentRules.build_month_report(_report_snapshot(
 				{&"turnip": 4, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0},
-				150,
+				15000,
 				[VillagerRules.FRIEND_POINTS, 0, 0],
 			))
 		&"heart_of_harvest":
 			return _report_data()
-	return ContentRules.build_month_report(_report_snapshot(none, 150, [0, 0, 0]))
+	return ContentRules.build_month_report(_report_snapshot(none, 15000, [0, 0, 0]))
 
 func _report() -> MonthReportPanel:
 	var screen := _spawn_panel("res://scenes/ui/month_report_panel.tscn") as MonthReportPanel

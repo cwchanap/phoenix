@@ -62,8 +62,8 @@ func present(result: Dictionary) -> void:
         tr("Start %s") % DateText.long(int(result["next_day"]))
     )
     _stats[0].text = "%d" % int(result["shipped_count"])
-    _stats[1].text = "%dG" % int(result["shipped_value"])
-    _stats[2].text = "%dG" % int(result["final_money"])
+    _stats[1].text = MoneyText.yen(int(result["shipped_value"]))
+    _stats[2].text = MoneyText.yen(int(result["final_money"]))
     var villagers: Dictionary = result["villagers"]
     for id in range(VillagerRules.VillagerId.size()):
         var villager: Dictionary = villagers[VillagerRules.villager_key(id)]

@@ -377,8 +377,8 @@ func _update_page() -> void:
 		var pip: Dictionary = _pips[index]
 		(pip["on"] as Control).visible = index < growth
 		(pip["off"] as Control).visible = index >= growth
-	_seed_value.text = "%dG" % GameRules.seed_price(kind)
-	_sell_value.text = "%dG" % GameRules.sale_value(kind)
+	_seed_value.text = MoneyText.yen(GameRules.seed_price(kind))
+	_sell_value.text = MoneyText.yen(GameRules.sale_value(kind))
 	_margin_value.text = "+%d" % (
 		GameRules.sale_value(kind) - GameRules.seed_price(kind)
 	)
