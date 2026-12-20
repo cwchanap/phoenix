@@ -4597,7 +4597,7 @@ func test_pause_app_tiles_open_their_apps() -> void:
 
     await _press_escape()
     assert_true(pause.visible)
-    var bag_tile := pause.find_child("BagTile", true, false) as Control
+    var bag_tile := pause.find_child("BagShortcut", true, false) as Control
     assert_not_null(bag_tile)
     await _click_control(bag_tile)
     assert_false(pause.visible)
@@ -4607,7 +4607,7 @@ func test_pause_app_tiles_open_their_apps() -> void:
 
     await _press_escape()
     assert_true(pause.visible)
-    var settings_tile := pause.find_child("SettingsTile", true, false) as Control
+    var settings_tile := pause.find_child("SettingsShortcut", true, false) as Control
     assert_not_null(settings_tile)
     await _click_control(settings_tile)
     assert_false(pause.visible)
@@ -4624,8 +4624,8 @@ func test_pause_tile_click_cancelled_when_released_outside() -> void:
 
     await _press_escape()
     assert_true(pause.visible)
-    var bag_tile := pause.find_child("BagTile", true, false) as Control
-    var calendar_tile := pause.find_child("CalendarTile", true, false) as Control
+    var bag_tile := pause.find_child("BagShortcut", true, false) as Control
+    var calendar_tile := pause.find_child("CalendarShortcut", true, false) as Control
     assert_not_null(bag_tile)
     assert_not_null(calendar_tile)
 
@@ -4658,6 +4658,55 @@ func test_pause_resume_click_cancelled_when_released_outside() -> void:
     await _click_control(resume)
     assert_false(pause.visible)
     assert_true(world._world_input_enabled)
+
+func test_pause_controls_toggle_esc_and_settings_return_to_grid() -> void:
+    var world := _settings_world()
+    if world == null:
+        return
+    var hud := _hud(world)
+    if hud == null:
+        return
+    var pause := _panel(hud, "PausePanel") as PausePanel
+    var settings := _panel(hud, "SettingsPanel")
+
+    await _press_escape()
+    assert_true(pause.visible)
+    assert_false(pause.is_showing_controls(), "open_pause opens on the grid")
+
+    await _press_physical_key(KEY_SLASH)
+    assert_true(pause.is_showing_controls(), "a physical / opens Controls from Pause")
+    assert_true(pause.visible)
+    await _press_physical_key(KEY_SLASH, false, false, true)
+    assert_false(pause.is_showing_controls(), "Shift+/ toggles Controls back")
+    await _press_physical_key(KEY_SLASH)
+    assert_true(pause.is_showing_controls(), "a physical / opens Controls again")
+
+    await _press_escape()
+    assert_true(pause.visible, "Esc in Controls leaves Pause open")
+    assert_false(pause.is_showing_controls(), "Esc in Controls returns to the grid")
+    assert_false(world._world_input_enabled, "Pause still gates the world")
+    await _press_escape()
+    assert_false(pause.visible, "the next Esc closes Pause")
+    assert_true(world._world_input_enabled)
+
+    await _press_escape()
+    assert_true(pause.visible)
+    await _press_physical_key(KEY_SLASH)
+    assert_true(pause.is_showing_controls())
+    hud.close_pause()
+    hud.open_pause()
+    assert_true(pause.visible)
+    assert_false(pause.is_showing_controls(), "open_pause always opens on the grid")
+
+    await _press_physical_key(KEY_SLASH)
+    assert_true(pause.is_showing_controls())
+    await _press_physical_key(KEY_O)
+    assert_false(pause.visible)
+    assert_true(settings.visible, "O still opens Settings from Pause")
+    await _press_escape()
+    assert_true(pause.visible, "Esc from Settings returns to Pause")
+    assert_false(settings.visible)
+    assert_false(pause.is_showing_controls(), "Esc from Settings returns to the grid")
 
 func test_pause_status_bar_tracks_the_rendered_clock_and_day() -> void:
     var world := _world()

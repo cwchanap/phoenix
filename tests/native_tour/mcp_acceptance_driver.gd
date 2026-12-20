@@ -891,7 +891,12 @@ func _panel_caption(hud: GameHud, surface: Control) -> String:
 	if surface == hud._settings_panel:
 		return _settings_caption(hud._settings_panel)
 	if surface == hud._pause_panel:
-		return _first_label_caption([hud._pause_panel._paused_tail, hud._pause_panel._weather])
+		if hud._pause_panel.is_showing_controls():
+			return _label_caption(hud._pause_panel._controls_title)
+		return _first_label_caption([
+			hud._pause_panel._action_label,
+			hud._pause_panel._day,
+		])
 	return ""
 
 

@@ -534,6 +534,7 @@ func close_dialogue() -> void:
     _close_modal(_dialogue_panel)
 
 func open_pause() -> void:
+    _pause_panel.show_home()
     if _open_modal(_pause_panel):
         _pause_panel.visible = true
 
@@ -566,6 +567,9 @@ func _toggle_app(id: StringName) -> void:
                 open_kumo_mart()
         &"settings":
             open_settings()
+        &"controls":
+            if _pause_panel.visible:
+                _pause_panel.show_controls()
         &"phone":
             if not has_blocking_modal():
                 open_pause()
@@ -1071,11 +1075,7 @@ func _build_modals() -> void:
     _dialogue_panel.close_requested.connect(close_dialogue)
     _pause_panel = PAUSE_SCENE.instantiate() as PausePanel
     _root.add_child(_pause_panel)
-    _pause_panel.bag_requested.connect(open_bag)
-    _pause_panel.almanac_requested.connect(open_almanac)
-    _pause_panel.calendar_requested.connect(open_calendar)
-    _pause_panel.kumo_mart_requested.connect(open_kumo_mart)
-    _pause_panel.settings_requested.connect(open_settings)
+    _pause_panel.app_requested.connect(_toggle_app)
     _pause_panel.resume_requested.connect(close_pause)
     _settings_panel = SETTINGS_SCENE.instantiate() as SettingsPanel
     _root.add_child(_settings_panel)

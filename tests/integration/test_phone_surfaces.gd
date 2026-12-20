@@ -163,6 +163,16 @@ func _press(action: StringName) -> void:
 	get_viewport().push_input(release)
 	await get_tree().process_frame
 
+func _press_physical_key(keycode: Key, shift := false) -> void:
+	for pressed in [true, false]:
+		var key := InputEventKey.new()
+		key.keycode = keycode
+		key.physical_keycode = keycode
+		key.pressed = pressed
+		key.shift_pressed = shift
+		get_viewport().push_input(key)
+	await get_tree().process_frame
+
 func _press_and_release_outside(control: Control) -> void:
 	var center := control.get_global_rect().get_center()
 	var press := InputEventMouseButton.new()
@@ -336,6 +346,58 @@ func test_phone_frame_status_time_can_hide_on_lock_surfaces() -> void:
 	frame.call("set_status_time_visible", true)
 	assert_true(time.visible)
 
+func test_phone_frame_status_paused_replaces_the_clock_with_two_bars() -> void:
+	var frame := PhoneFrame.new()
+	add_child_autoqfree(frame)
+	frame.set_status_time("06:00")
+	await _settle()
+	assert_true(frame.has_method("set_status_paused"), "status pause toggle")
+	if not frame.has_method("set_status_paused"):
+		return
+	var pause_mark := frame.find_child("PauseMark", true, false) as Control
+	var time := _status_time_label(frame)
+	assert_not_null(pause_mark, "status bar carries the pause mark")
+	assert_not_null(time)
+	if pause_mark == null or time == null:
+		return
+	assert_false(pause_mark.visible, "a fresh frame shows the clock")
+	assert_true(time.visible)
+	frame.call("set_status_paused", true)
+	await _settle()
+	assert_true(pause_mark.visible, "paused frame shows the pause mark")
+	assert_false(time.visible, "paused frame hides the status clock")
+	assert_eq(frame.status_time_text(), "06:00", "the status clock text is kept")
+	var bars := pause_mark.find_children("*", "Panel", true, false) as Array[Node]
+	assert_eq(bars.size(), 2, "pause mark is two bars")
+	if bars.size() == 2:
+		var first := bars[0] as Panel
+		var second := bars[1] as Panel
+		assert_eq(first.size, Vector2(7, 20), "first pause bar is 7x20")
+		assert_eq(second.size, Vector2(7, 20), "second pause bar is 7x20")
+		assert_almost_eq(
+			second.get_global_rect().position.x - first.get_global_rect().end.x,
+			6.0,
+			0.5,
+			"pause bars sit 6 px apart",
+		)
+		for bar in bars:
+			var box := _stylebox(bar as Control)
+			assert_eq(box.bg_color, UiStyle.INK, "pause bars start in ink")
+			assert_gt(box.corner_radius_top_left, 0, "pause bars are rounded")
+		frame.call("set_screen_backplate", TITLE_ART)
+		await _settle()
+		for bar in bars:
+			assert_eq(
+				_stylebox(bar as Control).bg_color,
+				UiStyle.CARD,
+				"pause bars take the white status tint over a backplate",
+			)
+	frame.call("set_status_paused", false)
+	await _settle()
+	assert_true(time.visible, "unpausing restores the clock")
+	assert_false(pause_mark.visible)
+	assert_eq(frame.status_time_text(), "06:00")
+
 func test_unheaded_phone_frame_keeps_hidden_header_and_status_row_across_locales() -> void:
 	var frame := PhoneFrame.new()
 	add_child_autoqfree(frame)
@@ -401,7 +463,7 @@ func test_pause_wallpaper_runs_behind_status_row_and_home_indicator() -> void:
 				clipped.append("%s>%s" % [control.name, child.name])
 	assert_eq(clipped, [], "no nested clip masks on the home screen")
 
-func test_pause_lock_block_shows_big_clock_day_weather_and_paused() -> void:
+func test_pause_lock_block_shows_clock_day_and_weather_icon_only() -> void:
 	var pause := _pause_panel()
 	if pause == null:
 		return
@@ -411,80 +473,257 @@ func test_pause_lock_block_shows_big_clock_day_weather_and_paused() -> void:
 	if clock == null:
 		return
 	assert_eq(clock.text, "09:20")
-	assert_true(clock.get_theme_font_size("font_size") >= 70, "lock clock reads at glance")
+	assert_true(clock.get_theme_font_size("font_size") >= 80, "lock clock reads at glance")
 	assert_eq(clock.get_theme_color("font_color"), UiStyle.CARD)
+	assert_eq(clock.horizontal_alignment, HORIZONTAL_ALIGNMENT_CENTER, "clock is centred")
 	assert_eq(pause.day_weather_text(), "Wed 3 Mar · Sunny")
-	var paused_tail := pause.find_child("PausedTail", true, false) as Label
-	assert_not_null(paused_tail, "paused marker trails the day line")
-	if paused_tail != null:
-		assert_true(paused_tail.text.contains("Paused"))
+	assert_null(pause.find_child("PausedTail", true, false), "no paused tail trails the day line")
+	assert_null(pause.find_child("Weather", true, false), "no weather word on the lock block")
+	var day := pause.find_child("Day", true, false) as Label
+	assert_not_null(day, "the date line carries the day")
+	if day != null:
+		assert_eq(day.text, "Wed 3 Mar")
+	var weather := pause.find_child("WeatherIcon", true, false) as TextureRect
+	assert_not_null(weather, "the date line carries the weather icon")
+	if weather != null:
+		assert_eq(weather.tooltip_text, "Sunny", "the weather icon tooltip names the weather")
+		assert_eq(weather.mouse_filter, Control.MOUSE_FILTER_PASS)
+		assert_eq(weather.custom_minimum_size, Vector2(42, 42), "weather icon is 42 px")
+	var day_line := pause.find_child("DayLine", true, false) as Control
+	assert_not_null(day_line)
+	if day_line != null:
+		var visible_children := day_line.get_children().filter(
+			func(child: Node) -> bool: return (child as Control).visible
+		)
+		assert_eq(visible_children.size(), 2, "date line shows the day and weather icon only")
+	var pause_mark := pause.find_child("PauseMark", true, false) as Control
+	assert_not_null(pause_mark, "status bar shows the pause mark")
+	if pause_mark != null:
+		assert_true(pause_mark.visible, "Pause shows the pause mark")
+		for bar in pause_mark.find_children("*", "Panel", true, false) as Array[Panel]:
+			assert_eq(
+				_stylebox(bar).bg_color,
+				UiStyle.CARD,
+				"pause bars carry the white status tint",
+			)
 	var status := _status_time_label(pause)
-	assert_eq(status.text, "09:20", "status row keeps the real clock")
+	assert_false(status.visible, "the status bar hides the clock on Pause")
+	assert_eq(pause.status_time_text(), "09:20", "status time still reads the clock")
+	pause.set_day_weather(3, GameRules.weather_key(GameRules.Weather.RAINY))
+	await _settle()
+	assert_eq(pause.day_weather_text(), "Wed 3 Mar · Rainy")
+	if weather != null:
+		assert_eq(weather.tooltip_text, "Rainy")
+		assert_eq(weather.texture, PausePanel.RAIN_ICON)
 
-func test_pause_app_tiles_badge_keycaps_on_tinted_icon_tiles() -> void:
+func test_pause_app_grid_shows_six_shortcut_tiles_in_two_rows_of_three() -> void:
 	var pause := _pause_panel()
 	if pause == null:
 		return
 	await _settle()
-	var expected := {
-		"BagTile": "I", "AlmanacTile": "B",
-		"CalendarTile": "C", "KumoMartTile": "K", "SettingsTile": "O",
-	}
-	for tile_name in expected:
-		var tile := pause.find_child(tile_name, true, false) as Control
+	var grid := pause.find_child("AppGrid", true, false) as Control
+	assert_not_null(grid, "AppGrid holds the phone shortcuts")
+	if grid == null:
+		return
+	var entries := AppShortcuts.phone_entries()
+	assert_eq(entries.size(), 6, "the phone lists six shortcuts")
+	var tiles: Array[Button] = []
+	for entry in entries:
+		var tile_name := "%sShortcut" % String(entry["caption"]).replace(" ", "")
+		var tile := grid.find_child(tile_name, true, false) as Button
 		assert_not_null(tile, tile_name)
 		if tile == null:
 			continue
-		var icon := tile.find_child("Icon", true, false) as Panel
-		assert_not_null(icon, "%s keeps a tinted icon tile" % tile_name)
-		if icon == null:
-			continue
-		assert_true(icon.size.x >= 84.0, "%s icon tile is phone sized" % tile_name)
+		tiles.append(tile)
+		var surface := tile.get_node_or_null("Surface") as Panel
+		assert_not_null(surface, "%s keeps its rounded Surface" % tile_name)
+		if surface != null:
+			assert_eq(_stylebox(surface).bg_color, entry["hue"], "%s uses its table hue" % tile_name)
+			assert_gt(_stylebox(surface).corner_radius_top_left, 0, "%s is rounded" % tile_name)
+		var icon := tile.find_child("Icon", true, false) as TextureRect
+		assert_not_null(icon, "%s holds its icon" % tile_name)
+		if icon != null:
+			assert_eq(icon.texture, entry["icon"], "%s draws the table icon" % tile_name)
+		assert_eq(tile.tooltip_text, entry["caption"], "%s names its app on hover" % tile_name)
+		assert_eq(tile.focus_mode, Control.FOCUS_NONE, "%s never takes focus" % tile_name)
 		var badge := tile.find_child("KeyBadge", true, false) as Control
-		assert_not_null(badge, "%s badges its keycap on the tile corner" % tile_name)
+		assert_not_null(badge, "%s badges its keycap" % tile_name)
 		if badge == null:
 			continue
 		var key := badge.find_child("Key", true, false) as Label
 		assert_not_null(key)
 		if key != null:
-			assert_eq(key.text, expected[tile_name])
+			assert_eq(key.text, entry["key"])
+		var tile_rect := tile.get_global_rect()
 		var badge_rect := badge.get_global_rect()
-		var icon_rect := icon.get_global_rect()
+		assert_true(badge_rect.position.y < tile_rect.get_center().y, "%s badge sits on top" % tile_name)
 		assert_true(
-			badge_rect.intersects(icon_rect),
-			"%s badge overlaps the tile corner" % tile_name,
+			badge_rect.get_center().x > tile_rect.get_center().x,
+			"%s badge sits on the right" % tile_name,
 		)
+		var cell := tile.get_parent() as Control
+		var caption: Label = null
+		if cell != null:
+			caption = cell.find_child("Caption", true, false) as Label
+		assert_not_null(caption, "%s keeps a caption under the tile" % tile_name)
+		if caption != null:
+			assert_eq(caption.text, entry["caption"])
+			assert_eq(caption.get_theme_font_size("font_size"), 21)
+			assert_eq(caption.get_theme_color("font_color"), UiStyle.CARD)
+	if tiles.size() != 6:
+		return
+	var screen_rect := _screen_rect(pause)
+	var grid_rect := grid.get_global_rect()
+	assert_almost_eq(
+		grid_rect.position.x - screen_rect.position.x,
+		screen_rect.end.x - grid_rect.end.x,
+		1.0,
+		"grid is centred across the screen",
+	)
+	var frame_rect := _frame(pause).get_global_rect()
+	assert_almost_eq(
+		grid_rect.position.y - frame_rect.position.y,
+		342.0,
+		1.0,
+		"grid starts 342 px from the phone top",
+	)
+	for tile in tiles:
 		assert_true(
-			badge_rect.end.x > icon_rect.end.x or badge_rect.position.y < icon_rect.position.y,
-			"%s badge bleeds off the corner like the reference" % tile_name,
+			screen_rect.encloses(tile.get_global_rect()),
+			"%s sits inside the phone" % tile.name,
 		)
-		var name_label := tile.find_child("Name", true, false) as Label
-		assert_not_null(name_label, "%s keeps a name under the tile" % tile_name)
+	for row in 2:
+		var row_tiles: Array[Button] = [tiles[row * 3], tiles[row * 3 + 1], tiles[row * 3 + 2]]
+		for index in 3:
+			assert_almost_eq(
+				row_tiles[index].get_global_rect().position.y,
+				row_tiles[0].get_global_rect().position.y,
+				0.5,
+				"row %d tile %d lines up" % [row, index],
+			)
+		assert_almost_eq(
+			row_tiles[1].get_global_rect().position.x - row_tiles[0].get_global_rect().end.x,
+			34.0,
+			1.0,
+			"row %d first column gap" % row,
+		)
+		assert_almost_eq(
+			row_tiles[2].get_global_rect().position.x - row_tiles[1].get_global_rect().end.x,
+			34.0,
+			1.0,
+			"row %d second column gap" % row,
+		)
+	assert_gt(tiles[3].get_global_rect().position.y, tiles[0].get_global_rect().end.y, "second row below first")
+	assert_almost_eq(tiles[3].get_global_rect().position.x, tiles[0].get_global_rect().position.x, 0.5, "columns line up")
+	assert_almost_eq(tiles[4].get_global_rect().position.x, tiles[1].get_global_rect().position.x, 0.5, "columns line up")
+	assert_almost_eq(tiles[5].get_global_rect().position.x, tiles[2].get_global_rect().position.x, 0.5, "columns line up")
+	var row_one_cell := tiles[0].get_parent() as Control
+	var row_two_cell := tiles[3].get_parent() as Control
+	if row_one_cell != null and row_two_cell != null:
+		assert_almost_eq(
+			row_two_cell.get_global_rect().position.y - row_one_cell.get_global_rect().end.y,
+			32.0,
+			1.0,
+			"32 px between grid rows",
+		)
 
-func test_pause_controls_glass_lists_real_hold_and_interact_hints() -> void:
+func test_pause_controls_card_hidden_on_open_then_lists_four_rows() -> void:
 	var pause := _pause_panel()
 	if pause == null:
 		return
 	await _settle()
-	var controls := pause.find_child("Controls", true, false) as PanelContainer
-	assert_not_null(controls)
+	var controls := pause.find_child("ControlsCard", true, false) as PanelContainer
+	assert_not_null(controls, "ControlsCard sits inside the phone")
 	if controls == null:
 		return
+	var grid := pause.find_child("AppGrid", true, false) as Control
+	assert_not_null(grid)
+	assert_false(controls.visible, "ControlsCard is hidden on open")
+	assert_false(pause.is_showing_controls())
+	if grid != null:
+		assert_true(grid.visible, "the grid is the opening view")
+	pause.show_controls()
+	await _settle()
+	assert_true(controls.visible, "show_controls reveals the card")
+	assert_true(pause.is_showing_controls())
+	if grid != null:
+		assert_false(grid.visible, "the grid hides while Controls shows")
 	var box := _stylebox(controls)
-	assert_true(box.bg_color.a > 0.8, "controls widget is a readable glass card")
-	var copies: Array[String] = []
-	for item in controls.find_children("*", "Label", true, false):
-		copies.append((item as Label).text)
-	assert_true(copies.has("Till, plant, water, harvest or gather. Hold to keep going."))
-	assert_true(copies.has("Talk, shop, bin, door, bed, truck, workbench"))
-	assert_true(copies.has("Switch seed"))
-	assert_true(copies.has("Walk; you face the tile you'll work"))
+	assert_true(box.bg_color.a > 0.8, "controls card is a readable near-white card")
+	var title := controls.find_child("Title", true, false) as Label
+	assert_not_null(title)
+	if title != null:
+		assert_eq(title.text, "Controls")
+		assert_eq(title.get_theme_font_size("font_size"), 24)
+	var expected_rows := [
+		{
+			"name": "MoveRow", "caption": "Move & face", "keys": ["W", "A", "S", "D"],
+			"icon": "res://assets/ui/icons/movement.png",
+			"hint": "Walk; you face the tile you'll work",
+		},
+		{
+			"name": "WorkRow", "caption": "Work (hold)", "keys": ["Space"],
+			"icon": "res://assets/ui/icons/hoe.png",
+			"hint": "Till, plant, water, harvest or gather. Hold to keep going.",
+		},
+		{
+			"name": "SwitchRow", "caption": "Switch seed", "keys": ["2"],
+			"icon": "res://assets/ui/icons/seeds.png",
+			"hint": "Cycle through seeds in your bag.",
+		},
+		{
+			"name": "InteractRow", "caption": "Interact", "keys": ["E"],
+			"icon": "res://assets/ui/icons/dialogue.png",
+			"hint": "Talk, shop, bin, door, bed, truck, workbench",
+		},
+	]
+	var visible_texts: Array[String] = []
+	for item in controls.find_children("*", "Label", true, false) as Array[Label]:
+		if item.is_visible_in_tree():
+			visible_texts.append(item.atr(item.text))
+	assert_false(visible_texts.has("Till, plant, water, harvest or gather. Hold to keep going."))
+	assert_false(visible_texts.has("Talk, shop, bin, door, bed, truck, workbench"))
+	for spec in expected_rows:
+		var row := controls.find_child(spec["name"], true, false) as Control
+		assert_not_null(row, "%s row" % spec["caption"])
+		if row == null:
+			continue
+		assert_eq(
+			row.mouse_filter,
+			Control.MOUSE_FILTER_PASS,
+			"%s takes the mouse for its hint" % spec["caption"],
+		)
+		assert_eq(row.tooltip_text, spec["hint"], "%s carries its hover hint" % spec["caption"])
+		var icon := row.find_child("Icon", true, false) as TextureRect
+		assert_not_null(icon, "%s row icon" % spec["caption"])
+		if icon != null:
+			assert_eq(icon.texture.resource_path, spec["icon"], "%s icon art" % spec["caption"])
+		var caption := row.find_child("Caption", true, false) as Label
+		assert_not_null(caption, "%s caption" % spec["caption"])
+		if caption != null:
+			assert_eq(caption.text, spec["caption"])
+			assert_eq(caption.get_theme_font_size("font_size"), 20)
+		var keys: Array[String] = []
+		for item in row.find_children("*", "Label", true, false) as Array[Label]:
+			if item.name == "Caption":
+				continue
+			keys.append(item.text)
+		assert_eq(keys, spec["keys"], "%s keys" % spec["caption"])
 
 func test_pause_e_key_help_renders_translated_in_each_locale() -> void:
 	var expected := {
-		"en": "Talk, shop, bin, door, bed, truck, workbench",
-		"zh_TW": "對話、商店、出貨箱、門、床、貨車、工作台",
-		"ja": "話す・店・出荷箱・ドア・ベッド・トラック・作業台",
+		"en": {
+			"caption": "Interact",
+			"hint": "Talk, shop, bin, door, bed, truck, workbench",
+		},
+		"zh_TW": {
+			"caption": "互動",
+			"hint": "對話、商店、出貨箱、門、床、貨車、工作台",
+		},
+		"ja": {
+			"caption": "調べる",
+			"hint": "話す・店・出荷箱・ドア・ベッド・トラック・作業台",
+		},
 	}
 	for locale in LOCALES:
 		TranslationServer.set_locale(locale)
@@ -493,45 +732,59 @@ func test_pause_e_key_help_renders_translated_in_each_locale() -> void:
 		if pause == null:
 			continue
 		await _settle()
-		var controls := pause.find_child("Controls", true, false) as PanelContainer
+		pause.show_controls()
+		await _settle()
+		var controls := pause.find_child("ControlsCard", true, false) as PanelContainer
 		assert_not_null(controls)
 		if controls == null:
 			continue
-		var row_label: Label = null
-		for item in controls.find_children("*", "Label", true, false):
-			var label := item as Label
-			if label.text == "Talk, shop, bin, door, bed, truck, workbench":
-				row_label = label
-		assert_not_null(row_label, "%s keeps the interact-controls row" % locale)
-		if row_label == null:
+		var row := controls.find_child("InteractRow", true, false) as Control
+		assert_not_null(row, "%s keeps the Interact row" % locale)
+		if row == null:
+			continue
+		var caption := row.find_child("Caption", true, false) as Label
+		assert_not_null(caption, "%s Interact row keeps its caption" % locale)
+		if caption == null:
 			continue
 		assert_eq(
-			row_label.atr(row_label.text),
-			expected[locale],
-			"%s displays the translated interact-controls row" % locale,
+			caption.atr(caption.text),
+			expected[locale]["caption"],
+			"%s displays the translated Interact caption" % locale,
 		)
-		var font := row_label.get_theme_font("font")
-		var font_size := row_label.get_theme_font_size("font_size")
+		assert_eq(
+			row.tr(row.tooltip_text),
+			expected[locale]["hint"],
+			"%s translates the Interact hover hint" % locale,
+		)
+		var labels: Array[String] = []
+		for item in row.find_children("*", "Label", true, false) as Array[Label]:
+			labels.append(item.atr(item.text))
+		assert_false(
+			labels.has("Talk, shop, bin, door, bed, truck, workbench"),
+			"%s keeps the long copy off a visible label" % locale,
+		)
+		var font := caption.get_theme_font("font")
+		var font_size := caption.get_theme_font_size("font_size")
 		pause.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 		await _settle()
 		assert_eq(
-			row_label.atr(row_label.text),
-			"Talk, shop, bin, door, bed, truck, workbench",
-			"%s interact row falls back to source text with translation disabled"
+			caption.atr(caption.text),
+			"Interact",
+			"%s Interact caption falls back to source text with translation disabled"
 				% locale,
 		)
 		var source_width := font.get_string_size(
-			row_label.atr(row_label.text), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size
+			caption.atr(caption.text), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size
 		).x
 		pause.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_INHERIT
 		await _settle()
 		assert_eq(
-			row_label.atr(row_label.text),
-			expected[locale],
-			"%s interact row retranslates with the panel" % locale,
+			caption.atr(caption.text),
+			expected[locale]["caption"],
+			"%s Interact caption retranslates with the panel" % locale,
 		)
 		var rendered_width := font.get_string_size(
-			row_label.atr(row_label.text), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size
+			caption.atr(caption.text), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size
 		).x
 		if locale == "en":
 			assert_eq(rendered_width, source_width)
@@ -539,9 +792,71 @@ func test_pause_e_key_help_renders_translated_in_each_locale() -> void:
 			assert_ne(
 				rendered_width,
 				source_width,
-				"%s shaped interact row differs from the English source" % locale,
+				"%s shaped caption differs from the English source" % locale,
 			)
 		pause.visible = false
+
+func test_pause_controls_card_is_centred_and_fits_in_each_locale() -> void:
+	for locale in LOCALES:
+		TranslationServer.set_locale(locale)
+		var pause := _pause_panel()
+		if pause == null:
+			continue
+		await _settle()
+		pause.show_controls()
+		await _settle()
+		var controls := pause.find_child("ControlsCard", true, false) as Control
+		assert_not_null(controls, "%s ControlsCard exists" % locale)
+		if controls == null:
+			continue
+		var screen_rect := _screen_rect(pause)
+		var frame_rect := _frame(pause).get_global_rect()
+		var card_rect := controls.get_global_rect()
+		assert_almost_eq(card_rect.size.x, 456.0, 1.0, "%s card is 456 px wide" % locale)
+		assert_almost_eq(
+			card_rect.position.y - frame_rect.position.y,
+			342.0,
+			1.0,
+			"%s card sits at the grid's position" % locale,
+		)
+		assert_almost_eq(
+			card_rect.position.x - screen_rect.position.x,
+			screen_rect.end.x - card_rect.end.x,
+			1.0,
+			"%s card is centred across the screen" % locale,
+		)
+		assert_true(screen_rect.encloses(card_rect), "%s card sits inside the phone" % locale)
+		_assert_controls_inside(pause, "pause controls %s" % locale)
+		pause.visible = false
+
+func test_pause_input_toggles_controls_and_esc_backs_out_one_level() -> void:
+	var pause := _pause_panel()
+	if pause == null:
+		return
+	await _settle()
+	assert_false(pause.is_showing_controls())
+	await _press_physical_key(KEY_SLASH)
+	assert_true(pause.is_showing_controls(), "a physical / opens Controls from Pause")
+	await _press_physical_key(KEY_SLASH)
+	assert_false(pause.is_showing_controls(), "a physical / toggles Controls back")
+	await _press_physical_key(KEY_SLASH, true)
+	assert_true(pause.is_showing_controls(), "Shift+/ opens Controls too")
+	var spy := UnhandledSpy.new()
+	add_child_autoqfree(spy)
+	await _press(&"ui_cancel")
+	assert_false(pause.is_showing_controls(), "Esc in Controls returns to the grid")
+	assert_true(pause.visible, "Esc in Controls leaves Pause open")
+	assert_eq(spy.presses, [] as Array[StringName], "Esc in Controls is marked handled")
+	await _press(&"ui_cancel")
+	assert_eq(
+		spy.presses,
+		[&"ui_cancel"] as Array[StringName],
+		"Esc on the grid falls through to the HUD",
+	)
+	var requested: Array = []
+	pause.app_requested.connect(func(id: StringName) -> void: requested.append(id))
+	await _press(&"open_settings")
+	assert_eq(requested, [&"settings"], "O still emits the settings app request")
 
 func test_pause_resume_pill_sits_inside_the_phone_and_emits() -> void:
 	var pause := _pause_panel()
@@ -552,6 +867,7 @@ func test_pause_resume_pill_sits_inside_the_phone_and_emits() -> void:
 	assert_not_null(resume, "resume is a real button inside the phone")
 	if resume == null:
 		return
+	assert_eq(resume.focus_mode, Control.FOCUS_NONE, "resume never takes focus")
 	var screen_rect := _screen_rect(pause)
 	assert_true(
 		screen_rect.encloses(resume.get_global_rect()),
@@ -561,11 +877,80 @@ func test_pause_resume_pill_sits_inside_the_phone_and_emits() -> void:
 		resume.get_global_rect().get_center().y > screen_rect.get_center().y,
 		"resume anchors the bottom of the home screen",
 	)
+	assert_almost_eq(resume.get_global_rect().size.x, 414.0, 1.0, "resume button is 414 px wide")
+	assert_almost_eq(resume.get_global_rect().size.y, 78.0, 1.0, "resume button is 78 px tall")
+	assert_not_null(resume.find_child("Pill", true, false), "resume keeps its Pill")
 	var caption := resume.find_child("Text", true, false) as Label
-	assert_not_null(caption)
+	assert_not_null(caption, "resume keeps its Text")
 	if caption != null:
-		assert_eq(caption.text, "Back to the game")
+		assert_eq(caption.text, "Resume")
+		assert_eq(caption.get_theme_font_size("font_size"), 32, "resume caption is 32 px")
+		assert_eq(UiStyle.primary_action_text(resume), "Resume")
+	var icon := resume.find_child("Icon", true, false) as TextureRect
+	assert_not_null(icon, "resume shows the play icon")
+	if icon != null:
+		assert_eq(icon.texture, PausePanel.PLAY_ICON)
+		assert_eq(icon.custom_minimum_size, Vector2(36, 36), "play icon is 36 px")
+		assert_false(icon.flip_h, "the grid play icon points forward")
+	var pill := resume.find_child("Pill", true, false) as Control
+	if pill != null:
+		var gradient_rect := pill.find_child("Gradient", true, false) as TextureRect
+		assert_not_null(gradient_rect, "resume pill carries its gradient fill")
+		if gradient_rect != null:
+			var gradient_tex := gradient_rect.texture as GradientTexture2D
+			assert_not_null(gradient_tex)
+			if gradient_tex != null:
+				assert_eq(
+					gradient_tex.gradient.colors,
+					PackedColorArray([Color("ff4888"), Color("ff9262")]),
+					"resume uses the spec's pink-to-orange gradient",
+				)
+	var esc_key := resume.find_child("Key", true, false) as Control
+	assert_not_null(esc_key, "resume keeps its Esc badge")
+	if esc_key != null:
+		var esc_labels := esc_key.find_children("*", "Label", true, false)
+		assert_eq(esc_labels.size(), 1, "Esc badge draws one label")
+		if esc_labels.size() == 1:
+			assert_eq((esc_labels[0] as Label).text, "Esc")
+	assert_eq(pause._action_label, caption)
+	assert_eq(pause._action_icon, icon)
 	watch_signals(pause)
+	await _click(resume)
+	assert_signal_emitted(pause, "resume_requested")
+
+func test_pause_controls_back_button_returns_to_grid_without_resuming() -> void:
+	var pause := _pause_panel()
+	if pause == null:
+		return
+	await _settle()
+	var resume := pause.find_child("Resume", true, false) as Button
+	assert_not_null(resume)
+	if resume == null:
+		return
+	var caption := resume.find_child("Text", true, false) as Label
+	var icon := resume.find_child("Icon", true, false) as TextureRect
+	assert_not_null(caption)
+	assert_not_null(icon)
+	if caption == null or icon == null:
+		return
+	assert_eq(caption.text, "Resume")
+	assert_false(icon.flip_h)
+	watch_signals(pause)
+	pause.show_controls()
+	await _settle()
+	assert_eq(UiStyle.primary_action_text(resume), "Back")
+	assert_true(icon.flip_h, "Back mirrors the play icon")
+	await _click(resume)
+	assert_signal_not_emitted(pause, "resume_requested", "Back returns to the grid")
+	assert_false(pause.is_showing_controls())
+	assert_eq(UiStyle.primary_action_text(resume), "Resume")
+	assert_false(icon.flip_h, "Resume restores the play icon")
+	var grid := pause.find_child("AppGrid", true, false) as Control
+	var controls := pause.find_child("ControlsCard", true, false) as Control
+	if grid != null:
+		assert_true(grid.visible)
+	if controls != null:
+		assert_false(controls.visible)
 	await _click(resume)
 	assert_signal_emitted(pause, "resume_requested")
 
