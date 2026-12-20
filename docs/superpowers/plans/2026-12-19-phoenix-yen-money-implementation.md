@@ -126,12 +126,12 @@ Every check below is automated and runs through MCP on **macOS only**. The chang
 
 The walkthrough uses **two driver launches**. The app reads its Continue state at startup and refuses a second launch while a World exists (`app_root.gd:37,45–55,66–77`), so writing a save mid-run cannot switch the running world.
 
-**Before every capture**, read the driver's last language log back through the bridge. Its translated caption must match the active locale; a stale caption fails the step, and nothing is captured.
+**Before every capture**, make the exact surface being captured visible, press the target language button (even when that locale is already active), then read the newly written language log back through the bridge. Its locale must match the target locale and its translated caption must come from that visible surface; a missing, stale or wrong-surface caption fails the step, and nothing is captured.
 
 1. **New run starts in yen (launch A).**
    - Make sure there is no file at the driver's playtest save path, then launch the driver.
    - `Enter` on the title: with no save, New Game is the selection. Then `SkipIntro`, `DismissTutorial`, `ClockOff`.
-   - The HUD wallet reads **¥15,000**. Capture it at 1920×1080.
+   - With the HUD visible, press `EnglishUI` and verify its fresh caption. The HUD wallet reads **¥15,000**. Capture it at 1920×1080.
    - Stop the driver.
 2. **Large balance, HUD parity (launch B).**
    - Run `seed_save.gd` headless with `TOUR_YEN=1` and `PHOENIX_SAVE_PATH` set to the driver's playtest save, then relaunch the driver.
@@ -140,7 +140,7 @@ The walkthrough uses **two driver launches**. The app reads its Continue state a
    - Compare each with Yen.png and the HTML study (`stages/1-hud.html`, Y toggles the balance). Check that the coin is followed by **¥1,000,000** with separators, that the text does not clip, and that the Bag pill (stacks used / 40) and the market countdown ("today …") stay fully visible.
    - The overall HUD layout is expected to differ, because HPA-1113 owns it.
 3. **Buy debits in yen.** `WalkFarmTruck`, `Interact`, `Enter` (drive to town). Then `WalkShop`, `Interact`.
-   - Capture the Seed Shop rows and header in all three locales. For each locale: `Cancel`, then the language button, then `Interact` to reopen the shop, so the panel is built fresh in that locale. End in English.
+   - Capture the Seed Shop rows and header in all three locales. Keep the shop open and press `ChineseUI`, `JapaneseUI`, then `EnglishUI` immediately before that locale's capture; the driver re-renders the open panel, so the walkthrough never closes and reopens it just to switch languages. This ends in English for the purchase.
    - Then `Enter` buys one Turnip seed. The wallet reads **¥998,000**: a debit of exactly ¥2,000.
    - `Cancel` closes the shop. `KumoMart` opens Kumo Mart: capture the wallet and tiles. `Enter` opens the selected tile's order sheet: capture the receipt (item, delivery fee and total in yen). `Cancel` backs out of the sheet, and `KumoMart` closes the app.
 4. **Ship shows the pending payout.** `WalkTownTruck`, `Interact`, `Enter` (drive home). Then `WalkBin`, `Interact`, `Max`.
