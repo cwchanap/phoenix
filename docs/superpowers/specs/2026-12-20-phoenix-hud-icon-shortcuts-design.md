@@ -76,9 +76,15 @@ A new stateless file, `scripts/ui/app_shortcuts.gd` (`class_name AppShortcuts ex
 | `decorate` | Decorate | F | `toggle_decorate` | `folding-screen.png` | n/a | in the house only | no |
 | `phone` | Phone | Esc | `ui_cancel` | HPA-1115 `phone.png` | n/a | yes | no |
 
-- `AppShortcuts.tile(entry, size, hue)` returns a `Button`. It holds a rounded tile (cream on the HUD, the phone hue on the phone), the icon at two thirds of the tile size, and a dark plum key badge (`#412444`, 3 px white border). It sets `tooltip_text` to the caption, which Godot translates, and is named `<Id>Shortcut`.
-- Every tile button has `focus_mode = FOCUS_NONE`. A click must never leave focus on a button, or Space (work) and Enter would press it again. That keeps it to one action per input.
-- The key badge is a keycap, so its label never auto-translates (`test_ui_keycaps.gd`). The HUD puts it at the bottom right; the phone puts it at the top right.
+- `AppShortcuts.tile(entry, size: int, hue: Color, badge_top: bool) -> Button` builds the tile with the existing `UiStyle.hit_button()`, the frameless button every panel already uses. The tile holds:
+  - a rounded tile, cream on the HUD and the phone hue on the phone;
+  - the icon at two thirds of the tile size;
+  - a dark plum key badge (`#412444`, 3 px white border), top right when `badge_top` is true, bottom right otherwise.
+- The tile's `tooltip_text` is the caption, which Godot translates.
+- Its node name is the English caption without spaces plus `Shortcut`: `BagShortcut`, `KumoMartShortcut`, `PhoneShortcut`.
+- `hit_button()` sets `focus_mode = FOCUS_NONE`, so a click never leaves focus on a tile. Otherwise Space (work) or Enter would press it again. That keeps it to one action per input.
+- `AppShortcuts` lists entries three ways: `hud_entries()`, `phone_entries()` and `global_toggle_entries()`. The last is the apps on both surfaces (Bag, Almanac, Calendar, Kumo Mart): their keys work from the world and from the phone.
+- The key badge is a keycap, so its label never auto-translates. `test_ui_keycaps.gd` covers the new `UiStyle.badge_keycap()`.
 - Decorate has no icon of its own and HPA-1115 adds none, so it reuses the existing `folding-screen.png` furniture icon. The PR notes this choice.
 - The table is what HPA-957 extends with Messages (J). Nothing else here is built for that ticket.
 
@@ -88,11 +94,11 @@ A new stateless file, `scripts/ui/app_shortcuts.gd` (`class_name AppShortcuts ex
 - `GameHud` owns one `_toggle_app(id)` that clicks and keys both use:
   - `bag`, `almanac`, `calendar`, `kumo_mart`: open the app if it is closed, otherwise close it. Opening is allowed when no blocking modal is up or when Pause is up, as today.
   - `settings`: `open_settings()` (it already works only from Pause).
-  - `controls`: `PausePanel.show_controls()`.
-  - `phone`: `open_pause()`.
+  - `controls`: `PausePanel.show_controls()`, only while Pause is visible.
+  - `phone`: `open_pause()`, only when `has_blocking_modal()` is false. That is the guard the Esc path already uses: `_open_modal()` does not stop Pause opening over the prologue or other modals by itself.
   - `decorate`: emits a new `decorate_requested` signal. `WorldShell` connects it to its existing `open_decorate()`, which stays the only place that checks for the house map.
-- `GameHud._unhandled_input` loops over the table for the four app toggles instead of four copied blocks. Esc keeps its `_esc_close_order` behaviour.
-- `toggle_controls` is a new input action bound to the `/` key. Godot ignores extra modifiers when matching an action, so Shift+`/` (`?` on US and JIS keyboards) also fires it; a test checks both.
+- `GameHud._unhandled_input` loops over `AppShortcuts.global_toggle_entries()` instead of the four copied blocks. It never matches on the `toggle_` prefix: `toggle_controls` must not open anything from the world, and F stays with `WorldShell`. `GameHud` is a child of `WorldShell` and sees `_unhandled_input` first, so handling F there would take it away from `open_decorate()`. Esc keeps its `_esc_close_order` behaviour.
+- `toggle_controls` is a new input action on the physical `/` key (`physical_keycode` 47, `keycode` 0), like every other custom action in `project.godot`. Godot ignores extra modifiers when matching an action, so Shift+`/` (`?` on US and JIS keyboards) also fires it; a test checks both.
 - `PausePanel._input` handles `toggle_controls` and Esc while the phone is visible, as it already handles `open_settings`:
   - `?` or `/` toggles between the grid and Controls.
   - Esc in Controls goes back to the grid and marks the event handled, so `GameHud` never sees it. Esc on the grid falls through to `GameHud`, which resumes.
@@ -105,10 +111,10 @@ All sizes are at the native 1920×1080 canvas. At 960×540 the `canvas_items` st
 
 | Node | Place and size | Content |
 | --- | --- | --- |
-| `ClockCard` | top-left (32, 28), 453×104, night `#2a1b47`, pill radius | Weather icon 56 px (sun or rain); time 54 px white; a divider; date 23 px over the season 19 px in pink `#ff83aa`; an 8 px fieldwork bar along the bottom (inset 28/30 px, 14 px up), amber from 18:00 as today. Hover: "Sunny · Fieldwork until 22:00". |
-| `Stamina` | (32, 148), 384×52, mint with a 3 px leaf border | Leaf icon 32 px, a 228×16 bar, "20 / 20" in 20 px. Turns red at low stamina, as today. |
+| `ClockCard` | top-left (32, 28), 453×104, night `#2a1b47`, pill radius | Weather icon 56 px (sun or rain); time 54 px white; a divider; date 23 px over the season 19 px in pink `#ff83aa`; an 8 px fieldwork bar along the bottom (inset 28/30 px, 14 px up), amber from 18:00 as today. Hover: "Sunny · Fieldwork until 22:00" (`MOUSE_FILTER_PASS`). |
+| `Stamina` | (32, 148), 384×52, mint with a 3 px leaf border | Leaf icon 32 px, a 228×16 bar, then the existing `Numbers/Value` label ("20") and its "/ 20" label, both 20 px. Turns red at low stamina, as today. |
 | `Wallet` | top-right, 32 px from the right edge and 28 px from the top, 68 px tall, cream `#fff2df` | `Money`: coin 48 px + `MoneyText.yen()` 29 px · `Bag`: bag icon 44 px + "1 / 40" 26 px · `Market`: market icon 46 px + "30d" · `Bin`: shipping icon + `MoneyText.gain()`, only while the bin holds sellable items. Thin dividers sit between the segments. |
-| `SeedCard` | bottom-left (32, 28), 96 px tall, cream | Packet 80 px; crop name 25 px over a gradient "×3" count pill (19 px); a divider; a white `2` keycap; the HPA-1115 cycle icon (26 px). The whole card is one `Button` that emits `seed_card_pressed`. |
+| `SeedCard` | bottom-left (32, 28), 96 px tall, cream | Packet 80 px; crop name 25 px over a gradient "×3" count pill (19 px); a divider; a white `2` keycap; the HPA-1115 cycle icon (26 px). The whole card is one `UiStyle.hit_button()` (so it keeps no focus) that emits `seed_card_pressed`. |
 | `Shortcuts` | bottom-right, 38/33 px from the edges, 16 px gaps | 96 px `AppShortcuts` tiles with the HUD flag, in table order. Decorate shows only while `location == HOUSE`. |
 | `Prompt` | unchanged | Unchanged. |
 
@@ -123,12 +129,15 @@ Hover text reuses existing rows:
 - `Bin`: "Bin · tomorrow".
 - `ClockCard`: "Sunny · Fieldwork until %s".
 
-A hover hint needs a control that takes the mouse, so these segments use `MOUSE_FILTER_PASS`.
+A hover hint needs a control that takes the mouse, and `UiStyle.icon()`, `hbox()` and today's `ClockCard` all ignore it. So the hint sits on the container that takes the mouse (`MOUSE_FILTER_PASS`):
+- the `ClockCard`;
+- the `Wallet/Market` and `Wallet/Bin` segments, not their value labels, so the icon and the value both show the hint;
+- the phone's weather icon and each Controls row.
 
 Removed:
 - the weather chip;
 - the visible fieldwork label;
-- the MARKET slant tag and the four separate pills;
+- the MARKET slant tag (its "MARKET" CSV row goes too) and the four separate pills;
 - the per-crop seed outline, tile hue and twelve dots (`SEED_COLORS`, used only here);
 - the "seeds" and "switch" captions;
 - `KEY_PILLS`.
@@ -139,10 +148,13 @@ The cream colour and the key badge's plum become `UiStyle` tokens (`CREAM`, `BAD
 
 ### Phone home (`PausePanel`)
 
-- **Frame:** `PhoneFrame` and the title wallpaper are kept. `PhoneFrame` gains one method, `set_status_paused(paused: bool)`, which swaps the status bar time for a two-bar pause mark. Only `PausePanel` calls it; the other apps keep their time.
+- **Frame:** `PhoneFrame` and the title wallpaper are kept. `PhoneFrame` gains one method, `set_status_paused(paused: bool)`, which shows a two-bar pause mark where the status bar time is.
+  - It only toggles `_status_time.visible`, like `set_status_time_visible()`, and keeps its text, so `status_time_text()` still reads the clock.
+  - `set_status_tint()` also tints the pause bars, so they turn white over the wallpaper like the signal bars and battery.
+  - Only `PausePanel` calls it; the other apps keep their time.
 - **Lock block:** the time is centred at 86 px. Under it, a 42 px weather icon and the date at 28 px ("Mon 1 Mar"), with no weather word and no "· Paused". The weather icon's `tooltip_text` holds "Sunny" or "Rainy". `day_weather_text()` keeps returning "Mon 1 Mar · Sunny", now built from the stored date and weather word.
-- **Grid** (`AppGrid`): three columns of 128 px `AppShortcuts` tiles in the phone hues, with 34 px between columns and 32 px between rows. It starts 342 px from the screen top and 54 px from the left. Each caption is 21 px white with a shadow. Row 1 is Bag, Almanac and Calendar; row 2 is Kumo Mart, Controls and Settings.
-- **Controls view** (`ControlsCard`): a near-white card 456 px wide at the grid's position, titled "Controls" (24 px), with four 20 px rows. Each row has an icon, a short caption and its keycaps; its hover hint reuses existing long copy.
+- **Grid** (`AppGrid`): three columns of 128 px `AppShortcuts` tiles in the phone hues, with 34 px between columns and 32 px between rows. It starts 342 px from the phone's top edge and is centred across the screen with `SIZE_SHRINK_CENTER`, as today's tile row is. The mockup's 54 px is measured from the outer bezel; inside the 532 px screen that is 40 px a side. Each caption is 21 px white with a shadow. Row 1 is Bag, Almanac and Calendar; row 2 is Kumo Mart, Controls and Settings.
+- **Controls view** (`ControlsCard`): a near-white card 456 px wide at the grid's position, centred the same way, titled "Controls" (24 px), with four 20 px rows. Each row has an icon, a short caption and its keycaps; its hover hint reuses existing long copy. Each row takes the mouse (`MOUSE_FILTER_PASS`) so the hint shows.
 
   | Icon | Caption | Keys | Hover hint (existing row unless noted) |
   | --- | --- | --- | --- |
@@ -151,23 +163,38 @@ The cream colour and the key badge's plum become `UiStyle` tokens (`CREAM`, `BAD
   | `seeds.png` | Switch seed | 2 | "Cycle through seeds in your bag." (new) |
   | `dialogue.png` | Interact | E | "Talk, shop, bin, door, bed, truck, workbench" |
 
-- **Action button:** 414×78 at the bottom, with the `#ff4888`→`#ff9262` gradient: play icon 36 px + "Resume" 32 px + an Esc badge. In Controls it reads "Back" and the play icon is mirrored (`flip_h`), as HPA-1115 intends. `UiStyle.primary_action_pill()` gains an optional icon argument for this.
+- **Action button** (`Resume`): 414×78 at the bottom, with the `#ff4888`→`#ff9262` gradient: play icon 36 px + "Resume" 32 px + an Esc badge. In Controls it reads "Back" and the play icon is mirrored (`flip_h`), as HPA-1115 intends.
+  - `PausePanel` builds this one button itself, from `UiStyle.gradient_surface()`, `UiStyle.translucent_keycap()` and `UiStyle.hit_button(pill, Vector2(414, 78))`. It keeps the child names `Pill` and `Text`, so `UiStyle.primary_action_text()` and the phone tests still read it.
+  - `UiStyle.primary_action()` and `primary_action_pill()` do not change. Their 12 other callers draw `[key][text]` at 52 px, and this button differs in order, size, colour and the mirrored icon.
 - The phone stays a blocking modal on the tip allow-list. The clock and movement stop while it is open, and tips stay visible, as today.
 
 ### Copy (`strings.csv`)
 
 - **New rows** (en, zh_TW, ja): "Controls", "Move & face", "Work (hold)", "Interact", "Resume", "Back", "Cycle through seeds in your bag." and "%dd" (zh_TW "%d天", ja "%d日").
 - **Reused rows:** "Bag", "Almanac", "Calendar", "Kumo Mart", "Settings", "Decorate", "Phone", "Switch seed", "Today", "Sunny", "Rainy", "Market · %s", "Fieldwork until %s", "in %d days", "tomorrow" and "Bin".
-- **Rows to delete** if nothing references them once the change is in: "CONTROLS", "Back to the game", "Paused", "%s seeds" and "switch".
+- **Rows to delete** if nothing references them once the change is in: "CONTROLS", "Back to the game", "Paused", "%s seeds", "switch" and "MARKET".
+- `tests/unit/test_localisation.gd` `_rules_strings()` adds the `AppShortcuts` captions, so every table caption must have both translations.
 
 ### Test surface
 
-These tests pin today's node paths or signals and change with this ticket:
-- `test_gameplay_shell.gd`: SeedCard, TopRight, ClockCard, the seed-card signal and `day_weather_text`.
-- `test_phone_surfaces.gd`: the tile key map, the Controls card and the `resume_requested` table.
+These tests pin today's node paths, signals or copy and change with this ticket:
+- `test_gameplay_shell.gd`:
+  - the SeedCard, TopRight and ClockCard paths, including `ClockCard/Surface/Body/Row/Clock`;
+  - the `BagTile`, `SettingsTile` and `CalendarTile` lookups, which become `*Shortcut`;
+  - the seed-card test that emits a raw `gui_input` press, which becomes a `Button` press;
+  - `day_weather_text`.
+- `test_phone_surfaces.gd`:
+  - the tile key map, the Controls card and the `resume_requested` table;
+  - the `PausedTail` check;
+  - `test_pause_e_key_help_renders_translated_in_each_locale`: the long E-key copy moves from a visible label to the Interact row's hover hint.
 - `test_decorate_mode.gd`: `Keys/Decorate`.
+- `test_ui_keycaps.gd`: adds `UiStyle.badge_keycap()`.
+- `test_mcp_acceptance_driver.gd`: a Pause locale check.
 - `test_persistence_flow.gd` and `test_app_launch.gd`: the PausePanel name, which is kept.
-- The e2e tests `app_launch_test.gd` and `world_readability_test.gd`: the ClockCard `Day` path.
+- The e2e tests:
+  - `app_launch_test.gd`, `world_readability_test.gd` and `gameplay_day_one_test.gd` read the ClockCard, money and seed paths;
+  - `gameplay_day_one_test.gd` also expects "Turnip seeds" and "Komatsuna seeds", which become "Turnip" and "Komatsuna".
+- The MCP driver's `_panel_caption()` reads `PausePanel._paused_tail` and `_weather`, which this change deletes, so it moves to the new phone labels.
 
 New paths are short: for example `Chrome/ClockCard/Row/Date/Day`, `Chrome/Wallet/Money/Value`, `Chrome/SeedCard/Row/Info/Count` and `Chrome/Shortcuts/BagShortcut`. The plan lists each change.
 
@@ -175,6 +202,6 @@ New paths are short: for example `Chrome/ClockCard/Row/Date/Day`, `Chrome/Wallet
 
 - **A new file instead of more `UiStyle`.** `UiStyle` is styling, and the table maps apps to actions and signals, which is not styling. One small file both surfaces import is easier to find than rows buried in an 885-line style file. HPA-957 extends it.
 - **Controls is a view inside `PausePanel`, not a new modal.** That keeps it out of the modal list, the tip allow-list and the Esc order. Esc going back one level is three lines in the panel.
-- **Tiles are `Button`s.** Clicks then work the same way everywhere. The MCP bridge can press them directly, because it can only press BaseButtons. Turning off focus stops Space and Enter from pressing them again.
+- **Tiles are `UiStyle.hit_button()`s.** Clicks then work the same way everywhere, with the press dimming and hitbox sync every panel already has. The MCP bridge can press them directly, because it can only press BaseButtons. `hit_button()` turns off focus, which stops Space and Enter from pressing them again.
 - **No custom tooltip.** Godot's built-in tooltip, through `tooltip_text`, is translated and needs no code. Its look is the engine default; style it later only if the parity check asks for it.
 - **The HPA-1115 file names are assumed** to be `assets/ui/icons/phone.png`, `cycle.png` and `play.png`. They are referenced only as preload constants, so a different name or format (such as SVG) is a one-line change.
