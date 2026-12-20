@@ -199,6 +199,34 @@ func _settle() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 
+func _assert_text_fits_label(label: Label, context: String) -> void:
+	assert_not_null(label, "%s: label exists" % context)
+	if label == null:
+		return
+	assert_true(label.is_visible_in_tree(), "%s: label is visible" % context)
+	var font := label.get_theme_font("font")
+	var font_size := label.get_theme_font_size("font_size")
+	var needed := font.get_string_size(
+		label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size
+	)
+	if label.autowrap_mode == TextServer.AUTOWRAP_OFF:
+		assert_lte(
+			needed.x, label.size.x + 1.0,
+			"%s: text \"%s\" needs %.1fpx but its label has %.1fpx" % [
+				context, label.text, needed.x, label.size.x,
+			],
+		)
+		assert_lte(
+			needed.y, label.size.y + 1.0,
+			"%s: text \"%s\" needs %.1fpx height but its label has %.1fpx" % [
+				context, label.text, needed.y, label.size.y,
+			],
+		)
+	assert_eq(
+		label.get_visible_line_count(), label.get_line_count(),
+		"%s: \"%s\" is not truncated" % [context, label.text],
+	)
+
 func _frame(panel: Control) -> Control:
 	return panel.get_node("Center/PhoneFrame") as Control
 
@@ -469,6 +497,7 @@ func test_bag_detail_preserves_rules_content() -> void:
 	var state := session.state()
 	state["bag"] = {&"turnip_seeds": 3, &"komatsuna_seeds": 4, &"turnip": 7, &"melon": 1}
 	state["warehouse"] = {&"turnip": 12}
+	state["money"] = 1000000
 	assert_true(session.restore_state(state))
 	bag.open_panel(session.snapshot())
 	await _settle()
@@ -524,6 +553,7 @@ func test_bag_detail_preserves_rules_content() -> void:
 				sold_label = node
 		assert_not_null(sold_label, "%s: the Sells chip label renders" % locale)
 		if sold_label != null:
+			_assert_text_fits_label(sold_label, "%s Bag Sells chip" % locale)
 			var chip := sold_label.get_parent().get_parent() as Control
 			assert_not_null(chip, "%s: the Sells chip wraps its label" % locale)
 			if chip != null:
@@ -594,6 +624,7 @@ func test_bag_info_row_shows_the_shipping_bin() -> void:
 			var label := info.find_child(part, true, false) as Label
 			assert_not_null(label, "%s: Info %s exists" % [locale, part])
 			if label != null:
+				_assert_text_fits_label(label, "%s Bag info %s" % [locale, part])
 				assert_true(
 					info_rect.encloses(label.get_global_rect()),
 					"%s: Info %s fits its card" % [locale, part],
@@ -935,7 +966,7 @@ func test_almanac_still_pages_with_move_keys() -> void:
 	# HPA-955: the highest seed and sell values fit their stat cells and phone.
 	for locale in LOCALES:
 		TranslationServer.set_locale(locale)
-		almanac.open_panel(_snapshot())
+		almanac.open_panel(_snapshot({"money": 1000000}))
 		await _settle()
 		for _step in 5:
 			await _press("move_right")
@@ -952,6 +983,7 @@ func test_almanac_still_pages_with_move_keys() -> void:
 			var value := cell.find_child("Value", true, false) as Label
 			assert_not_null(value)
 			if value != null:
+				_assert_text_fits_label(value, "%s Almanac %s" % [locale, cell_name])
 				assert_true(
 					cell.get_global_rect().grow(0.5).encloses(value.get_global_rect()),
 					"%s: %s value fits its cell" % [locale, cell_name],
@@ -1105,10 +1137,20 @@ func test_localized_phone_layouts_stay_inside_the_screen() -> void:
 					)
 					for node in upgrade_card.find_children("*", "Label", true, false) as Array[Label]:
 						if node.is_visible_in_tree() and node.text != "":
+							_assert_text_fits_label(node, "%s upgrade card %s" % [locale, node.name])
 							assert_true(
 								card_rect.encloses(node.get_global_rect()),
 								"%s: upgrade %s (%s) fits its card" % [locale, node.name, node.text],
 							)
+			if scene == "res://scenes/ui/almanac_panel.tscn":
+				var almanac := panel as AlmanacPanel
+				for _step in 5:
+					await _press("move_right")
+				await _settle()
+				assert_eq(
+					almanac.selected_kind(), GameRules.CropKind.MELON,
+					"%s: large-wallet Almanac shows Melon" % locale,
+				)
 			var screen := _frame(panel).get_node("Screen") as Control
 			assert_not_null(screen)
 			if screen == null:

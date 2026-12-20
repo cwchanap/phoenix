@@ -650,6 +650,8 @@ func test_shipping_with_every_sellable_item_scrolls_six_rows_at_a_time() -> void
 	var bag := {}
 	for index in sellable.size():
 		bag[sellable[index]] = index + 1
+	bag[&"turnip"] = 300
+	state["money"] = 1000000
 	state["bag"] = bag
 	assert_true(session.restore_state(state))
 	shipping.open_panel(session.snapshot())
@@ -692,6 +694,60 @@ func test_shipping_with_every_sellable_item_scrolls_six_rows_at_a_time() -> void
 	await _click(action)
 	assert_signal_emitted_with_parameters(shipping, "ship_requested", [&"clay_pot", held])
 	assert_signal_emit_count(shipping, "ship_requested", 1)
+
+	# HPA-955: the full card (market warning, all sellable rows, a
+	# multi-stack selection and a ¥1,000,000 wallet) still fits in every
+	# language, and its largest action fits its button.
+	var expected_ship := {
+		"en": "Ship 300 · ¥1,050,000",
+		"zh_TW": "出貨 300 · ¥1,050,000",
+		"ja": "出荷 300 · ¥1,050,000",
+	}
+	var viewport := Rect2(Vector2.ZERO, Vector2(UiSettings.WINDOW_SIZE))
+	for locale in LOCALES:
+		TranslationServer.set_locale(locale)
+		shipping.open_panel(session.snapshot())
+		await _settle()
+		var where := "%s full ¥1,000,000 shipping card" % locale
+		assert_eq(shipping.shown_items(), sellable, "%s: all sellable rows show" % locale)
+		assert_true(shipping.market_warning_visible(), "%s: the market warning shows" % locale)
+		await _press("panel_max")
+		await _settle()
+		assert_eq(shipping.selected_quantity(), 300, "%s: the multi-stack row at max" % locale)
+		assert_eq(shipping.selected_action_text(), expected_ship[locale], where)
+		_assert_action_text_fits(_action_button(shipping), where)
+		var full_card := _card(shipping)
+		assert_true(viewport.encloses(full_card.get_global_rect()), "%s: the card fits the viewport" % locale)
+		var full_card_rect := full_card.get_global_rect().grow(0.5)
+		var action_button := _action_button(shipping)
+		_assert_action_text_fits(action_button, where)
+		assert_true(
+			full_card_rect.encloses(action_button.get_global_rect()),
+			"%s: the action button fits the card" % locale,
+		)
+		var warning := shipping.find_child("Warning", true, false) as Control
+		assert_true(warning.visible, "%s: the warning is visible" % locale)
+		assert_true(
+			full_card_rect.encloses(warning.get_global_rect()),
+			"%s: the warning fits the card" % locale,
+		)
+		var full_scroll := shipping.find_child("Scroll", true, false) as ScrollContainer
+		assert_true(full_card_rect.encloses(full_scroll.get_global_rect()), "%s: the scroll fits the card" % locale)
+		var first_row := _row(shipping, 0)
+		assert_true(
+			full_scroll.get_global_rect().grow(0.5).encloses(first_row.get_global_rect()),
+			"%s: the selected first row shows in the scroll" % locale,
+		)
+		var first_value := _meta_value(first_row)
+		assert_not_null(first_value)
+		if first_value != null:
+			assert_eq(first_value.text, "¥1,050,000", "%s: the row value at max" % locale)
+			_assert_text_fits_label(first_value, "%s first row value" % locale)
+			assert_true(
+				first_row.get_global_rect().grow(0.5).encloses(first_value.get_global_rect()),
+				"%s: the row value fits its row" % locale,
+			)
+	TranslationServer.set_locale("en")
 
 func test_shop_upgrade_row_matches_reference() -> void:
 	var shop := _spawn_panel(SHOP_SCENE) as ShopPanel
@@ -903,6 +959,34 @@ func _assert_descendants_inside_card(panel: Control, context: String) -> void:
 		)
 	assert_gt(checked, 0, "rect containment checked real descendants")
 
+func _assert_text_fits_label(label: Label, context: String) -> void:
+	assert_not_null(label, "%s: label exists" % context)
+	if label == null:
+		return
+	assert_true(label.is_visible_in_tree(), "%s: label is visible" % context)
+	var font := label.get_theme_font("font")
+	var font_size := label.get_theme_font_size("font_size")
+	var needed := font.get_string_size(
+		label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size
+	)
+	if label.autowrap_mode == TextServer.AUTOWRAP_OFF:
+		assert_lte(
+			needed.x, label.size.x + 1.0,
+			"%s: text \"%s\" needs %.1fpx but its label has %.1fpx" % [
+				context, label.text, needed.x, label.size.x,
+			],
+		)
+		assert_lte(
+			needed.y, label.size.y + 1.0,
+			"%s: text \"%s\" needs %.1fpx height but its label has %.1fpx" % [
+				context, label.text, needed.y, label.size.y,
+			],
+		)
+	assert_eq(
+		label.get_visible_line_count(), label.get_line_count(),
+		"%s: \"%s\" is not truncated" % [context, label.text],
+	)
+
 func _assert_action_text_fits(action: Button, context: String) -> void:
 	assert_not_null(action, "%s: action button exists" % context)
 	if action == null:
@@ -911,6 +995,7 @@ func _assert_action_text_fits(action: Button, context: String) -> void:
 	assert_not_null(text, "%s: action text exists" % context)
 	if text == null:
 		return
+	_assert_text_fits_label(text, "%s action text" % context)
 	assert_true(
 		action.get_global_rect().grow(0.5).encloses(text.get_global_rect()),
 		"%s: action text %s fits its button" % [context, text.text],
@@ -986,6 +1071,7 @@ func test_commerce_cards_stay_contained_in_all_locales() -> void:
 			assert_not_null(amount)
 			if amount != null:
 				assert_eq(amount.text, "¥1,050,000", "%s: pending bin payout" % locale)
+				_assert_text_fits_label(amount, "%s pending payout" % locale)
 				assert_true(
 					pending.get_global_rect().grow(0.5).encloses(amount.get_global_rect()),
 					"%s: pending payout fits its pill" % locale,
@@ -995,6 +1081,7 @@ func test_commerce_cards_stay_contained_in_all_locales() -> void:
 		assert_not_null(row_value)
 		if row_value != null:
 			assert_eq(row_value.text, "¥1,050,000", "%s: row value at max" % locale)
+			_assert_text_fits_label(row_value, "%s shipping row value" % locale)
 			assert_true(
 				row.get_global_rect().grow(0.5).encloses(row_value.get_global_rect()),
 				"%s: row value fits its card" % locale,
