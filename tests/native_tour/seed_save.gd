@@ -8,6 +8,11 @@ extends SceneTree
 ## empty cell. Set TOUR_YEN=1 for the HPA-955 MCP acceptance save instead:
 ## day 31 (31 March, a market day) at day start, 31 sunny weather_history
 ## entries, money 1000000, turnip x2 in the bag and intro_acknowledged true.
+## Set TOUR_HUD=1 for the HPA-1113 MCP acceptance save instead: day 31
+## (31 March, a market day) at 19:30, rainy weather with 31 weather_history
+## entries, money 1000000, 3 stamina, a full bag of 40 stacks holding only
+## Turnip and Potato seeds, a pending_shipment of Turnip x2 and
+## intro_acknowledged true.
 ## Evidence-only companion of the native tours; not run in CI.
 
 const CaptureDriverScript := preload("res://tests/native_tour/mcp_acceptance_driver.gd")
@@ -22,11 +27,30 @@ func _initialize() -> void:
 		return
 	var rainy: bool = OS.get_environment("TOUR_WEATHER") == "rainy"
 	var yen: bool = OS.get_environment("TOUR_YEN") == "1"
+	var hud_fixture: bool = OS.get_environment("TOUR_HUD") == "1"
 	var session := GameSession.new()
 	var state := session.state()
 	state["time_minutes"] = GameRules.DAY_START_MINUTES
 	state["stamina"] = GameRules.MAX_STAMINA
-	if yen:
+	if hud_fixture:
+		state["day"] = 31
+		state["time_minutes"] = 19 * 60 + 30
+		state["weather"] = "rainy"
+		var rainy_history: Array = []
+		for _index in 30:
+			rainy_history.append("sunny")
+		rainy_history.append(state["weather"])
+		state["weather_history"] = rainy_history
+		state["money"] = 1000000
+		state["stamina"] = 3
+		# One full stack of Turnips plus 39 stacks of Potatoes: 40 stacks, and
+		# `2` cycles between the only two seed kinds held.
+		state["bag"] = {
+			&"turnip_seeds": ItemRules.STACK_SIZE,
+			&"potato_seeds": ItemRules.STACK_SIZE * (ItemRules.BAG_STACKS - 1),
+		}
+		state["pending_shipment"][&"turnip"] = 2
+	elif yen:
 		state["day"] = 31
 		state["weather"] = "sunny"
 		var sunny_history: Array = []
@@ -53,8 +77,9 @@ func _initialize() -> void:
 		return
 	var repository := SaveRepository.new(save_path)
 	var save_error := repository.save(state)
-	print("SEED weather=%s yen=%s capture_cells=%s save_error=%d" % [
-		state["weather"], str(yen), str(OS.get_environment("TOUR_CAPTURE_CELLS") == "1"), save_error,
+	print("SEED weather=%s yen=%s hud=%s capture_cells=%s save_error=%d" % [
+		state["weather"], str(yen), str(hud_fixture),
+		str(OS.get_environment("TOUR_CAPTURE_CELLS") == "1"), save_error,
 	])
 	quit(0 if save_error == OK else 1)
 
