@@ -572,20 +572,31 @@ func _facts_row() -> PanelContainer:
 	row.add_child(_facts_chips)
 	return card
 
-func _fact_chip(icon: Texture2D, text_value: String, late: bool = false) -> PanelContainer:
+## HPA-955: only the sale-price chip carries a yen amount, so only it shrinks
+## its label and side padding to keep a three-chip facts row in the phone.
+func _fact_chip(
+	icon: Texture2D, text_value: String, late: bool = false, sale: bool = false
+) -> PanelContainer:
 	var chip := PanelContainer.new()
 	chip.name = "LateChip" if late else "Chip"
 	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	chip.custom_minimum_size = Vector2(0, 40)
 	chip.add_theme_stylebox_override(
-		"panel", UiStyle.card(UiStyle.WARN if late else UiStyle.SOFT, 14, [6, 0, 10, 0], false)
+		"panel", UiStyle.card(
+			UiStyle.WARN if late else UiStyle.SOFT,
+			14,
+			[4, 0, 8, 0] if sale else [8, 0, 14, 0],
+			false,
+		)
 	)
 	var row := UiStyle.hbox(7)
 	chip.add_child(row)
 	var chip_icon := UiStyle.icon(icon, 26)
 	chip_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(chip_icon)
-	var text := UiStyle.label(text_value, 17, UiStyle.WARN_INK if late else UiStyle.INK, 800)
+	var text := UiStyle.label(
+		text_value, 12 if sale else 17, UiStyle.WARN_INK if late else UiStyle.INK, 800
+	)
 	text.name = "Text"
 	text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(text)
@@ -604,7 +615,9 @@ func _fill_fact_chips(row: Container, item_id: StringName, with_held: bool) -> v
 		if CatalogRules.too_late_to_harvest(item_id, _day()):
 			row.add_child(_fact_chip(WARNING_ICON, tr("Too late to harvest"), true))
 			return
-		row.add_child(_fact_chip(COIN_ICON, tr("Sells %s") % MoneyText.yen(GameRules.sale_value(crop))))
+		row.add_child(_fact_chip(
+			COIN_ICON, tr("Sells %s") % MoneyText.yen(GameRules.sale_value(crop)), false, true
+		))
 		if with_held:
 			var seeds: Dictionary = _snapshot.get("seeds", {})
 			var held := int(seeds.get(GameRules.crop_key(crop), 0))

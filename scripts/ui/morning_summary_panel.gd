@@ -128,12 +128,25 @@ func present(summary: Dictionary) -> void:
 	_shipment_empty.visible = shipments.is_empty()
 	_dense_shipments = shipments.size() > COMPACT_SHIPMENTS
 	_shipment_compact.columns = DENSE_COLUMNS if _dense_shipments else 2
+	# HPA-955: only the compact named rows show yen amounts, so only they
+	# tighten their spacing and font; dense count rows and the single row keep
+	# the baseline spacing.
+	_shipment_compact.add_theme_constant_override(
+		"h_separation", 6 if _dense_shipments else 4
+	)
 	if _shipment_single.visible:
 		_render_shipment_row(_single_row, shipments[0])
 	for index in _compact_rows.size():
 		var row := _compact_rows[index]
-		(row["row"] as Control).visible = _shipment_compact.visible and index < shipments.size()
-		if (row["row"] as Control).visible:
+		var row_control := row["row"] as Control
+		row_control.visible = _shipment_compact.visible and index < shipments.size()
+		if row_control.visible:
+			var compact_size := 13 if _dense_shipments else 12
+			(row["name"] as Label).add_theme_font_size_override("font_size", compact_size)
+			(row["amount"] as Label).add_theme_font_size_override("font_size", compact_size)
+			(row_control.get_node("Row") as HBoxContainer).add_theme_constant_override(
+				"separation", 8 if _dense_shipments else 4
+			)
 			_render_shipment_row(row, shipments[index], _dense_shipments)
 
 	_money.text = MoneyText.yen(int(summary.get("money_after_shipping", 0)))
@@ -498,12 +511,12 @@ func _build() -> void:
 	_shipment_compact.name = "CompactShipmentRows"
 	_shipment_compact.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_shipment_compact.columns = 2
-	_shipment_compact.add_theme_constant_override("h_separation", 4)
+	_shipment_compact.add_theme_constant_override("h_separation", 6)
 	_shipment_compact.add_theme_constant_override("v_separation", 4)
 	_shipment_compact.visible = false
 	shipments.add_child(_shipment_compact)
 	for index in ItemRules.sellable_ids().size():
-		var row := _shipment_row("Row_%d" % index, 16, 12, 12)
+		var row := _shipment_row("Row_%d" % index, 16, 13, 13)
 		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.visible = false
 		_shipment_compact.add_child(row)
@@ -746,7 +759,7 @@ func _shipment_row(row_name: String, icon_size: int, name_size: int, amount_size
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var box := UiStyle.card(UiStyle.SOFT, 12, [8, 4, 8, 4], false)
 	row.add_theme_stylebox_override("panel", box)
-	var hbox := UiStyle.hbox(4)
+	var hbox := UiStyle.hbox(8)
 	hbox.name = "Row"
 	row.add_child(hbox)
 	var icon := UiStyle.icon(null, icon_size)

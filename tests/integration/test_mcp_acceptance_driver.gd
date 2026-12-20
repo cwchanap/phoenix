@@ -1015,6 +1015,103 @@ func test_capture_session_reservation_failures_return_empty() -> void:
     )
 
 
+## HPA-955: the locale buttons re-render the open surface in the new locale
+## and log a caption from that visible surface — never the hidden HUD chrome;
+## the KumoMart and SmallWindow controls drive their presentation toggles.
+func test_locale_buttons_rerender_and_log_the_visible_surface() -> void:
+    TranslationServer.set_locale("en")
+    get_window().size = UiSettings.WINDOW_SIZE
+    var started := await _start_driver()
+    if started == null:
+        return
+    var world: WorldShell = driver._world()
+    var hud := world.hud
+
+    driver._on_button("Bag")
+    await _wait_frames(3)
+    assert_true(hud._bag_panel.is_visible_in_tree(), "Bag opens through the driver button")
+    assert_false(hud._chrome.is_visible_in_tree(), "the HUD chrome is hidden under the Bag modal")
+    var english_bag := String(driver._surface_caption(world))
+    assert_ne(english_bag, "", "the open Bag surface has a caption")
+    await driver._on_button("ChineseUI")
+    var chinese_events := _log_events("chinese_ui")
+    assert_eq(chinese_events.size(), 1, "ChineseUI logs one event")
+    if chinese_events.size() == 1:
+        assert_eq(chinese_events[0].get("locale"), "zh_TW")
+        var chinese_caption := String(chinese_events[0].get("caption", ""))
+        assert_ne(chinese_caption, english_bag, "the Chinese caption is re-rendered")
+        assert_true(
+            _visible_caption_texts(hud._bag_panel).has(chinese_caption),
+            "the Bag locale log reads a visible label on the open panel",
+        )
+        assert_ne(
+            chinese_caption, hud._chrome.bag_meter_text(),
+            "the Bag locale log never falls back to the hidden HUD chrome",
+        )
+
+    driver._on_button("Cancel")
+    await _wait_frames(3)
+    assert_false(hud._bag_panel.is_visible_in_tree(), "Cancel closes Bag")
+    driver._on_button("Calendar")
+    await _wait_frames(3)
+    assert_true(hud._calendar_panel.is_visible_in_tree(), "Calendar opens through the driver button")
+    var calendar_caption_before := String(driver._surface_caption(world))
+    await driver._on_button("JapaneseUI")
+    var japanese_events := _log_events("japanese_ui")
+    assert_eq(japanese_events.size(), 1, "JapaneseUI logs one event")
+    if japanese_events.size() == 1:
+        assert_eq(japanese_events[0].get("locale"), "ja")
+        var japanese_caption := String(japanese_events[0].get("caption", ""))
+        assert_ne(japanese_caption, calendar_caption_before, "the Japanese caption is re-rendered")
+        assert_true(
+            _visible_caption_texts(hud._calendar_panel).has(japanese_caption),
+            "the Calendar locale log reads a visible label on the open panel",
+        )
+        assert_ne(
+            japanese_caption, hud._chrome.bag_meter_text(),
+            "the Calendar locale log never falls back to the hidden HUD chrome",
+        )
+
+    driver._on_button("Cancel")
+    await _wait_frames(3)
+    assert_false(hud._calendar_panel.is_visible_in_tree(), "Cancel closes Calendar")
+    driver._on_button("KumoMart")
+    await _wait_frames(3)
+    assert_true(hud._kumo_panel.is_visible_in_tree(), "KumoMart opens through the driver button")
+    await driver._on_button("EnglishUI")
+    var english_events := _log_events("english_ui")
+    assert_eq(english_events.size(), 1, "EnglishUI logs one event")
+    if english_events.size() == 1:
+        assert_eq(english_events[0].get("locale"), "en")
+        var kumo_caption := String(english_events[0].get("caption", ""))
+        assert_ne(kumo_caption, "", "the Kumo Mart locale log has a caption")
+        assert_true(
+            _visible_caption_texts(hud._kumo_panel).has(kumo_caption),
+            "the Kumo Mart locale log reads a visible label on the open panel",
+        )
+    assert_eq(hud._kumo_panel.buy_text(), "Buy", "the Kumo Mart surface is back in English")
+
+    await driver._on_button("SmallWindow")
+    assert_eq(get_window().size, UiSettings.MIN_WINDOW_SIZE, "SmallWindow shrinks to the minimum window")
+    await driver._on_button("SmallWindow")
+    assert_eq(get_window().size, UiSettings.WINDOW_SIZE, "SmallWindow toggles back to 1080p")
+    assert_eq(_log_events("small_window").size(), 2, "each window toggle is logged")
+    get_window().size = UiSettings.WINDOW_SIZE
+    TranslationServer.set_locale("en")
+
+
+## Every displayed text of a surface's visible labels, as atr() renders them.
+func _visible_caption_texts(surface: Control) -> Array[String]:
+    var texts: Array[String] = []
+    for node in surface.find_children("*", "Label", true, false) as Array[Label]:
+        if not node.is_visible_in_tree():
+            continue
+        var shown := node.atr(node.text).strip_edges()
+        if shown != "":
+            texts.append(shown)
+    return texts
+
+
 ## The `data` payload of every logged event named `event_name`, in order.
 func _log_events(event_name: String) -> Array[Dictionary]:
     driver.log_file.flush()

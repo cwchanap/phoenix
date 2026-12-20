@@ -1,6 +1,6 @@
 # HPA-955: Money in yen (design)
 
-**Status:** Planned.
+**Status:** Implemented on this PR.
 **Linear:** [HPA-955: Show all money in yen (every amount times 100)](https://linear.app/cwchanap/issue/HPA-955/show-all-money-in-yen-every-amount-times-100)
 **Baseline:** main `2e21ddde072db3f8d72d2b0ae8c5e3823cba17af` (2026-12-19 planning).
 **Relations:** HPA-955 has no blockers. It blocks HPA-957, the story core, whose copy quotes yen. HPA-1113 owns the new HUD layout and is not built yet.
