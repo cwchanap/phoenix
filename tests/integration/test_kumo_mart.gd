@@ -365,11 +365,17 @@ func test_a_seed_too_late_for_its_season_is_flagged_but_still_orders() -> void:
 	assert_eq(store.receipt_state()["chips"], ["6 nights", "Too late to harvest"])
 	_labels_at_least_12px(store, "late seed sheet")
 
-## Every kind in the parcel and the stepper all fit the phone.
+## Every kind in the parcel and the stepper all fit the phone; a
+## ¥1,000,000 wallet fills the seed sheet's largest order too.
 func test_a_full_parcel_and_the_seed_sheet_stay_inside_the_phone_in_every_language() -> void:
 	var full := {
 		&"komatsuna_seeds": 12, &"eggplant_seeds": 2, &"melon_seeds": 1,
 		&"light_hoe": 1, &"harvest_basket": 1,
+	}
+	var expected_order := {
+		"en": "Order · ¥1,000,000",
+		"zh_TW": "下單 · ¥1,000,000",
+		"ja": "注文 · ¥1,000,000",
 	}
 	for locale in LOCALES:
 		TranslationServer.set_locale(locale)
@@ -384,6 +390,58 @@ func test_a_full_parcel_and_the_seed_sheet_stay_inside_the_phone_in_every_langua
 		await _press(&"panel_max")
 		assert_true(store.is_sheet_open())
 		_assert_inside_phone(store, "%s seed sheet" % locale)
+
+		# HPA-955: an empty parcel with a ¥1,000,000 wallet: 666 Komatsuna
+		# seeds at ¥1,500, ¥999,000 of seed, the ¥1,000 fee, ¥1,000,000 total.
+		store = await _store({"day": 5, "money": 1000000})
+		if store == null:
+			return
+		assert_eq(store.selected_item(), &"komatsuna_seeds")
+		assert_eq(store.wallet_text(), "¥1,000,000", "%s wallet" % locale)
+		var wallet := store.find_child("Wallet", true, false) as Control
+		var wallet_value := wallet.find_child("Value", true, false) as Label
+		assert_true(
+			wallet.get_global_rect().grow(0.5).encloses(wallet_value.get_global_rect()),
+			"%s wallet text fits its pill" % locale,
+		)
+		await _press_key(KEY_ENTER)
+		assert_true(store.is_sheet_open())
+		await _press(&"panel_max")
+		await _settle()
+		assert_eq(store.selected_quantity(), 666, "%s: 666 seeds fill ¥999,000" % locale)
+		var receipt := store.receipt_state()
+		assert_eq(receipt["quantity"], "×666")
+		assert_eq(receipt["item"], "¥1,500 × 666")
+		assert_eq(receipt["item_value"], "¥999,000")
+		assert_true(receipt["delivery"], "the empty parcel pays the ¥1,000 fee")
+		assert_eq(receipt["total"], "¥1,000,000")
+		assert_eq(store.order_text(), expected_order[locale])
+		var delivery_value := (
+			store.find_child("DeliveryLine", true, false).find_child("Value", true, false) as Label
+		)
+		assert_eq(delivery_value.text, "¥1,000", "%s delivery fee" % locale)
+		var receipt_card := store.find_child("Receipt", true, false) as Control
+		assert_not_null(receipt_card)
+		if receipt_card != null:
+			var receipt_rect := receipt_card.get_global_rect().grow(0.5)
+			for node in receipt_card.find_children("*", "Label", true, false) as Array[Label]:
+				if node.is_visible_in_tree():
+					assert_true(
+						receipt_rect.encloses(node.get_global_rect()),
+						"%s: %s (%s) fits the receipt" % [locale, node.name, node.text],
+					)
+		var order_button := store.find_child("OrderButton", true, false) as Control
+		assert_not_null(order_button)
+		if order_button != null:
+			var order_text := order_button.find_child("Text", true, false) as Label
+			assert_not_null(order_text)
+			if order_text != null:
+				assert_true(
+					order_button.get_global_rect().grow(0.5).encloses(order_text.get_global_rect()),
+					"%s: order text fits its button" % locale,
+				)
+		_assert_inside_phone(store, "%s ¥1,000,000 seed sheet" % locale)
+		_labels_at_least_12px(store, "%s ¥1,000,000 seed sheet" % locale)
 
 func test_the_store_keeps_one_height_whatever_the_parcel_holds() -> void:
 	var rects: Array[Rect2] = []

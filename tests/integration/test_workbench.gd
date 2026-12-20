@@ -10,6 +10,7 @@ func after_each() -> void:
     TranslationServer.set_locale("en")
 
 func _spawn(scene: String) -> Control:
+    get_window().size = UiSettings.WINDOW_SIZE
     var panel := (load(scene) as PackedScene).instantiate() as Control
     add_child_autofree(panel)
     return panel
@@ -86,6 +87,86 @@ func test_rows_show_needs_held_counts_and_what_each_recipe_does() -> void:
     assert_eq(shelves["sub"], "Warehouse 100 → 150 stacks")
     assert_eq(shelves["time"], "120 min")
     assert_true(shelves["dimmed"], "three stone short")
+
+    # HPA-955: a ¥1,000,000 header, Sells for and the ¥80,000 shelves chip
+    # fit their card and the 1080p viewport in every language.
+    var viewport := Rect2(Vector2.ZERO, Vector2(UiSettings.WINDOW_SIZE))
+    for locale in LOCALES:
+        TranslationServer.set_locale(locale)
+        panel.open_panel(_snapshot({
+            "bag": {&"wood": 10, &"stone": 4, &"clay": 4},
+            "warehouse": {&"wood": 10, &"stone": 10},
+            "money": 1000000,
+            "warehouse_level": 2,
+        }))
+        await _settle()
+        var where := "%s ¥1,000,000 workbench" % locale
+        assert_eq(panel.money_text(), "¥1,000,000", "%s: header money" % locale)
+        var card := panel.find_child("Card", true, false) as Control
+        assert_not_null(card, "%s: workbench card exists" % locale)
+        if card == null:
+            continue
+        assert_true(viewport.encloses(card.get_global_rect()), "%s: card fits viewport" % locale)
+        var money_chip := panel.find_child("Money", true, false) as Control
+        assert_not_null(money_chip, "%s: header money chip exists" % locale)
+        if money_chip != null:
+            var money_value := money_chip.find_child("Value", true, false) as Label
+            assert_not_null(money_value)
+            if money_value != null:
+                assert_true(
+                    money_chip.get_global_rect().grow(0.5).encloses(money_value.get_global_rect()),
+                    "%s: header money fits its pill" % locale,
+                )
+        panel.select_recipe(&"charcoal")
+        await _settle()
+        await _settle()
+        var sells_for := tr("Sells for %s") % MoneyText.yen(ItemRules.sale_value(&"charcoal"))
+        assert_eq(panel.row_state(&"charcoal")["sub"], sells_for, "%s: Sells for line" % locale)
+        var charcoal_row := panel.find_child("Row_charcoal", true, false) as Control
+        assert_not_null(charcoal_row, "%s: charcoal row exists" % locale)
+        if charcoal_row != null:
+            var sub := charcoal_row.find_child("Sub", true, false) as Label
+            assert_not_null(sub)
+            if sub != null:
+                assert_true(
+                    charcoal_row.get_global_rect().grow(0.5).encloses(sub.get_global_rect()),
+                    "%s: Sells for fits its row" % locale,
+                )
+            assert_true(
+                card.get_global_rect().grow(0.5).encloses(charcoal_row.get_global_rect()),
+                "%s: charcoal row fits the card" % locale,
+            )
+        panel.select_recipe(&"warehouse_shelves")
+        await _settle()
+        await _settle()
+        var shelves_large := panel.row_state(&"warehouse_shelves")
+        assert_true(shelves_large["chips"].has("¥80,000"), "%s: the shelves chip names ¥80,000" % locale)
+        var shelves_row := panel.find_child("Row_warehouse_shelves", true, false) as Control
+        assert_not_null(shelves_row, "%s: shelves row exists" % locale)
+        if shelves_row == null:
+            continue
+        var cash_label: Label = null
+        for node in shelves_row.find_children("*", "Label", true, false) as Array[Label]:
+            if node.text == "¥80,000" and node.is_visible_in_tree():
+                cash_label = node
+        assert_not_null(cash_label, "%s: shelves cash chip renders" % locale)
+        if cash_label != null:
+            var cash_chip := cash_label.get_parent().get_parent() as Control
+            assert_not_null(cash_chip, "%s: shelves cash chip wraps its label" % locale)
+            if cash_chip != null:
+                assert_true(
+                    cash_chip.get_global_rect().grow(0.5).encloses(cash_label.get_global_rect()),
+                    "%s: shelves cost fits its chip" % locale,
+                )
+                assert_true(
+                    shelves_row.get_global_rect().grow(0.5).encloses(cash_chip.get_global_rect()),
+                    "%s: shelves cost chip fits its row" % locale,
+                )
+            assert_true(
+                card.get_global_rect().grow(0.5).encloses(shelves_row.get_global_rect()),
+                "%s: shelves row fits the card" % locale,
+            )
+    TranslationServer.set_locale("en")
 
 func test_keys_pick_a_recipe_and_amount_and_enter_crafts() -> void:
     var panel := _spawn(WORKBENCH_SCENE) as WorkbenchPanel
@@ -265,3 +346,53 @@ func test_warehouse_tab_meter_and_upgrade_card_follow_the_shelf_level() -> void:
         "title": "Warehouse 300 stacks",
         "chips": [],
     })
+
+    # HPA-955: the level-2 upgrade card's ¥80,000 cost chip fits the phone.
+    for locale in LOCALES:
+        TranslationServer.set_locale(locale)
+        bag.select_tab(BagPanel.Tab.WAREHOUSE)
+        bag.present(_snapshot({
+            "bag": {&"wood": 40},
+            "warehouse": {&"stone": 30},
+            "money": 1000000,
+            "warehouse_level": 2,
+        }))
+        await _settle()
+        await _settle()
+        var where := "%s ¥1,000,000 upgrade card" % locale
+        assert_eq(
+            bag.upgrade_card_state()["chips"], ["40 / 45", "30 / 35", "¥80,000"], where,
+        )
+        var card := bag.find_child("Upgrade", true, false) as Control
+        assert_not_null(card, "%s: upgrade card exists" % locale)
+        if card == null:
+            continue
+        var screen := (
+            (bag.find_child("PhoneFrame", true, false) as Control).get_node("Screen") as Control
+        )
+        assert_true(
+            screen.get_global_rect().grow(0.5).encloses(card.get_global_rect()),
+            "%s: upgrade card fits the phone" % locale,
+        )
+        var cash_label: Label = null
+        for node in card.find_children("*", "Label", true, false) as Array[Label]:
+            if node.text == "¥80,000" and node.is_visible_in_tree():
+                cash_label = node
+        assert_not_null(cash_label, "%s: the ¥80,000 chip renders" % locale)
+        if cash_label != null:
+            var cash_chip := cash_label.get_parent().get_parent() as Control
+            assert_not_null(cash_chip)
+            if cash_chip != null:
+                assert_true(
+                    cash_chip.get_global_rect().grow(0.5).encloses(cash_label.get_global_rect()),
+                    "%s: upgrade cost fits its chip" % locale,
+                )
+                assert_true(
+                    card.get_global_rect().grow(0.5).encloses(cash_chip.get_global_rect()),
+                    "%s: upgrade chip fits its card" % locale,
+                )
+        assert_true(
+            screen.get_global_rect().grow(0.5).encloses(card.get_global_rect()),
+            "%s: upgrade card stays inside the phone" % locale,
+        )
+    TranslationServer.set_locale("en")

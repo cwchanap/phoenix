@@ -748,6 +748,48 @@ func test_market_pill_counts_down_and_bin_pill_shows_tomorrows_payout() -> void:
     assert_eq(market.text, "today — ship crops, then visit the market")
     assert_eq((bin.get_node("Row/When") as Label).text, "tomorrow", "the market day bin pays tomorrow too")
 
+    # HPA-955: a ¥1,000,000 wallet and a pending bin stay inside the HUD.
+    var viewport := Rect2(Vector2.ZERO, Vector2(UiSettings.WINDOW_SIZE))
+    snapshot["day"] = 3
+    snapshot["money"] = 1000000
+    for locale in ["en", "zh_TW", "ja"]:
+        TranslationServer.set_locale(locale)
+        hud.render(snapshot)
+        await get_tree().process_frame
+        await get_tree().process_frame
+        var chrome := _chrome(hud)
+        var top_right := chrome.get_node("TopRight") as Control
+        var clock_card := chrome.get_node("ClockCard") as Control
+        var money_pill := top_right.get_node("Money") as Control
+        var wallet := money_pill.get_node("Row/Value") as Label
+        var bag_pill := top_right.get_node("SubInfo/Bag") as Control
+        var market_pill := top_right.get_node("SubInfo/Market") as Control
+        var bin_pill := top_right.get_node("SubInfo/Bin") as Control
+        var bin_amount := bin_pill.get_node("Row/Amount") as Label
+        assert_eq(wallet.text, "¥1,000,000", "%s: the wallet reads yen" % locale)
+        assert_true(
+            money_pill.get_global_rect().grow(0.5).encloses(wallet.get_global_rect()),
+            "%s: the wallet text fits its pill" % locale,
+        )
+        assert_true(bin_pill.visible, "%s: the pending bin pill shows" % locale)
+        assert_eq(bin_amount.text, "+¥14,500", "%s: the pending bin payout" % locale)
+        assert_true(
+            bin_pill.get_global_rect().grow(0.5).encloses(bin_amount.get_global_rect()),
+            "%s: the bin payout fits its pill" % locale,
+        )
+        assert_true(bag_pill.is_visible_in_tree(), "%s: the Bag pill stays visible" % locale)
+        assert_true(market_pill.is_visible_in_tree(), "%s: the Market pill stays visible" % locale)
+        for control in [top_right, money_pill, bag_pill, market_pill, bin_pill]:
+            assert_true(
+                viewport.encloses(control.get_global_rect()),
+                "%s: %s stays on screen at %s" % [locale, control.name, control.get_global_rect()],
+            )
+        assert_false(
+            top_right.get_global_rect().intersects(clock_card.get_global_rect()),
+            "%s: the top-right column clears the clock card" % locale,
+        )
+    TranslationServer.set_locale("en")
+
 func test_clock_card_and_stamina_pill_render_the_snapshot() -> void:
     var world := _world()
     var hud := _hud(world)
@@ -1926,6 +1968,11 @@ func test_market_day_confirmation_cancel_restores_identical_state() -> void:
     for _day in MARKET_DAY:
         weather_history.append(&"sunny")
     state["weather_history"] = weather_history
+    var shipped := ItemRules.empty_sellable_counts()
+    shipped[&"pumpkin"] = 150
+    state["shipped"] = shipped
+    state["month_shipped"] = shipped.duplicate()
+    state["money"] = 1250000
     assert_true(world._session.restore_state(state))
     world._refresh_from_session()
 
@@ -1950,8 +1997,43 @@ func test_market_day_confirmation_cancel_restores_identical_state() -> void:
     assert_eq(int(world._session.snapshot()["day"]), MARKET_DAY + 1)
     assert_false(market_panel.visible, "the swap home closes the card")
     assert_not_null(world.get_node_or_null("FarmMap"), "the farmer wakes at home")
-    assert_true(_panel(hud, "MonthReportPanel").visible, "the month report opens")
+    var report := _panel(hud, "MonthReportPanel") as MonthReportPanel
+    assert_true(report.visible, "the month report opens")
     assert_false(world._world_input_enabled)
+
+    # HPA-955: a shipped value and final money over ¥1,000,000 stay inside
+    # their stat cards and on the 1080p screen in every language.
+    var expected_values := ["150", "¥2,100,000", "¥1,250,000"]
+    var viewport := Rect2(Vector2.ZERO, Vector2(UiSettings.WINDOW_SIZE))
+    for locale in ["en", "zh_TW", "ja"]:
+        TranslationServer.set_locale(locale)
+        hud.render(world._session.snapshot())
+        await get_tree().process_frame
+        await get_tree().process_frame
+        assert_eq(report.report_state()["stats"], expected_values, "%s: report stats" % locale)
+        var stats_row := report.find_child("Stats", true, false) as Control
+        assert_not_null(stats_row)
+        if stats_row != null:
+            assert_true(viewport.encloses(stats_row.get_global_rect()), "%s: stats row fits" % locale)
+        for index in 3:
+            var card := report.find_child("Card_%d" % index, true, false) as Control
+            assert_not_null(card, "%s: stat card %d exists" % [locale, index])
+            if card == null:
+                continue
+            assert_true(
+                viewport.encloses(card.get_global_rect()),
+                "%s: stat card %d fits the viewport at %s" % [locale, index, card.get_global_rect()],
+            )
+            var card_rect := card.get_global_rect().grow(0.5)
+            for node in card.find_children("*", "Label", true, false) as Array[Label]:
+                if node.is_visible_in_tree() and node.text != "":
+                    assert_true(
+                        card_rect.encloses(node.get_global_rect()),
+                        "%s: stat card %d %s (%s) fits its card" % [
+                            locale, index, node.name, node.text,
+                        ],
+                    )
+    TranslationServer.set_locale("en")
 
 ## HPA-992: the card the real E opens counts the crops the day's end would
 ## leave dry, read from the live snapshot.
@@ -2931,6 +3013,80 @@ func test_task8_fixture_values_render_in_social_and_morning_panels() -> void:
         and screen.get_global_rect().encloses(summary_footer.get_global_rect()),
         "compact payout rows and footer must stay inside the phone screen",
     )
+
+    # HPA-955: the six named rows' money and a balance over ¥1,000,000
+    # stay inside the Bank card and the phone in every language.
+    var large_snapshot := world._session.snapshot()
+    var shipments := MorningFixture.shipments(MorningFixture.SIX_COUNTS)
+    var income := MorningFixture.income(shipments)
+    var final_money := income + 1000000
+    large_snapshot["pending_morning_summary"] = {
+        "completed_day": 4,
+        "next_day": 5,
+        "crops_advanced": 6,
+        "crops_withered": 0,
+        "next_weather": GameRules.weather_key(GameRules.Weather.SUNNY),
+        "stamina_restored": GameRules.MAX_STAMINA,
+        "shipments": shipments,
+        "shipping_income": income,
+        "money_after_shipping": final_money,
+    }
+    assert_gt(final_money, 1000000, "the bank balance clears ¥1,000,000")
+    for locale in ["en", "zh_TW", "ja"]:
+        TranslationServer.set_locale(locale)
+        hud.render(large_snapshot)
+        await get_tree().process_frame
+        await get_tree().process_frame
+        var morning_state := summary.summary_state()
+        assert_eq(morning_state["shipment_mode"], "compact", "%s: six named rows" % locale)
+        assert_eq(morning_state["shipments"].size(), 6, "%s: all six amounts show" % locale)
+        assert_eq(morning_state["money_text"], MoneyText.yen(final_money), "%s: balance" % locale)
+        var komatsuna_name := "%s ×230" % tr(ItemRules.display_name(&"komatsuna"))
+        var komatsuna_amount := MoneyText.yen(230 * ItemRules.sale_value(&"komatsuna"))
+        assert_eq(komatsuna_amount, "¥598,000")
+        var found_komatsuna := false
+        for entry in morning_state["shipments"]:
+            if entry["name"] == komatsuna_name:
+                found_komatsuna = true
+                assert_eq(entry["amount"], komatsuna_amount, "%s: Komatsuna row" % locale)
+        assert_true(found_komatsuna, "%s: the Komatsuna ×230 row shows" % locale)
+        assert_eq(
+            morning_state["card_values"][2], tr("Shipping payout %s") % MoneyText.gain(income),
+            "%s: Bank payout headline" % locale,
+        )
+        var screen_rect := screen.get_global_rect().grow(0.5)
+        assert_true(screen_rect.encloses(bank_card.get_global_rect()), "%s: Bank card fits phone" % locale)
+        var bank_rect := bank_card.get_global_rect().grow(0.5)
+        for node in bank_card.find_children("*", "Label", true, false) as Array[Label]:
+            if node.is_visible_in_tree() and node.text != "":
+                assert_true(
+                    bank_rect.encloses(node.get_global_rect()),
+                    "%s: %s (%s) fits the Bank card" % [locale, node.name, node.text],
+                )
+        for row_index in 6:
+            var row := summary.find_child("Row_%d" % row_index, true, false) as Control
+            assert_not_null(row, "%s: named row %d shows" % [locale, row_index])
+            if row == null:
+                continue
+            var row_rect := row.get_global_rect()
+            assert_true(screen_rect.encloses(row_rect), "%s: row %d fits phone" % [locale, row_index])
+            assert_true(bank_rect.encloses(row_rect), "%s: row %d fits the Bank card" % [locale, row_index])
+            var row_grown := row_rect.grow(0.5)
+            for part in ["Row/Name", "Row/Amount"]:
+                var label := row.get_node(part) as Label
+                assert_true(
+                    label.is_visible_in_tree(),
+                    "%s: row %d %s shows" % [locale, row_index, part],
+                )
+                assert_true(
+                    row_grown.encloses(label.get_global_rect()),
+                    "%s: row %d %s fits its row" % [locale, row_index, part],
+                )
+        assert_true(
+            screen.get_global_rect().grow(0.5).encloses(bank_card.get_global_rect()),
+            "%s: the Bank card stays inside the phone" % locale,
+        )
+    TranslationServer.set_locale("en")
 
 func test_morning_summary_fact_text_columns_fill_the_card_row() -> void:
     var world := _world()
