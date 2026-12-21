@@ -21,7 +21,9 @@ There is no JavaScript or Tauri runtime in the current checkout.
 
 - I/B/C/K open and close Bag, Almanac, Calendar, and Kumo Mart while the
   world is available; each panel gates movement and closes on its matching
-  key, and the same keys also open that app while Pause is up.
+  key, and the same keys also open that app while Pause is up. HUD icons
+  can be clicked, and `?` or `/` toggles Controls from the phone home grid
+  (Esc backs out of Controls first).
 - Kumo Mart is the online phone shop (HPA-1337): WASD moves between picture
   tiles, Enter opens the order sheet, Enter there orders, Esc backs out of
   the sheet. Only Enter/keypad Enter open and order (never Space, the
@@ -341,8 +343,8 @@ There is no JavaScript or Tauri runtime in the current checkout.
   elsewhere); neither costs clock or stamina. The parcel
   fills the bag first and overflows into the warehouse, which may then go
   past its limit; each `delivered` line records its `warehoused` count and
-  the morning card says how many went home. The HUD's orange Bag pill shows
-  stacks used and turns red at 40.
+  the morning card says how many went home. The HUD's wallet strip `Bag`
+  segment shows stacks used and turns red at 40.
 - `scripts/game/craft_rules.gd` (`CraftRules`, HPA-1274) is the one
   stateless recipe table: three goods (Bamboo basket, Charcoal, Clay pot)
   that sell at the bin, two tools, the three-step Warehouse shelves
@@ -398,9 +400,9 @@ There is no JavaScript or Tauri runtime in the current checkout.
   (`PlayerController.frame_camera()`; `unframe_camera()` puts the world zoom
   and the room's limits back on close), so the whole room, back-wall pieces
   included, shows centred above the tray and key hints;
-  `GameHud` keeps its refusal toast above the same height. The "F Decorate"
-  key pill in `HudChrome` (a `house_only` `KEY_PILLS` entry) shows only while
-  `location == HOUSE`.
+  `GameHud` keeps its refusal toast above the same height. The house-only
+  Decorate shortcut tile in `HudChrome` (a `house_only` `AppShortcuts`
+  entry) shows only while `location == HOUSE`.
 - `scripts/game/catalog_rules.gd` (`CatalogRules`, HPA-1337) is the one
   stateless tool-and-seed table. Every item has exactly one source
   (`Store.SEED_SHOP`, `Store.KUMO_MART`, or HPA-1274's `Store.WORKBENCH`,
@@ -560,9 +562,12 @@ There is no JavaScript or Tauri runtime in the current checkout.
   never touches `GameSession`.
 - HPA-681 City Pop HUD: `HudRoot` is native 1920x1080. `HudChrome`
   (`scripts/ui/hud_chrome.gd`, code-built as `HudRoot/Chrome`) draws the
-  clock card, stamina pill, money/MARKET/Bin pills, the floating target
-  prompt, the seed card, and the key pills; it owns no gameplay state and
-  hides under modals. WorldShell picks the prompt per frame
+  clock card, the leaf stamina pill, the cream `Wallet` strip (money, bag
+  stacks, market days, pending payout), the floating target prompt, the
+  seed card, and the clickable `Shortcuts` tiles; HPA-1113 replaced the
+  money/MARKET/Bin pills and the `KEY_PILLS` with the wallet strip and
+  `AppShortcuts` tiles. It owns no gameplay state and hides under modals.
+  WorldShell picks the prompt per frame
   (`show_farming_prompt`/`show_blocked_prompt`/`show_interact_prompt`/
   `hide_prompt`) and passes the target cell centre in screen coordinates;
   GameHud owns the copy. `prompt_text()`, `prompt_icon()`, `action_icon()`,
@@ -575,6 +580,12 @@ There is no JavaScript or Tauri runtime in the current checkout.
   gathering spot keeps the cancel sound, and the prompt bubble already says
   when it is back (`feedback_text()` still holds its line for the bubble's
   fallback).
+- HPA-1113 `scripts/ui/app_shortcuts.gd` (`AppShortcuts`) is the one ordered
+  shortcut table and the one `tile()` builder both surfaces use
+  (`hud_entries()` and `phone_entries()`, with `global_toggle_entries()`
+  naming the keys that toggle from world and phone), and
+  `GameHud._toggle_app(id)` is the one route for shortcut clicks and app
+  keys.
 - `UiStyle` is the City Pop design system: the mockup's tokens plus one
   hue per HUD widget (night clock card, mint stamina, pink money, blue
   market, green bin, per-crop seed card, coloured keycaps), rounded
@@ -595,7 +606,11 @@ There is no JavaScript or Tauri runtime in the current checkout.
   indicator, app-header band, footer row, one content mount, and an
   `overlay_mount()` above the content for bottom sheets (Kumo Mart's order
   sheet); panels configure header content and accessories, add footer
-  controls, and build body rows in the mount.
+  controls, and build body rows in the mount. HPA-1113 rebuilt `PausePanel`
+  (`scripts/ui/pause_panel.gd`) as the phone home: the lock clock and
+  weather/date line over a 3x2 `AppShortcuts` grid, a Controls view with
+  four rows, and one Resume/Back action button (Resume on the grid, Back
+  with a mirrored play icon in Controls).
   Shop, shipping, dialogue, `MarketConfirmPanel`, `MonthReportPanel`,
   `TruckPanel`, `WorkbenchPanel`, `TravelOverlay`, title, and the intro
   overlay are native without the frame. `GameHud`
