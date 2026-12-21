@@ -1277,14 +1277,38 @@ func test_hud_buttons_and_hud_state_log() -> void:
     assert_eq(paused["panels"]["pause"], true)
     assert_eq(paused["controls"], false)
     assert_eq(paused["wallet"]["Money"]["visible"], false, "the HUD chrome hides under the phone")
-    assert_eq(paused["hover"]["shortcuts"], {}, "no shortcut tile shows under the phone")
+    assert_eq(
+        paused["hover"]["shortcuts"],
+        {
+            "BagShortcut": "Bag",
+            "AlmanacShortcut": "Almanac",
+            "CalendarShortcut": "Calendar",
+            "KumoMartShortcut": "Kumo Mart",
+            "ControlsShortcut": "Controls",
+            "SettingsShortcut": "Settings",
+        },
+        "the phone grid's visible shortcut tiles replace the hidden HUD row",
+    )
     assert_eq(paused["hover"]["clock"], reported["hover"]["clock"])
+
+    await driver._on_button("JapaneseUI")
+    driver._on_button("HudState")
+    var paused_japanese: Dictionary = _log_events("hud_state").back()
+    assert_eq(
+        paused_japanese["hover"]["shortcuts"]["ControlsShortcut"],
+        TranslationServer.translate("Controls"),
+        "the phone grid tile hover text is translated",
+    )
+    assert_ne(paused_japanese["hover"]["shortcuts"]["ControlsShortcut"], "Controls")
+    await driver._on_button("EnglishUI")
 
     driver._on_button("Controls")
     await _wait_frames(3)
     assert_true(hud._pause_panel.is_showing_controls(), "Controls taps toggle_controls from Pause")
     driver._on_button("HudState")
-    assert_eq(_log_events("hud_state").back()["controls"], true, "HudState reports the Controls view")
+    var controls_state: Dictionary = _log_events("hud_state").back()
+    assert_eq(controls_state["controls"], true, "HudState reports the Controls view")
+    assert_eq(controls_state["hover"]["shortcuts"], {}, "the Controls view hides the phone grid tiles")
     assert_true(hud._pause_panel.is_visible_in_tree())
 
     driver._on_button("Cancel")
@@ -1294,6 +1318,7 @@ func test_hud_buttons_and_hud_state_log() -> void:
     var grid: Dictionary = _log_events("hud_state").back()
     assert_eq(grid["panels"]["pause"], true)
     assert_eq(grid["controls"], false, "Esc returns Pause to the grid")
+    assert_eq(grid["hover"]["shortcuts"].size(), 6, "the phone grid tiles show again on the grid")
 
     driver._on_button("Settings")
     await _wait_frames(3)
@@ -1303,6 +1328,7 @@ func test_hud_buttons_and_hud_state_log() -> void:
     var settings: Dictionary = _log_events("hud_state").back()
     assert_eq(settings["panels"]["settings"], true, "HudState names the open Settings panel")
     assert_eq(settings["panels"]["pause"], false)
+    assert_eq(settings["hover"]["shortcuts"], {}, "the phone grid hides under Settings")
 
     driver._on_button("Cancel")
     await _wait_frames(3)
