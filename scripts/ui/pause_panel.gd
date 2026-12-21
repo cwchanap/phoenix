@@ -217,6 +217,7 @@ func _build_grid() -> GridContainer:
 		var hue: Color = entry["hue"]
 		var id: StringName = entry["id"]
 		var tile := AppShortcuts.tile(entry, TILE_SIZE, hue, true)
+		tile.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		tile.pressed.connect(func() -> void: app_requested.emit(id))
 		cell.add_child(tile)
 		var caption := UiStyle.shadowed_label(entry["caption"] as String, 21, 800)

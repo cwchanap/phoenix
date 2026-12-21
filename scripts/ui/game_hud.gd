@@ -534,8 +534,8 @@ func close_dialogue() -> void:
     _close_modal(_dialogue_panel)
 
 func open_pause() -> void:
-    _pause_panel.show_home()
     if _open_modal(_pause_panel):
+        _pause_panel.show_home()
         _pause_panel.visible = true
 
 func close_pause() -> void:
@@ -574,7 +574,8 @@ func _toggle_app(id: StringName) -> void:
             if not has_blocking_modal():
                 open_pause()
         &"decorate":
-            decorate_requested.emit()
+            if not has_blocking_modal():
+                decorate_requested.emit()
 
 ## Tears down every open user modal in one transaction on map replacement.
 ## A swap is not a user close, so no CONFIRM_SFX plays; the session-driven

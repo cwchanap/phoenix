@@ -627,6 +627,50 @@ func test_pause_app_grid_shows_six_shortcut_tiles_in_two_rows_of_three() -> void
 			"32 px between grid rows",
 		)
 
+func test_pause_app_tile_stays_square_and_centred_when_caption_runs_wide() -> void:
+	var pause := _pause_panel()
+	if pause == null:
+		return
+	await _settle()
+	var grid := pause.find_child("AppGrid", true, false) as Control
+	assert_not_null(grid)
+	if grid == null:
+		return
+	var tile := grid.find_child("KumoMartShortcut", true, false) as Button
+	assert_not_null(tile)
+	if tile == null:
+		return
+	var cell := tile.get_parent() as Control
+	var caption := cell.find_child("Caption", true, false) as Label
+	assert_not_null(caption)
+	if caption == null:
+		return
+	caption.text = "A very long localized caption that runs beyond the tile"
+	await _settle()
+	assert_gt(
+		cell.get_global_rect().size.x,
+		float(PausePanel.TILE_SIZE),
+		"precondition: the wide caption expands its grid cell",
+	)
+	assert_almost_eq(
+		tile.get_global_rect().size.x,
+		float(PausePanel.TILE_SIZE),
+		0.5,
+		"the tile width stays square instead of filling the wide cell",
+	)
+	assert_almost_eq(
+		tile.get_global_rect().size.y,
+		float(PausePanel.TILE_SIZE),
+		0.5,
+		"the tile height stays square",
+	)
+	assert_almost_eq(
+		tile.get_global_rect().get_center().x,
+		cell.get_global_rect().get_center().x,
+		1.0,
+		"the tile stays centred over its wide caption",
+	)
+
 func test_pause_controls_card_hidden_on_open_then_lists_four_rows() -> void:
 	var pause := _pause_panel()
 	if pause == null:
