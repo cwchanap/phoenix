@@ -138,7 +138,7 @@ nearby.
 - Green farm target = its next action can run.
 - Red farm target = its next action is blocked; the hint explains why.
 - Gold target = neutral/non-farm interaction targeting.
-- Esc opens Controls when no blocking/closable UI owns the event.
+- Esc opens the phone home when no blocking/closable UI owns the event.
 - Phoenix includes lightweight placeholder music/SFX.
 
 - Sato-san, Gen-san, and Hana stand at their authored town cells. Facing a
@@ -268,9 +268,9 @@ morning summary's Season card names the season, the crops now in season and
 how many withered. Rain is likeliest in summer and rarest in winter, and a
 light tint marks the season over the world. The Almanac shows each crop's
 seasons and store. The HUD clock shows the date ("Mon 1 Mar") and
-season, and the MARKET pill counts the days to the month's last day, when
-the Harvest Market opens; a Bin pill shows tomorrow's payout while the
-shipping bin is loaded. On that day, pressing E at the town Harvest Market
+season, and the wallet strip's market segment counts the days to the
+month's last day, when the Harvest Market opens; its Bin segment shows
+tomorrow's payout while the shipping bin is loaded. On that day, pressing E at the town Harvest Market
 ends the day there, and sleeping through it at home does the same. Either way
 the bin pays out, the next morning (the 1st of the next month) is saved, and
 an in-game month report opens before the morning summary: crops and crafted
