@@ -1,6 +1,6 @@
 # HPA-1113: Farm HUD and phone home with shared icon shortcuts (design)
 
-**Status:** Planned. Not built yet.
+**Status:** Implemented on this PR.
 **Linear:** [HPA-1113: Simplify the farm HUD and phone home with shared icon shortcuts](https://linear.app/cwchanap/issue/HPA-1113/simplify-the-farm-hud-and-phone-home-with-shared-icon-shortcuts)
 **Baseline:** main `d0336753034640a58509a1eb9cc0fd84fc6b912e` (2026-12-20 planning).
 **Relations:**

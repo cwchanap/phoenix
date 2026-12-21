@@ -3524,6 +3524,19 @@ func test_seed_card_click_advances_seed_and_is_gated_under_modals() -> void:
     assert_not_null(cycle, "the card carries the cycle icon")
     if cycle != null:
         assert_eq(cycle.texture, HudChrome.CYCLE_ICON)
+    var row := card.get_node("Row") as HudChrome.ChipRow
+    assert_not_null(row, "the card's wrapped Row paints its cream panel")
+    if row != null:
+        assert_not_null(row.box, "the Row draws the cream card itself")
+        assert_eq(row.box.bg_color, UiStyle.CREAM)
+        card.button_down.emit()
+        assert_eq(
+            row.self_modulate,
+            Color(0.88, 0.88, 0.88),
+            "pressing the card dims its cream panel like every click target",
+        )
+        card.button_up.emit()
+        assert_eq(row.self_modulate, Color.WHITE, "releasing restores the cream panel")
     _give_seeds(world, {&"potato": 1, &"pumpkin": 1})
     card.pressed.emit()
     assert_eq(world._session.snapshot()["selected_seed"], &"potato", "one press advances one held seed")
@@ -4615,6 +4628,27 @@ func test_pause_app_tiles_open_their_apps() -> void:
     await _press_escape()
     assert_true(pause.visible)
     assert_false(_panel(hud, "SettingsPanel").visible)
+
+    # HPA-1113: the Controls tile opens the Controls view; Back returns to the
+    # home grid and Resume then emits/closes the phone.
+    var pause_panel := pause as PausePanel
+    var controls_tile := pause.find_child("ControlsShortcut", true, false) as Control
+    assert_not_null(controls_tile)
+    await _click_control(controls_tile)
+    assert_true(pause_panel.is_showing_controls(), "ControlsShortcut opens the Controls view")
+    assert_true(hud.has_blocking_modal(), "Controls still gates the world")
+    assert_false(world._world_input_enabled)
+    var resumes := [0]
+    pause_panel.resume_requested.connect(func() -> void: resumes[0] += 1)
+    var resume := pause.find_child("Resume", true, false) as Control
+    assert_not_null(resume)
+    await _click_control(resume)
+    assert_true(pause.visible, "Back stays on the phone")
+    assert_false(pause_panel.is_showing_controls(), "Back returns to the home grid")
+    await _click_control(resume)
+    assert_eq(resumes[0], 1, "Resume emits resume_requested")
+    assert_false(pause.visible, "Resume closes Pause")
+    assert_true(world._world_input_enabled)
 
 func test_pause_tile_click_cancelled_when_released_outside() -> void:
     var world := _world()
