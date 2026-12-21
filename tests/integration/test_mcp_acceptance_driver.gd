@@ -1251,6 +1251,17 @@ func test_hud_buttons_and_hud_state_log() -> void:
     assert_eq(world._session.state(), before_state, "HudState must not change game state")
     assert_eq(driver.player().global_position, before_position)
 
+    # HPA-1113: HudState reports the tip card's real visibility, so A2 can see
+    # the card disappear after DismissTutorial.
+    driver._on_button("HudState")
+    var before_dismiss: Dictionary = _log_events("hud_state").back()
+    assert_true(before_dismiss["tutorial_visible"], "the undismissed tip shows on the live HUD")
+    driver._on_button("DismissTutorial")
+    await _wait_frames(3)
+    driver._on_button("HudState")
+    var after_dismiss: Dictionary = _log_events("hud_state").back()
+    assert_false(after_dismiss["tutorial_visible"], "DismissTutorial hides the tip card")
+
     await driver._on_button("JapaneseUI")
     driver._on_button("HudState")
     var japanese: Dictionary = _log_events("hud_state").back()
@@ -1337,6 +1348,46 @@ func test_hud_buttons_and_hud_state_log() -> void:
     driver._on_button("Cancel")
     await _wait_frames(3)
     assert_false(hud._pause_panel.is_visible_in_tree(), "Esc on the grid closes Pause")
+    TranslationServer.set_locale("en")
+
+
+## HPA-1113: with the HUD chrome up and no modal, the language log's caption
+## comes from a rendered HUD label — the seed card name — in all three locales,
+## never the synthesized "Bag 1 / 40" meter text.
+func test_hud_locale_caption_reads_the_visible_seed_name() -> void:
+    TranslationServer.set_locale("en")
+    var started := await _start_driver()
+    if started == null:
+        return
+    var world: WorldShell = driver._world()
+    var hud := world.hud
+    var seed_name := hud._chrome.get_node("SeedCard/Row/Info/Name") as Label
+    assert_true(seed_name.is_visible_in_tree(), "the seed name shows on the live HUD")
+    var english := String(driver._surface_caption(world))
+    assert_eq(english, seed_name.atr(seed_name.text), "the HUD caption is the rendered seed name")
+    assert_eq(english, "Turnip")
+    assert_ne(english, hud._chrome.bag_meter_text(), "the caption is not the synthesized bag meter")
+    for entry in [
+        ["ChineseUI", "chinese_ui", "zh_TW"],
+        ["JapaneseUI", "japanese_ui", "ja"],
+        ["EnglishUI", "english_ui", "en"],
+    ]:
+        await driver._on_button(entry[0])
+        var event: Dictionary = _log_events(entry[1]).back()
+        assert_eq(event.get("locale"), entry[2])
+        var caption := String(event.get("caption", ""))
+        assert_eq(
+            caption,
+            seed_name.atr(seed_name.text),
+            "%s HUD caption is the rendered seed name" % entry[2],
+        )
+        assert_true(
+            _visible_caption_texts(hud._chrome).has(caption),
+            "%s HUD caption is visible on the chrome" % entry[2],
+        )
+        assert_ne(caption, hud._chrome.bag_meter_text(), "%s caption is not the bag meter" % entry[2])
+        if entry[2] != "en":
+            assert_ne(caption, english, "%s HUD caption translates" % entry[2])
     TranslationServer.set_locale("en")
 
 

@@ -307,13 +307,20 @@ func _layout_clock_row() -> void:
 		_clock_row.position = Vector2(24, 10)
 
 func _build_stamina() -> void:
-	var pill := _pill("Stamina", [12, 10, 16, 10], 8)
-	_stamina_box = UiStyle.outlined(pill.get_theme_stylebox("panel") as StyleBoxFlat, UiStyle.LEAF)
+	var pill := PanelContainer.new()
+	pill.name = "Stamina"
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stamina_box = UiStyle.card(UiStyle.HUD_CARD, UiStyle.PILL_RADIUS, [12, 10, 16, 10])
+	_stamina_box = UiStyle.outlined(_stamina_box, UiStyle.LEAF)
 	_stamina_box.bg_color = UiStyle.MINT
+	pill.add_theme_stylebox_override("panel", _stamina_box)
+	var row := UiStyle.hbox(8)
+	row.name = "Row"
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	pill.add_child(row)
 	pill.position = Vector2(MARGIN, 148)
 	pill.custom_minimum_size = STAMINA_SIZE
 	add_child(pill)
-	var row := pill.get_node("Row")
 	var leaf := UiStyle.icon(STAMINA_ICON, 32)
 	leaf.name = "Icon"
 	row.add_child(leaf)
@@ -428,8 +435,14 @@ func _layout_wallet() -> void:
 	_wallet.custom_minimum_size = Vector2(x + WALLET_PADDING, WALLET_HEIGHT)
 
 func _build_seed_card() -> void:
-	var row := UiStyle.hbox(14)
+	# The wrapped Row paints its own cream panel so hit_button()'s press dim
+	# visibly dims the card, while SeedCard/Row/... paths stay unchanged.
+	var row := ChipRow.new()
 	row.name = "Row"
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 14)
+	row.set_chip(UiStyle.card(UiStyle.CREAM, 22), Vector2.ZERO)
+	row.resized.connect(row.queue_redraw)
 	var pad_left := Control.new()
 	pad_left.name = "PadLeft"
 	pad_left.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -490,13 +503,6 @@ func _build_seed_card() -> void:
 	var card := UiStyle.hit_button(row, Vector2(0, SEED_CARD_HEIGHT))
 	card.name = "SeedCard"
 	UiStyle.pin(card, CORNER_BOTTOM_LEFT, Vector2(MARGIN, TOP))
-	var background := Panel.new()
-	background.name = "Background"
-	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	background.add_theme_stylebox_override("panel", UiStyle.card(UiStyle.CREAM, 22))
-	card.add_child(background)
-	card.move_child(background, 0)
-	background.set_anchors_preset(Control.PRESET_FULL_RECT)
 	card.pressed.connect(func() -> void: seed_card_pressed.emit())
 	add_child(card)
 
@@ -556,20 +562,3 @@ func _build_prompt() -> void:
 	_prompt_detail = UiStyle.label("", 18, UiStyle.INK_MUTED, 700)
 	_prompt_detail.name = "Detail"
 	row.add_child(_prompt_detail)
-
-## A HUD pill, white or filled with its widget's hue, holding one HBox
-## named Row.
-func _pill(node_name: String, padding: Array, separation: int, light_shadow: bool = false, fill: Color = UiStyle.HUD_CARD) -> PanelContainer:
-	var pill := PanelContainer.new()
-	pill.name = node_name
-	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var box := UiStyle.card(fill, UiStyle.PILL_RADIUS, padding)
-	if light_shadow:
-		box.shadow_color = Color(UiStyle.SHADOW, 0.2)
-		box.shadow_size = 10
-	pill.add_theme_stylebox_override("panel", box)
-	var row := UiStyle.hbox(separation)
-	row.name = "Row"
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	pill.add_child(row)
-	return pill

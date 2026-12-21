@@ -586,17 +586,19 @@ There is no JavaScript or Tauri runtime in the current checkout.
   naming the keys that toggle from world and phone), and
   `GameHud._toggle_app(id)` is the one route for shortcut clicks and global
   app-toggle keys.
-- `UiStyle` is the City Pop design system: the mockup's tokens plus one
-  hue per HUD widget (night clock card, mint stamina, pink money, blue
-  market, green bin, per-crop seed card, coloured keycaps), rounded
-  `card()` styleboxes with shadows, `gradient_surface()` (a rounded box
-  masking a GradientTexture2D via `clip_children`; Godot does not nest
-  clips, so keep gradient surfaces out of another clip parent), `keycap()`,
-  `pin()`, and `SlantTag`. One font, M PLUS 1, with the Noto JP/TC
-  fallbacks. A keycap names its key as printed on the keyboard in every
-  language: `keycap()`/`translucent_keycap()` labels never auto-translate
-  (`test_ui_keycaps.gd`), so the CSV holds no rows for Space, Enter, Esc or
-  Tab, while the caption beside a key (`Give %s`, `leave`) still translates.
+- `UiStyle` is the City Pop design system: the mockup's tokens plus the
+  HUD's widget hues (night clock card, mint stamina, cream wallet, seed card
+  and shortcut tiles, coloured keycaps), the `CREAM` and `BADGE` tokens
+  (HPA-1113), rounded `card()` styleboxes with shadows,
+  `gradient_surface()` (a rounded box masking a GradientTexture2D via
+  `clip_children`; Godot does not nest clips, so keep gradient surfaces out
+  of another clip parent), `keycap()`, `badge_keycap()`, `pin()`, and
+  `SlantTag`. One font, M PLUS 1, with the Noto JP/TC fallbacks. A keycap
+  names its key as printed on the keyboard in every language:
+  `keycap()`/`translucent_keycap()`/`badge_keycap()` labels never
+  auto-translate (`test_ui_keycaps.gd`), so the CSV holds no rows for Space,
+  Enter, Esc or Tab, while the caption beside a key (`Give %s`, `leave`)
+  still translates.
 - HPA-682 City Pop menus: every non-HUD surface is a native 1920x1080
   code-built control tree on a root-plus-script `.tscn`, HudChrome-style —
   no authored contents with runtime stylers, no 3x canvas scale. The eight

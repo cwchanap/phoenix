@@ -16,8 +16,9 @@
 # surface), `SmallWindow` toggles the window between 1920x1080 and 960x540,
 # `KumoMart`, `Almanac`, `Controls` and `Settings` tap their real Input
 # actions, `HudState` logs the HUD and phone state (clock, wallet segments,
-# seed, visible app panels, Controls flag, translated hover text, session
-# time and player position), `DismissTutorial` presses the real tip dismiss
+# seed, visible app panels, Controls flag, TutorialCard visibility, translated
+# hover text, session time and player position), `DismissTutorial` presses the
+# real tip dismiss
 # button and `ToggleUI` hides this panel. They do not touch player position,
 # facing or session state.
 extends Node
@@ -843,7 +844,7 @@ func _set_ui_locale(locale: String, event_name: String) -> void:
 
 
 ## Reads the translated caption of the topmost visible surface. Hidden controls
-## never count; the HUD bag meter is only the fallback while the HUD chrome is
+## never count; the HUD's visible seed name is the fallback while the chrome is
 ## up with no blocking modal.
 func _surface_caption(world: WorldShell) -> String:
 	if world == null:
@@ -866,7 +867,11 @@ func _surface_caption(world: WorldShell) -> String:
 		and hud._chrome.is_visible_in_tree()
 		and not hud.has_blocking_modal()
 	):
-		return hud._chrome.bag_meter_text()
+		return _first_label_caption([
+			hud._chrome.get_node_or_null("SeedCard/Row/Info/Name") as Label,
+			hud._chrome.get_node_or_null("ClockCard/Row/Date/Day") as Label,
+			hud._chrome.get_node_or_null("ClockCard/Row/Date/Season") as Label,
+		])
 	return ""
 
 
@@ -1692,7 +1697,8 @@ func _decorate_state(world: WorldShell) -> Variant:
 
 ## HPA-1113 read-only HUD and phone state for the MCP action log: clock text,
 ## each Wallet segment's value and visibility, the active seed, open app
-## panels, PausePanel.is_showing_controls(), the translated hover text of the
+## panels, PausePanel.is_showing_controls(), the TutorialCard's visibility,
+## the translated hover text of the
 ## clock card, Market and Bin segments and every visible shortcut tile (the
 ## HUD row or the phone's AppGrid), and the live session time and player
 ## position.
@@ -1704,6 +1710,7 @@ func _hud_state(world: WorldShell) -> Dictionary:
 	var clock_card := chrome.get_node_or_null("ClockCard") as Control
 	var market_segment := chrome.get_node_or_null("Wallet/Market") as Control
 	var bin_segment := chrome.get_node_or_null("Wallet/Bin") as Control
+	var tutorial := hud._onboarding_overlay.get_node_or_null("TutorialCard") as Control
 	var wallet := {}
 	for segment_name in ["Money", "Bag", "Market", "Bin"]:
 		var segment := chrome.get_node_or_null("Wallet/%s" % segment_name) as Control
@@ -1744,6 +1751,7 @@ func _hud_state(world: WorldShell) -> Dictionary:
 			"settings": hud._settings_panel.is_visible_in_tree(),
 		},
 		"controls": hud._pause_panel.is_showing_controls(),
+		"tutorial_visible": tutorial != null and tutorial.is_visible_in_tree(),
 		"hover": {
 			"clock": tr(clock_card.tooltip_text) if clock_card != null else "",
 			"market": tr(market_segment.tooltip_text) if market_segment != null else "",

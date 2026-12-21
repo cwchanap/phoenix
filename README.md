@@ -89,7 +89,10 @@ February rolls into 1 March of the next year.
 | `I` / `B` / `C` / `K` | Open or close Bag / Almanac / Calendar / Kumo Mart when the world is available |
 | `M` | Select the maximum quantity in Seed Shop, Shipping, a Kumo Mart seed, or the Bag send sheet |
 | `O` | Open Settings from Pause |
+| `?` / `/` | Toggle Controls on the phone home (Esc backs out of Controls first) |
 | `F` | Switch decorate mode on or off, inside the farmhouse only |
+
+The HUD shortcut icons can be clicked.
 
 Every `2` press advances the selected seed, including the first press.
 In the Bag app, Q and E switch between the Bag (40 stacks) and the
@@ -188,7 +191,7 @@ renders when a town resident is the E target.
    Sato-san, Gen-san, and Hana stand at their own cells for the daily talk
    and one crop gift each, and the Harvest Market (door cell `(25,18)`)
    opens on the last day of every month.
-4. **Order online.** Press `K` (or the fifth phone tile) anywhere, any hour,
+4. **Order online.** Press `K` (or the fourth phone tile) anywhere, any hour,
    to open Kumo Mart. It sells what town never stocks: the season's specialty
    seeds (Komatsuna, 2 nights, ¥1,500, sells ¥2,600, in spring, autumn and
    winter; Strawberry, 6 nights, ¥6,000, sells ¥11,000, in spring; Eggplant,
