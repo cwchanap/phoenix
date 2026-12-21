@@ -584,8 +584,8 @@ There is no JavaScript or Tauri runtime in the current checkout.
   shortcut table and the one `tile()` builder both surfaces use
   (`hud_entries()` and `phone_entries()`, with `global_toggle_entries()`
   naming the keys that toggle from world and phone), and
-  `GameHud._toggle_app(id)` is the one route for shortcut clicks and app
-  keys.
+  `GameHud._toggle_app(id)` is the one route for shortcut clicks and global
+  app-toggle keys.
 - `UiStyle` is the City Pop design system: the mockup's tokens plus one
   hue per HUD widget (night clock card, mint stamina, pink money, blue
   market, green bin, per-crop seed card, coloured keycaps), rounded
