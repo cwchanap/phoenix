@@ -27,6 +27,8 @@ const TEXTURES := {
 	"res://assets/sprites/world-v2/cutouts/farmhouse.png": Vector2i(448, 384),
 	"res://assets/sprites/world-v2/cutouts/storehouse.png": Vector2i(640, 512),
 	"res://assets/sprites/world-v2/cutouts/bamboo.png": Vector2i(192, 192),
+	"res://assets/sprites/world-v2/cutouts/boundary-stone-cracked.png": Vector2i(192, 192),
+	"res://assets/sprites/world-v2/cutouts/boundary-stone-ring.png": Vector2i(192, 96),
 	"res://assets/sprites/player-walk-2x.png": Vector2i(256, 384),
 	"res://assets/sprites/player-actions-2x.png": Vector2i(768, 384),
 	"res://assets/sprites/tool-overlays-2x.png": Vector2i(1024, 384),
@@ -103,6 +105,7 @@ const TEXTURES := {
 	"res://assets/ui/icons/clay.png": Vector2i(64, 64),
 	"res://assets/ui/icons/axe.png": Vector2i(64, 64),
 	"res://assets/ui/icons/pickaxe.png": Vector2i(64, 64),
+	"res://assets/ui/portraits/kenta-avatar.png": Vector2i(256, 256),
 }
 const CHECKOUT_ONLY := "res://tests/headless/project_smoke.gd"
 # Source provenance is .gdignore'd in the checkout and excluded from the
@@ -114,6 +117,7 @@ const PROVENANCE_DIRS: Array[String] = [
 	"res://assets/sprites/hpa-1363-review",
 	"res://assets/sprites/hpa-1279-review",
 	"res://assets/sprites/hpa-1280-review",
+	"res://assets/sprites/hpa-956-review",
 	"res://assets/sprites/provenance",
 ]
 const PROVENANCE_RAW: Array[String] = [
@@ -123,6 +127,10 @@ const PROVENANCE_RAW: Array[String] = [
 	"res://assets/sprites/hpa-1363-review/raw/station-2.png",
 	"res://assets/sprites/hpa-1279-review/README.md",
 	"res://assets/sprites/hpa-1280-review/README.md",
+	"res://assets/sprites/hpa-956-review/README.md",
+	"res://assets/sprites/hpa-956-review/build.sh",
+	"res://assets/sprites/hpa-956-review/kenta-source.png",
+	"res://assets/sprites/hpa-956-review/stone-source.png",
 	"res://assets/sprites/provenance/starting-farm-tiles-source.webp",
 	"res://assets/sprites/provenance/starting-farm-props-source.webp",
 	"res://assets/sprites/provenance/town-art-source.webp",
@@ -135,6 +143,8 @@ const PROVENANCE_IMPORTED: Array[String] = [
 	"res://assets/sprites/provenance/town-art-cutouts.png",
 	"res://assets/sprites/provenance/town-truck-views.png",
 	"res://assets/sprites/hpa-1363-review/raw/station-2.png",
+	"res://assets/sprites/hpa-956-review/kenta-source.png",
+	"res://assets/sprites/hpa-956-review/stone-source.png",
 ]
 
 func _packed_files(directory: String) -> PackedStringArray:
