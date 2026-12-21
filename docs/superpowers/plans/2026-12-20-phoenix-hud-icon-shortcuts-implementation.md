@@ -11,13 +11,13 @@ Work test-first in the order below. Run GUT the way CLAUDE.md "Headless workflow
 
 ## 0. Precondition
 
-- [ ] HPA-1115 is merged. Its three icons are on main with `.import` and `.dvc` sidecars, and `dvc checkout` restores them.
-- [ ] Note their real paths. This plan assumes `assets/ui/icons/phone.png`, `cycle.png` and `play.png`. If they differ, change only the preload constants named below.
-- [ ] Rebase the branch on that main before step 1.
+- [x] HPA-1115 is merged. Its three icons are on main with `.import` and `.dvc` sidecars, and `dvc checkout` restores them.
+- [x] Note their real paths. This plan assumes `assets/ui/icons/phone.png`, `cycle.png` and `play.png`. If they differ, change only the preload constants named below.
+- [x] Rebase the branch on that main before step 1.
 
 ## 1. Table, tokens, input action and new copy (test first)
 
-- [ ] Add `tests/unit/test_app_shortcuts.gd`. It pins:
+- [x] Add `tests/unit/test_app_shortcuts.gd`. It pins:
   - the table order and each entry's `key` and `action`, as in the spec table, and that every `action` exists in `InputMap`;
   - `hud_entries()`: Bag, Almanac, Calendar, Kumo Mart, Decorate (house only) and Phone;
   - `phone_entries()` in its 3×2 order: Bag, Almanac, Calendar / Kumo Mart, Controls, Settings;
@@ -26,17 +26,17 @@ Work test-first in the order below. Run GUT the way CLAUDE.md "Headless workflow
     - it returns a `Button` named after the English caption without spaces plus `Shortcut` (`KumoMartShortcut`, `PhoneShortcut`), with `focus_mode == FOCUS_NONE` and `tooltip_text` set to the caption;
     - the badge is a `badge_keycap` at the top right when `badge_top` is true and the bottom right when it is false;
     - the icon is two thirds of the tile size.
-- [ ] Add `scripts/ui/app_shortcuts.gd` (`class_name AppShortcuts extends RefCounted`):
+- [x] Add `scripts/ui/app_shortcuts.gd` (`class_name AppShortcuts extends RefCounted`):
   - `const APPS: Array[Dictionary]` with `id`, `caption`, `key`, `action`, `icon`, `hue`, `hud`, `phone` and `house_only`;
   - `hud_entries()`, `phone_entries()`, and `global_toggle_entries()` (the entries with both `hud` and `phone`). Nothing matches on the `toggle_` prefix.
   - `tile()`, built on the existing `UiStyle.hit_button()`. Its `PHONE_ICON` preload points at the HPA-1115 file.
-- [ ] Add to `UiStyle`:
+- [x] Add to `UiStyle`:
   - the tokens `CREAM` (`#fff2df`) and `BADGE` (`#412444`);
   - `badge_keycap(key)`: 36 px tall, radius 12, plum fill, 3 px white border, an 18 px white label that does not auto-translate.
 
   Add `UiStyle.badge_keycap(key)` to `_every_keycap()` in `tests/unit/test_ui_keycaps.gd`.
-- [ ] In `project.godot`, add `toggle_controls` after `toggle_kumo_mart`, with one `InputEventKey` on `physical_keycode` 47 (`/`) and `keycode` 0, matching every other custom action. In `test_app_shortcuts.gd`, check that a `/` press and a Shift+`/` press both match `toggle_controls`, and that the binding uses `physical_keycode`.
-- [ ] In `assets/i18n/strings.csv`, **add** the eight new rows (Taiwan wording for zh_TW). The old rows stay until step 4, because today's views still use them.
+- [x] In `project.godot`, add `toggle_controls` after `toggle_kumo_mart`, with one `InputEventKey` on `physical_keycode` 47 (`/`) and `keycode` 0, matching every other custom action. In `test_app_shortcuts.gd`, check that a `/` press and a Shift+`/` press both match `toggle_controls`, and that the binding uses `physical_keycode`.
+- [x] In `assets/i18n/strings.csv`, **add** the eight new rows (Taiwan wording for zh_TW). The old rows stay until step 4, because today's views still use them.
 
   | en | zh_TW | ja |
   | --- | --- | --- |
@@ -49,13 +49,13 @@ Work test-first in the order below. Run GUT the way CLAUDE.md "Headless workflow
   | Cycle through seeds in your bag. | 依序切換背包裡的種子。 | かばんの種を順に切り替える。 |
   | %dd | %d天 | %d日 |
 
-- [ ] In `tests/unit/test_localisation.gd` `_rules_strings()`, add every `AppShortcuts.APPS` caption. Run `godot --headless --path . --import` with `HOME` set to a temp directory. Commit only `strings.csv`.
+- [x] In `tests/unit/test_localisation.gd` `_rules_strings()`, add every `AppShortcuts.APPS` caption. Run `godot --headless --path . --import` with `HOME` set to a temp directory. Commit only `strings.csv`.
 
 Nothing uses the table yet, so the suite stays green.
 
 ## 2. HUD rebuild and the one input route (`HudChrome`, `GameHud`, `WorldShell`)
 
-- [ ] Write the HUD tests first in `tests/integration/test_gameplay_shell.gd`. Each item below replaces the test that pins today's layout.
+- [x] Write the HUD tests first in `tests/integration/test_gameplay_shell.gd`. Each item below replaces the test that pins today's layout.
   - **`ClockCard`:**
     - `Row/Date/Day` and `Row/Date/Season`;
     - the `Weather` icon texture, sun or rain;
@@ -88,14 +88,14 @@ Nothing uses the table yet, so the suite stays green.
     - `DecorateShortcut` emits `decorate_requested`. In a `WorldShell` fixture inside the house it opens decorate mode.
     - Pressing `toggle_controls` in the live world opens nothing.
     - The existing I/B/C/K key tests, from the world and from Pause, pass unchanged.
-- [ ] Rebuild `scripts/ui/hud_chrome.gd`:
+- [x] Rebuild `scripts/ui/hud_chrome.gd`:
   - Change `_build_clock_card()`, `_build_stamina()` and `_build_seed_card()`. The seed card uses `UiStyle.hit_button()`.
   - Replace `_build_top_right()` with `_build_wallet()` and `_build_keys()` with `_build_shortcuts()`. `render()` updates the fields above.
   - Delete `KEY_PILLS`, `SEED_COLORS`, the dots, the weather chip, the fieldwork label and the MARKET tag.
   - Add `signal app_requested(id: StringName)`.
   - Keep `seed_card_pressed`, `show_prompt`/`hide_prompt`, `prompt_text()`, `prompt_icon()`, `bag_meter_text()`, `MARGIN`, `PROMPT_LIFT`, `POINTER_SIZE` and `Bar`.
   - Its `CYCLE_ICON` preload points at the HPA-1115 file.
-- [ ] In `scripts/ui/game_hud.gd`:
+- [x] In `scripts/ui/game_hud.gd`:
   - Add `signal decorate_requested` and `_toggle_app(id: StringName)`, routed and guarded as the spec says:
     - `phone` only when `has_blocking_modal()` is false;
     - `settings` through `open_settings()`;
@@ -105,8 +105,8 @@ Nothing uses the table yet, so the suite stays green.
     The `controls` branch comes in step 3. `_pause_panel` is typed, so calling `show_controls()` before that method exists would fail to parse.
   - Replace the four copied toggle blocks in `_unhandled_input` with one loop over `AppShortcuts.global_toggle_entries()`. Keep the Esc branch.
   - Connect `_chrome.app_requested` to `_toggle_app`. The five pause app signals stay wired until step 3.
-- [ ] In `scripts/world/world_shell.gd`, connect `hud.decorate_requested` to `open_decorate()` where the other HUD signals are wired.
-- [ ] Update the other tests that read the HUD:
+- [x] In `scripts/world/world_shell.gd`, connect `hud.decorate_requested` to `open_decorate()` where the other HUD signals are wired.
+- [x] Update the other tests that read the HUD:
   - `tests/integration/test_decorate_mode.gd` (~685–695): `HudRoot/Chrome/Shortcuts/DecorateShortcut` is visible in the house and hidden outside.
   - `tests/e2e/app_launch_test.gd`: `DAY` (line 6) becomes `…/Chrome/ClockCard/Row/Date/Day`; the money and seed-count paths (~128–135) become `Wallet/Money/Value` and `SeedCard/Row/Info/Count`.
   - `tests/e2e/world_readability_test.gd`: `DAY` (line 18), the same way.
@@ -119,7 +119,7 @@ Nothing uses the table yet, so the suite stays green.
 
 ## 3. Phone rebuild (`PausePanel`, `PhoneFrame`) and the Pause route
 
-- [ ] Write the phone tests first in `tests/integration/test_phone_surfaces.gd`:
+- [x] Write the phone tests first in `tests/integration/test_phone_surfaces.gd`:
   - **Grid:** the tile badge map (~430) becomes the six-tile grid: `BagShortcut` I, `AlmanacShortcut` B, `CalendarShortcut` C, `KumoMartShortcut` K, `ControlsShortcut` ?, `SettingsShortcut` O. They sit in two rows of three, centred in the screen (equal left and right gaps within ±1 px), inside the phone.
   - **Lock block:** the `PausedTail` check (~417–423) becomes a check that the date line shows the day and weather icon only. The weather icon carries the "Sunny" or "Rainy" `tooltip_text` with `MOUSE_FILTER_PASS`. The day/weather seam (~416) still reads "Wed 3 Mar · Sunny".
   - **Status bar:** the pause mark shows and the status time is hidden, but `status_time_text()` still reads the clock. After `set_screen_backplate()` the pause bars carry the white status tint.
@@ -134,11 +134,11 @@ Nothing uses the table yet, so the suite stays green.
     - Esc in Controls shows the grid and leaves Pause open; the next Esc closes Pause.
     - `open_pause()` after leaving from Controls opens on the grid.
     - `O` still opens Settings, and Esc from Settings returns to the grid.
-- [ ] In `tests/integration/test_gameplay_shell.gd`, change `BagTile`, `SettingsTile` and `CalendarTile` (~4279–4307) to `BagShortcut`, `SettingsShortcut` and `CalendarShortcut`. The day/weather seam (~4351–4357) still reads "Thu 4 Mar · Sunny" and "Thu 4 Mar · Rainy".
-- [ ] Add `PhoneFrame.set_status_paused(paused: bool)`: two 7×20 rounded bars, 6 px apart.
+- [x] In `tests/integration/test_gameplay_shell.gd`, change `BagTile`, `SettingsTile` and `CalendarTile` (~4279–4307) to `BagShortcut`, `SettingsShortcut` and `CalendarShortcut`. The day/weather seam (~4351–4357) still reads "Thu 4 Mar · Sunny" and "Thu 4 Mar · Rainy".
+- [x] Add `PhoneFrame.set_status_paused(paused: bool)`: two 7×20 rounded bars, 6 px apart.
   - It only toggles `_status_time.visible` and keeps its text.
   - `set_status_tint()` also tints the two bars.
-- [ ] Rebuild `scripts/ui/pause_panel.gd`:
+- [x] Rebuild `scripts/ui/pause_panel.gd`:
   - **Parts:** the lock block, the `AppGrid` from `AppShortcuts.phone_entries()` (badges on top), and the `ControlsCard` view, both centred with `SIZE_SHRINK_CENTER`.
   - **Resume/Back button:** build it from `UiStyle.gradient_surface()`, `UiStyle.translucent_keycap()` and `UiStyle.hit_button(pill, Vector2(414, 78))`. Keep the `Pill` and `Text` names, and hold `_action_icon` and `_action_label`. `UiStyle.primary_action()` and `primary_action_pill()` stay as they are.
   - **Delete:** `_app_tile`, `_click_area`, `_control_row`, the old `_controls_card`, `_paused_tail` and the `_weather` label.
@@ -146,20 +146,20 @@ Nothing uses the table yet, so the suite stays green.
   - **View methods:** add `show_controls()`, `show_home()` and `is_showing_controls()`.
   - **Input:** `_input` handles `toggle_controls` and, in Controls, `ui_cancel`, and marks both handled. Its `open_settings` handling stays.
   - **Icon:** the `PLAY_ICON` preload points at the HPA-1115 file.
-- [ ] In `game_hud.gd`:
+- [x] In `game_hud.gd`:
   - Add the `controls` branch to `_toggle_app`: `_pause_panel.show_controls()`, only while `_pause_panel.visible`.
   - Replace the five pause app connections with `_pause_panel.app_requested` → `_toggle_app`.
   - `open_pause()` calls `_pause_panel.show_home()` before showing the panel.
-- [ ] In `tests/native_tour/mcp_acceptance_driver.gd`, change `_panel_caption()` for Pause (~894). It must stop reading `_paused_tail` and `_weather`. It now reads the visible labels: the Controls title in Controls, otherwise the `_action_label` and `_day`.
-- [ ] In `tests/integration/test_mcp_acceptance_driver.gd`, add a Pause locale check beside the Bag, Calendar and Kumo Mart checks (~1022–1097). It covers the grid and the Controls view.
+- [x] In `tests/native_tour/mcp_acceptance_driver.gd`, change `_panel_caption()` for Pause (~894). It must stop reading `_paused_tail` and `_weather`. It now reads the visible labels: the Controls title in Controls, otherwise the `_action_label` and `_day`.
+- [x] In `tests/integration/test_mcp_acceptance_driver.gd`, add a Pause locale check beside the Bag, Calendar and Kumo Mart checks (~1022–1097). It covers the grid and the Controls view.
 
 ## 4. Dead copy
 
-- [ ] Grep `scripts/` and `tests/` for "CONTROLS", "Back to the game", "Paused", "%s seeds", "switch" and "MARKET". Delete each row from `strings.csv` that nothing references any more. Run the import again; `tests/unit/test_localisation.gd` must pass.
+- [x] Grep `scripts/` and `tests/` for "CONTROLS", "Back to the game", "Paused", "%s seeds", "switch" and "MARKET". Delete each row from `strings.csv` that nothing references any more. Run the import again; `tests/unit/test_localisation.gd` must pass.
 
 ## 5. MCP harness additions (test-only)
 
-- [ ] `tests/native_tour/mcp_acceptance_driver.gd`: add three key buttons next to `Bag`/`Calendar`/`KumoMart`. Each taps a real Input action like the others:
+- [x] `tests/native_tour/mcp_acceptance_driver.gd`: add three key buttons next to `Bag`/`Calendar`/`KumoMart`. Each taps a real Input action like the others:
   - `Almanac` taps `toggle_almanac`;
   - `Controls` taps `toggle_controls`;
   - `Settings` taps `open_settings`.
@@ -173,8 +173,8 @@ Nothing uses the table yet, so the suite stays green.
   - the session `time_minutes` and the player's `global_position`.
 
   Update the header comment.
-- [ ] Extend `tests/integration/test_mcp_acceptance_driver.gd` to cover the five new buttons, the same way it covers `KumoMart`.
-- [ ] `tests/native_tour/seed_save.gd`: add a `TOUR_HUD=1` fixture, seeded through the real `GameSession`, `SessionStateValidator` and `SaveRepository` like the others:
+- [x] Extend `tests/integration/test_mcp_acceptance_driver.gd` to cover the five new buttons, the same way it covers `KumoMart`.
+- [x] `tests/native_tour/seed_save.gd`: add a `TOUR_HUD=1` fixture, seeded through the real `GameSession`, `SessionStateValidator` and `SaveRepository` like the others:
   - day 31 (31 March, a market day) at 19:30, rainy weather and 31 `weather_history` entries;
   - money ¥1,000,000, so the widest wallet balance and the pending payout show together (the HPA-955 `Yen.png` state);
   - 3 stamina (low) and `intro_acknowledged` true;
@@ -185,19 +185,19 @@ Nothing uses the table yet, so the suite stays green.
 
 ## 6. Docs
 
-- [ ] `CLAUDE.md`, in the same commit as the code:
+- [x] `CLAUDE.md`, in the same commit as the code:
   - **Runtime section:** `?` and `/` open Controls from the phone; HUD icons can be clicked.
   - **HPA-681 HUD bullet:** the clock card, wallet strip, seed card and `Shortcuts` tiles replace the pills and `KEY_PILLS`.
   - **HPA-682 menus bullet:** the phone home's 3×2 grid, Controls view and Resume/Back.
   - **HPA-1275 decorate bullet:** "the F Decorate key pill" becomes "the house-only Decorate shortcut tile".
   - **New bullet:** `AppShortcuts` is the one shortcut table and tile, and `_toggle_app()` is the one route for clicks and keys.
-- [ ] `README.md`: update the controls list if it names the old key pills or the CONTROLS card.
+- [x] `README.md`: update the controls list if it names the old key pills or the CONTROLS card.
 
 ## 7. Gates
 
-- [ ] Run `./tools/verify-clean.sh` on committed HEAD: GUT, the four headless smokes and the audio check.
-- [ ] Run the GdUnit4 lane and the godot-e2e lane locally as in CLAUDE.md "Release gates". Confirm CI is green on the pushed head.
-- [ ] Run the macOS export and the export pack smoke as in CLAUDE.md.
+- [x] Run `./tools/verify-clean.sh` on committed HEAD: GUT, the four headless smokes and the audio check.
+- [x] Run the GdUnit4 lane and the godot-e2e lane locally as in CLAUDE.md "Release gates". Confirm CI is green on the pushed head.
+- [x] Run the macOS export and the export pack smoke as in CLAUDE.md.
 
 ## E2E acceptance criteria (MCP)
 
