@@ -1693,8 +1693,9 @@ func _decorate_state(world: WorldShell) -> Variant:
 ## HPA-1113 read-only HUD and phone state for the MCP action log: clock text,
 ## each Wallet segment's value and visibility, the active seed, open app
 ## panels, PausePanel.is_showing_controls(), the translated hover text of the
-## clock card, Market and Bin segments and visible shortcut tiles, and the
-## live session time and player position.
+## clock card, Market and Bin segments and every visible shortcut tile (the
+## HUD row or the phone's AppGrid), and the live session time and player
+## position.
 func _hud_state(world: WorldShell) -> Dictionary:
 	if world == null:
 		return {}
@@ -1711,12 +1712,19 @@ func _hud_state(world: WorldShell) -> Dictionary:
 			"text": _label_text(value),
 			"visible": segment != null and segment.is_visible_in_tree(),
 		}
+	# The HUD row and the phone AppGrid reuse the same tile node names, and
+	# only one surface can show at a time: the chrome hides under a modal, and
+	# the phone grid hides while Pause is closed or its Controls view is up.
 	var shortcuts := {}
-	var shortcut_bar := chrome.get_node_or_null("Shortcuts") as Control
-	if shortcut_bar != null:
-		for child in shortcut_bar.get_children():
-			var tile := child as Control
-			if tile == null or not tile.is_visible_in_tree():
+	for bar in [
+		chrome.get_node_or_null("Shortcuts") as Control,
+		hud._pause_panel.find_child("AppGrid", true, false) as Control,
+	]:
+		if bar == null:
+			continue
+		for node in bar.find_children("*", "", true, false):
+			var tile := node as Control
+			if tile == null or not tile.is_visible_in_tree() or tile.tooltip_text == "":
 				continue
 			shortcuts[String(tile.name)] = tr(tile.tooltip_text)
 	var snapshot: Dictionary = world._session.snapshot()
