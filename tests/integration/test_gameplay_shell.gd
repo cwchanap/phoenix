@@ -779,6 +779,62 @@ func test_wallet_market_counts_down_and_bin_shows_tomorrows_payout() -> void:
     assert_eq(bag.text, "40 / 40")
     assert_eq(bag.get_theme_color("font_color"), UiStyle.BAD, "a full bag turns the counter red")
 
+func test_wallet_market_day_chip_keeps_divider_and_outer_spacing() -> void:
+    var world := _world()
+    if world == null:
+        return
+    var hud := _hud(world)
+    if hud == null:
+        return
+    var wallet := _chrome(hud).get_node("Wallet") as Control
+    var market_segment := wallet.get_node("Market") as Control
+    var bag_divider := wallet.get_node("DividerBagMarket") as Control
+    var bin_divider := wallet.get_node("DividerMarketBin") as Control
+    var bin := wallet.get_node("Bin") as Control
+    var snapshot := world._session.snapshot()
+    snapshot["day"] = 31
+    snapshot["pending_shipment"] = {&"turnip": 2}
+    hud.render(snapshot)
+    await get_tree().process_frame
+    await get_tree().process_frame
+
+    var chip_padding: Vector2 = market_segment.get("chip_padding")
+    var segment_rect := market_segment.get_global_rect()
+    var chip_rect := Rect2(
+        segment_rect.position - Vector2(chip_padding.x, chip_padding.y),
+        segment_rect.size + chip_padding * 2.0,
+    )
+    assert_true(bin.visible, "the pending shipment keeps Bin visible")
+    assert_almost_eq(
+        chip_rect.position.x - bag_divider.get_global_rect().end.x,
+        HudChrome.WALLET_GAP,
+        0.5,
+        "the market-day chip keeps its gap from the Bag divider",
+    )
+    assert_almost_eq(
+        bin_divider.get_global_rect().position.x - chip_rect.end.x,
+        HudChrome.WALLET_GAP,
+        0.5,
+        "the market-day chip keeps its gap from the Bin divider",
+    )
+
+    snapshot["pending_shipment"] = {}
+    hud.render(snapshot)
+    await get_tree().process_frame
+    await get_tree().process_frame
+    segment_rect = market_segment.get_global_rect()
+    chip_rect = Rect2(
+        segment_rect.position - Vector2(chip_padding.x, chip_padding.y),
+        segment_rect.size + chip_padding * 2.0,
+    )
+    assert_false(bin.visible)
+    assert_almost_eq(
+        wallet.get_global_rect().end.x - chip_rect.end.x,
+        HudChrome.WALLET_PADDING,
+        0.5,
+        "the market-day chip keeps the wallet's outer padding when Bin hides",
+    )
+
 func test_wallet_strip_holds_all_segments_and_clock_card_apart_in_every_locale() -> void:
     var world := _world()
     if world == null:
@@ -787,9 +843,13 @@ func test_wallet_strip_holds_all_segments_and_clock_card_apart_in_every_locale()
     if hud == null:
         return
     var snapshot := world._session.snapshot()
-    snapshot["day"] = 3
+    snapshot["day"] = 31
     snapshot["money"] = 1000000
-    snapshot["pending_shipment"] = {&"turnip": 2, &"potato": 1, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0, &"bamboo_basket": 0, &"charcoal": 0, &"clay_pot": 0}
+    snapshot["bag"] = {
+        &"turnip_seeds": ItemRules.STACK_SIZE,
+        &"potato_seeds": ItemRules.STACK_SIZE * (ItemRules.BAG_STACKS - 1),
+    }
+    snapshot["pending_shipment"] = {&"turnip": 2}
     var viewport := Rect2(Vector2.ZERO, Vector2(UiSettings.WINDOW_SIZE))
     for locale in ["en", "zh_TW", "ja"]:
         TranslationServer.set_locale(locale)
@@ -808,7 +868,7 @@ func test_wallet_strip_holds_all_segments_and_clock_card_apart_in_every_locale()
         var market := market_segment.get_node("Value") as Label
         var bin := bin_segment.get_node("Value") as Label
         assert_eq(money.text, "¥1,000,000", "%s: the wallet reads yen" % locale)
-        assert_eq(bin.text, "+¥14,500", "%s: the pending bin payout" % locale)
+        assert_eq(bin.text, "+¥7,000", "%s: the pending bin payout" % locale)
         for segment in [money_segment, bag_segment, market_segment, bin_segment]:
             assert_true(
                 segment.is_visible_in_tree(),
@@ -915,16 +975,29 @@ func test_clock_card_row_fits_the_widest_localised_date() -> void:
     TranslationServer.set_locale("zh_TW")
     hud.render(snapshot)
     await get_tree().process_frame
+    var localized_width := row.get_global_rect().size.x
     assert_true(
         row.get_global_rect().end.x <= card.get_global_rect().end.x,
         "zh_TW's 12月31日 date line stays inside the clock card",
     )
+    assert_almost_eq(row.position.y, 10.0, 0.001, "the compacted row does not jump downward")
     TranslationServer.set_locale("en")
     hud.render(snapshot)
     await get_tree().process_frame
     assert_true(
         row.get_global_rect().end.x <= card.get_global_rect().end.x,
         "the English date line stays inside the clock card",
+    )
+    assert_lt(
+        row.get_global_rect().size.x,
+        localized_width,
+        "switching back to English shrinks the row from its localized width",
+    )
+    assert_almost_eq(
+        row.get_global_rect().size.x,
+        row.get_combined_minimum_size().x,
+        0.5,
+        "the row width matches the English content again",
     )
 
 func test_clock_card_row_is_stable_for_a_near_threshold_date() -> void:
@@ -1096,6 +1169,25 @@ func test_phone_toggle_is_ignored_while_another_modal_blocks() -> void:
     assert_true(_panel(hud, "BagPanel").visible)
     assert_false(world._world_input_enabled)
 
+func test_rejected_open_pause_leaves_pause_view_state_unchanged() -> void:
+    var world := _world()
+    if world == null:
+        return
+    var hud := _hud(world)
+    if hud == null:
+        return
+    var pause := _panel(hud, "PausePanel") as PausePanel
+    pause.show_controls()
+    var snapshot := world._session.snapshot()
+    snapshot["pending_morning_summary"] = {"completed_day": 1, "next_day": 2}
+    hud.render(snapshot)
+    assert_true(_panel(hud, "MorningSummaryPanel").visible)
+
+    hud.open_pause()
+
+    assert_false(pause.visible, "the morning summary still rejects Pause")
+    assert_true(pause.is_showing_controls(), "the rejected open does not reset Pause's view")
+
 func test_decorate_shortcut_emits_request_and_opens_decorate_in_the_house() -> void:
     var world := _world()
     if world == null:
@@ -1119,6 +1211,24 @@ func test_decorate_shortcut_emits_request_and_opens_decorate_in_the_house() -> v
     assert_eq(requests[0], 1, "DecorateShortcut emits decorate_requested")
     assert_true(hud.is_decorating(), "the house fixture enters decorate mode")
     assert_false(world._world_input_enabled)
+
+func test_decorate_toggle_is_ignored_while_another_modal_blocks() -> void:
+    var world := _world()
+    if world == null:
+        return
+    var hud := _hud(world)
+    if hud == null:
+        return
+    hud.open_bag()
+    assert_true(_panel(hud, "BagPanel").visible)
+    var requests := [0]
+    hud.decorate_requested.connect(func() -> void: requests[0] += 1)
+
+    hud._toggle_app(&"decorate")
+
+    assert_eq(requests[0], 0, "a blocking modal keeps decorate a no-op")
+    assert_false(hud.is_decorating())
+    assert_true(_panel(hud, "BagPanel").visible)
 
 func test_toggle_controls_in_the_live_world_opens_nothing() -> void:
     var world := _world()

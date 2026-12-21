@@ -302,9 +302,10 @@ func _layout_clock_row() -> void:
 	_clock_row.add_theme_constant_override("separation", 8)
 	if _clock_row.get_combined_minimum_size().x > CLOCK_CARD_SIZE.x - 24.0 - 16.0:
 		_clock_row.add_theme_constant_override("separation", 2)
-		_clock_row.position = Vector2(16, 14)
+		_clock_row.position = Vector2(16, 10)
 	else:
 		_clock_row.position = Vector2(24, 10)
+	_clock_row.reset_size()
 
 func _build_stamina() -> void:
 	var pill := PanelContainer.new()
@@ -426,9 +427,13 @@ func _layout_wallet() -> void:
 			x += WALLET_DIVIDER_SIZE.x + WALLET_GAP
 			divider_index += 1
 		var segment_size := segment.get_combined_minimum_size()
+		var chip_row := segment as ChipRow
+		var chip_overhang := 0.0
+		if chip_row != null and chip_row.box != null:
+			chip_overhang = chip_row.chip_padding.x
 		segment.size = segment_size
-		segment.position = Vector2(x, (WALLET_HEIGHT - segment_size.y) / 2.0)
-		x += segment_size.x
+		segment.position = Vector2(x + chip_overhang, (WALLET_HEIGHT - segment_size.y) / 2.0)
+		x += segment_size.x + chip_overhang * 2.0
 	for index in range(divider_index, _wallet_dividers.size()):
 		_wallet_dividers[index].visible = false
 	_market_segment.queue_redraw()
