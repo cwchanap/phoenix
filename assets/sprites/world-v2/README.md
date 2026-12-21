@@ -136,6 +136,15 @@ as `python build.py --raw ../raw --out <repo>/assets`):
   - Bag icons are `assets/ui/icons/<piece>.png`, 64 × 64, one per cutout
     above plus `stone-lantern` (eight in all; the futon has none).
 
+- `cutouts/boundary-stone-ring.png` and `cutouts/boundary-stone-cracked.png`:
+  the HPA-956 chapter boundary marker (generation record in
+  `assets/sprites/hpa-956-review/README.md`). Nothing loads them yet. Both
+  are 2x art at `PROP_ART_SCALE` with linear filtering. The 192 × 96 ring is
+  a flat bare-soil decal centred on the ground beneath the player and marker;
+  its filled 184 × 92 oval spans about two cells across the isometric grid.
+  The 192 × 192 stone shares the same ground position, bottom-centre anchor
+  and one-cell footprint; the visible stone occupies 34 × 37 texture pixels.
+
 HPA-863 pruned the superseded review scaffolding from
 `assets/sprites/hpa-861-review/`: the redundant `ground-v2/*-00..11.png`
 splits, `tiles/`, individual `cutouts/crop-*.png` stages, candidate atlases,
