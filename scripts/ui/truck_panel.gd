@@ -12,7 +12,6 @@ const TRUCK_SHEET := preload("res://assets/sprites/kei-truck.png")
 const CLOCK_ICON := preload("res://assets/ui/icons/clock.png")
 ## Per GameRules.MapId of a truck map (GameRules.TRUCK_MAPS): farm, town,
 ## hills. English source text.
-const NAMES: Array[String] = ["Farm", "Town", "Hills"]
 const NOTES: Array[String] = [
 	"Your house, fields and the shipping bin",
 	"Seed Shop, Harvest Market and your neighbours",
@@ -62,7 +61,7 @@ func open_panel(snapshot: Dictionary) -> void:
 		var row: Dictionary = _rows[index]
 		var destination := _destinations[index]
 		(row["icon"] as TextureRect).texture = ICONS[destination]
-		(row["name"] as Label).text = NAMES[destination]
+		(row["name"] as Label).text = GameRules.MAP_NAMES[destination]
 		(row["note"] as Label).text = NOTES[destination]
 		(row["minutes"] as Label).text = tr("%d min") % GameRules.TRAVEL_MINUTES
 	_update_rows()

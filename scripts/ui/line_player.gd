@@ -40,6 +40,13 @@ const PORTRAIT_ENTER_SECONDS := 0.5
 const PORTRAIT_DIM_SECONDS := 0.2
 const PORTRAIT_BREATH := 3.0
 const NAME_POP_SECONDS := 0.22
+## The story scene's box (HPA-957): it sits 40 px above the screen's bottom
+## edge and never shrinks below 300 px.
+const STORY_DOCK_MARGIN := 40.0
+const STORY_BOX_MIN_HEIGHT := 300.0
+## Kenji's thoughts read violet to blue — tag, pill and top line alike;
+## every other line keeps the pink-to-orange accent.
+const THOUGHT_GRADIENT: Array[Color] = [INNER_VOICE_INK, Color("4a8fd9")]
 
 ## Plays the HPA-1250 motion. Fixtures set it false for instant, still pages.
 var animate := true
@@ -49,6 +56,9 @@ var locked := false
 
 var _mode := Mode.PROLOGUE
 var _scrim: TextureRect
+var _band: TextureRect
+var _thought_band: Texture2D
+var _plain_band: Texture2D
 var _portrait: TextureRect
 var _narration: Label
 var _note_drop: Control
@@ -127,7 +137,19 @@ func _ready() -> void:
         _note_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
         _note_card.add_child(_note_text)
 
-    _dock = UiStyle.vn_dock(130.0)
+    _dock = UiStyle.vn_dock(STORY_DOCK_MARGIN if _mode == Mode.STORY else 130.0)
+    if _mode == Mode.STORY:
+        # The box is the dock's white card: it never shrinks below 300 px and
+        # its top line flips between the accent and the thought gradient.
+        (_dock.find_child("Box", true, false) as Control).custom_minimum_size = Vector2(
+            0, STORY_BOX_MIN_HEIGHT
+        )
+        _band = (
+            (_dock.find_child("Band", true, false) as Control)
+            .find_child("Gradient", true, false) as TextureRect
+        )
+        _thought_band = UiStyle.gradient_texture(THOUGHT_GRADIENT)
+        _plain_band = UiStyle.gradient_texture(UiStyle.ACCENT_GRADIENT)
     add_child(_dock)
     var content := _dock.find_child("Content", true, false) as VBoxContainer
     _dock_overlay = _dock.find_child("Overlay", true, false) as Control
@@ -429,6 +451,9 @@ func _current_note() -> Dictionary:
     return {}
 
 func _render_dock(line: Dictionary, kind: int, speaker: int) -> void:
+    if _mode == Mode.STORY:
+        _render_story_dock(line, kind, speaker)
+        return
     var spoken := kind == ContentRules.LineKind.DIALOGUE or kind == ContentRules.LineKind.INNER_VOICE
     _dock.visible = spoken
     if not spoken:
@@ -452,6 +477,34 @@ func _render_dock(line: Dictionary, kind: int, speaker: int) -> void:
 func _set_role(text_value: String, color: Color) -> void:
     _role.text = text_value
     _role.add_theme_color_override("font_color", color)
+
+## The story scene's dock (HPA-957): every line plays in the white box.
+## Narration has no name tag; a thought gets the violet-to-blue tag, the
+## Thinking pill and violet slanted text in parentheses; a resident keeps
+## the prologue's pink tag and portrait.
+func _render_story_dock(line: Dictionary, kind: int, speaker: int) -> void:
+    var spoken := kind != ContentRules.LineKind.NOTE
+    _dock.visible = spoken
+    if not spoken:
+        return
+    var thought := kind == ContentRules.LineKind.INNER_VOICE
+    _name_row.visible = kind != ContentRules.LineKind.NARRATION
+    _band.texture = _thought_band if thought else _plain_band
+    if kind == ContentRules.LineKind.NARRATION:
+        _body.text = String(line["text"])
+        UiStyle.text(_body, 34, UiStyle.INK, 500)
+        return
+    if thought:
+        _name_tag.set_tag(ContentRules.OPENING_SPEAKER, THOUGHT_GRADIENT)
+        _set_role(tr("Thinking"), INNER_VOICE_INK)
+        _body.text = tr("(%s)") % tr(String(line["text"]))
+        UiStyle.text(_body, 34, INNER_VOICE_BODY, 500)
+        _body.add_theme_font_override("font", UiStyle.slanted_font(500))
+        return
+    _name_tag.set_tag(VillagerRules.display_name(speaker), UiStyle.ACCENT_GRADIENT)
+    _set_role(VillagerRules.role_label(speaker), UiStyle.INK_MUTED)
+    _body.text = tr("“%s”") % tr(String(line["text"]))
+    UiStyle.text(_body, 36, UiStyle.INK, 700)
 
 func _line() -> Dictionary:
     return _lines[_line_index]

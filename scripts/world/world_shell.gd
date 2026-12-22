@@ -117,6 +117,7 @@ func _ready() -> void:
     hud.gift_requested.connect(_on_gift_requested)
     hud.morning_summary_acknowledged.connect(_on_morning_summary_acknowledged)
     hud.month_report_acknowledged.connect(_on_month_report_acknowledged)
+    hud.scene_acknowledged.connect(_on_scene_acknowledged)
     hud.intro_acknowledged.connect(_on_intro_acknowledged)
     hud.modal_state_changed.connect(_refresh_world_input_gate)
 
@@ -730,6 +731,9 @@ func _on_morning_summary_acknowledged() -> void:
 
 func _on_month_report_acknowledged() -> void:
     _finish_command(_session.acknowledge_month_report())
+
+func _on_scene_acknowledged() -> void:
+    _finish_command(_session.acknowledge_scene())
 
 func _on_intro_acknowledged() -> void:
     _finish_command(_session.acknowledge_intro())

@@ -2356,7 +2356,7 @@ func test_inventory_modal_keys_are_exclusive_same_key_closes_and_gate_input() ->
     var hud := _hud(world)
     if hud == null:
         return
-    assert_eq(hud._primary_modals.size(), 17)
+    assert_eq(hud._primary_modals.size(), 18)
     for entry in [
         {"action": &"toggle_bag", "panel": "BagPanel"},
         {"action": &"toggle_almanac", "panel": "AlmanacPanel"},
@@ -3011,7 +3011,7 @@ func test_primary_modal_registry_keeps_surfaces_exclusive() -> void:
     var hud := _hud(world)
     if hud == null:
         return
-    assert_eq(hud._primary_modals.size(), 17)
+    assert_eq(hud._primary_modals.size(), 18)
     for entry in [
         {"name": "ShopPanel", "open": Callable(hud, "open_shop"), "close": Callable(hud, "close_shop")},
         {"name": "ShippingPanel", "open": Callable(hud, "open_shipping"), "close": Callable(hud, "close_shipping")},
@@ -7329,7 +7329,7 @@ func test_travel_overlay_gates_input_clock_esc_and_mouse_until_the_beat_finishes
     if overlay == null:
         return
     assert_false(overlay.visible, "overlay starts hidden")
-    assert_eq(hud._primary_modals.size(), 17, "overlay is registered in primary modals")
+    assert_eq(hud._primary_modals.size(), 18, "overlay is registered in primary modals")
     assert_true(hud._primary_modals.has(overlay))
     var hud_root := hud.get_node("HudRoot")
     assert_eq(
@@ -8664,6 +8664,9 @@ func test_bin_contact_panel_submit_deposits_into_the_canonical_bin() -> void:
     var cell: Vector2i = WorldContract.farm_cells()[0]
     _grow_mature_turnip(world, cell)
     assert_eq(session.harvest(cell), GameRules.CommandCode.CROP_HARVESTED)
+    # The harvest fires S2; the bin flow below uses the live HUD, so the
+    # scene waits no longer.
+    assert_eq(session.acknowledge_scene(), GameRules.CommandCode.SCENE_ACKNOWLEDGED)
     var bin_rows := _face_rows(WorldContract.SHIPPING_FOOTPRINT)
     var stop_info := await _contact_stop(world, GameRules.MapId.FARM, WorldContract.SHIPPING_FOOTPRINT, bin_rows[0])
     assert_true(stop_info["ok"], "the bin's north face must be physically reachable")
@@ -9621,6 +9624,8 @@ func test_modal_submit_reuses_saved_interact_target_even_if_player_moves_or_turn
     var crop_cell: Vector2i = WorldContract.farm_cells()[0]
     _grow_mature_turnip(world, crop_cell)
     assert_eq(session.harvest(crop_cell), GameRules.CommandCode.CROP_HARVESTED)
+    # The harvest fires S2; the live-HUD flow below needs it acknowledged.
+    assert_eq(session.acknowledge_scene(), GameRules.CommandCode.SCENE_ACKNOWLEDGED)
     var bin_rows := _face_rows(WorldContract.SHIPPING_FOOTPRINT)
     var bin_stop := await _contact_stop(world, GameRules.MapId.FARM, WorldContract.SHIPPING_FOOTPRINT, bin_rows[0])
     assert_true(bin_stop["ok"], "the bin's north face must be physically reachable")
