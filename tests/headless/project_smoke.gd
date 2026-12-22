@@ -74,4 +74,25 @@ func _init() -> void:
         if not is_equal_approx(stream.get_length(), 5.0):
             _fail("ambience duration must be exactly 5.0 seconds: %s" % path)
             return
+    var ping := load("res://assets/audio/message-ping.wav") as AudioStreamWAV
+    if ping == null or ping.loop_mode != AudioStreamWAV.LOOP_DISABLED:
+        _fail("story message ping must play once")
+        return
+    var story_loops := {
+        "res://assets/audio/story-wind.wav": 441000,
+        "res://assets/audio/music-mystery.wav": 1323000,
+    }
+    for path: String in story_loops:
+        var stream := load(path) as AudioStreamWAV
+        if stream == null or not stream.stereo or stream.mix_rate != 44100:
+            _fail("expected a stereo 44100 Hz story loop: %s" % path)
+            return
+        if (
+            stream.loop_mode != AudioStreamWAV.LOOP_FORWARD
+            or stream.loop_begin != 0
+            or stream.loop_end != story_loops[path]
+            or stream.loop_end != roundi(stream.get_length() * stream.mix_rate)
+        ):
+            _fail("expected a full-length forward loop: %s" % path)
+            return
     quit(0)
