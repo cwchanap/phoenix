@@ -161,12 +161,7 @@ func _build() -> void:
 	UiStyle.pin(name_row, CORNER_TOP_LEFT, Vector2(40, -28))
 	var name_tag := SlantTag.new("", UiStyle.ACCENT_GRADIENT, UiStyle.CARD, 30)
 	name_tag.name = "NameTag"
-	var tag_pad := StyleBoxEmpty.new()
-	tag_pad.content_margin_left = 26
-	tag_pad.content_margin_right = 26
-	tag_pad.content_margin_top = 6
-	tag_pad.content_margin_bottom = 6
-	name_tag.add_theme_stylebox_override("panel", tag_pad)
+	name_tag.pad(26, 6)
 	name_row.add_child(name_tag)
 	_name = name_tag.get_node("Text") as Label
 	var role_pill := PanelContainer.new()

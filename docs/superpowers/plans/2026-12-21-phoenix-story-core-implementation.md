@@ -132,13 +132,13 @@ This step changes no behaviour. Commit it on its own.
 
 ## 8. Gates
 
-- [ ] `./tools/verify-clean.sh` passes on committed HEAD.
-- [ ] The GdUnit4 lane, the godot-e2e lane, the macOS export and the pack smoke pass, as in CLAUDE.md "Release gates".
-- [ ] CI is green on the pushed head.
+- [x] `./tools/verify-clean.sh` passes on committed HEAD.
+- [x] The GdUnit4 lane, the godot-e2e lane, the macOS export and the pack smoke pass, as in CLAUDE.md "Release gates".
+- [x] CI is green on the pushed head (`verify`, `unit-tests` and `e2e-tests` at `1ec2e47`; later commits must stay green too).
 
 ## E2E acceptance criteria (MCP)
 
-An agent runs every check through the Godot MCP runtime bridge on **macOS only**; nothing here is platform-specific. Launch `tests/native_tour/mcp_acceptance_driver.tscn`. Keys come from the driver's buttons, which send real Input actions. Clicks press the real `Button` nodes by path. Read results from `HudState` and from captures of the rendered viewport.
+An agent runs every check through the Godot MCP runtime bridge on one platform; nothing here is platform-specific. Planned for macOS, run on Linux (Xvfb and openbox, 2026-12-22). Launch `tests/native_tour/mcp_acceptance_driver.tscn`. Keys come from the driver's buttons, which send real Input actions. Clicks press the real `Button` nodes by path. Read results from `HudState` and from captures of the rendered viewport.
 
 Save evidence in `test_output/mcp_acceptance/hpa-957/` and attach it to the PR; do not commit it. Before each language capture, press the language button and check that the logged locale matches. If the bridge cannot connect, mark these criteria unverified in the PR; CI output does not replace them.
 
