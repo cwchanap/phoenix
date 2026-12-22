@@ -534,3 +534,34 @@ func test_bag_may_not_exceed_its_stack_limit_but_the_warehouse_may() -> void:
     state["bag"] = {}
     state["warehouse"] = {"turnip_seeds": ItemRules.STACK_SIZE * ItemRules.warehouse_stacks(0) + 5}
     assert_eq(SessionStateValidator.state_error(state), "")
+
+func test_story_and_messages_read_hold_known_beats_and_arrived_chats() -> void:
+    var missing := GameSession.new().state()
+    missing.erase("story")
+    assert_eq(SessionStateValidator.state_error(missing), "story is missing")
+
+    var missing_marker := GameSession.new().state()
+    missing_marker.erase("messages_read")
+    assert_eq(SessionStateValidator.state_error(missing_marker), "messages_read is missing")
+
+    var unknown := GameSession.new().state()
+    unknown["story"] = {&"s3_party": 1}
+    assert_eq(SessionStateValidator.state_error(unknown), "story beat s3_party is unknown")
+
+    var day_zero := GameSession.new().state()
+    day_zero["story"] = {&"s1_chat": 0}
+    assert_eq(SessionStateValidator.state_error(day_zero), "story day for s1_chat is out of range")
+
+    var day_after_today := GameSession.new().state()
+    day_after_today["story"] = {&"s1_chat": 2}
+    assert_eq(SessionStateValidator.state_error(day_after_today), "story day for s1_chat is out of range")
+
+    var unreadable := GameSession.new().state()
+    unreadable["story"] = {&"s1_chat": 1}
+    unreadable["messages_read"] = 2
+    assert_eq(SessionStateValidator.state_error(unreadable), "messages_read is above the arrived chats")
+
+    var valid := GameSession.new().state()
+    valid["story"] = {&"s1_chat": 1}
+    valid["messages_read"] = 1
+    assert_eq(SessionStateValidator.state_error(valid), "")

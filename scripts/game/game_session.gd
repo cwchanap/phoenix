@@ -38,6 +38,13 @@ var _tutorial_progress: Dictionary = ContentRules.initial_tutorial_progress()
 var _owned_tools: Array[StringName] = []
 ## Today's Kumo Mart parcel: item id -> quantity, paid and delivered overnight.
 var _parcel: Dictionary = {}
+## The story beats played so far (HPA-957): beat id -> running day.
+var _story: Dictionary = {}
+## How many arrived chats the Messages app has read.
+var _messages_read := 0
+## The scene beat waiting to be shown, or &"" when none is. Never saved: the
+## scene blocks the world until it closes and the game saves only overnight.
+var _pending_scene: StringName = &""
 var _farm: Array[Dictionary] = []
 var _farm_index_by_cell: Dictionary = {}
 ## One entry per HillsContract spot, in its order: the hits it has left and,
@@ -97,6 +104,8 @@ func state() -> Dictionary:
         "month_shipped": _month_shipped.duplicate(),
         "owned_tools": _owned_tools.duplicate(),
         "parcel": _parcel.duplicate(),
+        "story": _story.duplicate(),
+        "messages_read": _messages_read,
     }.duplicate(true)
 
 func snapshot() -> Dictionary:
@@ -129,6 +138,11 @@ func snapshot() -> Dictionary:
         "month_shipped": state_result["month_shipped"],
         "owned_tools": state_result["owned_tools"],
         "parcel": state_result["parcel"],
+        "story": state_result["story"],
+        "messages_read": state_result["messages_read"],
+        # The scene waiting to be shown is live state only: the game saves
+        # overnight, when no scene can be open.
+        "pending_scene": _pending_scene,
         "location": _location,
     }
     for id in range(VillagerRules.VillagerId.size()):
@@ -200,6 +214,11 @@ func restore_state(candidate: Dictionary) -> bool:
     _month_shipped = _sellable_counts(candidate["month_shipped"])
     _owned_tools = CatalogRules.canonical_tools(candidate["owned_tools"])
     _parcel = CatalogRules.canonical_parcel(candidate["parcel"])
+    _story = {}
+    for beat_key in candidate["story"]:
+        _story[StringName(beat_key)] = int(candidate["story"][beat_key])
+    _messages_read = int(candidate["messages_read"])
+    _pending_scene = &""
     _farm = farm
     _rebuild_farm_index()
     _spots = spots
@@ -512,6 +531,7 @@ func harvest(target_cell: Variant) -> GameRules.CommandCode:
     _farm[index] = tile
     _bag = ItemRules.added(_bag, ItemRules.crop_item(kind), 1)
     _commit_budget(budget)
+    _play_beats(StoryRules.Trigger.CROP_HARVESTED, kind)
     return _commit(GameRules.CommandCode.CROP_HARVESTED)
 
 ## Works the faced hills spot once: the same day rules as farming, so it
@@ -885,6 +905,9 @@ func sleep(target_cell: Variant) -> GameRules.CommandCode:
         or target_cell != HouseContract.BED_CELL
     ):
         return GameRules.CommandCode.NOT_AT_BED
+    # Bedtime counts as that evening, so an un-arrived chat is dated the day
+    # he lay down and not the morning he wakes.
+    _play_beats(StoryRules.Trigger.EVENING, 24 * 60)
     _end_day()
     return _commit(GameRules.CommandCode.DAY_ADVANCED)
 
@@ -899,6 +922,7 @@ func use_door(target_cell: Variant) -> GameRules.CommandCode:
         return GameRules.CommandCode.NOT_AT_DOOR
     if _location == GameRules.MapId.FARM and target_cell == WorldContract.HOUSE_DOOR_CELL:
         _location = GameRules.MapId.HOUSE
+        _play_beats(StoryRules.Trigger.EVENING, _time_minutes)
     elif _location == GameRules.MapId.HOUSE and target_cell == HouseContract.DOOR_CELL:
         _location = GameRules.MapId.FARM
     else:
@@ -1126,6 +1150,36 @@ func acknowledge_intro() -> GameRules.CommandCode:
         return GameRules.CommandCode.INTRO_ALREADY_ACKNOWLEDGED
     _intro_acknowledged = true
     return GameRules.CommandCode.INTRO_ACKNOWLEDGED
+
+## Closes the scene waiting to be shown: finishing it and Esc both land
+## here. The scene counted as played when its trigger fired, so this only
+## clears the wait. It costs no time and works at any hour.
+func acknowledge_scene() -> GameRules.CommandCode:
+    if _pending_scene == &"":
+        return GameRules.CommandCode.NO_SCENE
+    _pending_scene = &""
+    return GameRules.CommandCode.SCENE_ACKNOWLEDGED
+
+## Marks every arrived chat read. It costs no time and works on any map.
+func read_messages() -> GameRules.CommandCode:
+    _messages_read = StoryRules.chats(_story).size()
+    return GameRules.CommandCode.MESSAGES_READ
+
+## Records every beat the trigger makes due today: the beat's id maps to
+## today's running day, and a scene beat also becomes the scene waiting to
+## be shown. While one scene waits, another scene beat stays unplayed until
+## its next trigger. Each caller runs this after every refusal of its
+## command, so a refused command never plays a beat.
+func _play_beats(trigger: StoryRules.Trigger, value: int) -> void:
+    for beat_row in StoryRules.BEATS:
+        if not StoryRules.is_due(beat_row, trigger, value, _story, _day):
+            continue
+        var kind: int = beat_row["kind"]
+        if kind == StoryRules.Kind.SCENE and _pending_scene != &"":
+            continue
+        _story[StringName(beat_row["id"])] = _day
+        if kind == StoryRules.Kind.SCENE:
+            _pending_scene = StringName(beat_row["id"])
 
 func preview_travel(target_cell: Variant, destination: GameRules.MapId) -> Dictionary:
     var failure := _travel_failure(target_cell, destination)
