@@ -53,9 +53,9 @@ A new file, `scripts/game/story_rules.gd` (`class_name StoryRules extends RefCou
 | `s2_harvest` | `CROP_HARVESTED` | Turnip | 12 scene lines |
 | `s2_chat` | `EVENING` | from 21:00, after `s2_harvest` | 7 messages |
 
-- Each row has `id`, `chapter`, `trigger`, that trigger's condition (`minutes` or `crop`), and either `lines` (a scene) or `messages` (a chat).
+- Each row has `id`, `kind`, `chapter`, `trigger`, that trigger's condition (`minutes` or `crop`), and its content. `Kind` is a closed enum, like `CraftRules.Kind`: a `SCENE` row has `lines` and a `CHAT` row has `messages`.
 - Scene lines use the prologue's `{kind, text}` shape with `ContentRules.LineKind`.
-- A message is `{from, text}` or `{from, photo}`, where `photo` is a `CropKind`.
+- A message is `{from, text}` or `{from, photo}`. `from` is the closed enum `Sender` (`KENJI`, `KENTA`) and `photo` is a `CropKind`.
 - A row may also have these prerequisites:
   - `after`: beat ids that must have played;
   - `from_day`: the first running day it may play;
@@ -68,6 +68,7 @@ A new file, `scripts/game/story_rules.gd` (`class_name StoryRules extends RefCou
   - `beat(id) -> Dictionary`.
   - `chats(played) -> Array[Dictionary]`: the arrived chats with their day, sorted by day, then hour, then table order.
   - `unread_count(snapshot) -> int`: arrived chats minus the read marker. Both badges and the app call it, so they cannot disagree.
+  - `banner_preview(beat_id) -> String`: Kenta's first text message in that chat. S2's chat opens with Kenji's photo and Kenji's own text, so the first message is not safe to use.
 
 HPA-958 adds its own `Trigger` values and rows. No hook for it is built here.
 
@@ -115,21 +116,25 @@ Reading is saved by the overnight save, like every other daytime command.
 
 | Moves to `LinePlayer` | Stays in `OnboardingOverlay` |
 | --- | --- |
-| the dock, name tag, role pill and body | `PrologueStage`, scrim and letterbox bars |
-| portrait, narration and note card | scene tag, scene dots, fade through black |
+| the dock, name tag, role pill and body | `PrologueStage` and letterbox bars |
+| portrait, narration with its scrim, and note card | scene tag, scene dots, fade through black |
 | typing, name pop, note drop, portrait motion | Continue hint, Begin Day 1 and its glow |
 | the line index and "finish the line, then advance" | the scene index |
 | Enter, Space, click and Esc | the tutorial card |
 | the keyed tween helpers | |
 
-- `play(lines, portrait := -1)` starts a list of lines. `reshow()` redraws the current line after a language change. `stop()` kills every tween and settles.
+- `play(lines, portrait := -1, typing_delay := 0.0)` starts a list of lines. The delay applies to the first line only: the prologue passes `TYPING_DELAY_SECONDS` to wait out its fade from black, and a story scene passes nothing.
+- `reshow()` redraws the current line after a language change. `stop()` kills every tween and settles.
+- `advance(by_click := false)` and `skip()` are what the keys call, and what both owners' buttons call.
+- `dock_footer()` and `dock_overlay()` are mounts for the owner's controls, in the way `PhoneFrame` offers mounts. The prologue puts Begin Day 1 in the footer; the story scene puts its dots and buttons there and its chapter pill in the overlay.
+- `visible_text()` returns the text on screen, translated. The MCP driver uses it instead of private fields.
 - Signals: `line_shown(index, first)`, `finished(by_click)` when the player advances past the last line, and `skipped` on Esc.
 - `by_click` exists because a click on the prologue's last page does nothing today; only Enter, Space or the button begins Day 1. The overlay ignores `finished(true)` on its last scene.
 - `locked` ignores input while the prologue fades between scenes.
 - `animate` keeps its meaning. `OnboardingOverlay.animate` stays as the fixture switch and passes its value on.
-- The overlay's `OpeningPanel` node becomes a `LinePlayer` with the same name, and the overlay adds its own pieces to it. The node names and the `find_child()` paths in today's tests keep working.
+- The overlay's `OpeningPanel` node becomes a `LinePlayer` with the same name, so the `find_child()` paths in today's tests keep working. The player builds all of its own nodes. The overlay then only **appends** the bars, the header and the fade on top, and never reorders the player's children. The picture is the same as today, because the bars and the header do not overlap the portrait, note or dock.
 
-`LinePlayer.new(true)` gives the story look; the default is the prologue look. The story look differs in these ways:
+The look is a closed enum, `LinePlayer.new(Mode.PROLOGUE)` or `LinePlayer.new(Mode.STORY)`. The scrim, the floating narration and the note card are built only in `PROLOGUE`. `STORY` differs in these ways:
 
 - Narration goes in the white box, with no name tag.
 - Kenji's thoughts get a violet-to-blue name tag, a "Thinking" pill, and violet slanted text in parentheses. M PLUS 1 has no italic, so the slant is a `FontVariation` transform.
@@ -141,11 +146,13 @@ Reading is saved by the overnight save, like every other daytime command.
 
 - **Box:** 1680 px wide and at least 300 px tall, 120 px from the sides and 40 px from the bottom.
 - **Top line:** violet to blue for thoughts, pink to orange otherwise.
-- **Scene tag:** place and time ("Farm · 09:40") at (120, 44).
+- **Scene tag:** place and time ("Farm · 09:40") at (120, 44). The place comes from a new `GameRules.MAP_NAMES`, one name per `MapId` including Farmhouse. It replaces `TruckPanel.NAMES`, which has no name for the house.
 - **Chapter pill:** "CHAPTER 1 · SPRING", top right of the box. The season comes from the day.
 - **Footer:** one dot per line and "9 / 12", then Esc skip and an Enter Next button.
 
-It is a session-driven modal like the morning summary: `GameHud.render()` shows it while `pending_scene` is set and no morning summary is up. It joins `_primary_modals`, so the farmer and the clock stop. `_open_modal()` and `close_modals()` treat it like the morning summary, so no other panel replaces it and a map swap does not restart it. `WorldShell` turns its `scene_acknowledged` signal into `acknowledge_scene()`.
+It is a session-driven modal like the morning summary, and it joins `_primary_modals`, so the farmer and the clock stop. `_open_modal()` and `close_modals()` treat it like the morning summary, so no other panel replaces it and a map swap does not restart it. `WorldShell` turns its `scene_acknowledged` signal into `acknowledge_scene()`.
+
+**One session modal at a time.** `GameHud.render()` picks the winner in this order: month report, morning summary, story scene. It hides the others **before** it opens the winner. Without that order, a night that ends while a scene is showing would lock up: `_open_modal()` refuses the summary while another session modal is visible. The scene comes back once the summary is closed. Presenting the same beat again keeps the current line.
 
 The harvest pose and pop still play, under the box, because `PlayerController` advances a pose while input is off. A held Space does not skip lines, because repeated key events are ignored.
 
@@ -157,8 +164,8 @@ The harvest pose and pop still play, under the box, because `PlayerController` a
 - **Contact card:** Kenta's avatar at 54 px, "Takahashi Kenta" and "Former colleague".
 - **Chat:** a date pill per chat ("Mon 1 Mar · 18:00", from `DateText.with_weekday()` and the row's hour), Kenta's light bubbles on the left with a 40 px avatar, and Kenji's green bubbles on the right.
 - **Photo:** a framed bubble with three Turnips from `UiStyle.crop_texture()`.
-- **Scrolling:** W and S, holding repeats. The whole history stays. The app opens at the first unread chat, or at the end if there is none.
-- **Reading:** opening the app reads everything. The first bubble of each chat that was unread keeps a NEW tag until the app closes.
+- **Scrolling:** W and S, holding repeats, with the held-key check `DecoratePanel` already uses. The whole history stays. The app opens at the first unread chat, or at the end if there is none.
+- **Reading:** opening the app reads everything. The first bubble of each chat that was unread keeps a NEW tag, and the header keeps its pill, until the app closes. Marking the chats read re-renders the open panel at once, so `open_panel()` stores the old read count in `_unread_from` **before** the read signal goes out, and `present()` uses that stored value until the app closes.
 - **Empty state:** before S1 the chat area shows "No messages yet."
 
 "1 unread" means one chat, not 22 messages, as the ticket's acceptance says.
@@ -169,10 +176,11 @@ The harvest pose and pop still play, under the box, because `PlayerController` a
 - `controls` leaves the phone grid (`phone: false`). `PausePanel` builds its tile beside Resume with `AppShortcuts.entry(&"controls")`. Resume narrows from 414 to 348 px and the tile is 80 px. The Controls view hides the tile and shows Back at the same size. `?` and `/` work as before.
 - `AppShortcuts.set_unread(tile, count)` shows a red 34 px circle (`#ea3155`, 3 px white border) at the tile's top left, 6 px outside its corner. It is clear of the J badge, which is bottom right on the HUD and top right on the phone. Zero hides it.
 - **Banner:** part of `HudChrome`, so it hides under modals with the rest of the HUD.
-  - It shows Kenta's avatar, "Kenta" and the chat's first message, cut to one line.
+  - It shows Kenta's avatar, "Kenta" and `StoryRules.banner_preview()` of the newest chat, cut to one line.
   - It is 496×80 px at the top centre, 28 px down. When a wide wallet would reach it, it moves left to stay 16 px clear of the wallet and the clock card.
   - It slides down, stays 5 seconds and slides back up. It ignores the mouse, plays no sound and is not a modal, so the clock and farming go on.
   - `GameHud.render()` shows it when the number of arrived chats grew since the last snapshot and no morning summary is waiting. A Continue has no earlier snapshot, so it shows only the badge. So does a chat that arrived as Kenji lay down.
+  - It is dismissed as soon as nothing is unread. Otherwise, closing Messages within the 5 seconds would show it again for a chat the player just read.
 
 ### Copy
 
@@ -251,6 +259,7 @@ All rows go into `assets/i18n/strings.csv` with the English text as the key. The
 | CHAPTER %d · %s | 第%d章・%s | 第%d章・%s |
 | skip | 跳過 | スキップ |
 | Next | 下一句 | 次へ |
+| Farmhouse | 農舍 | 母屋 |
 
 **Changes from the script**
 
@@ -271,5 +280,5 @@ None of these blocks the work. The PR repeats them.
 
 - **One pending scene, not a queue.** Only one scene beat exists here, and a beat that has to wait keeps its trigger.
 - **A read count, not a flag per chat.** Chats arrive in order and opening the app reads them all, so one number is enough. If a later beat could be dated before a chat that was already read, this would need to change; none of the chapter 1 beats can.
-- **`LinePlayer` has two looks behind one flag,** not a style object. There are exactly two users.
+- **`LinePlayer` has two looks behind one enum,** not a style object. There are exactly two users.
 - **`GameHud` works out arrivals by comparing snapshots,** so the session needs no "just arrived" field.
