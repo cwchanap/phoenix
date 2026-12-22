@@ -138,12 +138,41 @@ func test_a_real_harvest_opens_the_scene_stops_the_world_and_still_finishes_the_
 	assert_true(hud.has_blocking_modal(), "the scene blocks the world")
 	assert_false(world._world_input_enabled, "input stops, so the clock stops with it")
 	assert_true(world.player.is_action_playing(), "the harvest pose is playing")
+
+	# The fixture switch stays off, so the test drives the clock through the
+	# real _process path the way production ticks. With the scene open the
+	# clock gate must freeze it: ~2.0 s of frames would be 13 game minutes
+	# ungated, and must leave the session time exactly where it was.
+	world.clock_running = true
+	world.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_IN)
+	assert_true(world._clock_window_focused)
+	var minutes := int(session.snapshot()["time_minutes"])
+	for _frame in 20:
+		world._process(0.1)
+	assert_eq(
+		int(session.snapshot()["time_minutes"]),
+		minutes,
+		"the open scene stops the clock",
+	)
+
 	var frames := 0
 	while world.player.is_action_playing() and frames < 120:
 		await get_tree().physics_frame
 		frames += 1
 	assert_false(world.player.is_action_playing(), "the pose still finishes under the box")
 	assert_true(panel.visible, "the scene still waits after the pose")
+
+	# Control: the same ticks advance the clock once the scene is gone, so
+	# the frozen-clock assertion above is known to be live.
+	await _press_key(KEY_ESCAPE)
+	assert_false(panel.visible)
+	world._process(0.1)
+	world._process(0.1)
+	assert_eq(
+		int(session.snapshot()["time_minutes"]),
+		minutes + 1,
+		"the clock ticks again after the scene is acknowledged",
+	)
 
 
 func test_finishing_all_12_lines_acknowledges_and_leaves_the_world_open() -> void:
@@ -332,6 +361,16 @@ func test_app_keys_do_not_replace_the_scene() -> void:
 		assert_false(_session_panel(hud, entry["name"]).visible, "the app key opens nothing")
 		_only_visible_primary_modal_is(hud, panel)
 
+	# J is the Messages key from step 5; until that action exists it must
+	# stay an unbound physical key that neither opens an app nor advances.
+	await _press_key(KEY_J)
+	assert_eq(
+		panel.line_counter_text(),
+		"1 / %d" % LINE_COUNT,
+		"J neither opens an app nor advances a line",
+	)
+	_only_visible_primary_modal_is(hud, panel)
+
 	await _press_key(KEY_ESCAPE)
 	assert_false(hud._pause_panel.visible, "Esc skips instead of opening Pause")
 	assert_eq(String(session.snapshot()["pending_scene"]), "")
@@ -393,16 +432,63 @@ func test_all_12_lines_fit_the_box_in_the_three_languages() -> void:
 		assert_not_null(box)
 		if box == null:
 			return
+		var content := player.find_child("Content", true, false) as Control
+		assert_not_null(content)
+		if content == null:
+			return
+		var body := content.get_node("Body") as Label
+		assert_not_null(body)
+		if body == null:
+			return
+		var last_height := -1.0
 		for index in LINE_COUNT:
 			assert_eq(panel.line_counter_text(), "%d / %d" % [index + 1, LINE_COUNT])
+			# Let the line's own layout converge before measuring it: the body's
+			# height assignment trails its text swap by a frame or two, so the
+			# wait continues until the minimum is stable AND fits its size.
+			last_height = -1.0
+			for _frame in 10:
+				await get_tree().process_frame
+				var minimum := body.get_combined_minimum_size().y
+				var converged := (
+					is_equal_approx(minimum, last_height)
+					and minimum <= body.size.y + 0.5
+				)
+				last_height = minimum
+				if converged:
+					break
 			var rect := box.get_global_rect()
 			assert_eq(rect.size.x, 1680.0, "the box is 1680 px wide")
 			assert_gte(rect.size.y, 300.0, "the box is at least 300 px tall")
 			assert_gte(rect.position.y, 0.0, "the box stays on screen")
 			assert_lte(rect.end.y, 1080.0, "the box stays on screen")
+			assert_lte(
+				_body_text_height(body),
+				body.size.y + 1.0,
+				"the rendered body of line %d fits the label's area" % (index + 1),
+			)
 			player.advance()
 		panel.queue_free()
 	TranslationServer.set_locale("en")
+
+
+func _body_text_height(body: Label) -> float:
+	# The height the rendered body needs at the width the label is given,
+	# measured with the label's own font (the slanted thought font included).
+	# The label auto-translates its text, so measure the atr() string the
+	# engine really lays out, not the English source in `body.text`. The box
+	# grows with the wrapped text, so a converged label always holds its full
+	# text; this catches one that has been squeezed below its need.
+	return (
+		body.get_theme_font("font")
+			.get_multiline_string_size(
+				body.atr(body.text),
+				HORIZONTAL_ALIGNMENT_LEFT,
+				body.size.x,
+				body.get_theme_font_size("font_size"),
+			)
+			.y
+	)
 
 
 func _present_scene(locale := "en") -> StoryScenePanel:
