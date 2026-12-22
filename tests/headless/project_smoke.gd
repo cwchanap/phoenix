@@ -78,6 +78,12 @@ func _init() -> void:
     if ping == null or ping.loop_mode != AudioStreamWAV.LOOP_DISABLED:
         _fail("story message ping must play once")
         return
+    if not ping.stereo or ping.mix_rate != 44100:
+        _fail("story message ping must be stereo 44100 Hz")
+        return
+    if roundi(ping.get_length() * ping.mix_rate) != 35280:
+        _fail("story message ping must be exactly 35280 frames")
+        return
     var story_loops := {
         "res://assets/audio/story-wind.wav": 441000,
         "res://assets/audio/music-mystery.wav": 1323000,

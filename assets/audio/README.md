@@ -12,6 +12,8 @@ The three approved takes are option A in the [ElevenLabs flow](https://elevenlab
 | `story-wind.wav` | 1 June morning with map music stopped | 441,000 | −43.00 |
 | `music-mystery.wav` | S3 stone and S4 ledger conversations, then resume map music | 1,323,000 | −19.70 |
 
+`story-wind.wav` is authored as a Sound/ambience bed, not a music bed. Route it on a Sound-controlled ambience player using the existing −12 dB ambience headroom while `MusicPlayer` is stopped. Its −43.00 dBFS source RMS intentionally sits 3–4 dB below the farm ambience beds, so do not add makeup gain or route it through `MusicPlayer`.
+
 The project license record above identifies a paid ElevenLabs subscription allowing commercial distribution in the game without attribution. The connector did not report the current tier. Confirm coverage for these generations before release.
 
 ### Message ping
