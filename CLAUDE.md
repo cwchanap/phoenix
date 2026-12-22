@@ -490,8 +490,8 @@ There is no JavaScript or Tauri runtime in the current checkout.
   stays unplayed until its next trigger, and a waiting scene refuses nothing.
   `acknowledge_scene()` (`SCENE_ACKNOWLEDGED`/`NO_SCENE`) and
   `read_messages()` (`MESSAGES_READ`) cost no time and are silent. Chats are
-  read by count (`StoryRules.unread_count()`, which both badges and the app
-  share), and the overnight save is the only save.
+  read by count (`StoryRules.unread_count()`, which both badges and the
+  banner share), and the overnight save is the only save.
 - The persisted HPA-597 fields (`intro_acknowledged`, `tutorial`, `shipped`)
   and HPA-1271's `month_shipped` are copied through `state()` and
   `snapshot()`; old saves missing them are intentionally incompatible.

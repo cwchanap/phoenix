@@ -110,33 +110,33 @@ static func beat(id: StringName) -> Dictionary:
     return BEATS[index]
 
 
-## Whether `beat` fires now: it has not played, the trigger matches (`value`
+## Whether `row` fires now: it has not played, the trigger matches (`value`
 ## is the clock minutes or the harvested crop kind), and every prerequisite
 ## holds against `played` (beat id -> day) on running day `day`.
-static func is_due(beat: Dictionary, trigger: Trigger, value: int, played: Dictionary, day: int) -> bool:
-    if played.has(beat["id"]) or int(beat["trigger"]) != trigger:
+static func is_due(row: Dictionary, trigger: Trigger, value: int, played: Dictionary, day: int) -> bool:
+    if played.has(row["id"]) or int(row["trigger"]) != trigger:
         return false
-    match int(beat["trigger"]):
+    match int(row["trigger"]):
         Trigger.EVENING:
-            if value < int(beat["minutes"]):
+            if value < int(row["minutes"]):
                 return false
         Trigger.CROP_HARVESTED:
-            if value != int(beat["crop"]):
+            if value != int(row["crop"]):
                 return false
-    for id in beat.get("after", []):
+    for id in row.get("after", []):
         if not played.has(id):
             return false
-    if beat.has("from_day") and day < int(beat["from_day"]):
+    if row.has("from_day") and day < int(row["from_day"]):
         return false
-    if beat.has("seasons") and not (beat["seasons"] as Array).has(CalendarRules.season_of_day(day)):
+    if row.has("seasons") and not (row["seasons"] as Array).has(CalendarRules.season_of_day(day)):
         return false
-    if beat.get("cooldown", false) and not played.is_empty():
+    if row.get("cooldown", false) and not played.is_empty():
         var latest := 0
         for played_day in played.values():
             latest = maxi(latest, int(played_day))
         if day - latest < COOLDOWN_DAYS:
             return false
-    if beat.has("lapsed_by") and played.has(beat["lapsed_by"]):
+    if row.has("lapsed_by") and played.has(row["lapsed_by"]):
         return false
     return true
 
@@ -168,7 +168,7 @@ static func _chat_is_earlier(a: Dictionary, b: Dictionary) -> bool:
     return int(a["order"]) < int(b["order"])
 
 
-## Arrived chats minus the read marker. Both badges and the app call it, so
+## Arrived chats minus the read marker. Both badges and the banner use it, so
 ## they cannot disagree.
 static func unread_count(snapshot: Dictionary) -> int:
     var story: Dictionary = snapshot.get("story", {})
