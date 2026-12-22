@@ -240,3 +240,16 @@ func test_story_mode_builds_no_scrim_floating_narration_or_note_card() -> void:
     assert_not_null(prologue.find_child("Scrim", true, false))
     assert_not_null(prologue.find_child("Narration", true, false))
     assert_not_null(prologue.find_child("NoteCard", true, false))
+
+func test_a_story_line_kenji_says_aloud_is_tagged_as_his() -> void:
+    var story := _spawn(LinePlayer.Mode.STORY)
+    story.play([{"kind": ContentRules.LineKind.DIALOGUE, "text": "Morning."}])
+    await _settle()
+    var tag := story.find_child("NameTag", true, false) as SlantTag
+    assert_eq((tag.get_node("Text") as Label).text, ContentRules.OPENING_SPEAKER)
+    assert_eq((story.find_child("Role", true, false) as Label).text, ContentRules.OPENING_ROLE)
+    assert_false((story.find_child("Portrait", true, false) as Control).visible)
+
+func test_a_player_does_not_process_before_it_plays() -> void:
+    for mode in [LinePlayer.Mode.PROLOGUE, LinePlayer.Mode.STORY]:
+        assert_false(_spawn(mode).is_processing())

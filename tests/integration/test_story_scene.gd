@@ -132,7 +132,7 @@ func test_a_real_harvest_opens_the_scene_stops_the_world_and_still_finishes_the_
 	var panel := await _harvest_opening_scene(world)
 	if panel == null:
 		return
-	assert_same(hud._primary_modals[hud._primary_modals.find(panel)], panel)
+	assert_true(hud._primary_modals.has(panel), "the scene is a primary modal")
 	assert_eq(String(session.snapshot()["pending_scene"]), String(SCENE_BEAT))
 	assert_eq(int(session.snapshot()["harvested"].get(&"turnip", 0)), 1)
 	assert_true(hud.has_blocking_modal(), "the scene blocks the world")
@@ -393,7 +393,7 @@ func test_narration_has_no_name_tag_and_thoughts_get_the_violet_tag_and_parenthe
 	var lines: Array = StoryRules.beat(SCENE_BEAT)["lines"]
 
 	assert_eq(panel.scene_tag_text(), "Farm · 09:40")
-	assert_eq(panel.chapter_text(), "CHAPTER 1 · Spring")
+	assert_eq(panel.chapter_text(), "CHAPTER 1 · SPRING")
 	assert_eq(panel.line_counter_text(), "1 / %d" % LINE_COUNT)
 
 	assert_true(name_row.visible == false, "narration has no name tag")
@@ -414,10 +414,23 @@ func test_narration_has_no_name_tag_and_thoughts_get_the_violet_tag_and_parenthe
 		LinePlayer.INNER_VOICE_BODY,
 		"the thought reads in violet",
 	)
-	assert_ne(
+	# The x axis carries the shear, so the tops lean right of a level baseline
+	# (the other axis tilts the baseline and leaves the stems upright). The CJK
+	# fallbacks draw their own glyphs, so each needs the same transform.
+	var slant := Transform2D(Vector2(1.0, 0.2), Vector2(0.0, 1.0), Vector2.ZERO)
+	var slanted := body.get_theme_font("font") as FontVariation
+	assert_eq(slanted.variation_transform, slant, "the thought text is slanted")
+	assert_eq(slanted.fallbacks.size(), 2, "the Noto JP and TC fallbacks")
+	for fallback in slanted.fallbacks:
+		assert_eq(
+			(fallback as FontVariation).variation_transform, slant, "the fallbacks lean too",
+		)
+
+	player.advance()
+	assert_eq(
 		(body.get_theme_font("font") as FontVariation).variation_transform,
 		Transform2D(),
-		"the thought text is slanted",
+		"the narration after a thought is upright again",
 	)
 
 
@@ -440,6 +453,8 @@ func test_all_12_lines_fit_the_box_in_the_three_languages() -> void:
 		assert_not_null(body)
 		if body == null:
 			return
+		var footer := player.dock_footer()
+		var footer_y := 0.0
 		for index in LINE_COUNT:
 			var line: Dictionary = StoryRules.beat(SCENE_BEAT)["lines"][index]
 			# What THIS line must show, built with the same templates the story
@@ -527,9 +542,148 @@ func test_all_12_lines_fit_the_box_in_the_three_languages() -> void:
 				body.size.y + 1.0,
 				"the rendered body of line %d fits the label's area" % (index + 1),
 			)
+			var footer_rect := footer.get_global_rect()
+			if index == 0:
+				footer_y = footer_rect.position.y
+			assert_eq(
+				footer_rect.position.y,
+				footer_y,
+				"the footer of line %d stays where line 1 had it (%s)" % [index + 1, locale],
+			)
+			assert_eq(
+				rect.end.y - footer_rect.end.y,
+				22.0,
+				"the footer of line %d sits on the box's bottom margin (%s)" % [index + 1, locale],
+			)
 			player.advance()
 		panel.queue_free()
 	TranslationServer.set_locale("en")
+
+
+func test_the_skip_hint_reads_on_the_white_box() -> void:
+	var panel := await _present_scene()
+	if panel == null:
+		return
+	var skip := panel.find_child("StorySkip", true, false) as Button
+	var captions: Array[String] = []
+	for node in skip.find_children("*", "Label", true, false):
+		var caption := node as Label
+		if caption.name != "Key":
+			captions.append(caption.text)
+			assert_eq(
+				caption.get_theme_color("font_color"),
+				UiStyle.INK_MUTED,
+				"a white caption would vanish into the white box",
+			)
+	assert_eq(captions, ["skip"] as Array[String])
+
+
+func test_the_top_line_stays_rounded_and_follows_each_line_kind() -> void:
+	var panel := await _present_scene()
+	if panel == null:
+		return
+	var player := panel.find_child("LinePlayer", true, false) as LinePlayer
+	# Narration, thought, narration, thought: the line's kind picks the colours.
+	for index in 4:
+		var line: Dictionary = StoryRules.beat(SCENE_BEAT)["lines"][index]
+		await _assert_band(player, int(line["kind"]) == ContentRules.LineKind.INNER_VOICE)
+		player.advance()
+
+	# Coming back after a session card keeps the thought's colours.
+	assert_eq(panel.line_counter_text(), "5 / %d" % LINE_COUNT)
+	panel.visible = false
+	await get_tree().process_frame
+	panel.visible = true
+	panel.present(StoryRules.beat(SCENE_BEAT), 1, 9 * 60 + 40, GameRules.MapId.FARM)
+	await _assert_band(player, true)
+
+
+func test_a_scene_that_opens_on_a_thought_has_the_violet_top_line() -> void:
+	var panel := await _present_scene()
+	if panel == null:
+		return
+	panel.present(
+		{
+			"id": &"thought_first",
+			"chapter": 1,
+			"lines": [{"kind": ContentRules.LineKind.INNER_VOICE, "text": "..."}],
+		},
+		1,
+		9 * 60,
+		GameRules.MapId.FARM,
+	)
+	await _assert_band(panel.find_child("LinePlayer", true, false) as LinePlayer, true)
+
+
+func test_passed_dots_are_tinted_apart_from_the_ones_to_come() -> void:
+	var panel := await _present_scene()
+	if panel == null:
+		return
+	var player := panel.find_child("LinePlayer", true, false) as LinePlayer
+	player.advance()
+	player.advance()
+	var dots := panel.find_child("Dots", true, false)
+	var fills: Array[Color] = []
+	for index in 4:
+		var dot := dots.get_child(index) as PanelContainer
+		fills.append((dot.get_theme_stylebox("panel") as StyleBoxFlat).bg_color)
+	assert_eq(
+		fills,
+		[Color("ffb3cb"), Color("ffb3cb"), UiStyle.ACCENT, Color("f0d6e0")] as Array[Color],
+		"passed, passed, current, to come",
+	)
+
+
+func test_an_acknowledged_scene_stops_its_line_player() -> void:
+	for keycode in [KEY_ESCAPE, KEY_ENTER]:
+		var panel := await _present_scene()
+		if panel == null:
+			return
+		var player := panel.find_child("LinePlayer", true, false) as LinePlayer
+		watch_signals(panel)
+		panel.animate = true
+		if keycode == KEY_ENTER:
+			# Onto the last line, still typing: Enter finishes it, then the scene.
+			for _line in LINE_COUNT - 2:
+				player.advance()
+				player.advance()
+			player.advance()
+		else:
+			panel.present(
+				StoryRules.beat(&"s2_harvest").merged({"id": &"replay"}, true),
+				1,
+				9 * 60,
+				GameRules.MapId.FARM,
+			)
+			assert_true(player.is_processing(), "a playing scene processes")
+		assert_false(player.is_line_revealed(), "the line is still typing")
+		await _press_key(keycode)
+		if keycode == KEY_ENTER:
+			await _press_key(keycode)
+		assert_signal_emit_count(panel, "scene_acknowledged", 1)
+		assert_false(player.is_running(&"reveal"), "no reveal outlives the scene")
+		assert_false(player.is_processing(), "the hidden scene stops processing")
+		panel.queue_free()
+
+
+## The band is a texture built for its own size (so its corners follow the
+## card's), in the thought gradient or the accent one.
+func _assert_band(player: LinePlayer, thought: bool) -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var band := player.find_child("Band", true, false) as Control
+	var fill := band.find_child("Gradient", true, false) as TextureRect
+	var image := fill.texture.get_image()
+	assert_eq(image.get_size(), Vector2i(band.size), "the texture is built for the band")
+	assert_eq(image.get_pixel(0, 0).a, 0.0, "the left corner is rounded away")
+	assert_eq(image.get_pixel(image.get_width() - 1, 0).a, 0.0, "and the right one")
+	var colors: Array[Color] = (
+		LinePlayer.THOUGHT_GRADIENT if thought else UiStyle.ACCENT_GRADIENT
+	)
+	var expected := colors[0].lerp(colors[1], 0.5)
+	var middle := image.get_pixel(image.get_width() / 2, image.get_height() / 2)
+	for channel in 3:
+		assert_almost_eq(middle[channel], expected[channel], 0.02, "the band's colour")
 
 
 func _body_text_height(body: Label) -> float:

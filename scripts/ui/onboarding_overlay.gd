@@ -122,7 +122,7 @@ func _build_opening() -> void:
     UiStyle.pin(_header, CORNER_TOP_LEFT, SCENE_TAG_POSITION)
     _scene_tag = SlantTag.new("", [UiStyle.ACCENT_2], UiStyle.CARD, 22)
     _scene_tag.name = "SceneTag"
-    _pad_tag(_scene_tag, 24, 7)
+    _scene_tag.pad(24, 7)
     _header.add_child(_scene_tag)
     _progress_dots = UiStyle.hbox(8)
     _progress_dots.name = "ProgressDots"
@@ -443,15 +443,6 @@ func _bar_row(bar: ColorRect) -> HBoxContainer:
     var row := UiStyle.hbox(0)
     inset.add_child(row)
     return row
-
-## Gives a slant tag the mockup's padding, in px, around its caption.
-func _pad_tag(tag: SlantTag, horizontal: int, vertical: int) -> void:
-    var pad := StyleBoxEmpty.new()
-    pad.content_margin_left = horizontal
-    pad.content_margin_right = horizontal
-    pad.content_margin_top = vertical
-    pad.content_margin_bottom = vertical
-    tag.add_theme_stylebox_override("panel", pad)
 
 func set_tutorial_cards_enabled(enabled: bool) -> void:
     _tutorial_cards_enabled = enabled
