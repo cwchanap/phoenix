@@ -46,7 +46,7 @@ const STORY_DOCK_MARGIN := 40.0
 const STORY_BOX_MIN_HEIGHT := 300.0
 ## Kenji's thoughts read violet to blue — tag, pill and top line alike;
 ## every other line keeps the pink-to-orange accent.
-const THOUGHT_GRADIENT: Array[Color] = [INNER_VOICE_INK, Color("4a8fd9")]
+const THOUGHT_GRADIENT: Array[Color] = [UiStyle.VIOLET, UiStyle.BLUE]
 
 ## Plays the HPA-1250 motion. Fixtures set it false for instant, still pages.
 var animate := true
@@ -56,9 +56,7 @@ var locked := false
 
 var _mode := Mode.PROLOGUE
 var _scrim: TextureRect
-var _band: TextureRect
-var _thought_band: Texture2D
-var _plain_band: Texture2D
+var _band: PanelContainer
 var _portrait: TextureRect
 var _narration: Label
 var _note_drop: Control
@@ -93,6 +91,8 @@ func _init(mode := Mode.PROLOGUE) -> void:
     set_anchors_preset(Control.PRESET_FULL_RECT)
 
 func _ready() -> void:
+    # Nothing to animate until play().
+    set_process(false)
     gui_input.connect(_on_gui_input)
     if _mode == Mode.PROLOGUE:
         _scrim = _build_scrim()
@@ -144,12 +144,7 @@ func _ready() -> void:
         (_dock.find_child("Box", true, false) as Control).custom_minimum_size = Vector2(
             0, STORY_BOX_MIN_HEIGHT
         )
-        _band = (
-            (_dock.find_child("Band", true, false) as Control)
-            .find_child("Gradient", true, false) as TextureRect
-        )
-        _thought_band = UiStyle.gradient_texture(THOUGHT_GRADIENT)
-        _plain_band = UiStyle.gradient_texture(UiStyle.ACCENT_GRADIENT)
+        _band = _dock.find_child("Band", true, false) as PanelContainer
     add_child(_dock)
     var content := _dock.find_child("Content", true, false) as VBoxContainer
     _dock_overlay = _dock.find_child("Overlay", true, false) as Control
@@ -164,6 +159,11 @@ func _ready() -> void:
     _dock_footer = UiStyle.hbox(18)
     _dock_footer.name = "Footer"
     content.add_child(_dock_footer)
+    if _mode == Mode.STORY:
+        # The box has a floor height, so the body takes the slack and the
+        # footer stays on the bottom edge however short the line is.
+        (content.get_parent() as Control).size_flags_vertical = Control.SIZE_EXPAND_FILL
+        _body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 
     _name_row = UiStyle.hbox(14)
     _name_row.name = "NameRow"
@@ -171,7 +171,7 @@ func _ready() -> void:
     UiStyle.pin(_name_row, CORNER_TOP_LEFT, Vector2(40, -28))
     _name_tag = SlantTag.new("", UiStyle.ACCENT_GRADIENT, UiStyle.CARD, 34)
     _name_tag.name = "NameTag"
-    _pad_tag(_name_tag, 30, 6)
+    _name_tag.pad(30, 6)
     _name_row.add_child(_name_tag)
     var role_pill := PanelContainer.new()
     role_pill.name = "RolePill"
@@ -461,18 +461,23 @@ func _render_dock(line: Dictionary, kind: int, speaker: int) -> void:
     if kind == ContentRules.LineKind.INNER_VOICE:
         _name_tag.set_tag(ContentRules.OPENING_SPEAKER, [UiStyle.NIGHT])
         _set_role(ContentRules.INNER_VOICE_LABEL, INNER_VOICE_INK)
-    elif speaker >= 0:
-        _name_tag.set_tag(VillagerRules.display_name(speaker), UiStyle.ACCENT_GRADIENT)
-        _set_role(VillagerRules.role_label(speaker), UiStyle.INK_MUTED)
     else:
-        _name_tag.set_tag(ContentRules.OPENING_SPEAKER, UiStyle.ACCENT_GRADIENT)
-        _set_role(ContentRules.OPENING_ROLE, UiStyle.INK_MUTED)
+        _tag_speaker(speaker)
     var text_value := String(line["text"])
     _body.text = (tr("“%s”") % tr(text_value)) if kind == ContentRules.LineKind.DIALOGUE else text_value
     if kind == ContentRules.LineKind.INNER_VOICE:
         UiStyle.text(_body, 34, INNER_VOICE_BODY, 500)
     else:
         UiStyle.text(_body, 36, UiStyle.INK, 700)
+
+## The pink tag of whoever speaks aloud: a resident, or else Kenji.
+func _tag_speaker(speaker: int) -> void:
+    if speaker >= 0:
+        _name_tag.set_tag(VillagerRules.display_name(speaker), UiStyle.ACCENT_GRADIENT)
+        _set_role(VillagerRules.role_label(speaker), UiStyle.INK_MUTED)
+    else:
+        _name_tag.set_tag(ContentRules.OPENING_SPEAKER, UiStyle.ACCENT_GRADIENT)
+        _set_role(ContentRules.OPENING_ROLE, UiStyle.INK_MUTED)
 
 func _set_role(text_value: String, color: Color) -> void:
     _role.text = text_value
@@ -489,7 +494,7 @@ func _render_story_dock(line: Dictionary, kind: int, speaker: int) -> void:
         return
     var thought := kind == ContentRules.LineKind.INNER_VOICE
     _name_row.visible = kind != ContentRules.LineKind.NARRATION
-    _band.texture = _thought_band if thought else _plain_band
+    UiStyle.set_band_colors(_band, THOUGHT_GRADIENT if thought else UiStyle.ACCENT_GRADIENT)
     if kind == ContentRules.LineKind.NARRATION:
         _body.text = String(line["text"])
         UiStyle.text(_body, 34, UiStyle.INK, 500)
@@ -501,8 +506,7 @@ func _render_story_dock(line: Dictionary, kind: int, speaker: int) -> void:
         UiStyle.text(_body, 34, INNER_VOICE_BODY, 500)
         _body.add_theme_font_override("font", UiStyle.slanted_font(500))
         return
-    _name_tag.set_tag(VillagerRules.display_name(speaker), UiStyle.ACCENT_GRADIENT)
-    _set_role(VillagerRules.role_label(speaker), UiStyle.INK_MUTED)
+    _tag_speaker(speaker)
     _body.text = tr("“%s”") % tr(String(line["text"]))
     UiStyle.text(_body, 36, UiStyle.INK, 700)
 
@@ -520,12 +524,3 @@ func _picture(picture_name: String, picture_position: Vector2, picture_size: Vec
     UiStyle.pin(picture, CORNER_TOP_LEFT, picture_position)
     add_child(picture)
     return picture
-
-## Gives a slant tag the mockup's padding, in px, around its caption.
-func _pad_tag(tag: SlantTag, horizontal: int, vertical: int) -> void:
-    var pad := StyleBoxEmpty.new()
-    pad.content_margin_left = horizontal
-    pad.content_margin_right = horizontal
-    pad.content_margin_top = vertical
-    pad.content_margin_bottom = vertical
-    tag.add_theme_stylebox_override("panel", pad)

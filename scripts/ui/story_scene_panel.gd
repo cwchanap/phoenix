@@ -13,10 +13,12 @@ signal scene_acknowledged
 const SCENE_TAG_POSITION := Vector2(120, 44)
 ## The chapter pill straddles the box's top-right corner, mirroring the
 ## player's name tag on the top-left.
-const PILL_MARGIN := Vector2(40, -28)
+const PILL_MARGIN := Vector2(40, -24)
+const PILL_GRADIENT: Array[Color] = [Color("2b1d3a"), Color("4a2d5f")]
 const DOT_SIZE := 10.0
 const DOT_ACTIVE_WIDTH := 34.0
-const DOT_IDLE := Color(UiStyle.INK_MUTED, 0.35)
+const DOT_IDLE := Color("f0d6e0")
+const DOT_DONE := Color("ffb3cb")
 
 ## Plays the LinePlayer's motion. Fixtures set it false for instant, still
 ## lines; turning it off mid-line settles the line at once.
@@ -33,6 +35,7 @@ var animate := true:
 var _player: LinePlayer
 var _scene_tag: SlantTag
 var _chapter: Label
+var _season_dot: PanelContainer
 var _dots: HBoxContainer
 var _counter: Label
 # The beat now playing, so presenting it again keeps the current line.
@@ -50,30 +53,29 @@ func _build_player() -> void:
     _player.animate = animate
     add_child(_player)
     _player.line_shown.connect(_on_line_shown)
-    _player.finished.connect(_on_player_finished)
-    _player.skipped.connect(func() -> void: scene_acknowledged.emit())
+    _player.finished.connect(func(_by_click: bool) -> void: _acknowledge())
+    _player.skipped.connect(_acknowledge)
 
 func _build_chrome() -> void:
     _scene_tag = SlantTag.new("", [UiStyle.ACCENT_2], UiStyle.CARD, 22)
     _scene_tag.name = "SceneTag"
-    var pad := StyleBoxEmpty.new()
-    pad.content_margin_left = 24
-    pad.content_margin_right = 24
-    pad.content_margin_top = 7
-    pad.content_margin_bottom = 7
-    _scene_tag.add_theme_stylebox_override("panel", pad)
+    _scene_tag.pad(24, 7)
     add_child(_scene_tag)
     UiStyle.pin(_scene_tag, CORNER_TOP_LEFT, SCENE_TAG_POSITION)
 
-    var pill := PanelContainer.new()
+    var pill := UiStyle.gradient_surface(PILL_GRADIENT, UiStyle.PILL_RADIUS, [20, 11, 20, 11])
     pill.name = "ChapterPill"
-    pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    pill.add_theme_stylebox_override(
-        "panel", UiStyle.card(UiStyle.CARD, UiStyle.PILL_RADIUS, [18, 7, 18, 7])
-    )
-    _chapter = UiStyle.label("", 17, UiStyle.INK_MUTED, 800)
+    var pill_row := UiStyle.hbox(10)
+    pill.add_child(pill_row)
+    _season_dot = PanelContainer.new()
+    _season_dot.name = "SeasonDot"
+    _season_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    _season_dot.custom_minimum_size = Vector2(DOT_SIZE, DOT_SIZE)
+    _season_dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    pill_row.add_child(_season_dot)
+    _chapter = UiStyle.label("", 17, UiStyle.CARD, 900)
     _chapter.name = "Chapter"
-    pill.add_child(_chapter)
+    pill_row.add_child(_chapter)
     _player.dock_overlay().add_child(pill)
     UiStyle.pin(pill, CORNER_TOP_RIGHT, PILL_MARGIN)
 
@@ -89,7 +91,7 @@ func _build_chrome() -> void:
     spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
     spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     footer.add_child(spacer)
-    var skip := UiStyle.hit_button(UiStyle.key_hint("Esc", "skip", 17, UiStyle.CARD))
+    var skip := UiStyle.hit_button(UiStyle.key_hint("Esc", "skip", 17))
     # Not "Skip": the prologue's skip button owns that name for the app-wide
     # find_child() paths (the MCP driver and its tests resolve it).
     skip.name = "StorySkip"
@@ -111,10 +113,15 @@ func present(beat: Dictionary, day: int, time_minutes: int, map: int) -> void:
         "%s · %s" % [tr(GameRules.MAP_NAMES[map]), GameRules.format_time(time_minutes)],
         [UiStyle.ACCENT_2],
     )
+    var season := CalendarRules.season_of_day(day)
     _chapter.text = tr("CHAPTER %d · %s") % [
         int(beat["chapter"]),
-        tr(CalendarRules.season_name(CalendarRules.season_of_day(day))),
+        tr(CalendarRules.season_name(season)).to_upper(),
     ]
+    _season_dot.add_theme_stylebox_override(
+        "panel",
+        UiStyle.card(UiStyle.SEASON_COLORS[season], UiStyle.PILL_RADIUS, [0, 0, 0, 0], false),
+    )
     _build_dots(lines.size())
     var beat_id: StringName = beat["id"]
     if _presenting == beat_id:
@@ -143,10 +150,13 @@ func _on_line_shown(index: int, _first: bool) -> void:
         var active := dot_index == index
         dot.custom_minimum_size = Vector2(DOT_ACTIVE_WIDTH if active else DOT_SIZE, DOT_SIZE)
         (dot.get_theme_stylebox("panel") as StyleBoxFlat).bg_color = (
-            UiStyle.ACCENT if active else DOT_IDLE
+            UiStyle.ACCENT if active else DOT_DONE if dot_index < index else DOT_IDLE
         )
 
-func _on_player_finished(_by_click: bool) -> void:
+## Finishing and skipping end the same way; nothing keeps typing or breathing
+## behind the closed scene.
+func _acknowledge() -> void:
+    _player.stop()
     scene_acknowledged.emit()
 
 func _build_dots(count: int) -> void:

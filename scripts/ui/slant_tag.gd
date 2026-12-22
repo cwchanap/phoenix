@@ -10,16 +10,20 @@ var _colors: Array[Color] = []
 func _init(text_value: String = "", fill: Array[Color] = [UiStyle.ACCENT_2], ink: Color = UiStyle.CARD, font_size: int = 15) -> void:
 	_colors = fill
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var box := StyleBoxEmpty.new()
-	box.content_margin_left = 14
-	box.content_margin_right = 14
-	box.content_margin_top = 3
-	box.content_margin_bottom = 3
-	add_theme_stylebox_override("panel", box)
+	pad(14, 3)
 	var caption := UiStyle.label(text_value, font_size, ink, 900)
 	caption.name = "Text"
 	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(caption)
+
+## Gives the tag the mockup's padding, in px, around its caption.
+func pad(horizontal: int, vertical: int) -> void:
+	var box := StyleBoxEmpty.new()
+	box.content_margin_left = horizontal
+	box.content_margin_right = horizontal
+	box.content_margin_top = vertical
+	box.content_margin_bottom = vertical
+	add_theme_stylebox_override("panel", box)
 
 ## Retitles and recolours this tag in place, so pages update one tag instead of rebuilding it.
 func set_tag(text_value: String, fill: Array[Color]) -> void:

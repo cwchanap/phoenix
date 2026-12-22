@@ -82,10 +82,15 @@ static func _weighted(base: Font, weight: int) -> FontVariation:
 	return variation
 
 ## M PLUS 1 has no italic face, so a slanted look (HPA-957 thoughts) is a
-## FontVariation shear: the tops of the glyphs lean right of the baseline.
+## FontVariation shear: the tops of the glyphs lean right of a level baseline.
+## The shear sits on the transform's x axis, and each fallback takes it too,
+## or the CJK glyphs it draws would stay upright.
 static func slanted_font(weight: int = 500) -> FontVariation:
+	var slant := Transform2D(Vector2(1.0, 0.2), Vector2(0.0, 1.0), Vector2.ZERO)
 	var variation := font(weight)
-	variation.variation_transform = Transform2D(Vector2(1.0, 0.0), Vector2(-0.2, 1.0), Vector2.ZERO)
+	variation.variation_transform = slant
+	for fallback in variation.fallbacks:
+		(fallback as FontVariation).variation_transform = slant
 	return variation
 
 static func text(control: Control, size: int = 10, color: Color = INK, weight: int = 400) -> void:
@@ -545,6 +550,7 @@ static func gradient_band(
 	fill.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	fill.stretch_mode = TextureRect.STRETCH_SCALE
 	band.add_child(fill)
+	band.set_meta(&"colors", colors)
 	band.sort_children.connect(func() -> void:
 		fill.position = Vector2.ZERO
 		fill.size = band.size
@@ -552,9 +558,17 @@ static func gradient_band(
 			maxi(2, int(band.size.x)), maxi(2, int(band.size.y))
 		)
 		if fill.texture == null or fill.texture.get_size() != Vector2(pixels):
-			fill.texture = rounded_gradient_texture(colors, pixels, radius, 0)
+			fill.texture = rounded_gradient_texture(band.get_meta(&"colors"), pixels, radius, 0)
 	)
 	return band
+
+## Repaints a gradient_band() in other colours; its corners stay rounded.
+static func set_band_colors(band: PanelContainer, colors: Array[Color]) -> void:
+	if band.get_meta(&"colors") == colors:
+		return
+	band.set_meta(&"colors", colors)
+	(band.get_node("Gradient") as TextureRect).texture = null
+	band.queue_sort()
 
 static func commerce_footer(
 	max_hint: String = "max", choose_hint: String = "choose crop", amount_hint: String = "quantity"
