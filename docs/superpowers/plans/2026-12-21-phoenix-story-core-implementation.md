@@ -20,11 +20,15 @@ Work test-first, in this order. Run GUT the way CLAUDE.md "Headless workflow" sa
   - `after`, `from_day`, `seasons`, `cooldown` (9 and 10 days) and `lapsed_by`, each with a row written in the test;
   - `chats()` order when S1 and S2's chat arrive on the same day;
   - `unread_count()`;
+  - that each row's `kind` matches its content;
+  - that `banner_preview()` is a non-empty Kenta text for every chat, and for `s2_chat` is "Whoa, those look way too good...", not Kenji's photo or text;
   - that S1 names `MoneyText.yen(GameRules.STARTING_MONEY)`;
   - that every `after` and `lapsed_by` id exists.
-- [ ] Add `scripts/game/story_rules.gd` with `Trigger`, `BEATS`, `COOLDOWN_DAYS`, `is_due()`, `beat()`, `chats()` and `unread_count()`.
+- [ ] Add `scripts/game/story_rules.gd` with `Kind`, `Sender`, `Trigger`, `BEATS`, `COOLDOWN_DAYS`, `is_due()`, `beat()`, `chats()`, `unread_count()` and `banner_preview()`.
 - [ ] Add every story and interface row from the spec to `assets/i18n/strings.csv`.
-- [ ] In `tests/unit/test_localisation.gd`, add all `StoryRules` texts to `_rules_strings()`.
+- [ ] In `tests/unit/test_localisation.gd`:
+  - Add all `StoryRules` texts to `_rules_strings()`, skipping messages that have only a photo.
+  - S1's "4G" trips `test_no_g_money_text_is_left`, which reads it as an old money amount. Move the pattern, now written twice, into one constant and narrow it to `%dG|(?<!\\d)(?!4G)\\d+G\\b` (as a GDScript string). Extend the guard test: "4G" passes, while "14G", "40G" and "44G" are still caught. Do not change the dialogue.
 
 ## 2. Session, commands and save
 
@@ -42,7 +46,7 @@ Work test-first, in this order. Run GUT the way CLAUDE.md "Headless workflow" sa
 - [ ] `scripts/game/game_session.gd`: add the three fields, `_play_beats()` with its calls in `harvest()`, `use_door()` and `sleep()`, the two commands, and the `state()`, `snapshot()` and `restore_state()` entries. `restore_state()` clears `pending_scene`.
 - [ ] `scripts/game/session_state_validator.gd`: check `story` and `messages_read`. Test a missing field, an unknown id, day 0, a day after today, and a marker above the chat count.
 - [ ] `scripts/persistence/save_file.gd`: `SCHEMA_VERSION` 13. Update the five tests that pin 12: `test_save_file.gd`, `test_house_session.gd`, `test_crafting.gd`, `test_hills_gathering.gd` and `test_app_launch.gd`.
-- [ ] `test_market_and_bed_routes_reach_the_same_next_morning` compares the full state of both routes, and only the bed would now play S1. Give `_market_day_session_from()` a state where S1 was played on day 1 and read.
+- [ ] `test_market_and_bed_routes_reach_the_same_next_morning` compares the full state of both routes, and only the bed would now play S1. Give `_market_day_session_from()` a state where S1 was played on day 1 and read. Do the same in `_market_day_state()` in `tests/integration/test_persistence_flow.gd`, where `test_market_and_bed_routes_save_once_and_reach_the_same_report` makes the same comparison.
 - [ ] Do not edit the two balance routes, `test_representative_reinvestment_route_reaches_promising` and `test_real_command_route_reaches_heart_of_the_harvest`. They must pass as they are.
 - [ ] `GameHud`: list the three codes in `feedback_text()`, and in `_sfx_for_code()` with the codes that return null. Without this they would play the cancel sound.
 
@@ -52,24 +56,26 @@ This step changes no behaviour. Commit it on its own.
 
 - [ ] Run the prologue tests in `test_vn_surfaces.gd`, `test_gameplay_shell.gd` and `test_app_launch.gd` first and note that they pass.
 - [ ] Add `scripts/ui/line_player.gd` and **move** the code listed in the spec's table into it. Leave no second copy of the typing, portrait, note or tween code.
-- [ ] `OnboardingOverlay`: make `_opening_panel` a `LinePlayer` still named `OpeningPanel`. Keep the draw order: scrim, bars, line content, header, fade. Keep the public methods: `page_count()`, `current_page()`, `is_changing_scene()`, `is_line_revealed()` and `animate`.
-- [ ] Rerun the same tests. Change a test only where it reads a private field that moved. `mcp_acceptance_driver.gd` reads `_narration`, `_body` and `_note_text`; point it at the player.
-- [ ] Add `tests/unit/test_line_player.gd`: the first Enter finishes a typing line and the second advances; a click does the same; the last line emits `finished(by_click)`; Esc emits `skipped`; a repeated key event and `locked` do nothing; a hidden player ignores input.
+- [ ] `OnboardingOverlay`: make `_opening_panel` a `LinePlayer` still named `OpeningPanel`. Build it with `Mode.PROLOGUE`, put Begin Day 1 in `dock_footer()`, and append the bars, header and fade after the player's own nodes. Call `move_child()` on none of the player's nodes. Keep the public methods: `page_count()`, `current_page()`, `is_changing_scene()`, `is_line_revealed()` and `animate`.
+- [ ] Rerun the same tests. The only test edits allowed are for names that moved: `test_vn_surfaces.gd` reads `SCRIM_HEIGHT`, `INNER_VOICE_INK` and `INNER_VOICE_BODY` from `OnboardingOverlay`, and now reads them from `LinePlayer`. `FADE_OUT_SECONDS` stays on the overlay. In `mcp_acceptance_driver.gd`, `_prologue_caption()` uses `visible_text()` instead of `_narration`, `_body` and `_note_text`.
+- [ ] Add `tests/unit/test_line_player.gd`: the first Enter finishes a typing line and the second advances; a click does the same; the last line emits `finished(by_click)`; Esc emits `skipped`; `advance()` and `skip()` do the same as the keys; a repeated key event and `locked` do nothing; a hidden player ignores input; `typing_delay` delays only the first line; `Mode.STORY` builds no scrim, floating narration or note card.
 
 ## 4. Story scene
 
-- [ ] Add the story look to `LinePlayer`, and the slanted font variation to `UiStyle`.
+- [ ] Add the `Mode.STORY` look to `LinePlayer`, and the slanted font variation to `UiStyle`.
+- [ ] Move `TruckPanel.NAMES` to `GameRules.MAP_NAMES` and add "Farmhouse", so every `MapId` has a name. Update `TruckPanel` and `test_localisation.gd`, and test that the list is as long as `MapId`.
 - [ ] Add `scripts/ui/story_scene_panel.gd` and `scenes/ui/story_scene_panel.tscn`. It takes the beat, the day, the time and the map, and emits `scene_acknowledged` on finish and on skip.
-- [ ] `GameHud`: build the panel, add it to `_primary_modals`, show it from `render()`, and add it to the guards in `_open_modal()` and `close_modals()`. Leave it out of `_tip_visible_modals`.
+- [ ] `GameHud`: build the panel, add it to `_primary_modals`, and add it to the guards in `_open_modal()` and `close_modals()`. In `render()`, choose one session modal (month report, then morning summary, then story scene) and hide the others before opening it. Leave it out of `_tip_visible_modals`.
 - [ ] `WorldShell`: connect `scene_acknowledged` to `acknowledge_scene()` through `_finish_command()`.
 - [ ] Tests in `tests/integration/test_story_scene.gd`:
   - A real harvest through `WorldShell` opens the scene, stops input and the clock, and still finishes the harvest pose.
   - Finishing all 12 lines and pressing Esc on line 1 leave the same `state()` and an open world.
   - A re-render or a language change keeps the current line.
+  - A night that ends while the scene is showing opens the morning summary, or the month report on a market day. The scene shows again after they are closed.
   - J, Esc-to-Pause and the other app keys do not replace the scene.
   - Narration has no name tag; thoughts have the violet tag and the parentheses.
   - All 12 lines fit in the box in the three languages.
-- [ ] Fix the existing shell, GdUnit4 and e2e tests that harvest a Turnip and then keep playing. They either acknowledge the scene or start with `s2_harvest` already played.
+- [ ] Two tests in `test_gameplay_shell.gd` harvest a Turnip and then use the live HUD: `test_bin_contact_panel_submit_deposits_into_the_canonical_bin` and `test_modal_submit_reuses_saved_interact_target_even_if_player_moves_or_turns`. Acknowledge the scene right after each harvest. The GdUnit4 tests use a bare `GameSession` and the e2e route harvests Komatsuna, so neither needs a change.
 
 ## 5. Messages app, badges and banner
 
@@ -79,17 +85,19 @@ This step changes no behaviour. Commit it on its own.
 - [ ] Add `scripts/ui/messages_panel.gd` and `scenes/ui/messages_panel.tscn` on `PhoneFrame`.
 - [ ] `GameHud`:
   - register the panel in `_primary_modals`, `_tip_visible_modals` and `_esc_close_order`;
-  - add the `_toggle_app()` case, the status time and the `messages_read_requested` signal, sent on open only when something is unread;
+  - add the `_toggle_app()` case, the status time and the `messages_read_requested` signal, sent after `open_panel()` and only when something is unread;
   - pass `StoryRules.unread_count()` to both tiles on each render;
   - show the banner when a chat arrived, by the spec's rule.
-- [ ] `HudChrome`: keep the Messages tile for its badge, and add the banner and its placement.
+- [ ] `HudChrome`: keep the Messages tile for its badge, and add the banner and its placement. Dismiss the banner when the unread count is 0.
 - [ ] `WorldShell`: connect `messages_read_requested` to `read_messages()`.
 - [ ] Tests in `tests/integration/test_messages.gd`:
   - Walking in at 18:00 shows the banner with Kenta's first message, and 1 on both tiles.
   - With the banner up, the clock ticks, the farmer moves and `has_blocking_modal()` is false.
   - After sleeping early there is no banner, and 1 on both tiles in the morning.
   - J and a click each open and close the app, from the world and from the phone home. Opening clears both badges.
-  - NEW stays until the app closes and is gone the next time.
+  - NEW and the "1 new" pill are still there after the read command has re-rendered the panel. They stay until the app closes and are gone the next time.
+  - Opening and closing the app while the banner is up does not bring the banner back.
+  - S2's banner shows Kenta's first text.
   - W and S scroll and stop at both ends. The app opens at the first unread chat.
   - The date pill reads "Mon 1 Mar · 18:00". The photo bubble shows three Turnips.
   - No bubble, pill or header clips in the three languages.
@@ -111,8 +119,9 @@ This step changes no behaviour. Commit it on its own.
   - add `Messages`, which taps `toggle_messages`;
   - add `WalkRipeTurnip`, which walks to face the seeded Turnip;
   - extend `HudState` with the session's unread count, both tiles' badge text and visibility, the banner's text and visibility, the story scene's visibility and line number, and the Messages panel;
-  - include the phone's `Actions` row when it lists shortcut tiles, because Controls is now there.
-- [ ] Cover both in `tests/integration/test_mcp_acceptance_driver.gd`.
+  - include the phone's `Actions` row when it lists shortcut tiles, because Controls is now there;
+  - add the Messages panel and the story scene to `_panel_caption()`, so a language switch on them logs a real caption.
+- [ ] Cover all of these in `tests/integration/test_mcp_acceptance_driver.gd`.
 
 ## 7. Docs
 
@@ -141,7 +150,7 @@ Save evidence in `test_output/mcp_acceptance/hpa-957/` and attach it to the PR; 
 1. Continue, press `ClockOff`, `WalkHouseDoor`, then `Interact`. `HudState` shows the banner with Kenta's first message, and an unread count of 1 on the J tile. Capture at once.
 2. Relaunch from the same fixture with the clock on and enter again. While the banner is up, `HudState` read twice shows the time rising and the money unchanged, and a movement button changes the player's position.
 3. Press `Cancel`. The phone home shows 1 on Messages. Capture it. Click `ControlsShortcut`, then Back, then `Resume`; each works.
-4. Click `MessagesShortcut` on the HUD. The app opens on S1 and both badges are gone. Capture it. `Down` and `Up` scroll. Press `Messages`; the app closes.
+4. With Pause closed, click `MessagesShortcut` on the HUD. The app opens on S1 with its NEW tag, and both badges are gone. Capture it. `Down` and `Up` scroll. Press `Messages`; the app closes.
 5. Sleep, close the summary, then relaunch and Continue. There is no badge and no banner. `Messages` still shows the whole chat.
 
 **C. S1 at bedtime** (`TOUR_STORY=s1_early`)
@@ -160,7 +169,7 @@ Save evidence in `test_output/mcp_acceptance/hpa-957/` and attach it to the PR; 
 
 **E. S2 chat at the door** (`TOUR_STORY=s2_chat`)
 
-1. Enter the house. The banner and the badge show. Open the app: the photo bubble with three Turnips and the NEW tag are visible. Capture it.
+1. Enter the house. The badge shows, and the banner shows Kenta's first text ("Whoa, those look way too good..."). Open and close the app at once: the banner does not come back. Relaunch from the same fixture and enter again. Open the app: the photo bubble with three Turnips and the NEW tag are visible. Capture it.
 
 **F. Visual parity**
 
