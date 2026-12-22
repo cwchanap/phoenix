@@ -1,23 +1,19 @@
 #!/usr/bin/env python3
-"""HPA-440 ambience source-container check (Python stdlib `wave` only).
+"""Check the source WAV format, duration and peak for ambience and story audio."""
 
-Enforces the locked source contract for the committed ambience WAVs:
-mono, 16-bit signed PCM, 22050 Hz, exactly 110250 frames (5.0 s), and
-absolute sample peak below 0.30 full scale. Prints measured peak and RMS
-for the assets/audio/README.md handoff record.
-
-Exit 0 on success; exit 1 naming the first violation.
-"""
-
-import struct
+from array import array
 import sys
 import wave
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-PATHS = [
-    REPO / "assets/audio/river-ambience.wav",
-    REPO / "assets/audio/rain-ambience.wav",
+# File, channels, sample rate, frames, exclusive peak limit.
+SOURCES = [
+    ("river-ambience.wav", 1, 22050, 110250, 0.30),
+    ("rain-ambience.wav", 1, 22050, 110250, 0.30),
+    ("message-ping.wav", 2, 44100, 35280, 1.0),
+    ("story-wind.wav", 2, 44100, 441000, 1.0),
+    ("music-mystery.wav", 2, 44100, 1323000, 1.0),
 ]
 
 
@@ -27,23 +23,28 @@ def fail(path: Path, message: str) -> None:
 
 
 def main() -> None:
-    for path in PATHS:
+    for name, channels, rate, frames, peak_limit in SOURCES:
+        path = REPO / "assets/audio" / name
+        if not path.is_file():
+            fail(path, "missing WAV, restore the DVC asset")
         with wave.open(str(path), "rb") as w:
-            if w.getnchannels() != 1:
-                fail(path, "must be mono")
+            if w.getnchannels() != channels:
+                fail(path, f"expected {channels} channel(s)")
             if w.getsampwidth() != 2:
                 fail(path, "must be 16-bit PCM")
-            if w.getframerate() != 22050:
-                fail(path, "must be 22050 Hz")
-            if w.getnframes() != 110250:
-                fail(path, "must be exactly 110250 frames (5.0 s)")
-            raw = w.readframes(w.getnframes())
-        count = len(raw) // 2
-        samples = struct.unpack(f"<{count}h", raw)
-        peak = max(abs(s) for s in samples) / 32768.0
-        rms = (sum(s * s for s in samples) / count) ** 0.5 / 32768.0
-        if peak >= 0.30:
-            fail(path, f"peak {peak:.4f} must be below 0.30")
+            if w.getframerate() != rate:
+                fail(path, f"must be {rate} Hz")
+            if w.getnframes() != frames:
+                fail(path, f"must be exactly {frames} frames")
+            samples = array("h", w.readframes(frames))
+        if len(samples) != frames * channels:
+            fail(path, "truncated PCM data")
+        if sys.byteorder != "little":
+            samples.byteswap()
+        peak = max(map(abs, samples)) / 32768.0
+        rms = (sum(s * s for s in samples) / len(samples)) ** 0.5 / 32768.0
+        if peak == 0 or peak >= peak_limit:
+            fail(path, f"peak {peak:.4f} must be above zero and below {peak_limit:.2f}")
         print(f"OK {path.name}: peak {peak:.4f} rms {rms:.5f}")
 
 

@@ -1,0 +1,5 @@
+outs:
+- md5: 06108c099f74dc6c8de7f6a36ff3684d
+  size: 141164
+  hash: md5
+  path: message-ping.wav
