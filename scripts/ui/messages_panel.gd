@@ -47,6 +47,9 @@ var _empty: Label
 
 func _ready() -> void:
     mouse_filter = Control.MOUSE_FILTER_STOP
+    # Long 17 px text: the project's nearest filter drops strokes in a 960x540
+    # window. Pixel icons set their own filter.
+    texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
     _build()
     visible = false
     set_process(false)
@@ -56,6 +59,8 @@ func open_panel(snapshot: Dictionary) -> void:
     _snapshot = snapshot.duplicate(true)
     visible = true
     _rebuild()
+    # Hidden until _process has scrolled, so the old offset never shows.
+    _list.modulate.a = 0.0
     _settle_frames = SETTLE_FRAMES
     set_process(true)
 
@@ -113,6 +118,7 @@ func _process(_delta: float) -> void:
         _scroll.scroll_vertical = int((blocks[_unread_from] as Control).position.y)
     else:
         _scroll.scroll_vertical = int(_scroll.get_v_scroll_bar().max_value)
+    _list.modulate.a = 1.0
 
 func _notification(what: int) -> void:
     if what == NOTIFICATION_TRANSLATION_CHANGED and _list != null and visible:

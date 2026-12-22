@@ -122,42 +122,42 @@ static func entry(id: StringName) -> Dictionary:
 
 static func hud_entries() -> Array[Dictionary]:
 	var entries: Array[Dictionary] = []
-	for entry in APPS:
-		if entry["hud"]:
-			entries.append(entry)
+	for row in APPS:
+		if row["hud"]:
+			entries.append(row)
 	return entries
 
 static func phone_entries() -> Array[Dictionary]:
 	var entries: Array[Dictionary] = []
-	for entry in APPS:
-		if entry["phone"]:
-			entries.append(entry)
+	for row in APPS:
+		if row["phone"]:
+			entries.append(row)
 	return entries
 
 ## The apps on both surfaces, whose keys toggle from the world and the phone.
 ## Nothing matches on the `toggle_` prefix: Controls and Decorate stay local.
 static func global_toggle_entries() -> Array[Dictionary]:
 	var entries: Array[Dictionary] = []
-	for entry in APPS:
-		if entry["hud"] and entry["phone"]:
-			entries.append(entry)
+	for row in APPS:
+		if row["hud"] and row["phone"]:
+			entries.append(row)
 	return entries
 
 ## One shortcut tile: a focusless button (UiStyle.hit_button) holding a rounded
 ## fill, the app icon at two thirds of `size`, and a plum key badge anchored to
 ## the top or bottom right corner.
-static func tile(entry: Dictionary, size: int, hue: Color, badge_top: bool) -> Button:
+static func tile(row: Dictionary, size: int, hue: Color, badge_top: bool) -> Button:
 	var surface := Panel.new()
 	surface.name = "Surface"
 	surface.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	surface.custom_minimum_size = Vector2(size, size)
 	surface.add_theme_stylebox_override("panel", UiStyle.card(hue, 24))
 	var icon_size := size * 2 / 3
-	var icon := UiStyle.icon(entry["icon"] as Texture2D, icon_size)
+	var icon := UiStyle.icon(row["icon"] as Texture2D, icon_size)
 	icon.name = "Icon"
 	icon.position = Vector2((size - icon_size) / 2.0, (size - icon_size) / 2.0)
 	surface.add_child(icon)
-	var badge := UiStyle.badge_keycap(entry["key"] as String)
+	var badge := UiStyle.badge_keycap(row["key"] as String)
 	badge.name = "KeyBadge"
 	surface.add_child(badge)
 	badge.set_anchors_and_offsets_preset(
@@ -165,8 +165,8 @@ static func tile(entry: Dictionary, size: int, hue: Color, badge_top: bool) -> B
 		Control.PRESET_MODE_MINSIZE,
 	)
 	var button := UiStyle.hit_button(surface, Vector2(size, size))
-	button.name = "%sShortcut" % String(entry["caption"]).replace(" ", "")
-	button.tooltip_text = entry["caption"] as String
+	button.name = "%sShortcut" % String(row["caption"]).replace(" ", "")
+	button.tooltip_text = row["caption"] as String
 	return button
 
 ## The red unread circle on a tile made by tile(), showing `count`; zero hides

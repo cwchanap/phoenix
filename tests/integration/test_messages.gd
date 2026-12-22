@@ -403,6 +403,7 @@ func test_the_chat_shows_contact_dates_sides_and_the_turnip_photo() -> void:
 	assert_eq((contact.find_child("Role", true, false) as Label).text, "Former colleague")
 	var avatar := contact.find_child("Avatar", true, false) as TextureRect
 	assert_eq(avatar.size, Vector2(54, 54))
+	assert_eq(avatar.texture_filter, CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS)
 	assert_eq(panel.date_texts(), ["Mon 1 Mar · 18:00", "Thu 4 Mar · 21:00"] as Array[String])
 
 	var bubbles := panel.bubbles()
@@ -444,8 +445,11 @@ func test_the_app_opens_at_the_first_unread_chat_or_at_the_end() -> void:
 	var later := _two_chat_world(1)
 	await _settle()
 	later.hud.open_messages()
-	await _settle()
 	var second := _panel(later)
+	var list := second._list
+	assert_eq(list.modulate.a, 0.0, "the chat waits for its scroll position")
+	await _settle()
+	assert_eq(list.modulate.a, 1.0)
 	var dates := second.find_children("DatePill*", "PanelContainer", true, false)
 	assert_eq(dates.size(), 2)
 	var anchor := int((dates[1] as Control).get_parent_control().position.y)

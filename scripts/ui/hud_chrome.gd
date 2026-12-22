@@ -218,7 +218,8 @@ func render(snapshot: Dictionary) -> void:
 func set_unread(count: int) -> void:
 	AppShortcuts.set_unread(_messages_tile, count)
 
-## Slides the newest chat's preview down, holds it, and slides it back up.
+## Slides the newest chat's preview down, holds it, and slides it back up. Its
+## time runs on under a modal; the unread badge is what lasts.
 func show_banner(preview: String) -> void:
 	dismiss_banner()
 	_banner_preview.text = preview
