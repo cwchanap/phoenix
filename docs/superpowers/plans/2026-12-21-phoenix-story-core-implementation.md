@@ -10,11 +10,11 @@ Work test-first, in this order. Run GUT the way CLAUDE.md "Headless workflow" sa
 
 ## 0. Precondition
 
-- [ ] Restore `assets/ui/portraits/kenta-avatar.png`. Only its `.dvc` and `.import` files were present in the planning checkout. Run `dvc checkout`; if the object is not in the shared cache, run an authorized `dvc pull` after `dvc status` shows no pending edits.
+- [x] Restore `assets/ui/portraits/kenta-avatar.png`. Only its `.dvc` and `.import` files were present in the planning checkout. Run `dvc checkout`; if the object is not in the shared cache, run an authorized `dvc pull` after `dvc status` shows no pending edits.
 
 ## 1. Story table and copy
 
-- [ ] Add `tests/unit/test_story_rules.gd`. It checks:
+- [x] Add `tests/unit/test_story_rules.gd`. It checks:
   - the three ids in order, with their triggers, hours and `after`;
   - `is_due()` for S1 at 17:59 and 18:00, for S2 with a Turnip and with a Potato, and that a played beat is never due;
   - `after`, `from_day`, `seasons`, `cooldown` (9 and 10 days) and `lapsed_by`, each with a row written in the test;
@@ -24,15 +24,15 @@ Work test-first, in this order. Run GUT the way CLAUDE.md "Headless workflow" sa
   - that `banner_preview()` is a non-empty Kenta text for every chat, and for `s2_chat` is "Whoa, those look way too good...", not Kenji's photo or text;
   - that S1 names `MoneyText.yen(GameRules.STARTING_MONEY)`;
   - that every `after` and `lapsed_by` id exists.
-- [ ] Add `scripts/game/story_rules.gd` with `Kind`, `Sender`, `Trigger`, `BEATS`, `COOLDOWN_DAYS`, `is_due()`, `beat()`, `chats()`, `unread_count()` and `banner_preview()`.
-- [ ] Add every story and interface row from the spec to `assets/i18n/strings.csv`.
-- [ ] In `tests/unit/test_localisation.gd`:
+- [x] Add `scripts/game/story_rules.gd` with `Kind`, `Sender`, `Trigger`, `BEATS`, `COOLDOWN_DAYS`, `is_due()`, `beat()`, `chats()`, `unread_count()` and `banner_preview()`.
+- [x] Add every story and interface row from the spec to `assets/i18n/strings.csv`.
+- [x] In `tests/unit/test_localisation.gd`:
   - Add all `StoryRules` texts to `_rules_strings()`, skipping messages that have only a photo.
   - S1's "4G" trips `test_no_g_money_text_is_left`, which reads it as an old money amount. Move the pattern, now written twice, into one constant and narrow it to `%dG|(?<!\\d)(?!4G)\\d+G\\b` (as a GDScript string). Extend the guard test: "4G" passes, while "14G", "40G" and "44G" are still caught. Do not change the dialogue.
 
 ## 2. Session, commands and save
 
-- [ ] Extend `tests/unit/test_game_session.gd`:
+- [x] Extend `tests/unit/test_game_session.gd`:
   - Entering the house at 17:59 plays nothing. At 18:00 it plays S1 with day 1. Leaving the house never plays a chat.
   - Sleeping on Day 1 without an evening visit records S1 on day 1, not day 2.
   - The first Turnip harvest sets `pending_scene` and records the day. A second Turnip or a Potato does not.
@@ -42,33 +42,33 @@ Work test-first, in this order. Run GUT the way CLAUDE.md "Headless workflow" sa
   - S2's chat arrives from 21:00 at the door, or at bedtime, and never before the harvest.
   - After a Harvest Market night, S2's chat arrives the next evening.
   - `read_messages()` sets the marker, and a later chat makes the count 1 again.
-- [ ] `scripts/game/game_rules.gd`: append `SCENE_ACKNOWLEDGED`, `NO_SCENE` and `MESSAGES_READ` to `CommandCode`.
-- [ ] `scripts/game/game_session.gd`: add the three fields, `_play_beats()` with its calls in `harvest()`, `use_door()` and `sleep()`, the two commands, and the `state()`, `snapshot()` and `restore_state()` entries. `restore_state()` clears `pending_scene`.
-- [ ] `scripts/game/session_state_validator.gd`: check `story` and `messages_read`. Test a missing field, an unknown id, day 0, a day after today, and a marker above the chat count.
-- [ ] `scripts/persistence/save_file.gd`: `SCHEMA_VERSION` 13. Update the five tests that pin 12: `test_save_file.gd`, `test_house_session.gd`, `test_crafting.gd`, `test_hills_gathering.gd` and `test_app_launch.gd`.
-- [ ] `test_market_and_bed_routes_reach_the_same_next_morning` compares the full state of both routes, and only the bed would now play S1. Give `_market_day_session_from()` a state where S1 was played on day 1 and read. Do the same in `_market_day_state()` in `tests/integration/test_persistence_flow.gd`, where `test_market_and_bed_routes_save_once_and_reach_the_same_report` makes the same comparison.
-- [ ] Do not edit the two balance routes, `test_representative_reinvestment_route_reaches_promising` and `test_real_command_route_reaches_heart_of_the_harvest`. They must pass as they are.
-- [ ] `GameHud`: list the three codes in `feedback_text()`, and in `_sfx_for_code()` with the codes that return null. Without this they would play the cancel sound.
+- [x] `scripts/game/game_rules.gd`: append `SCENE_ACKNOWLEDGED`, `NO_SCENE` and `MESSAGES_READ` to `CommandCode`.
+- [x] `scripts/game/game_session.gd`: add the three fields, `_play_beats()` with its calls in `harvest()`, `use_door()` and `sleep()`, the two commands, and the `state()`, `snapshot()` and `restore_state()` entries. `restore_state()` clears `pending_scene`.
+- [x] `scripts/game/session_state_validator.gd`: check `story` and `messages_read`. Test a missing field, an unknown id, day 0, a day after today, and a marker above the chat count.
+- [x] `scripts/persistence/save_file.gd`: `SCHEMA_VERSION` 13. Update the five tests that pin 12: `test_save_file.gd`, `test_house_session.gd`, `test_crafting.gd`, `test_hills_gathering.gd` and `test_app_launch.gd`.
+- [x] `test_market_and_bed_routes_reach_the_same_next_morning` compares the full state of both routes, and only the bed would now play S1. Give `_market_day_session_from()` a state where S1 was played on day 1 and read. Do the same in `_market_day_state()` in `tests/integration/test_persistence_flow.gd`, where `test_market_and_bed_routes_save_once_and_reach_the_same_report` makes the same comparison.
+- [x] Do not edit the two balance routes, `test_representative_reinvestment_route_reaches_promising` and `test_real_command_route_reaches_heart_of_the_harvest`. They must pass as they are.
+- [x] `GameHud`: list the three codes in `feedback_text()`, and in `_sfx_for_code()` with the codes that return null. Without this they would play the cancel sound.
 
 ## 3. Extract `LinePlayer`
 
 This step changes no behaviour. Commit it on its own.
 
-- [ ] Run the prologue tests in `test_vn_surfaces.gd`, `test_gameplay_shell.gd` and `test_app_launch.gd` first and note that they pass.
-- [ ] Add `scripts/ui/line_player.gd` and **move** the code listed in the spec's table into it. Leave no second copy of the typing, portrait, note or tween code.
-- [ ] `OnboardingOverlay`: make `_opening_panel` a `LinePlayer` still named `OpeningPanel`. Build it with `Mode.PROLOGUE`, put Begin Day 1 in `dock_footer()`, and append the bars, header and fade after the player's own nodes. Call `move_child()` on none of the player's nodes. Run the overlay's own tweens through the player's keyed helpers, so `stop()` cancels them too. Keep the public methods: `page_count()`, `current_page()`, `is_changing_scene()`, `is_line_revealed()` and `animate`.
-- [ ] Two existing tests press Esc during a scene fade and must pass unedited: `test_escape_during_a_scene_fade_acknowledges_once_and_stays_closed` in `test_vn_surfaces.gd` and `test_esc_mid_typing_and_mid_fade_leave_the_same_day_one_snapshot` in `test_gameplay_shell.gd`. They cover one acknowledgement, no Pause and no late reopen. Add the same check for a click on Skip during a fade.
-- [ ] Rerun the same tests. The only test edits allowed are for names that moved: `test_vn_surfaces.gd` reads `SCRIM_HEIGHT`, `INNER_VOICE_INK` and `INNER_VOICE_BODY` from `OnboardingOverlay`, and now reads them from `LinePlayer`. `FADE_OUT_SECONDS` stays on the overlay. In `mcp_acceptance_driver.gd`, `_prologue_caption()` uses `visible_text()` instead of `_narration`, `_body` and `_note_text`.
-- [ ] Add `tests/unit/test_line_player.gd`: the first Enter finishes a typing line and the second advances; a click does the same; the last line emits `finished(by_click)`; Esc emits `skipped`; `advance()` and `skip()` do the same as the keys; a repeated key event does nothing; `locked` blocks Enter, Space, click and `advance()` but not Esc or `skip()`; a hidden player ignores input; `typing_delay` delays only the first line; `Mode.STORY` builds no scrim, floating narration or note card.
+- [x] Run the prologue tests in `test_vn_surfaces.gd`, `test_gameplay_shell.gd` and `test_app_launch.gd` first and note that they pass.
+- [x] Add `scripts/ui/line_player.gd` and **move** the code listed in the spec's table into it. Leave no second copy of the typing, portrait, note or tween code.
+- [x] `OnboardingOverlay`: make `_opening_panel` a `LinePlayer` still named `OpeningPanel`. Build it with `Mode.PROLOGUE`, put Begin Day 1 in `dock_footer()`, and append the bars, header and fade after the player's own nodes. Call `move_child()` on none of the player's nodes. Run the overlay's own tweens through the player's keyed helpers, so `stop()` cancels them too. Keep the public methods: `page_count()`, `current_page()`, `is_changing_scene()`, `is_line_revealed()` and `animate`.
+- [x] Two existing tests press Esc during a scene fade and must pass unedited: `test_escape_during_a_scene_fade_acknowledges_once_and_stays_closed` in `test_vn_surfaces.gd` and `test_esc_mid_typing_and_mid_fade_leave_the_same_day_one_snapshot` in `test_gameplay_shell.gd`. They cover one acknowledgement, no Pause and no late reopen. Add the same check for a click on Skip during a fade.
+- [x] Rerun the same tests. The only test edits allowed are for names that moved: `test_vn_surfaces.gd` reads `SCRIM_HEIGHT`, `INNER_VOICE_INK` and `INNER_VOICE_BODY` from `OnboardingOverlay`, and now reads them from `LinePlayer`. `FADE_OUT_SECONDS` stays on the overlay. In `mcp_acceptance_driver.gd`, `_prologue_caption()` uses `visible_text()` instead of `_narration`, `_body` and `_note_text`.
+- [x] Add `tests/unit/test_line_player.gd`: the first Enter finishes a typing line and the second advances; a click does the same; the last line emits `finished(by_click)`; Esc emits `skipped`; `advance()` and `skip()` do the same as the keys; a repeated key event does nothing; `locked` blocks Enter, Space, click and `advance()` but not Esc or `skip()`; a hidden player ignores input; `typing_delay` delays only the first line; `Mode.STORY` builds no scrim, floating narration or note card.
 
 ## 4. Story scene
 
-- [ ] Add the `Mode.STORY` look to `LinePlayer`, and the slanted font variation to `UiStyle`.
-- [ ] Move `TruckPanel.NAMES` to `GameRules.MAP_NAMES` and add "Farmhouse", so every `MapId` has a name. Update `TruckPanel` and `test_localisation.gd`, and test that the list is as long as `MapId`.
-- [ ] Add `scripts/ui/story_scene_panel.gd` and `scenes/ui/story_scene_panel.tscn`. It takes the beat, the day, the time and the map, and emits `scene_acknowledged` on finish and on skip.
-- [ ] `GameHud`: build the panel, add it to `_primary_modals`, and add it to the guards in `_open_modal()` and `close_modals()`. In `render()`, choose one session modal (month report, then morning summary, then story scene) and hide the others before opening it. Leave it out of `_tip_visible_modals`. Three assertions in `test_gameplay_shell.gd` pin `_primary_modals.size()` at 17; make them 18.
-- [ ] `WorldShell`: connect `scene_acknowledged` to `acknowledge_scene()` through `_finish_command()`.
-- [ ] Tests in `tests/integration/test_story_scene.gd`:
+- [x] Add the `Mode.STORY` look to `LinePlayer`, and the slanted font variation to `UiStyle`.
+- [x] Move `TruckPanel.NAMES` to `GameRules.MAP_NAMES` and add "Farmhouse", so every `MapId` has a name. Update `TruckPanel` and `test_localisation.gd`, and test that the list is as long as `MapId`.
+- [x] Add `scripts/ui/story_scene_panel.gd` and `scenes/ui/story_scene_panel.tscn`. It takes the beat, the day, the time and the map, and emits `scene_acknowledged` on finish and on skip.
+- [x] `GameHud`: build the panel, add it to `_primary_modals`, and add it to the guards in `_open_modal()` and `close_modals()`. In `render()`, choose one session modal (month report, then morning summary, then story scene) and hide the others before opening it. Leave it out of `_tip_visible_modals`. Three assertions in `test_gameplay_shell.gd` pin `_primary_modals.size()` at 17; make them 18.
+- [x] `WorldShell`: connect `scene_acknowledged` to `acknowledge_scene()` through `_finish_command()`.
+- [x] Tests in `tests/integration/test_story_scene.gd`:
   - A real harvest through `WorldShell` opens the scene, stops input and the clock, and still finishes the harvest pose.
   - With `clock_running` false, finishing all 12 lines and pressing Esc on line 1 leave the same `state()` and an open world.
   - A re-render or a language change keeps the current line.
@@ -76,24 +76,24 @@ This step changes no behaviour. Commit it on its own.
   - J, Esc-to-Pause and the other app keys do not replace the scene.
   - Narration has no name tag; thoughts have the violet tag and the parentheses.
   - All 12 lines fit in the box in the three languages.
-- [ ] Two tests in `test_gameplay_shell.gd` harvest a Turnip and then use the live HUD: `test_bin_contact_panel_submit_deposits_into_the_canonical_bin` and `test_modal_submit_reuses_saved_interact_target_even_if_player_moves_or_turns`. Acknowledge the scene right after each harvest. The GdUnit4 tests use a bare `GameSession` and the e2e route harvests Komatsuna, so neither needs a change.
+- [x] Two tests in `test_gameplay_shell.gd` harvest a Turnip and then use the live HUD: `test_bin_contact_panel_submit_deposits_into_the_canonical_bin` and `test_modal_submit_reuses_saved_interact_target_even_if_player_moves_or_turns`. Acknowledge the scene right after each harvest. The GdUnit4 tests use a bare `GameSession` and the e2e route harvests Komatsuna, so neither needs a change.
 
 ## 5. Messages app, badges and banner
 
-- [ ] `project.godot`: add `toggle_messages` on J (`physical_keycode` 74), like `toggle_kumo_mart`.
-- [ ] `AppShortcuts`: add the `messages` row, set `controls` to `phone: false`, and add `entry(id)` and `set_unread(tile, count)`. Update `test_app_shortcuts.gd` for the new orders, the J action, and the unread circle not touching the key badge on either surface. Add Messages to the exact tile lists in `test_gameplay_shell.gd` (`test_shortcuts_hold_hud_tiles_in_table_order_and_decorate_shows_only_in_the_house`) and `test_decorate_mode.gd`.
-- [ ] `PausePanel`: put the Controls tile beside a 348 px Resume and hide it in the Controls view. Update the paths in `test_phone_surfaces.gd` and `test_gameplay_shell.gd`, and the 414 px Resume assertion in `test_phone_surfaces.gd`.
-- [ ] `mcp_acceptance_driver.gd`: `HudState` also reads the phone's `Actions` row when it lists shortcut tiles, because Controls is now there. Update the two exact tile lists in `test_mcp_acceptance_driver.gd`. This belongs in this step, or that test fails until step 6.
-- [ ] Check that `?`, `/`, Esc, Back and Resume work as before.
-- [ ] Add `scripts/ui/messages_panel.gd` and `scenes/ui/messages_panel.tscn` on `PhoneFrame`, with a `CloseButton` in the footer that emits `close_requested`.
-- [ ] `GameHud`:
+- [x] `project.godot`: add `toggle_messages` on J (`physical_keycode` 74), like `toggle_kumo_mart`.
+- [x] `AppShortcuts`: add the `messages` row, set `controls` to `phone: false`, and add `entry(id)` and `set_unread(tile, count)`. Update `test_app_shortcuts.gd` for the new orders, the J action, and the unread circle not touching the key badge on either surface. Add Messages to the exact tile lists in `test_gameplay_shell.gd` (`test_shortcuts_hold_hud_tiles_in_table_order_and_decorate_shows_only_in_the_house`) and `test_decorate_mode.gd`.
+- [x] `PausePanel`: put the Controls tile beside a 348 px Resume and hide it in the Controls view. Update the paths in `test_phone_surfaces.gd` and `test_gameplay_shell.gd`, and the 414 px Resume assertion in `test_phone_surfaces.gd`.
+- [x] `mcp_acceptance_driver.gd`: `HudState` also reads the phone's `Actions` row when it lists shortcut tiles, because Controls is now there. Update the two exact tile lists in `test_mcp_acceptance_driver.gd`. This belongs in this step, or that test fails until step 6.
+- [x] Check that `?`, `/`, Esc, Back and Resume work as before.
+- [x] Add `scripts/ui/messages_panel.gd` and `scenes/ui/messages_panel.tscn` on `PhoneFrame`, with a `CloseButton` in the footer that emits `close_requested`.
+- [x] `GameHud`:
   - register the panel in `_primary_modals`, `_tip_visible_modals` and `_esc_close_order`, make the three modal-count assertions 19, and connect `close_requested`;
   - add the `_toggle_app()` case, the status time and the `messages_read_requested` signal, sent after `open_panel()` and only when something is unread;
   - pass `StoryRules.unread_count()` to both tiles on each render;
   - show the banner when a chat arrived, by the spec's rule.
-- [ ] `HudChrome`: keep the Messages tile for its badge, and add the banner and its placement. Dismiss the banner when the unread count is 0.
-- [ ] `WorldShell`: connect `messages_read_requested` to `read_messages()`.
-- [ ] Tests in `tests/integration/test_messages.gd`:
+- [x] `HudChrome`: keep the Messages tile for its badge, and add the banner and its placement. Dismiss the banner when the unread count is 0.
+- [x] `WorldShell`: connect `messages_read_requested` to `read_messages()`.
+- [x] Tests in `tests/integration/test_messages.gd`:
   - Walking in at 18:00 shows the banner with Kenta's first message, and 1 on both tiles.
   - With the banner up, the clock ticks, the farmer moves and `has_blocking_modal()` is false.
   - After sleeping early there is no banner, and 1 on both tiles in the morning.
@@ -105,11 +105,11 @@ This step changes no behaviour. Commit it on its own.
   - The date pill reads "Mon 1 Mar · 18:00". The photo bubble shows three Turnips.
   - No bubble, pill or header clips in the three languages.
   - With ¥1,000,000 and a pending payout, the banner does not touch the clock card or the wallet.
-- [ ] `tests/integration/test_persistence_flow.gd`: an unread chat and a read chat both survive save and Continue, and Continue shows no banner.
+- [x] `tests/integration/test_persistence_flow.gd`: an unread chat and a read chat both survive save and Continue, and Continue shows no banner.
 
 ## 6. MCP harness (test-only)
 
-- [ ] `tests/native_tour/seed_save.gd`: add `TOUR_STORY`, seeded through the real session, validator and repository. Each fixture starts just before its beat, on the farm:
+- [x] `tests/native_tour/seed_save.gd`: add `TOUR_STORY`, seeded through the real session, validator and repository. Each fixture starts just before its beat, on the farm:
 
   | Value | State |
   | --- | --- |
@@ -118,17 +118,17 @@ This step changes no behaviour. Commit it on its own.
   | `s2` | Day 4, 09:00, one ripe Turnip in the field, S1 played and read |
   | `s2_chat` | Day 4, 21:00, `s2_harvest` played today, S1 read |
 
-- [ ] `tests/native_tour/mcp_acceptance_driver.gd`:
+- [x] `tests/native_tour/mcp_acceptance_driver.gd`:
   - add `Messages`, which taps `toggle_messages`;
   - add `WalkRipeTurnip`, which walks to face the seeded Turnip;
   - extend `HudState` with the session's unread count, both tiles' badge text and visibility, the banner's text and visibility, the story scene's visibility and line number, and the Messages panel;
   - add the Messages panel and the story scene to `_panel_caption()`, so a language switch on them logs a real caption.
-- [ ] Cover all of these in `tests/integration/test_mcp_acceptance_driver.gd`.
+- [x] Cover all of these in `tests/integration/test_mcp_acceptance_driver.gd`.
 
 ## 7. Docs
 
-- [ ] `CLAUDE.md`: J and the Messages app, the six-tile grid and the moved Controls tile, `StoryRules` and the played-beat rule, `LinePlayer` and its two users, `StoryScenePanel` as a session-driven modal, the banner, and schema 13.
-- [ ] `README.md`: J in the controls table, the lists of phone apps, and the story scene keys.
+- [x] `CLAUDE.md`: J and the Messages app, the six-tile grid and the moved Controls tile, `StoryRules` and the played-beat rule, `LinePlayer` and its two users, `StoryScenePanel` as a session-driven modal, the banner, and schema 13.
+- [x] `README.md`: J in the controls table, the lists of phone apps, and the story scene keys.
 
 ## 8. Gates
 
