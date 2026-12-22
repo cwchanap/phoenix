@@ -150,11 +150,26 @@ func test_locked_blocks_enter_space_click_and_advance_but_not_esc_or_skip() -> v
     player.locked = true
     watch_signals(player)
     await _press(&"ui_accept")
+    assert_eq(player.line_index(), 0, "the locked Enter leaves the line in place")
     assert_signal_not_emitted(player, "line_shown", "Enter waits out the lock")
+    var space := InputEventKey.new()
+    space.keycode = KEY_SPACE
+    space.pressed = true
+    get_viewport().push_input(space)
+    await get_tree().process_frame
+    var space_release := InputEventKey.new()
+    space_release.keycode = KEY_SPACE
+    space_release.pressed = false
+    get_viewport().push_input(space_release)
+    await get_tree().process_frame
+    assert_eq(player.line_index(), 0, "the locked Space leaves the line in place")
+    assert_signal_not_emitted(player, "line_shown", "Space waits out the lock")
     await _click(player)
+    assert_eq(player.line_index(), 0, "the locked click leaves the line in place")
     assert_signal_not_emitted(player, "line_shown", "a click waits out the lock")
     assert_signal_not_emitted(player, "finished")
     player.advance()
+    assert_eq(player.line_index(), 0, "the locked advance() leaves the line in place")
     assert_signal_not_emitted(player, "finished", "advance() waits out the lock")
     await _press(&"ui_cancel")
     assert_signal_emit_count(player, "skipped", 1, "Esc always works")
@@ -162,6 +177,7 @@ func test_locked_blocks_enter_space_click_and_advance_but_not_esc_or_skip() -> v
     assert_signal_emit_count(player, "skipped", 2, "skip() always works")
     player.locked = false
     player.advance()
+    assert_eq(player.line_index(), 1, "unlocking lets advance through")
     assert_signal_emit_count(player, "line_shown", 1, "unlocking lets advance through")
 
 func test_a_hidden_player_ignores_input() -> void:
@@ -177,12 +193,33 @@ func test_a_hidden_player_ignores_input() -> void:
     assert_signal_not_emitted(player, "finished")
     assert_signal_not_emitted(player, "skipped")
 
+func test_a_player_hidden_by_its_parent_ignores_input() -> void:
+    var holder := Control.new()
+    add_child_autofree(holder)
+    var player := LinePlayer.new()
+    holder.add_child(player)
+    player.play(LINES)
+    await _settle()
+    holder.visible = false
+    watch_signals(player)
+    await _press(&"ui_accept")
+    await _press(&"ui_cancel")
+    await _click(player)
+    assert_eq(player.line_index(), 0, "nothing advances under a hidden parent")
+    assert_signal_not_emitted(player, "line_shown")
+    assert_signal_not_emitted(player, "finished")
+    assert_signal_not_emitted(player, "skipped")
+
 func test_typing_delay_delays_only_the_first_line() -> void:
     var player := _spawn()
     player.play(LINES, -1, 1.0)
     await get_tree().create_timer(0.15).timeout
     var narration := player.find_child("Narration", true, false) as Label
     assert_eq(narration.visible_ratio, 0.0, "the first line waits out the delay")
+    await get_tree().create_timer(0.4).timeout
+    assert_eq(narration.visible_ratio, 0.0, "still waiting past the prologue's fixed 0.45s delay")
+    await get_tree().create_timer(0.75).timeout
+    assert_gt(narration.visible_ratio, 0.0, "typing starts after the requested delay")
     player.advance()
     player.advance()
     await get_tree().create_timer(0.1).timeout

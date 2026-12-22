@@ -251,7 +251,7 @@ func clear_portrait() -> void:
     _portrait.texture = null
 
 func _unhandled_input(event: InputEvent) -> void:
-    if not visible:
+    if not is_visible_in_tree():
         return
     if event.is_action_pressed(&"ui_cancel"):
         get_viewport().set_input_as_handled()
@@ -297,7 +297,7 @@ func _play_line_entrance(kind: int, first_in_scene: bool) -> void:
     _settle_line()
     if not animate:
         return
-    var delay := TYPING_DELAY_SECONDS if first_in_scene else 0.0
+    var delay := _typing_delay if first_in_scene else 0.0
     if kind == ContentRules.LineKind.NOTE and _note_drop != null:
         _note_drop.position.y = NOTE_POSITION.y - NOTE_DROP_HEIGHT
         _note_card.rotation = deg_to_rad(NOTE_DROP_TILT_DEGREES)
