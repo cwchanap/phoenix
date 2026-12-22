@@ -13,9 +13,20 @@ extends SceneTree
 ## entries, money 1000000, 3 stamina, a full bag of 40 stacks holding only
 ## Turnip and Potato seeds, a pending_shipment of Turnip x2 and
 ## intro_acknowledged true.
+## Set TOUR_STORY to s1_early, s1, s2 or s2_chat for an HPA-957 story
+## fixture, each just before its beat, on the farm (STORY_FIXTURES); s2 also
+## has one ripe Turnip on the driver's STORY_TURNIP_CELL.
 ## Evidence-only companion of the native tours; not run in CI.
 
 const CaptureDriverScript := preload("res://tests/native_tour/mcp_acceptance_driver.gd")
+## Running day, clock minutes and the beats already played (beat id -> day).
+## Every chat among them has been read.
+const STORY_FIXTURES := {
+	"s1_early": {"day": 1, "minutes": 12 * 60, "story": {}},
+	"s1": {"day": 1, "minutes": 18 * 60, "story": {}},
+	"s2": {"day": 4, "minutes": 9 * 60, "story": {&"s1_chat": 1}},
+	"s2_chat": {"day": 4, "minutes": 21 * 60, "story": {&"s1_chat": 1, &"s2_harvest": 4}},
+}
 
 func _initialize() -> void:
 	var save_path := OS.get_environment("PHOENIX_SAVE_PATH")
@@ -28,6 +39,7 @@ func _initialize() -> void:
 	var rainy: bool = OS.get_environment("TOUR_WEATHER") == "rainy"
 	var yen: bool = OS.get_environment("TOUR_YEN") == "1"
 	var hud_fixture: bool = OS.get_environment("TOUR_HUD") == "1"
+	var story := OS.get_environment("TOUR_STORY")
 	var session := GameSession.new()
 	var state := session.state()
 	state["time_minutes"] = GameRules.DAY_START_MINUTES
@@ -59,6 +71,12 @@ func _initialize() -> void:
 		state["weather_history"] = sunny_history
 		state["money"] = 1000000
 		state["bag"][&"turnip"] = 2
+	elif not story.is_empty():
+		var story_error := _seed_story(state, story)
+		if story_error != "":
+			push_error("Story seed invalid: %s" % story_error)
+			quit(1)
+			return
 	else:
 		state["day"] = 2
 		state["weather"] = "rainy" if rainy else "sunny"
@@ -77,11 +95,40 @@ func _initialize() -> void:
 		return
 	var repository := SaveRepository.new(save_path)
 	var save_error := repository.save(state)
-	print("SEED weather=%s yen=%s hud=%s capture_cells=%s save_error=%d" % [
-		state["weather"], str(yen), str(hud_fixture),
+	print("SEED weather=%s yen=%s hud=%s story=%s capture_cells=%s save_error=%d" % [
+		state["weather"], str(yen), str(hud_fixture), story,
 		str(OS.get_environment("TOUR_CAPTURE_CELLS") == "1"), save_error,
 	])
 	quit(0 if save_error == OK else 1)
+
+
+static func _seed_story(state: Dictionary, fixture: String) -> String:
+	if not STORY_FIXTURES.has(fixture):
+		return "unknown TOUR_STORY value: %s" % fixture
+	var row: Dictionary = STORY_FIXTURES[fixture]
+	state["day"] = row["day"]
+	state["time_minutes"] = row["minutes"]
+	state["weather"] = "sunny"
+	var history: Array = []
+	history.resize(int(row["day"]))
+	history.fill("sunny")
+	state["weather_history"] = history
+	state["story"] = (row["story"] as Dictionary).duplicate()
+	state["messages_read"] = StoryRules.chats(state["story"]).size()
+	if fixture != "s2":
+		return ""
+	for tile_value in state["farm"]:
+		var tile: Dictionary = tile_value
+		if tile["cell"] == CaptureDriverScript.STORY_TURNIP_CELL:
+			tile["tilled"] = true
+			tile["crop"] = {
+				"kind": &"turnip",
+				"growth": GameRules.growth_nights(GameRules.CropKind.TURNIP),
+				"dry_nights": 0,
+				"watered_today": false,
+			}
+			return ""
+	return "the story Turnip cell is outside the farm save state"
 
 
 static func _seed_capture_cells(state: Dictionary) -> String:
