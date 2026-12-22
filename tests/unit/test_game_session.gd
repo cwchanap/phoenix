@@ -2872,18 +2872,19 @@ func test_the_house_door_plays_s1_at_18_00_and_leaving_plays_nothing() -> void:
     session.set("_time_minutes", 17 * 60 + 59)
     assert_eq(session.use_door(WorldContract.HOUSE_DOOR_CELL), GameRules.CommandCode.DOOR_USED)
     assert_eq(session.state()["story"], {}, "17:59 is too early for S1")
-    assert_eq(session.use_door(HouseContract.DOOR_CELL), GameRules.CommandCode.DOOR_USED)
 
+    # Advance the clock indoors to 18:00, then leave. S1 is still unplayed
+    # here, so a faulty exit trigger would record it and fail this check.
     session.set("_time_minutes", 18 * 60)
+    var indoors := session.state()
+    assert_eq(session.use_door(HouseContract.DOOR_CELL), GameRules.CommandCode.DOOR_USED)
+    assert_eq(session.state()["story"], {}, "leaving the house never plays a chat")
+    assert_eq(session.state()["messages_read"], indoors["messages_read"])
+
+    # Entering after 18:00 plays S1 with day 1.
     assert_eq(session.use_door(WorldContract.HOUSE_DOOR_CELL), GameRules.CommandCode.DOOR_USED)
     assert_eq(session.state()["story"], {&"s1_chat": 1})
     assert_eq(session.snapshot()["pending_scene"], &"", "a chat is never a scene")
-
-    # Leaving the house never plays a chat.
-    var indoors := session.state()
-    assert_eq(session.use_door(HouseContract.DOOR_CELL), GameRules.CommandCode.DOOR_USED)
-    assert_eq(session.state()["story"], indoors["story"])
-    assert_eq(session.state()["messages_read"], indoors["messages_read"])
 
 func test_sleeping_on_day_one_records_s1_on_the_day_he_lay_down() -> void:
     var session := GameSession.new(func() -> float: return 0.9)
@@ -2899,11 +2900,13 @@ func test_the_first_turnip_harvest_sets_the_scene_and_later_harvests_do_not() ->
     assert_eq(session.state()["story"], {&"s1_chat": 1, &"s2_harvest": 4})
     assert_eq(session.snapshot()["pending_scene"], &"s2_harvest")
 
-    # A second Turnip harvest cannot fire S2 again.
-    var waiting := session.state()
+    # A second Turnip harvest cannot fire S2 again. Acknowledge the first
+    # scene first, so the one-waiting-scene guard cannot mask a replay here.
+    assert_eq(session.acknowledge_scene(), GameRules.CommandCode.SCENE_ACKNOWLEDGED)
+    var after_first := session.state()
     assert_eq(session.harvest(SECOND_FARM_CELL), GameRules.CommandCode.CROP_HARVESTED)
-    assert_eq(session.state()["story"], waiting["story"])
-    assert_eq(session.snapshot()["pending_scene"], &"s2_harvest")
+    assert_eq(session.state()["story"], after_first["story"], "S2 stays recorded at its first harvest")
+    assert_eq(session.snapshot()["pending_scene"], &"", "no new scene appears")
 
     # Neither does a Potato.
     var potato := GameSession.new(func() -> float: return 0.9)
