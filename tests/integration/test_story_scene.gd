@@ -460,6 +460,42 @@ func test_all_12_lines_fit_the_box_in_the_three_languages() -> void:
 				expected,
 				"the body of line %d shows its translated line (%s)" % [index + 1, locale],
 			)
+			# Full reveal is a precondition too: the player types a line by
+			# tweening visible_ratio 0→1 at 30 chars/s, and _settle_line() (the
+			# fixture's animate=false path) pins it at 1.0. "All 12 lines fit" is
+			# only judgeable on a line whose characters are all on screen; if the
+			# reveal never converges the test fails here and never measures.
+			var revealed := false
+			for _frame in 10:
+				await get_tree().process_frame
+				if body.visible_ratio >= 1.0 or player.is_line_revealed():
+					revealed = true
+					break
+			if not revealed:
+				fail_test(
+					"the body of line %d never revealed fully (%s)" % [index + 1, locale]
+				)
+				return
+			assert_true(
+				is_equal_approx(body.visible_ratio, 1.0),
+				"the body of line %d shows every character (%s)" % [index + 1, locale],
+			)
+			assert_eq(
+				body.get_visible_line_count(),
+				body.get_line_count(),
+				"the body of line %d draws every laid-out line (%s)" % [index + 1, locale],
+			)
+			# The story dock sets neither clip_text nor text_overrun_behavior on
+			# the body, so the intact defaults are what applies — pin them.
+			assert_false(
+				body.clip_text,
+				"the body of line %d does not clip its text (%s)" % [index + 1, locale],
+			)
+			assert_eq(
+				body.text_overrun_behavior,
+				TextServer.OVERRUN_NO_TRIMMING,
+				"the body of line %d does not trim its text (%s)" % [index + 1, locale],
+			)
 			# The layout wait is a precondition, not a courtesy: the body's
 			# height assignment trails its text swap by a frame or two, so the
 			# wait continues until the minimum is stable AND fits its size, and
