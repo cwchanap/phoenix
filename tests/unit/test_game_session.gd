@@ -127,7 +127,7 @@ func _water_target_session(stamina: int, upgraded: bool, weather: StringName = &
 func test_new_session_has_exact_starter_state() -> void:
     var session := GameSession.new(func() -> float: return 0.9)
     var snapshot := session.snapshot()
-    assert_eq(snapshot.size(), 26)
+    assert_eq(snapshot.size(), 29)
     assert_eq(snapshot.keys(), [
         "day",
         "time_minutes",
@@ -154,6 +154,9 @@ func test_new_session_has_exact_starter_state() -> void:
         "month_shipped",
         "owned_tools",
         "parcel",
+        "story",
+        "messages_read",
+        "pending_scene",
         "location",
     ])
     assert_eq(snapshot["bag"], {&"turnip_seeds": 3})
@@ -202,6 +205,9 @@ func test_new_session_has_exact_starter_state() -> void:
     assert_eq(snapshot["month_shipped"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0, &"bamboo_basket": 0, &"charcoal": 0, &"clay_pot": 0})
     assert_eq(snapshot["owned_tools"], [])
     assert_eq(snapshot["parcel"], {})
+    assert_eq(snapshot["story"], {})
+    assert_eq(snapshot["messages_read"], 0)
+    assert_eq(snapshot["pending_scene"], &"")
     assert_eq(snapshot["location"], GameRules.MapId.FARM)
 
     var starter_state := session.state()
@@ -212,8 +218,11 @@ func test_new_session_has_exact_starter_state() -> void:
         "month_shipped",
         "owned_tools",
         "parcel",
+        "story",
+        "messages_read",
     ]:
         assert_true(starter_state.has(field))
+    assert_false(starter_state.has("pending_scene"), "the waiting scene is live state only")
 
     var expected_cells := WorldContract.farm_cells()
     for index in expected_cells.size():
@@ -1763,6 +1772,8 @@ func _market_day_session_from(state: Dictionary, session: GameSession = null) ->
 
 func _market_day_state() -> Dictionary:
     return {
+        "story": {&"s1_chat": 1},
+        "messages_read": 1,
         "bag": {&"turnip_seeds": 3, &"turnip": 2},
         "pending_shipment": {&"turnip": 1, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0, &"bamboo_basket": 0, &"charcoal": 0, &"clay_pot": 0},
         "shipped": {&"turnip": 3, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0, &"bamboo_basket": 0, &"charcoal": 0, &"clay_pot": 0},
@@ -2843,3 +2854,208 @@ func test_travel_to_town_makes_farm_cells_ineligible() -> void:
     for command in [session.hoe, session.plant, session.water, session.harvest]:
         assert_eq(command.call(FARM_CELL), GameRules.CommandCode.NOT_FARM_CELL)
     _assert_unchanged(session, before)
+
+## HPA-957 story beats: the session records due beats with the day they
+## played, holds one scene waiting, and saves the story and read marker.
+
+func _two_mature_turnips(session: GameSession) -> void:
+    _plant_turnip(session, FARM_CELL)
+    _plant_turnip(session, SECOND_FARM_CELL)
+    for _night in GameRules.growth_nights(GameRules.CropKind.TURNIP):
+        assert_eq(session.water(FARM_CELL), GameRules.CommandCode.CROP_WATERED)
+        assert_eq(session.water(SECOND_FARM_CELL), GameRules.CommandCode.CROP_WATERED)
+        assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
+        assert_eq(session.acknowledge_morning_summary(), GameRules.CommandCode.DAY_STARTED)
+
+func test_the_house_door_plays_s1_at_18_00_and_leaving_plays_nothing() -> void:
+    var session := GameSession.new(func() -> float: return 0.9)
+    session.set("_time_minutes", 17 * 60 + 59)
+    assert_eq(session.use_door(WorldContract.HOUSE_DOOR_CELL), GameRules.CommandCode.DOOR_USED)
+    assert_eq(session.state()["story"], {}, "17:59 is too early for S1")
+    assert_eq(session.use_door(HouseContract.DOOR_CELL), GameRules.CommandCode.DOOR_USED)
+
+    session.set("_time_minutes", 18 * 60)
+    assert_eq(session.use_door(WorldContract.HOUSE_DOOR_CELL), GameRules.CommandCode.DOOR_USED)
+    assert_eq(session.state()["story"], {&"s1_chat": 1})
+    assert_eq(session.snapshot()["pending_scene"], &"", "a chat is never a scene")
+
+    # Leaving the house never plays a chat.
+    var indoors := session.state()
+    assert_eq(session.use_door(HouseContract.DOOR_CELL), GameRules.CommandCode.DOOR_USED)
+    assert_eq(session.state()["story"], indoors["story"])
+    assert_eq(session.state()["messages_read"], indoors["messages_read"])
+
+func test_sleeping_on_day_one_records_s1_on_the_day_he_lay_down() -> void:
+    var session := GameSession.new(func() -> float: return 0.9)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(session.state()["story"], {&"s1_chat": 1}, "bedtime counts as that evening")
+    assert_eq(session.snapshot()["pending_scene"], &"")
+
+func test_the_first_turnip_harvest_sets_the_scene_and_later_harvests_do_not() -> void:
+    var session := GameSession.new(func() -> float: return 0.9)
+    _two_mature_turnips(session)
+    assert_eq(session.state()["story"], {&"s1_chat": 1})
+    assert_eq(session.harvest(FARM_CELL), GameRules.CommandCode.CROP_HARVESTED)
+    assert_eq(session.state()["story"], {&"s1_chat": 1, &"s2_harvest": 4})
+    assert_eq(session.snapshot()["pending_scene"], &"s2_harvest")
+
+    # A second Turnip harvest cannot fire S2 again.
+    var waiting := session.state()
+    assert_eq(session.harvest(SECOND_FARM_CELL), GameRules.CommandCode.CROP_HARVESTED)
+    assert_eq(session.state()["story"], waiting["story"])
+    assert_eq(session.snapshot()["pending_scene"], &"s2_harvest")
+
+    # Neither does a Potato.
+    var potato := GameSession.new(func() -> float: return 0.9)
+    var seeded := potato.state()
+    BagFixture.seeds(seeded, {&"potato": 1})
+    assert_eq(SessionStateValidator.state_error(seeded), "")
+    assert_true(potato.restore_state(seeded))
+    assert_eq(potato.select_seed(GameRules.CropKind.POTATO), GameRules.CommandCode.SEED_SELECTED)
+    _plant_turnip(potato)
+    for _night in GameRules.growth_nights(GameRules.CropKind.POTATO):
+        assert_eq(potato.water(FARM_CELL), GameRules.CommandCode.CROP_WATERED)
+        assert_eq(HouseFixture.sleep(potato), GameRules.CommandCode.DAY_ADVANCED)
+        assert_eq(potato.acknowledge_morning_summary(), GameRules.CommandCode.DAY_STARTED)
+    assert_eq(potato.harvest(FARM_CELL), GameRules.CommandCode.CROP_HARVESTED)
+    assert_eq(potato.state()["story"], {&"s1_chat": 1})
+    assert_eq(potato.snapshot()["pending_scene"], &"")
+
+func test_refused_harvest_door_and_sleep_change_no_story() -> void:
+    var session := GameSession.new(func() -> float: return 0.9)
+    session.set("_time_minutes", 21 * 60)
+    var before := session.state()
+    assert_eq(session.harvest(FARM_CELL), GameRules.CommandCode.NO_CROP)
+    assert_eq(session.sleep(FARM_CELL), GameRules.CommandCode.NOT_AT_BED)
+    assert_eq(session.use_door(FARM_CELL), GameRules.CommandCode.NOT_AT_DOOR)
+    var after := session.state()
+    assert_eq(after["story"], before["story"])
+    assert_eq(after["messages_read"], before["messages_read"])
+    assert_eq(session.snapshot()["pending_scene"], &"")
+
+func test_a_waiting_scene_refuses_nothing() -> void:
+    var session := GameSession.new(func() -> float: return 0.9)
+    _two_mature_turnips(session)
+    assert_eq(session.harvest(FARM_CELL), GameRules.CommandCode.CROP_HARVESTED)
+    assert_eq(session.snapshot()["pending_scene"], &"s2_harvest")
+
+    _drive_to_town(session)
+    assert_eq(session.snapshot()["location"], GameRules.MapId.TOWN)
+    _drive_home(session)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(session.acknowledge_morning_summary(), GameRules.CommandCode.DAY_STARTED)
+    assert_eq(int(session.snapshot()["day"]), 5)
+
+func test_acknowledge_scene_clears_once_and_changes_no_state() -> void:
+    var session := GameSession.new(func() -> float: return 0.9)
+    _two_mature_turnips(session)
+    assert_eq(session.harvest(FARM_CELL), GameRules.CommandCode.CROP_HARVESTED)
+    var waiting := session.state()
+    assert_eq(session.acknowledge_scene(), GameRules.CommandCode.SCENE_ACKNOWLEDGED)
+    assert_eq(session.snapshot()["pending_scene"], &"")
+    assert_eq(session.state(), waiting, "the scene counted as played at its harvest")
+    assert_eq(session.acknowledge_scene(), GameRules.CommandCode.NO_SCENE)
+    assert_eq(session.state(), waiting)
+
+func test_s2_chat_arrives_from_21_00_at_the_door_or_at_bedtime() -> void:
+    var session := GameSession.new(func() -> float: return 0.9)
+    _grow_and_harvest_turnip(session)
+    assert_eq(session.state()["story"], {&"s1_chat": 1, &"s2_harvest": 4})
+
+    # 20:59 at the door is still too early.
+    session.set("_time_minutes", 21 * 60 - 1)
+    assert_eq(session.use_door(WorldContract.HOUSE_DOOR_CELL), GameRules.CommandCode.DOOR_USED)
+    assert_false(session.state()["story"].has(&"s2_chat"))
+    assert_eq(session.use_door(HouseContract.DOOR_CELL), GameRules.CommandCode.DOOR_USED)
+
+    # 21:00 at the door arrives, dated today.
+    session.set("_time_minutes", 21 * 60)
+    assert_eq(session.use_door(WorldContract.HOUSE_DOOR_CELL), GameRules.CommandCode.DOOR_USED)
+    assert_eq(session.state()["story"][&"s2_chat"], 4)
+
+func test_s2_chat_never_arrives_before_the_harvest() -> void:
+    var session := GameSession.new(func() -> float: return 0.9)
+    _mature_turnip(session)
+    # 21:00 with the ripe Turnip still standing: no harvest, no chat.
+    session.set("_time_minutes", 21 * 60)
+    assert_eq(session.use_door(WorldContract.HOUSE_DOOR_CELL), GameRules.CommandCode.DOOR_USED)
+    assert_eq(session.state()["story"], {&"s1_chat": 1})
+    assert_eq(session.snapshot()["pending_scene"], &"")
+
+    # At bedtime the un-arrived chat is dated that evening, after the harvest.
+    assert_eq(session.use_door(HouseContract.DOOR_CELL), GameRules.CommandCode.DOOR_USED)
+    assert_eq(session.harvest(FARM_CELL), GameRules.CommandCode.CROP_HARVESTED)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(session.state()["story"], {&"s1_chat": 1, &"s2_harvest": 4, &"s2_chat": 4})
+
+func test_after_a_market_night_s2_chat_arrives_the_next_evening() -> void:
+    var session := GameSession.new(func() -> float: return 0.9)
+    var seeded := session.state()
+    seeded["day"] = MARKET_DAY
+    seeded["weather_history"] = []
+    for _day in MARKET_DAY:
+        seeded["weather_history"].append(&"sunny")
+    seeded["farm"][0] = {
+        "cell": WorldContract.farm_cells()[0],
+        "tilled": true,
+        "crop": {
+            "kind": &"turnip",
+            "growth": GameRules.growth_nights(GameRules.CropKind.TURNIP),
+            "dry_nights": 0,
+            "watered_today": true,
+        },
+    }
+    assert_eq(SessionStateValidator.state_error(seeded), "")
+    assert_true(session.restore_state(seeded))
+
+    assert_eq(
+        session.harvest(WorldContract.farm_cells()[0]),
+        GameRules.CommandCode.CROP_HARVESTED,
+    )
+    assert_eq(session.state()["story"], {&"s2_harvest": MARKET_DAY})
+    _drive_to_town(session)
+    assert_eq(
+        session.visit_harvest_market(TownContract.MARKET_CELL),
+        GameRules.CommandCode.MARKET_HELD,
+    )
+    assert_false(session.state()["story"].has(&"s2_chat"), "the market night plays no chat")
+
+    # The next evening the chat arrives.
+    session.set("_time_minutes", 21 * 60)
+    assert_eq(session.use_door(WorldContract.HOUSE_DOOR_CELL), GameRules.CommandCode.DOOR_USED)
+    assert_eq(session.state()["story"][&"s2_chat"], MARKET_DAY + 1)
+
+func test_read_messages_sets_the_marker_and_a_later_chat_counts_again() -> void:
+    var session := GameSession.new(func() -> float: return 0.9)
+    assert_eq(StoryRules.unread_count(session.snapshot()), 0)
+    _sleep_and_ack(session)
+    assert_eq(StoryRules.unread_count(session.snapshot()), 1)
+    assert_eq(session.read_messages(), GameRules.CommandCode.MESSAGES_READ)
+    assert_eq(int(session.state()["messages_read"]), 1)
+    assert_eq(StoryRules.unread_count(session.snapshot()), 0)
+
+    # The first Turnip's chat arrives that evening and counts again.
+    _grow_and_harvest_turnip(session, SECOND_FARM_CELL)
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(session.acknowledge_morning_summary(), GameRules.CommandCode.DAY_STARTED)
+    assert_eq(StoryRules.unread_count(session.snapshot()), 1)
+    assert_eq(session.read_messages(), GameRules.CommandCode.MESSAGES_READ)
+    assert_eq(int(session.state()["messages_read"]), 2)
+    assert_eq(StoryRules.unread_count(session.snapshot()), 0)
+
+func test_a_saved_story_comes_back_as_stringnames_with_the_scene_cleared() -> void:
+    var session := GameSession.new(func() -> float: return 0.9)
+    _grow_and_harvest_turnip(session)
+    assert_eq(session.read_messages(), GameRules.CommandCode.MESSAGES_READ)
+    var original := session.state()
+    var decoded := SaveFileCodec.decode(SaveFileCodec.encode(original))
+    assert_true(decoded["ok"])
+    assert_eq(SessionStateValidator.state_error(decoded["state"]), "")
+    var restored := GameSession.new(func() -> float: return 0.9)
+    assert_true(restored.restore_state(decoded["state"]))
+    assert_eq(restored.state(), original)
+    var story: Dictionary = restored.state()["story"]
+    assert_true(story.keys()[0] is StringName, "beat ids come back as StringNames")
+    assert_true(story.values()[0] is int, "days come back as ints")
+    assert_true(restored.state()["messages_read"] is int)
+    assert_eq(restored.snapshot()["pending_scene"], &"", "pending_scene is never saved")

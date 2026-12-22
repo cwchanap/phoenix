@@ -638,7 +638,10 @@ func feedback_text(code: GameRules.CommandCode) -> String:
         GameRules.CommandCode.ITEM_CRAFTED, \
         GameRules.CommandCode.DOOR_USED, \
         GameRules.CommandCode.FURNITURE_PLACED, \
-        GameRules.CommandCode.FURNITURE_PICKED_UP:
+        GameRules.CommandCode.FURNITURE_PICKED_UP, \
+        GameRules.CommandCode.SCENE_ACKNOWLEDGED, \
+        GameRules.CommandCode.NO_SCENE, \
+        GameRules.CommandCode.MESSAGES_READ:
             return ""
         GameRules.CommandCode.BAG_FULL:
             return "Bag full. Send items home with I."
@@ -813,7 +816,10 @@ func _sfx_for_code(code: GameRules.CommandCode) -> AudioStream:
         GameRules.CommandCode.MARKET_HELD, \
         GameRules.CommandCode.MONTH_REPORT_CLOSED, \
         GameRules.CommandCode.INTRO_ACKNOWLEDGED, \
-        GameRules.CommandCode.INTRO_ALREADY_ACKNOWLEDGED:
+        GameRules.CommandCode.INTRO_ALREADY_ACKNOWLEDGED, \
+        GameRules.CommandCode.SCENE_ACKNOWLEDGED, \
+        GameRules.CommandCode.NO_SCENE, \
+        GameRules.CommandCode.MESSAGES_READ:
             return null
         _:
             return CANCEL_SFX

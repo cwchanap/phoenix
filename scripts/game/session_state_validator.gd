@@ -179,6 +179,30 @@ static func state_error(candidate: Variant) -> String:
     if tools_error != "":
         return tools_error
 
+    var story_result := _dict_field(state, "story", "story")
+    if not bool(story_result["ok"]):
+        return String(story_result["error"])
+    var story: Dictionary = story_result["value"]
+    for beat_key in story:
+        var known := false
+        for beat_row in StoryRules.BEATS:
+            if beat_row["id"] == StringName(beat_key):
+                known = true
+                break
+        if not known:
+            return "story beat %s is unknown" % beat_key
+        var beat_day := _whole_int(story[beat_key], "story day for %s" % beat_key)
+        if not bool(beat_day["ok"]):
+            return String(beat_day["error"])
+        if int(beat_day["value"]) < 1 or int(beat_day["value"]) > day:
+            return "story day for %s is out of range" % beat_key
+
+    var read_result := _non_negative_int_field(state, "messages_read", "messages_read")
+    if not bool(read_result["ok"]):
+        return String(read_result["error"])
+    if int(read_result["value"]) > StoryRules.chats(story).size():
+        return "messages_read is above the arrived chats"
+
     var parcel_result := _dict_field(state, "parcel", "parcel")
     if not bool(parcel_result["ok"]):
         return String(parcel_result["error"])

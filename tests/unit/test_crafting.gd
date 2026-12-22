@@ -295,7 +295,7 @@ func test_three_shelf_upgrades_grow_the_warehouse_to_300_and_survive_a_save() ->
     var restored := _session()
     assert_true(restored.restore_state(decoded["state"]))
     assert_eq(restored.snapshot()["warehouse_level"], 3)
-    assert_eq(SaveFileCodec.SCHEMA_VERSION, 12)
+    assert_eq(SaveFileCodec.SCHEMA_VERSION, 13)
 
 func test_a_bigger_warehouse_takes_more_stacks() -> void:
     var session := _session()
