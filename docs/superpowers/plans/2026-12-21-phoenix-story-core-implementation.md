@@ -56,20 +56,21 @@ This step changes no behaviour. Commit it on its own.
 
 - [ ] Run the prologue tests in `test_vn_surfaces.gd`, `test_gameplay_shell.gd` and `test_app_launch.gd` first and note that they pass.
 - [ ] Add `scripts/ui/line_player.gd` and **move** the code listed in the spec's table into it. Leave no second copy of the typing, portrait, note or tween code.
-- [ ] `OnboardingOverlay`: make `_opening_panel` a `LinePlayer` still named `OpeningPanel`. Build it with `Mode.PROLOGUE`, put Begin Day 1 in `dock_footer()`, and append the bars, header and fade after the player's own nodes. Call `move_child()` on none of the player's nodes. Keep the public methods: `page_count()`, `current_page()`, `is_changing_scene()`, `is_line_revealed()` and `animate`.
+- [ ] `OnboardingOverlay`: make `_opening_panel` a `LinePlayer` still named `OpeningPanel`. Build it with `Mode.PROLOGUE`, put Begin Day 1 in `dock_footer()`, and append the bars, header and fade after the player's own nodes. Call `move_child()` on none of the player's nodes. Run the overlay's own tweens through the player's keyed helpers, so `stop()` cancels them too. Keep the public methods: `page_count()`, `current_page()`, `is_changing_scene()`, `is_line_revealed()` and `animate`.
+- [ ] Two existing tests press Esc during a scene fade and must pass unedited: `test_escape_during_a_scene_fade_acknowledges_once_and_stays_closed` in `test_vn_surfaces.gd` and `test_esc_mid_typing_and_mid_fade_leave_the_same_day_one_snapshot` in `test_gameplay_shell.gd`. They cover one acknowledgement, no Pause and no late reopen. Add the same check for a click on Skip during a fade.
 - [ ] Rerun the same tests. The only test edits allowed are for names that moved: `test_vn_surfaces.gd` reads `SCRIM_HEIGHT`, `INNER_VOICE_INK` and `INNER_VOICE_BODY` from `OnboardingOverlay`, and now reads them from `LinePlayer`. `FADE_OUT_SECONDS` stays on the overlay. In `mcp_acceptance_driver.gd`, `_prologue_caption()` uses `visible_text()` instead of `_narration`, `_body` and `_note_text`.
-- [ ] Add `tests/unit/test_line_player.gd`: the first Enter finishes a typing line and the second advances; a click does the same; the last line emits `finished(by_click)`; Esc emits `skipped`; `advance()` and `skip()` do the same as the keys; a repeated key event and `locked` do nothing; a hidden player ignores input; `typing_delay` delays only the first line; `Mode.STORY` builds no scrim, floating narration or note card.
+- [ ] Add `tests/unit/test_line_player.gd`: the first Enter finishes a typing line and the second advances; a click does the same; the last line emits `finished(by_click)`; Esc emits `skipped`; `advance()` and `skip()` do the same as the keys; a repeated key event does nothing; `locked` blocks Enter, Space, click and `advance()` but not Esc or `skip()`; a hidden player ignores input; `typing_delay` delays only the first line; `Mode.STORY` builds no scrim, floating narration or note card.
 
 ## 4. Story scene
 
 - [ ] Add the `Mode.STORY` look to `LinePlayer`, and the slanted font variation to `UiStyle`.
 - [ ] Move `TruckPanel.NAMES` to `GameRules.MAP_NAMES` and add "Farmhouse", so every `MapId` has a name. Update `TruckPanel` and `test_localisation.gd`, and test that the list is as long as `MapId`.
 - [ ] Add `scripts/ui/story_scene_panel.gd` and `scenes/ui/story_scene_panel.tscn`. It takes the beat, the day, the time and the map, and emits `scene_acknowledged` on finish and on skip.
-- [ ] `GameHud`: build the panel, add it to `_primary_modals`, and add it to the guards in `_open_modal()` and `close_modals()`. In `render()`, choose one session modal (month report, then morning summary, then story scene) and hide the others before opening it. Leave it out of `_tip_visible_modals`.
+- [ ] `GameHud`: build the panel, add it to `_primary_modals`, and add it to the guards in `_open_modal()` and `close_modals()`. In `render()`, choose one session modal (month report, then morning summary, then story scene) and hide the others before opening it. Leave it out of `_tip_visible_modals`. Three assertions in `test_gameplay_shell.gd` pin `_primary_modals.size()` at 17; make them 18.
 - [ ] `WorldShell`: connect `scene_acknowledged` to `acknowledge_scene()` through `_finish_command()`.
 - [ ] Tests in `tests/integration/test_story_scene.gd`:
   - A real harvest through `WorldShell` opens the scene, stops input and the clock, and still finishes the harvest pose.
-  - Finishing all 12 lines and pressing Esc on line 1 leave the same `state()` and an open world.
+  - With `clock_running` false, finishing all 12 lines and pressing Esc on line 1 leave the same `state()` and an open world.
   - A re-render or a language change keeps the current line.
   - A night that ends while the scene is showing opens the morning summary, or the month report on a market day. The scene shows again after they are closed.
   - J, Esc-to-Pause and the other app keys do not replace the scene.
@@ -80,11 +81,13 @@ This step changes no behaviour. Commit it on its own.
 ## 5. Messages app, badges and banner
 
 - [ ] `project.godot`: add `toggle_messages` on J (`physical_keycode` 74), like `toggle_kumo_mart`.
-- [ ] `AppShortcuts`: add the `messages` row, set `controls` to `phone: false`, and add `entry(id)` and `set_unread(tile, count)`. Update `test_app_shortcuts.gd` for the new orders, the J action, and the unread circle not touching the key badge on either surface.
-- [ ] `PausePanel`: put the Controls tile beside a 348 px Resume and hide it in the Controls view. Update the paths in `test_phone_surfaces.gd` and `test_gameplay_shell.gd`. Check that `?`, `/`, Esc, Back and Resume work as before.
-- [ ] Add `scripts/ui/messages_panel.gd` and `scenes/ui/messages_panel.tscn` on `PhoneFrame`.
+- [ ] `AppShortcuts`: add the `messages` row, set `controls` to `phone: false`, and add `entry(id)` and `set_unread(tile, count)`. Update `test_app_shortcuts.gd` for the new orders, the J action, and the unread circle not touching the key badge on either surface. Add Messages to the exact tile lists in `test_gameplay_shell.gd` (`test_shortcuts_hold_hud_tiles_in_table_order_and_decorate_shows_only_in_the_house`) and `test_decorate_mode.gd`.
+- [ ] `PausePanel`: put the Controls tile beside a 348 px Resume and hide it in the Controls view. Update the paths in `test_phone_surfaces.gd` and `test_gameplay_shell.gd`, and the 414 px Resume assertion in `test_phone_surfaces.gd`.
+- [ ] `mcp_acceptance_driver.gd`: `HudState` also reads the phone's `Actions` row when it lists shortcut tiles, because Controls is now there. Update the two exact tile lists in `test_mcp_acceptance_driver.gd`. This belongs in this step, or that test fails until step 6.
+- [ ] Check that `?`, `/`, Esc, Back and Resume work as before.
+- [ ] Add `scripts/ui/messages_panel.gd` and `scenes/ui/messages_panel.tscn` on `PhoneFrame`, with a `CloseButton` in the footer that emits `close_requested`.
 - [ ] `GameHud`:
-  - register the panel in `_primary_modals`, `_tip_visible_modals` and `_esc_close_order`;
+  - register the panel in `_primary_modals`, `_tip_visible_modals` and `_esc_close_order`, make the three modal-count assertions 19, and connect `close_requested`;
   - add the `_toggle_app()` case, the status time and the `messages_read_requested` signal, sent after `open_panel()` and only when something is unread;
   - pass `StoryRules.unread_count()` to both tiles on each render;
   - show the banner when a chat arrived, by the spec's rule.
@@ -94,7 +97,7 @@ This step changes no behaviour. Commit it on its own.
   - Walking in at 18:00 shows the banner with Kenta's first message, and 1 on both tiles.
   - With the banner up, the clock ticks, the farmer moves and `has_blocking_modal()` is false.
   - After sleeping early there is no banner, and 1 on both tiles in the morning.
-  - J and a click each open and close the app, from the world and from the phone home. Opening clears both badges.
+  - The app opens with J and with a tile click, from the world and from the phone home. It closes with J and with a click on `CloseButton`. Opening clears both badges.
   - NEW and the "1 new" pill are still there after the read command has re-rendered the panel. They stay until the app closes and are gone the next time.
   - Opening and closing the app while the banner is up does not bring the banner back.
   - S2's banner shows Kenta's first text.
@@ -119,7 +122,6 @@ This step changes no behaviour. Commit it on its own.
   - add `Messages`, which taps `toggle_messages`;
   - add `WalkRipeTurnip`, which walks to face the seeded Turnip;
   - extend `HudState` with the session's unread count, both tiles' badge text and visibility, the banner's text and visibility, the story scene's visibility and line number, and the Messages panel;
-  - include the phone's `Actions` row when it lists shortcut tiles, because Controls is now there;
   - add the Messages panel and the story scene to `_panel_caption()`, so a language switch on them logs a real caption.
 - [ ] Cover all of these in `tests/integration/test_mcp_acceptance_driver.gd`.
 
@@ -150,21 +152,22 @@ Save evidence in `test_output/mcp_acceptance/hpa-957/` and attach it to the PR; 
 1. Continue, press `ClockOff`, `WalkHouseDoor`, then `Interact`. `HudState` shows the banner with Kenta's first message, and an unread count of 1 on the J tile. Capture at once.
 2. Relaunch from the same fixture with the clock on and enter again. While the banner is up, `HudState` read twice shows the time rising and the money unchanged, and a movement button changes the player's position.
 3. Press `Cancel`. The phone home shows 1 on Messages. Capture it. Click `ControlsShortcut`, then Back, then `Resume`; each works.
-4. With Pause closed, click `MessagesShortcut` on the HUD. The app opens on S1 with its NEW tag, and both badges are gone. Capture it. `Down` and `Up` scroll. Press `Messages`; the app closes.
-5. Sleep, close the summary, then relaunch and Continue. There is no badge and no banner. `Messages` still shows the whole chat.
+4. With Pause closed, click `MessagesShortcut` on the HUD. The app opens on S1 with its NEW tag, and both badges are gone. Capture it. `Down` and `Up` scroll. Click the app's `CloseButton`; the app closes.
+5. Sleep, then relaunch without reseeding, Continue and close the restored summary. There is no badge and no banner. `Messages` still shows the whole chat.
 
 **C. S1 at bedtime** (`TOUR_STORY=s1_early`)
 
 1. Enter the house at 12:00. There is no banner and no badge.
 2. Sleep and close the summary. The badge shows 1 and no banner appears.
-3. Relaunch and Continue. The badge still shows 1. Open the app with the `Messages` key; the date pill reads "Mon 1 Mar · 18:00" and the badge clears.
+3. Relaunch without reseeding, Continue and close the restored summary. The badge still shows 1. Open the app with the `Messages` key; the date pill reads "Mon 1 Mar · 18:00" and the badge clears. Close it with the same key.
+4. Sleep again, so the read is saved. Relaunch without reseeding, Continue and close the restored summary. The unread count is 0 on the HUD and on the phone home. The app still shows the whole chat, with no NEW tag.
 
 **D. S2 at the field** (`TOUR_STORY=s2`)
 
 1. `WalkRipeTurnip`, then `Action`. The scene opens on line 1 of 12. Capture a narration line and a thought.
-2. Wait 3 s. The time and the player's position do not change.
-3. Press `Enter` until the scene closes. The world is live, the Bag holds one Turnip, and no scene returns.
-4. Relaunch from the same fixture, harvest, and press `Cancel` on line 1. `HudState` matches step 3 for the scene, unread count, wallet and time.
+2. Leave the clock on and wait 3 s. The time and the player's position do not change.
+3. Note the time, press `ClockOff`, then press `Enter` until the scene closes. The time has not changed. The world is live, the Bag holds one Turnip, and no scene returns.
+4. Relaunch from the same fixture and harvest. With the scene open, note the time, press `ClockOff`, then `Cancel` on line 1. The time has not changed. The scene state, unread count, wallet and Bag match step 3. Do not compare the clock between the two runs, because the walk to the field takes a slightly different time in each.
 5. Enter the house before 21:00: no chat. Sleep: the badge shows 1 in the morning, and the chat is dated 4 March, 21:00.
 
 **E. S2 chat at the door** (`TOUR_STORY=s2_chat`)
@@ -190,7 +193,7 @@ Expected differences: the copy and dates follow the ticket, the banner shows Ken
 | Prologue looks and plays as before | Step 3, A |
 | Day 1 evening chat, banner, 1 unread, early bedtime | Steps 2 and 5, B, C |
 | Reading clears the badge and survives Continue | Step 5, B, C |
-| Unread → read → save → Continue by click and key | B (click), C (key) |
+| Unread → read → save → Continue by click and key | B (click to open and close), C (key to open and close); each reads, sleeps, relaunches and Continues |
 | Parity at both sizes; Controls and Resume reachable | B, F |
 | Banner leaves the clock, money and controls usable | Step 5, B |
 | S2 thought plays once; photo chat by the evening rule | Steps 2 and 4, D, E |

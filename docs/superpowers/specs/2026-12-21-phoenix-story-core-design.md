@@ -130,7 +130,8 @@ Reading is saved by the overnight save, like every other daytime command.
 - `visible_text()` returns the text on screen, translated. The MCP driver uses it instead of private fields.
 - Signals: `line_shown(index, first)`, `finished(by_click)` when the player advances past the last line, and `skipped` on Esc.
 - `by_click` exists because a click on the prologue's last page does nothing today; only Enter, Space or the button begins Day 1. The overlay ignores `finished(true)` on its last scene.
-- `locked` ignores input while the prologue fades between scenes.
+- `locked` holds back only `advance()` (Enter, Space, click) while the prologue fades between scenes. Esc and `skip()` always work while the player is visible, as they do today.
+- The overlay runs its own tweens (scene fade, tag, hint, glow) through the player's keyed helpers. One `stop()` therefore also cancels a scene fade in progress, so a skipped prologue cannot open its next scene.
 - `animate` keeps its meaning. `OnboardingOverlay.animate` stays as the fixture switch and passes its value on.
 - The overlay's `OpeningPanel` node becomes a `LinePlayer` with the same name, so the `find_child()` paths in today's tests keep working. The player builds all of its own nodes. The overlay then only **appends** the bars, the header and the fade on top, and never reorders the player's children. The picture is the same as today, because the bars and the header do not overlap the portrait, note or dock.
 
@@ -167,6 +168,7 @@ The harvest pose and pop still play, under the box, because `PlayerController` a
 - **Scrolling:** W and S, holding repeats, with the held-key check `DecoratePanel` already uses. The whole history stays. The app opens at the first unread chat, or at the end if there is none.
 - **Reading:** opening the app reads everything. The first bubble of each chat that was unread keeps a NEW tag, and the header keeps its pill, until the app closes. Marking the chats read re-renders the open panel at once, so `open_panel()` stores the old read count in `_unread_from` **before** the read signal goes out, and `present()` uses that stored value until the app closes.
 - **Empty state:** before S1 the chat area shows "No messages yet."
+- **Footer:** the scroll keys, and a clickable "J close" button named `CloseButton` like Kumo Mart's. The HUD and phone tiles are hidden while the app is open, so the mouse needs this one.
 
 "1 unread" means one chat, not 22 messages, as the ticket's acceptance says.
 
