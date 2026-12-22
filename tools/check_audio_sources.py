@@ -7,13 +7,15 @@ import wave
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
+# Positive full scale is one step below 1.0 in 16-bit PCM.
+FULL_SCALE_PEAK = 32767 / 32768
 # File, channels, sample rate, frames, exclusive peak limit.
 SOURCES = [
     ("river-ambience.wav", 1, 22050, 110250, 0.30),
     ("rain-ambience.wav", 1, 22050, 110250, 0.30),
-    ("message-ping.wav", 2, 44100, 35280, 1.0),
-    ("story-wind.wav", 2, 44100, 441000, 1.0),
-    ("music-mystery.wav", 2, 44100, 1323000, 1.0),
+    ("message-ping.wav", 2, 44100, 35280, FULL_SCALE_PEAK),
+    ("story-wind.wav", 2, 44100, 441000, FULL_SCALE_PEAK),
+    ("music-mystery.wav", 2, 44100, 1323000, FULL_SCALE_PEAK),
 ]
 
 
@@ -36,9 +38,10 @@ def main() -> None:
                 fail(path, f"must be {rate} Hz")
             if w.getnframes() != frames:
                 fail(path, f"must be exactly {frames} frames")
-            samples = array("h", w.readframes(frames))
-        if len(samples) != frames * channels:
+            raw = w.readframes(frames)
+        if len(raw) != frames * channels * 2:
             fail(path, "truncated PCM data")
+        samples = array("h", raw)
         if sys.byteorder != "little":
             samples.byteswap()
         peak = max(map(abs, samples)) / 32768.0
