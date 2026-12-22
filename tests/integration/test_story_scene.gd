@@ -356,13 +356,13 @@ func test_app_keys_do_not_replace_the_scene() -> void:
 		{"action": &"toggle_almanac", "name": "AlmanacPanel"},
 		{"action": &"toggle_calendar", "name": "CalendarPanel"},
 		{"action": &"toggle_kumo_mart", "name": "KumoMartPanel"},
+		{"action": &"toggle_messages", "name": "MessagesPanel"},
 	]:
 		await _press_app(entry["action"])
 		assert_false(_session_panel(hud, entry["name"]).visible, "the app key opens nothing")
 		_only_visible_primary_modal_is(hud, panel)
 
-	# J is the Messages key from step 5; until that action exists it must
-	# stay an unbound physical key that neither opens an app nor advances.
+	# The physical J key, not only its action: it neither opens nor advances.
 	await _press_key(KEY_J)
 	assert_eq(
 		panel.line_counter_text(),

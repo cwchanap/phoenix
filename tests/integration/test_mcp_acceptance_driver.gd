@@ -1244,6 +1244,7 @@ func test_hud_buttons_and_hud_state_log() -> void:
             "AlmanacShortcut": "Almanac",
             "CalendarShortcut": "Calendar",
             "KumoMartShortcut": "Kumo Mart",
+            "MessagesShortcut": "Messages",
             "PhoneShortcut": "Phone",
         },
         "only the visible HUD shortcut tiles are logged",
@@ -1295,10 +1296,11 @@ func test_hud_buttons_and_hud_state_log() -> void:
             "AlmanacShortcut": "Almanac",
             "CalendarShortcut": "Calendar",
             "KumoMartShortcut": "Kumo Mart",
+            "MessagesShortcut": "Messages",
             "ControlsShortcut": "Controls",
             "SettingsShortcut": "Settings",
         },
-        "the phone grid's visible shortcut tiles replace the hidden HUD row",
+        "the phone's visible shortcut tiles replace the hidden HUD row",
     )
     assert_eq(paused["hover"]["clock"], reported["hover"]["clock"])
 
@@ -1329,7 +1331,7 @@ func test_hud_buttons_and_hud_state_log() -> void:
     var grid: Dictionary = _log_events("hud_state").back()
     assert_eq(grid["panels"]["pause"], true)
     assert_eq(grid["controls"], false, "Esc returns Pause to the grid")
-    assert_eq(grid["hover"]["shortcuts"].size(), 6, "the phone grid tiles show again on the grid")
+    assert_eq(grid["hover"]["shortcuts"].size(), 7, "the phone grid tiles show again on the grid")
 
     driver._on_button("Settings")
     await _wait_frames(3)

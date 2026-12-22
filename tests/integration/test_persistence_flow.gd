@@ -444,6 +444,51 @@ func test_sleep_keeps_morning_and_reports_save_failure() -> void:
     var summary := world.hud.get_node("HudRoot/MorningSummaryPanel") as MorningSummaryPanel
     assert_eq(summary.save_status_text(), "Save failed — this morning is not persisted.")
 
+## HPA-957: an unread chat and then the same chat read both survive the
+## overnight save and a Continue, which shows the badge only, never the banner.
+func test_unread_and_read_chats_survive_continue_without_a_banner() -> void:
+    var seeded := GameSession.new(func() -> float: return 0.9).state()
+    seeded["intro_acknowledged"] = true
+    seeded["time_minutes"] = 18 * 60
+    assert_eq(SessionStateValidator.state_error(seeded), "")
+    _seed_slot(seeded)
+    var repository := SaveRepository.new(TEST_PATH)
+
+    # Day 1 evening: walking in brings S1; bed saves it unread.
+    var app := await _launch_continued(repository)
+    var world := app.get_node("World") as WorldShell
+    _target_bed(world)
+    world.hud.sleep_requested.emit()
+    app.queue_free()
+    await get_tree().process_frame
+
+    app = await _launch_continued(repository)
+    world = app.get_node("World") as WorldShell
+    var tile := world.hud.get_node("HudRoot/Chrome/Shortcuts/MessagesShortcut")
+    assert_eq(world._session.state()["story"], {&"s1_chat": 1})
+    assert_eq(world._session.state()["messages_read"], 0)
+    assert_eq(world.hud.banner_text(), "", "Continue shows no banner")
+    assert_true((tile.get_node("Unread") as Control).visible, "only the badge")
+
+    # Read it, then sleep: the next Continue holds it as read.
+    world.hud.morning_summary_acknowledged.emit()
+    world.hud.open_messages()
+    assert_eq(world._session.state()["messages_read"], 1)
+    world.hud.close_messages()
+    _target_bed(world)
+    world.hud.sleep_requested.emit()
+    app.queue_free()
+    await get_tree().process_frame
+
+    app = await _launch_continued(repository)
+    world = app.get_node("World") as WorldShell
+    tile = world.hud.get_node("HudRoot/Chrome/Shortcuts/MessagesShortcut")
+    assert_eq(world._session.state()["story"], {&"s1_chat": 1})
+    assert_eq(world._session.state()["messages_read"], 1)
+    assert_eq(world.hud.banner_text(), "")
+    var circle := tile.get_node_or_null("Unread") as Control
+    assert_true(circle == null or not circle.visible, "a read chat has no badge")
+
 func _press_key(keycode: Key) -> void:
     for pressed in [true, false]:
         var key := InputEventKey.new()

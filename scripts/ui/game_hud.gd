@@ -21,6 +21,7 @@ signal decorate_closed
 signal morning_summary_acknowledged
 signal month_report_acknowledged
 signal scene_acknowledged
+signal messages_read_requested
 signal intro_acknowledged
 signal modal_state_changed
 
@@ -109,6 +110,7 @@ const BAG_SCENE := preload("res://scenes/ui/bag_panel.tscn")
 const ALMANAC_SCENE := preload("res://scenes/ui/almanac_panel.tscn")
 const CALENDAR_SCENE := preload("res://scenes/ui/calendar_panel.tscn")
 const KUMO_MART_SCENE := preload("res://scenes/ui/kumo_mart_panel.tscn")
+const MESSAGES_SCENE := preload("res://scenes/ui/messages_panel.tscn")
 const DIALOGUE_SCENE := preload("res://scenes/ui/dialogue_panel.tscn")
 const MORNING_SUMMARY_SCENE := preload("res://scenes/ui/morning_summary_panel.tscn")
 const MONTH_REPORT_SCENE := preload("res://scenes/ui/month_report_panel.tscn")
@@ -140,6 +142,7 @@ var _bag_panel: BagPanel
 var _almanac_panel: AlmanacPanel
 var _calendar_panel: CalendarPanel
 var _kumo_panel: KumoMartPanel
+var _messages_panel: MessagesPanel
 var _sleep_panel: SleepPanel
 var _market_panel: MarketConfirmPanel
 var _truck_panel: TruckPanel
@@ -192,6 +195,7 @@ func _ready() -> void:
         _almanac_panel,
         _calendar_panel,
         _kumo_panel,
+        _messages_panel,
         _sleep_panel,
         _market_panel,
         _truck_panel,
@@ -213,6 +217,7 @@ func _ready() -> void:
         _almanac_panel,
         _calendar_panel,
         _kumo_panel,
+        _messages_panel,
     ]
     _esc_close_order = [
         {"control": _dialogue_panel, "close": close_dialogue},
@@ -222,6 +227,7 @@ func _ready() -> void:
         {"control": _almanac_panel, "close": close_almanac},
         {"control": _calendar_panel, "close": close_calendar},
         {"control": _kumo_panel, "close": close_kumo_mart},
+        {"control": _messages_panel, "close": close_messages},
         {"control": _sleep_panel, "close": close_sleep_confirmation},
         {"control": _market_panel, "close": close_market_confirmation},
         {"control": _truck_panel, "close": close_truck},
@@ -280,6 +286,7 @@ func _sound_muted() -> bool:
     return _settings != null and _settings.sound == 0
 
 func render(snapshot: Dictionary) -> void:
+    var previous := _last_snapshot
     _last_snapshot = snapshot.duplicate(true)
     # Hidden modals re-present through their open_*() paths, so a render —
     # including each passive-clock tick — only pays for panels on screen.
@@ -295,6 +302,8 @@ func render(snapshot: Dictionary) -> void:
         _calendar_panel.present(snapshot)
     if _kumo_panel.visible:
         _kumo_panel.present(snapshot)
+    if _messages_panel.visible:
+        _messages_panel.present(snapshot)
     if _market_panel.visible:
         _market_panel.present(snapshot)
     if _workbench_panel.visible:
@@ -333,6 +342,7 @@ func render(snapshot: Dictionary) -> void:
     _almanac_panel.set_status_time(status_time)
     _calendar_panel.set_status_time(status_time)
     _kumo_panel.set_status_time(status_time)
+    _messages_panel.set_status_time(status_time)
     _settings_panel.set_status_time(status_time)
     _sleep_panel.set_status_time(status_time)
     _morning_summary_panel.set_status_time(status_time)
@@ -387,6 +397,28 @@ func render(snapshot: Dictionary) -> void:
             int(snapshot["location"]),
         )
     _sleep_panel.present(snapshot)
+    _render_messages(snapshot, previous)
+
+## The unread circles and the arrival banner (HPA-957). The banner answers a
+## chat that arrived since the last snapshot with no morning card waiting, so
+## a Continue (no earlier snapshot) and a chat found on waking show only the
+## circles; reading everything takes it down.
+func _render_messages(snapshot: Dictionary, previous: Dictionary) -> void:
+    var unread := StoryRules.unread_count(snapshot)
+    _chrome.set_unread(unread)
+    _pause_panel.set_unread(unread)
+    if unread == 0:
+        _chrome.dismiss_banner()
+        return
+    if previous.is_empty() or snapshot["pending_morning_summary"] != null:
+        return
+    var chats := StoryRules.chats(snapshot["story"])
+    if chats.size() > StoryRules.chats(previous["story"]).size():
+        _chrome.show_banner(StoryRules.banner_preview(chats.back()["id"]))
+
+## The arrival banner's preview line, or "" when none is up.
+func banner_text() -> String:
+    return _chrome.banner_text()
 
 func has_blocking_modal() -> bool:
     if _onboarding_overlay.is_opening_visible():
@@ -509,6 +541,18 @@ func open_kumo_mart() -> void:
 func close_kumo_mart() -> void:
     _close_modal(_kumo_panel)
 
+## Opening reads every chat. The panel takes the old read count first, so its
+## NEW tags outlive the read's re-render.
+func open_messages() -> void:
+    if not _open_modal(_messages_panel):
+        return
+    _messages_panel.open_panel(_last_snapshot)
+    if StoryRules.unread_count(_last_snapshot) > 0:
+        messages_read_requested.emit()
+
+func close_messages() -> void:
+    _close_modal(_messages_panel)
+
 func open_sleep_confirmation() -> void:
     if _open_modal(_sleep_panel):
         _sleep_panel.present(_last_snapshot)
@@ -594,6 +638,11 @@ func _toggle_app(id: StringName) -> void:
                 close_kumo_mart()
             elif not has_blocking_modal() or _pause_panel.visible:
                 open_kumo_mart()
+        &"messages":
+            if _messages_panel.visible:
+                close_messages()
+            elif not has_blocking_modal() or _pause_panel.visible:
+                open_messages()
         &"settings":
             open_settings()
         &"controls":
@@ -1055,6 +1104,9 @@ func _build_modals() -> void:
         order_requested.emit(item_id, quantity)
     )
     _kumo_panel.close_requested.connect(close_kumo_mart)
+    _messages_panel = MESSAGES_SCENE.instantiate() as MessagesPanel
+    _root.add_child(_messages_panel)
+    _messages_panel.close_requested.connect(close_messages)
     _sleep_panel = SLEEP_SCENE.instantiate() as SleepPanel
     _root.add_child(_sleep_panel)
     _sleep_panel.sleep_requested.connect(func() -> void:
@@ -1129,6 +1181,7 @@ func _build_modals() -> void:
     _almanac_panel.visible = false
     _calendar_panel.visible = false
     _kumo_panel.visible = false
+    _messages_panel.visible = false
     _sleep_panel.visible = false
     _market_panel.visible = false
     _workbench_panel.visible = false
