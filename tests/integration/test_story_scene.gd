@@ -440,23 +440,47 @@ func test_all_12_lines_fit_the_box_in_the_three_languages() -> void:
 		assert_not_null(body)
 		if body == null:
 			return
-		var last_height := -1.0
 		for index in LINE_COUNT:
+			var line: Dictionary = StoryRules.beat(SCENE_BEAT)["lines"][index]
+			# What THIS line must show, built with the same templates the story
+			# dock uses: narration is the translated line; a thought is the
+			# translated (%s) around the translated thought.
+			var expected := (
+				tr(String(line["text"]))
+				if int(line["kind"]) == ContentRules.LineKind.NARRATION
+				else tr("(%s)") % tr(String(line["text"]))
+			)
 			assert_eq(panel.line_counter_text(), "%d / %d" % [index + 1, LINE_COUNT])
-			# Let the line's own layout converge before measuring it: the body's
+			assert_true(
+				body.is_visible_in_tree(),
+				"the body of line %d is visible (%s)" % [index + 1, locale],
+			)
+			assert_eq(
+				body.atr(body.text),
+				expected,
+				"the body of line %d shows its translated line (%s)" % [index + 1, locale],
+			)
+			# The layout wait is a precondition, not a courtesy: the body's
 			# height assignment trails its text swap by a frame or two, so the
-			# wait continues until the minimum is stable AND fits its size.
-			last_height = -1.0
+			# wait continues until the minimum is stable AND fits its size, and
+			# an unconverged body fails the test instead of being measured.
+			var last_height := -1.0
+			var converged := false
 			for _frame in 10:
 				await get_tree().process_frame
 				var minimum := body.get_combined_minimum_size().y
-				var converged := (
+				converged = (
 					is_equal_approx(minimum, last_height)
 					and minimum <= body.size.y + 0.5
 				)
 				last_height = minimum
 				if converged:
 					break
+			if not converged:
+				fail_test(
+					"the body of line %d never settled its layout (%s)" % [index + 1, locale]
+				)
+				return
 			var rect := box.get_global_rect()
 			assert_eq(rect.size.x, 1680.0, "the box is 1680 px wide")
 			assert_gte(rect.size.y, 300.0, "the box is at least 300 px tall")
