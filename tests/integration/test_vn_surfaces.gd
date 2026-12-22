@@ -1228,6 +1228,20 @@ func test_clicking_skip_during_a_scene_fade_acknowledges_once_and_stays_closed()
 	assert_eq(_stage(overlay).find_child("Effects", true, false).get_child_count(), 0, "the stage is emptied")
 	assert_signal_emit_count(overlay, "intro_acknowledged", 1)
 
+func test_a_click_on_a_scene_ending_line_carries_into_the_next_scene() -> void:
+	var overlay := _intro()
+	if overlay == null:
+		return
+	await _settle()
+	await _go_to_page(overlay, _page_of(1, 0) - 1)
+	overlay.animate = true
+	watch_signals(overlay)
+	await _click(_opening(overlay))
+	assert_true(overlay.is_changing_scene(), "a click on a scene's last line fades through black")
+	await get_tree().create_timer(OnboardingOverlay.FADE_OUT_SECONDS + 0.3).timeout
+	assert_eq(int(overlay.current_page()["scene"]), 1, "the click enters the next scene")
+	assert_signal_not_emitted(overlay, "intro_acknowledged", "only the last page's click does nothing")
+
 func test_escape_mid_typing_acknowledges_once_and_settles_the_page() -> void:
 	var overlay := _animated_intro()
 	if overlay == null:

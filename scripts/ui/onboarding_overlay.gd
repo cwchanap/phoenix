@@ -311,11 +311,11 @@ func _on_line_shown(index: int, first: bool) -> void:
     _update_page_buttons()
     set_process(animate)
 
-## Past a scene's last line: a click does nothing (as on today's last page),
-## the final line begins Day 1, otherwise the next scene fades through black
-## and input waits out the fade.
+## Past a scene's last line: a click on the last page does nothing (only
+## Enter, Space or the button begins Day 1), the final line begins Day 1,
+## otherwise the next scene fades through black and input waits out the fade.
 func _on_player_finished(by_click: bool) -> void:
-    if by_click:
+    if by_click and _is_last_scene():
         return
     if _is_last_scene():
         _acknowledge()
