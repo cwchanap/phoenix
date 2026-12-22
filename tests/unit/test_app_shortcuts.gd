@@ -41,9 +41,14 @@ func test_table_order_keys_actions_hues_and_flags_match_the_spec() -> void:
             "hud": true, "phone": true, "house_only": false,
         },
         {
+            "id": &"messages", "caption": "Messages", "key": "J", "action": &"toggle_messages",
+            "icon": "res://assets/ui/icons/dialogue.png", "hue": Color("91ddff"),
+            "hud": true, "phone": true, "house_only": false,
+        },
+        {
             "id": &"controls", "caption": "Controls", "key": "?", "action": &"toggle_controls",
             "icon": "res://assets/ui/icons/controls.png", "hue": Color("c2b2ff"),
-            "hud": false, "phone": true, "house_only": false,
+            "hud": false, "phone": false, "house_only": false,
         },
         {
             "id": &"settings", "caption": "Settings", "key": "O", "action": &"open_settings",
@@ -86,25 +91,26 @@ func test_every_shortcut_action_exists_in_the_input_map() -> void:
 func test_hud_entries_lists_the_hud_shortcuts_in_table_order() -> void:
     assert_eq(
         _ids(AppShortcuts.hud_entries()),
-        [&"bag", &"almanac", &"calendar", &"kumo_mart", &"decorate", &"phone"],
+        [&"bag", &"almanac", &"calendar", &"kumo_mart", &"messages", &"decorate", &"phone"],
     )
 
 func test_phone_entries_lists_the_3x2_grid_in_order() -> void:
     assert_eq(
         _ids(AppShortcuts.phone_entries()),
-        [&"bag", &"almanac", &"calendar", &"kumo_mart", &"controls", &"settings"],
+        [&"bag", &"almanac", &"calendar", &"kumo_mart", &"messages", &"settings"],
     )
 
 func test_global_toggle_entries_are_only_the_apps_on_both_surfaces() -> void:
     assert_eq(
         _ids(AppShortcuts.global_toggle_entries()),
-        [&"bag", &"almanac", &"calendar", &"kumo_mart"],
+        [&"bag", &"almanac", &"calendar", &"kumo_mart", &"messages"],
     )
 
 func test_tile_is_a_focusless_button_named_after_its_caption_with_a_tooltip() -> void:
     var expected_names := [
         "BagShortcut", "AlmanacShortcut", "CalendarShortcut", "KumoMartShortcut",
-        "ControlsShortcut", "SettingsShortcut", "DecorateShortcut", "PhoneShortcut",
+        "MessagesShortcut", "ControlsShortcut", "SettingsShortcut", "DecorateShortcut",
+        "PhoneShortcut",
     ]
     for index in AppShortcuts.APPS.size():
         var entry: Dictionary = AppShortcuts.APPS[index]
@@ -193,3 +199,63 @@ func test_toggle_controls_is_bound_to_the_physical_slash_key() -> void:
     shifted.shift_pressed = true
     shifted.pressed = true
     assert_true(shifted.is_action(&"toggle_controls"), "Shift+/ matches too")
+
+func test_entry_finds_a_row_by_id_even_off_both_surfaces() -> void:
+    assert_eq(AppShortcuts.entry(&"controls")["caption"], "Controls")
+    assert_eq(AppShortcuts.entry(&"nothing"), {})
+
+func test_toggle_messages_is_bound_to_the_physical_j_key() -> void:
+    assert_true(InputMap.has_action(&"toggle_messages"), "toggle_messages action exists")
+    var events := InputMap.action_get_events(&"toggle_messages")
+    assert_eq(events.size(), 1, "one binding")
+    var binding := events[0] as InputEventKey
+    assert_not_null(binding, "binding is a key")
+    if binding != null:
+        assert_eq(binding.physical_keycode, KEY_J, "bound by physical J")
+        assert_eq(binding.keycode, KEY_NONE, "no logical keycode")
+
+## The unread circle on the two real surfaces: the HUD's 96 px tile (key badge
+## at the bottom right) and the phone's 128 px tile (key badge at the top right).
+func test_the_unread_circle_sits_outside_the_top_left_and_clear_of_the_key_badge() -> void:
+    for surface in [[96, false], [128, true]]:
+        var tile: Button = AppShortcuts.tile(
+            AppShortcuts.entry(&"messages"), surface[0], UiStyle.CREAM, surface[1]
+        )
+        add_child_autoqfree(tile)
+        AppShortcuts.set_unread(tile, 2)
+        await get_tree().process_frame
+        var circle := _find_one(tile, "Unread") as Panel
+        assert_not_null(circle, "tile has an Unread circle")
+        if circle == null:
+            continue
+        assert_true(circle.visible)
+        assert_eq(circle.size, Vector2(34, 34), "34 px circle")
+        assert_eq(circle.position, Vector2(-6, -6), "6 px outside the corner")
+        assert_eq(circle.mouse_filter, Control.MOUSE_FILTER_IGNORE, "clicks reach the tile")
+        var box := circle.get_theme_stylebox("panel") as StyleBoxFlat
+        assert_eq(box.bg_color, Color("ea3155"))
+        assert_eq(box.border_color, UiStyle.CARD)
+        assert_eq(box.border_width_left, 3)
+        assert_eq(box.corner_radius_top_left, 17, "a full circle")
+        assert_eq(_only_label(circle).text, "2")
+        var key_badge := _find_one(tile, "KeyBadge") as Control
+        assert_false(
+            circle.get_global_rect().intersects(key_badge.get_global_rect()),
+            "%d px tile: the circle does not touch the J badge" % surface[0],
+        )
+
+func test_the_unread_circle_hides_at_zero_and_is_reused() -> void:
+    var tile: Button = AppShortcuts.tile(AppShortcuts.entry(&"messages"), 96, UiStyle.CREAM, false)
+    add_child_autoqfree(tile)
+    AppShortcuts.set_unread(tile, 0)
+    assert_eq(tile.find_children("Unread", "", true, false).filter(
+        func(node: Node) -> bool: return (node as Control).visible
+    ).size(), 0, "nothing shows at zero")
+    AppShortcuts.set_unread(tile, 1)
+    AppShortcuts.set_unread(tile, 0)
+    AppShortcuts.set_unread(tile, 3)
+    var circle := _find_one(tile, "Unread") as Control
+    assert_true(circle.visible)
+    assert_eq(_only_label(circle).text, "3")
+    AppShortcuts.set_unread(tile, 0)
+    assert_false(circle.visible)

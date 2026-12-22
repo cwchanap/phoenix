@@ -1715,13 +1715,15 @@ func _hud_state(world: WorldShell) -> Dictionary:
 			"text": _label_text(value),
 			"visible": segment != null and segment.is_visible_in_tree(),
 		}
-	# The HUD row and the phone AppGrid reuse the same tile node names, and
-	# only one surface can show at a time: the chrome hides under a modal, and
-	# the phone grid hides while Pause is closed or its Controls view is up.
+	# The HUD row and the phone reuse the same tile node names, and only one
+	# surface can show at a time: the chrome hides under a modal, and the
+	# phone's grid and Controls tile hide while Pause is closed or its
+	# Controls view is up.
 	var shortcuts := {}
 	for bar in [
 		chrome.get_node_or_null("Shortcuts") as Control,
 		hud._pause_panel.find_child("AppGrid", true, false) as Control,
+		hud._pause_panel.find_child("Actions", true, false) as Control,
 	]:
 		if bar == null:
 			continue

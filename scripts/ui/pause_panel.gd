@@ -1,9 +1,10 @@
 class_name PausePanel
 extends Control
 ## The phone home screen (HPA-1113): a code-built PhoneFrame over a dimmed
-## world, holding the lock clock, a 3x2 shortcut grid, a Controls view and
-## the Resume/Back action button. GameHud feeds it the clock and day/weather
-## summary and routes its app requests; it owns presentation only.
+## world, holding the lock clock, a 3x2 shortcut grid, a Controls view, the
+## Resume/Back action button and the Controls tile beside it. GameHud feeds it
+## the clock, day/weather summary and unread count and routes its app
+## requests; it owns presentation only.
 
 signal app_requested(id: StringName)
 signal resume_requested
@@ -25,7 +26,9 @@ const TILE_ROW_GAP := 32
 const VIEWS_TOP := 270
 const VIEWS_HEIGHT := 400
 const CONTROLS_WIDTH := 456
-const ACTION_SIZE := Vector2(414, 78)
+const ACTION_SIZE := Vector2(348, 78)
+const ACTION_ROW_GAP := 20
+const CONTROLS_TILE_SIZE := 80
 const ACTION_GRADIENT: Array[Color] = [Color("ff4888"), Color("ff9262")]
 
 var _frame: PhoneFrame
@@ -36,6 +39,8 @@ var _lock_time: Label
 var _app_grid: GridContainer
 var _controls_view: PanelContainer
 var _controls_title: Label
+var _controls_tile: Button
+var _messages_tile: Button
 var _action_icon: TextureRect
 var _action_label: Label
 var _showing_controls := false
@@ -83,16 +88,22 @@ func set_day_weather(day: int, weather_key: StringName) -> void:
 func day_weather_text() -> String:
 	return "%s · %s" % [_day.text, _weather_word]
 
+## The unread circle on the Messages tile.
+func set_unread(count: int) -> void:
+	AppShortcuts.set_unread(_messages_tile, count)
+
 func show_controls() -> void:
 	_showing_controls = true
 	_app_grid.visible = false
 	_controls_view.visible = true
+	_controls_tile.visible = false
 	_set_action("Back", true)
 
 func show_home() -> void:
 	_showing_controls = false
 	_app_grid.visible = true
 	_controls_view.visible = false
+	_controls_tile.visible = true
 	_set_action("Resume", false)
 
 func is_showing_controls() -> bool:
@@ -165,7 +176,7 @@ func _build() -> void:
 	lead.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	lead.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer.add_child(lead)
-	var actions := UiStyle.vbox(8)
+	var actions := UiStyle.hbox(ACTION_ROW_GAP)
 	actions.name = "Actions"
 	footer.add_child(actions)
 	var trail := Control.new()
@@ -174,8 +185,13 @@ func _build() -> void:
 	trail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer.add_child(trail)
 	var resume := _build_action()
-	resume.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	resume.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	actions.add_child(resume)
+	var controls := AppShortcuts.entry(&"controls")
+	_controls_tile = AppShortcuts.tile(controls, CONTROLS_TILE_SIZE, controls["hue"], true)
+	_controls_tile.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_controls_tile.pressed.connect(func() -> void: app_requested.emit(&"controls"))
+	actions.add_child(_controls_tile)
 
 func _lock_block() -> VBoxContainer:
 	var lock := UiStyle.vbox(2)
@@ -219,6 +235,8 @@ func _build_grid() -> GridContainer:
 		var tile := AppShortcuts.tile(entry, TILE_SIZE, hue, true)
 		tile.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		tile.pressed.connect(func() -> void: app_requested.emit(id))
+		if id == &"messages":
+			_messages_tile = tile
 		cell.add_child(tile)
 		var caption := UiStyle.shadowed_label(entry["caption"] as String, 21, 800)
 		caption.name = "Caption"

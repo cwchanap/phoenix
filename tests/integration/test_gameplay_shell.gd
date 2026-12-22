@@ -259,6 +259,11 @@ func test_tip_follows_allowed_phone_menus_and_tab_dismisses_inside_settings() ->
             "open": Callable(hud, "open_calendar"),
             "close": Callable(hud, "close_calendar"),
         },
+        {
+            "name": "MessagesPanel",
+            "open": Callable(hud, "open_messages"),
+            "close": Callable(hud, "close_messages"),
+        },
     ]:
         (entry["open"] as Callable).call()
         var panel := _panel(hud, entry["name"])
@@ -640,6 +645,11 @@ func test_tip_layer_sits_above_phone_menus_below_travel_and_toast() -> void:
             "name": "CalendarPanel",
             "open": Callable(hud, "open_calendar"),
             "close": Callable(hud, "close_calendar"),
+        },
+        {
+            "name": "MessagesPanel",
+            "open": Callable(hud, "open_messages"),
+            "close": Callable(hud, "close_messages"),
         },
     ]
     for entry in menus:
@@ -1042,13 +1052,14 @@ func test_shortcuts_hold_hud_tiles_in_table_order_and_decorate_shows_only_in_the
         shortcuts.get_children().map(func(child: Node) -> String: return String(child.name)),
         [
             "BagShortcut", "AlmanacShortcut", "CalendarShortcut", "KumoMartShortcut",
-            "DecorateShortcut", "PhoneShortcut",
+            "MessagesShortcut", "DecorateShortcut", "PhoneShortcut",
         ],
     )
     var expected_tooltips := {
         "BagShortcut": "Bag", "AlmanacShortcut": "Almanac",
         "CalendarShortcut": "Calendar", "KumoMartShortcut": "Kumo Mart",
-        "DecorateShortcut": "Decorate", "PhoneShortcut": "Phone",
+        "MessagesShortcut": "Messages", "DecorateShortcut": "Decorate",
+        "PhoneShortcut": "Phone",
     }
     for tile in shortcuts.get_children():
         assert_true(tile is Button, "%s is a Button" % tile.name)
@@ -1129,6 +1140,7 @@ func test_hud_shortcut_tiles_open_their_apps_and_keys_close_them() -> void:
         {"tile": "AlmanacShortcut", "panel": "AlmanacPanel", "action": &"toggle_almanac"},
         {"tile": "CalendarShortcut", "panel": "CalendarPanel", "action": &"toggle_calendar"},
         {"tile": "KumoMartShortcut", "panel": "KumoMartPanel", "action": &"toggle_kumo_mart"},
+        {"tile": "MessagesShortcut", "panel": "MessagesPanel", "action": &"toggle_messages"},
     ]:
         var tile := shortcuts.get_node(entry["tile"]) as Button
         assert_not_null(tile, entry["tile"])
@@ -2356,12 +2368,13 @@ func test_inventory_modal_keys_are_exclusive_same_key_closes_and_gate_input() ->
     var hud := _hud(world)
     if hud == null:
         return
-    assert_eq(hud._primary_modals.size(), 18)
+    assert_eq(hud._primary_modals.size(), 19)
     for entry in [
         {"action": &"toggle_bag", "panel": "BagPanel"},
         {"action": &"toggle_almanac", "panel": "AlmanacPanel"},
         {"action": &"toggle_calendar", "panel": "CalendarPanel"},
         {"action": &"toggle_kumo_mart", "panel": "KumoMartPanel"},
+        {"action": &"toggle_messages", "panel": "MessagesPanel"},
     ]:
         await _press_panel_action(entry["action"])
         assert_true(_panel(hud, entry["panel"]).visible)
@@ -3011,7 +3024,7 @@ func test_primary_modal_registry_keeps_surfaces_exclusive() -> void:
     var hud := _hud(world)
     if hud == null:
         return
-    assert_eq(hud._primary_modals.size(), 18)
+    assert_eq(hud._primary_modals.size(), 19)
     for entry in [
         {"name": "ShopPanel", "open": Callable(hud, "open_shop"), "close": Callable(hud, "close_shop")},
         {"name": "ShippingPanel", "open": Callable(hud, "open_shipping"), "close": Callable(hud, "close_shipping")},
@@ -3020,6 +3033,7 @@ func test_primary_modal_registry_keeps_surfaces_exclusive() -> void:
         {"name": "TruckPanel", "open": Callable(hud, "open_truck"), "close": Callable(hud, "close_truck")},
         {"name": "DecoratePanel", "open": Callable(hud, "open_decorate").bind(Vector2i(2, 2)), "close": Callable(hud, "close_decorate")},
         {"name": "KumoMartPanel", "open": Callable(hud, "open_kumo_mart"), "close": Callable(hud, "close_kumo_mart")},
+        {"name": "MessagesPanel", "open": Callable(hud, "open_messages"), "close": Callable(hud, "close_messages")},
         {"name": "DialoguePanel", "open": Callable(hud, "open_dialogue").bind(
             VillagerRules.VillagerId.RESIDENT,
             {"code": GameRules.CommandCode.VILLAGER_TALKED, "lines": ["Hello"]},
@@ -4701,6 +4715,7 @@ func test_pause_almanac_calendar_and_kumo_mart_shortcuts_open_apps() -> void:
         {"action": &"toggle_almanac", "panel": "AlmanacPanel"},
         {"action": &"toggle_calendar", "panel": "CalendarPanel"},
         {"action": &"toggle_kumo_mart", "panel": "KumoMartPanel"},
+        {"action": &"toggle_messages", "panel": "MessagesPanel"},
     ]:
         await _press_escape()
         assert_true(_panel(hud, "PausePanel").visible)
@@ -7329,7 +7344,7 @@ func test_travel_overlay_gates_input_clock_esc_and_mouse_until_the_beat_finishes
     if overlay == null:
         return
     assert_false(overlay.visible, "overlay starts hidden")
-    assert_eq(hud._primary_modals.size(), 18, "overlay is registered in primary modals")
+    assert_eq(hud._primary_modals.size(), 19, "overlay is registered in primary modals")
     assert_true(hud._primary_modals.has(overlay))
     var hud_root := hud.get_node("HudRoot")
     assert_eq(

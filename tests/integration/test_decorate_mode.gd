@@ -696,7 +696,7 @@ func test_the_decorate_shortcut_shows_only_in_the_house() -> void:
         ),
         [
             "BagShortcut", "AlmanacShortcut", "CalendarShortcut", "KumoMartShortcut",
-            "DecorateShortcut", "PhoneShortcut",
+            "MessagesShortcut", "DecorateShortcut", "PhoneShortcut",
         ],
     )
     world._session.use_door(HouseContract.DOOR_CELL)

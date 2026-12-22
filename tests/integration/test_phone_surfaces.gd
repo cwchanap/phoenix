@@ -921,7 +921,7 @@ func test_pause_resume_pill_sits_inside_the_phone_and_emits() -> void:
 		resume.get_global_rect().get_center().y > screen_rect.get_center().y,
 		"resume anchors the bottom of the home screen",
 	)
-	assert_almost_eq(resume.get_global_rect().size.x, 414.0, 1.0, "resume button is 414 px wide")
+	assert_almost_eq(resume.get_global_rect().size.x, 348.0, 1.0, "resume button is 348 px wide")
 	assert_almost_eq(resume.get_global_rect().size.y, 78.0, 1.0, "resume button is 78 px tall")
 	assert_not_null(resume.find_child("Pill", true, false), "resume keeps its Pill")
 	var caption := resume.find_child("Text", true, false) as Label
@@ -997,6 +997,57 @@ func test_pause_controls_back_button_returns_to_grid_without_resuming() -> void:
 		assert_false(controls.visible)
 	await _click(resume)
 	assert_signal_emitted(pause, "resume_requested")
+
+## HPA-957: the Controls tile left the grid for a place beside Resume.
+func test_pause_controls_tile_sits_beside_resume_and_hides_in_controls() -> void:
+	var pause := _pause_panel()
+	if pause == null:
+		return
+	await _settle()
+	var resume := pause.find_child("Resume", true, false) as Button
+	var tile := pause.find_child("ControlsShortcut", true, false) as Button
+	assert_not_null(tile)
+	if resume == null or tile == null:
+		return
+	assert_null(
+		(pause.find_child("AppGrid", true, false) as Control).find_child(
+			"ControlsShortcut", true, false
+		),
+		"Controls is not a grid app",
+	)
+	var resume_rect := resume.get_global_rect()
+	var tile_rect := tile.get_global_rect()
+	assert_eq(tile_rect.size, Vector2(80, 80), "the Controls tile is 80 px")
+	assert_almost_eq(tile_rect.position.x - resume_rect.end.x, 20.0, 1.0, "20 px after Resume")
+	assert_almost_eq(tile_rect.get_center().y, resume_rect.get_center().y, 1.5, "one row")
+	assert_almost_eq(
+		(resume_rect.position.x + tile_rect.end.x) / 2.0,
+		_screen_rect(pause).get_center().x,
+		1.0,
+		"the row is centred",
+	)
+	var badge := tile.find_child("KeyBadge", true, false) as Control
+	assert_eq((badge.find_child("Key", true, false) as Label).text, "?")
+	assert_lt(badge.get_global_rect().position.y, tile_rect.get_center().y, "badge on top")
+	var surface := tile.get_node("Surface") as Panel
+	assert_eq(_stylebox(surface).bg_color, AppShortcuts.entry(&"controls")["hue"])
+	var requested: Array = []
+	pause.app_requested.connect(func(id: StringName) -> void: requested.append(id))
+	await _click(tile)
+	assert_eq(requested, [&"controls"])
+	pause.show_controls()
+	await _settle()
+	assert_false(tile.visible, "the tile hides in the Controls view")
+	assert_eq(resume.get_global_rect().size, Vector2(348, 78), "Back keeps Resume's size")
+	assert_almost_eq(
+		resume.get_global_rect().get_center().x,
+		_screen_rect(pause).get_center().x,
+		1.0,
+		"Back is centred alone",
+	)
+	pause.show_home()
+	await _settle()
+	assert_true(tile.visible, "and returns with the grid")
 
 func test_pause_release_outside_the_resume_pill_cancels_the_click() -> void:
 	var pause := _pause_panel()
