@@ -46,15 +46,15 @@ godot --path .
 ## Player contract
 
 Phoenix opens on a title screen. New Game starts a fresh run without deleting
-the current slot. Continue is enabled only for a schema-12 save accepted by
+the current slot. Continue is enabled only for a schema-13 save accepted by
 current GameSession rules at user://phoenix-save.json. Successful sleep
 advances gameplay first, then synchronously writes the completed next-morning
 state and pending morning summary. Continue restores gameplay at the authored
 farm spawn `(23.5,11.5)`. Invalid/incompatible loads and save failures never
 block New Game or roll back an already completed day.
 
-Farm saves use schema 12 (HPA-955: yen values; HPA-1275: the farmhouse's
-furniture layout;
+Farm saves use schema 13 (HPA-957: the story beats played and the chats
+read; HPA-955: yen values; HPA-1275: the farmhouse's furniture layout;
 HPA-1274: the warehouse size and shipped counts
 for crafted goods; HPA-1273: the hills gathering spots; HPA-1272:
 twelve seasonal crops; HPA-1271: the
@@ -76,6 +76,13 @@ that day's authored diary line in the blocking morning summary; later
 mornings have no diary. The game never ends: the year runs on, and 28
 February rolls into 1 March of the next year.
 
+Chapter 1 starts after the prologue (HPA-957). On Day 1, going into the house
+from 18:00 (or going to bed, if he never did) brings the first chat from
+Kenta, a former colleague. The first Turnip harvest plays a short scene at the
+field, and Kenta answers that evening from 21:00, again at the door or at
+bedtime. A new chat raises an unread badge and, if it arrives while you play,
+a short banner.
+
 ## Controls
 
 | Input | Action |
@@ -84,9 +91,10 @@ February rolls into 1 March of the next year.
 | `2` | Cycle to the next seed the Bag holds (in crop order, wrapping) |
 | Space | Automatically till, plant, water, or harvest the faced farm cell; in the hills, chop, mine, cut or dig the faced spot |
 | E | Interact from near contact with the faced door, bed, shipping, truck, shop, market, or villager |
-| Esc | Close the open modal |
+| Esc | Close the open modal; skip a story scene |
+| Enter / Space / click | Advance the prologue or a story scene by one line |
 | Tab | Dismiss the visible contextual tip |
-| `I` / `B` / `C` / `K` | Open or close Bag / Almanac / Calendar / Kumo Mart when the world is available |
+| `I` / `B` / `C` / `K` / `J` | Open or close Bag / Almanac / Calendar / Kumo Mart / Messages when the world is available |
 | `M` | Select the maximum quantity in Seed Shop, Shipping, a Kumo Mart seed, or the Bag send sheet |
 | `O` | Open Settings from Pause |
 | `?` / `/` | Toggle Controls on the phone home (Esc backs out of Controls first) |
@@ -100,12 +108,14 @@ Warehouse (100 stacks), R changes the sort (Type, Count, Value, Name, kept
 between sessions), and Enter opens the send sheet: A/D set the amount, M
 takes all, Enter moves it. Items go to the warehouse from anywhere and come
 back only at home on the farm.
-Bag, Almanac, Calendar, and Kumo Mart each gate movement and close with the same key;
-pressed while Pause is up, the same keys open that app in the modal slot.
+Bag, Almanac, Calendar, Kumo Mart, and Messages each gate movement and close
+with the same key; pressed while Pause is up, the same keys open that app in
+the modal slot. In Messages, W and S scroll the chat; opening it reads every
+chat. On the phone home, Controls sits beside Resume.
 Tab dismisses the visible contextual tip, including while Pause, Settings,
-Bag, Almanac, Calendar, or Kumo Mart is open; story, travel, dialogue, shop, shipping,
-sleep, market confirmation, and the morning summary mask the tip and keep Tab
-for their own focus.
+Bag, Almanac, Calendar, Kumo Mart, or Messages is open; the prologue, a story
+scene, travel, dialogue, shop, shipping, sleep, market confirmation, and the
+morning summary mask the tip and keep Tab for their own focus.
 In decorate mode the farmer stops, the clock pauses and a cursor moves over
 the farmhouse floor: WASD step it one cell, Q and E pick a piece from the
 furniture in the Bag, R flips it, Enter (never Space) places it, X picks up
@@ -239,8 +249,8 @@ renders when a town resident is the E target.
    the new day's diary must be acknowledged before play resumes.
 
 Anything that blocks world input pauses the passive clock: opening a panel
-or dialogue, the sleep confirmation, Pause, the introduction, or the
-morning summary all stop it, and so does switching away from the game
+or dialogue, the sleep confirmation, Pause, the introduction, a story scene,
+or the morning summary all stop it, and so does switching away from the game
 window. Resuming never banks the paused time — the clock picks up from
 where it stopped, with no catch-up. At 22:00 farming actions are refused
 as too late, but the day is not over: moving, driving the truck, shopping,
@@ -302,10 +312,10 @@ shows twice the detail in the same footprint.
 The windowed size is `1920x1080`, shrunk only when the screen cannot hold it.
 Every UI surface draws natively on the 1920x1080 canvas — the gameplay HUD,
 the title screen, the introduction, and every modal panel; no
-surface is scaled up from a legacy canvas. The eight phone-app modals
-(Pause, Settings, Bag, Almanac, Calendar, Kumo Mart, Sleep, and the morning
-summary)
-build their content inside the shared code-built `PhoneFrame` chrome —
+surface is scaled up from a legacy canvas. The nine phone-app modals
+(Pause, Settings, Bag, Almanac, Calendar, Kumo Mart, Messages, Sleep, and the
+morning summary) build their content inside the shared code-built
+`PhoneFrame` chrome —
 bezel, status-bar time, home indicator, app-header band, footer row, and one
 content mount. Panels that show a header call `set_app_header()` and add
 accessories through `app_header_accessory()`, add footer controls through
@@ -404,6 +414,8 @@ encouraging titles. HPA-684 gives the opening Kenji's lottery/Tokyo premise, a
 `ContentRules` owns that copy. HPA-1271 replaced the 14-day season and its
 ending with the endless 365-day year: the market now opens on the last day of
 every month, and its report is an in-game panel instead of a result screen.
+HPA-957 added the story core (`StoryRules`, the shared `LinePlayer`, the story
+scene and the Messages app) with chapter 1's first two beats.
 
 ## Verification
 

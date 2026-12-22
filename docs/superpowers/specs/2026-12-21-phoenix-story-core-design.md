@@ -1,6 +1,6 @@
 # HPA-957: Story core, shared scene player and Messages app (design)
 
-**Status:** Proposed. No game code is in this PR yet.
+**Status:** Implemented in this PR.
 **Linear:** [HPA-957: Story core: shared scene player, Messages phone app, and the chapter 1 openers S1 and S2](https://linear.app/cwchanap/issue/HPA-957/story-core-shared-scene-player-messages-phone-app-and-the-chapter-1)
 **Baseline:** main `eec95ff9c3028a1305dbe7fc3b8cf8f824d714db`
 **Story source:** Notion [script v3](https://app.notion.com/p/438586265aa981509417ce7ed30ebf11) and [event table v2.2](https://app.notion.com/p/438586265aa981b3ba35c6c5c97f2592)
@@ -284,3 +284,7 @@ None of these blocks the work. The PR repeats them.
 - **A read count, not a flag per chat.** Chats arrive in order and opening the app reads them all, so one number is enough. If a later beat could be dated before a chat that was already read, this would need to change; none of the chapter 1 beats can.
 - **`LinePlayer` has two looks behind one enum,** not a style object. There are exactly two users.
 - **`GameHud` works out arrivals by comparing snapshots,** so the session needs no "just arrived" field.
+- **Kenji's chat bubble is a solid #14bc89,** not the mockup's gradient. A gradient surface clips its children, and Godot does not nest that inside the chat's scroll.
+- **The chat list has no fade at its top.** The mockup masks the top 56 px; here the scroll cuts the list at its edge.
+- **The story scene's place tag and active dot are flat fills** where the mockup has gradients. The tag matches the prologue's, and the active dot is 34 px wide, not 28.
+- **`kenta-avatar.png` imports with mipmaps,** because the 256 px portrait is drawn at 40 to 54 px.

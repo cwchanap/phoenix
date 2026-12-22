@@ -17,13 +17,17 @@ the house's own door comes out again. E at any truck opens the
 places, Enter drives (30 game minutes), Esc stays. A new run opens on the
 skippable six-scene prologue: Enter, Space or a click finishes a line still
 typing, then advances one line, and Esc or Skip acknowledges at any moment.
+Chapter 1 (HPA-957) then runs over the live game: the story scene takes the
+same Enter, Space or click per line, and Esc skips it.
 There is no JavaScript or Tauri runtime in the current checkout.
 
-- I/B/C/K open and close Bag, Almanac, Calendar, and Kumo Mart while the
-  world is available; each panel gates movement and closes on its matching
-  key, and the same keys also open that app while Pause is up. HUD icons
-  can be clicked, and `?` or `/` toggles Controls from the phone home grid
-  (Esc backs out of Controls first).
+- I/B/C/K/J open and close Bag, Almanac, Calendar, Kumo Mart, and Messages
+  while the world is available; each panel gates movement and closes on its
+  matching key, and the same keys also open that app while Pause is up. HUD
+  icons can be clicked, and `?` or `/` (or the tile beside Resume) toggles
+  Controls from the phone home (Esc backs out of Controls first).
+- Messages (HPA-957) is Kenta's chat: W/S scroll (held keys repeat), and J
+  or the footer's close button leaves. Opening it reads every chat.
 - Kumo Mart is the online phone shop (HPA-1337): WASD moves between picture
   tiles, Enter opens the order sheet, Enter there orders, Esc backs out of
   the sheet. Only Enter/keypad Enter open and order (never Space, the
@@ -60,8 +64,8 @@ There is no JavaScript or Tauri runtime in the current checkout.
   is held; M chooses the maximum quantity in the Seed Shop, Shipping, the
   Workbench, a Kumo Mart seed sheet, or the Bag send sheet; O opens Settings
   from Pause only; Tab dismisses the visible contextual tip (it stays visible
-  over Pause/Settings/Bag/Almanac/Calendar/Kumo Mart and is masked by the
-  other modals).
+  over Pause/Settings/Bag/Almanac/Calendar/Kumo Mart/Messages and is masked
+  by the other modals).
 
 ## Architecture
 
@@ -472,6 +476,22 @@ There is no JavaScript or Tauri runtime in the current checkout.
 - GameSession owns relationship points, daily talk/gift flags, and close_friend_dialogue_seen.
 - GameSession derives tutorial completion only inside `_commit()` via
   `ContentRules.tutorial_for_code()`; guard failures never complete a tutorial.
+- HPA-957 story: `scripts/game/story_rules.gd` (`StoryRules`) is the one
+  stateless table of story beats, `SCENE` rows with `lines` and `CHAT` rows
+  with `messages` (`Sender.KENJI`/`KENTA`, text or a crop `photo`). Chapter 1
+  has `s1_chat` (from 18:00), `s2_harvest` (the first Turnip harvest) and
+  `s2_chat` (from 21:00, after it). `GameSession` keeps `story` (beat id ->
+  the running day it played) and `messages_read` in `state()`, and
+  `pending_scene` in `snapshot()` only. A beat plays once and counts as
+  played the moment it fires, not when it is read or closed: `_play_beats()`
+  runs after all refusals in `harvest()` (the crop), `use_door()` on the way
+  in (the clock) and `sleep()` before the day ends (24:00, so a chat is dated
+  the evening Kenji lay down). While one scene waits, another scene beat
+  stays unplayed until its next trigger, and a waiting scene refuses nothing.
+  `acknowledge_scene()` (`SCENE_ACKNOWLEDGED`/`NO_SCENE`) and
+  `read_messages()` (`MESSAGES_READ`) cost no time and are silent. Chats are
+  read by count (`StoryRules.unread_count()`, which both badges and the app
+  share), and the overnight save is the only save.
 - The persisted HPA-597 fields (`intro_acknowledged`, `tutorial`, `shipped`)
   and HPA-1271's `month_shipped` are copied through `state()` and
   `snapshot()`; old saves missing them are intentionally incompatible.
@@ -564,9 +584,10 @@ There is no JavaScript or Tauri runtime in the current checkout.
   (`scripts/ui/hud_chrome.gd`, code-built as `HudRoot/Chrome`) draws the
   clock card, the leaf stamina pill, the cream `Wallet` strip (money, bag
   stacks, market days, pending payout), the floating target prompt, the
-  seed card, and the clickable `Shortcuts` tiles; HPA-1113 replaced the
-  money/MARKET/Bin pills and the `KEY_PILLS` with the wallet strip and
-  `AppShortcuts` tiles. It owns no gameplay state and hides under modals.
+  seed card, the clickable `Shortcuts` tiles, and the HPA-957 banner; HPA-1113
+  replaced the money/MARKET/Bin pills and the `KEY_PILLS` with the wallet
+  strip and `AppShortcuts` tiles. It owns no gameplay state and hides under
+  modals.
   WorldShell picks the prompt per frame
   (`show_farming_prompt`/`show_blocked_prompt`/`show_interact_prompt`/
   `hide_prompt`) and passes the target cell centre in screen coordinates;
@@ -580,12 +601,21 @@ There is no JavaScript or Tauri runtime in the current checkout.
   gathering spot keeps the cancel sound, and the prompt bubble already says
   when it is back (`feedback_text()` still holds its line for the bubble's
   fallback).
+- HPA-957 banner and badges: `GameHud.render()` puts the unread count on the
+  HUD and phone Messages tiles (`AppShortcuts.set_unread()`), and shows the
+  banner (Kenta's avatar and `StoryRules.banner_preview()`, top centre, moved
+  left of a wide wallet, 5 s) only when the number of arrived chats grew since
+  the last snapshot with no morning summary waiting, so a Continue and a chat
+  found on waking show only the badges. It is not a modal and makes no sound,
+  and it goes as soon as nothing is unread.
 - HPA-1113 `scripts/ui/app_shortcuts.gd` (`AppShortcuts`) is the one ordered
   shortcut table and the one `tile()` builder both surfaces use
   (`hud_entries()` and `phone_entries()`, with `global_toggle_entries()`
   naming the keys that toggle from world and phone), and
   `GameHud._toggle_app(id)` is the one route for shortcut clicks and global
-  app-toggle keys.
+  app-toggle keys. HPA-957 added the `messages` row (J) on both surfaces and
+  took `controls` off the phone grid (`phone: false`); `PausePanel` builds
+  that tile beside Resume with `AppShortcuts.entry()`.
 - `UiStyle` is the City Pop design system: the mockup's tokens plus the
   HUD's widget hues (night clock card, mint stamina, cream wallet, seed card
   and shortcut tiles, coloured keycaps), the `CREAM` and `BADGE` tokens
@@ -601,31 +631,60 @@ There is no JavaScript or Tauri runtime in the current checkout.
   still translates.
 - HPA-682 City Pop menus: every non-HUD surface is a native 1920x1080
   code-built control tree on a root-plus-script `.tscn`, HudChrome-style —
-  no authored contents with runtime stylers, no 3x canvas scale. The eight
+  no authored contents with runtime stylers, no 3x canvas scale. The nine
   phone-app panels (Pause, Settings, Bag, Almanac, Calendar, Kumo Mart,
-  Sleep, and the morning summary) mount their content in the shared
+  Messages, Sleep, and the morning summary) mount their content in the shared
   `PhoneFrame` (`scripts/ui/phone_frame.gd`): bezel, status-bar time, home
   indicator, app-header band, footer row, one content mount, and an
   `overlay_mount()` above the content for bottom sheets (Kumo Mart's order
   sheet); panels configure header content and accessories, add footer
   controls, and build body rows in the mount. HPA-1113 rebuilt `PausePanel`
   (`scripts/ui/pause_panel.gd`) as the phone home: the lock clock and
-  weather/date line over a 3x2 `AppShortcuts` grid, a Controls view with
-  four rows, and one Resume/Back action button (Resume on the grid, Back
-  with a mirrored play icon in Controls).
+  weather/date line over a 3x2 `AppShortcuts` grid (Bag, Almanac, Calendar,
+  Kumo Mart, Messages, Settings), a Controls view with four rows, one
+  Resume/Back action button (Resume on the grid, Back with a mirrored play
+  icon in Controls) and the Controls tile beside Resume, hidden in Controls.
   Shop, shipping, dialogue, `MarketConfirmPanel`, `MonthReportPanel`,
-  `TruckPanel`, `WorkbenchPanel`, `TravelOverlay`, title, and the intro
-  overlay are native without the frame. `GameHud`
+  `TruckPanel`, `WorkbenchPanel`, `StoryScenePanel`, `TravelOverlay`, title,
+  and the intro overlay are native without the frame. `GameHud`
   remains the modal owner — no navigation framework or second session holder.
 - DialoguePanel owns transient line/focus/gift-choice presentation only.
+- HPA-957 `scripts/ui/line_player.gd` (`LinePlayer`) is the one line playback,
+  moved out of `OnboardingOverlay`, with two users: the prologue
+  (`Mode.PROLOGUE`, still the node named `OpeningPanel`) and the story scene
+  (`Mode.STORY`). It owns the dock, name tag, role pill and body, the
+  portrait, narration, scrim and note card (prologue only), typing and motion,
+  the line index, the Enter/Space/click/Esc handling and the keyed tween
+  helpers; the owner adds its own controls through `dock_footer()` and
+  `dock_overlay()` and drives it with `play()`, `reshow()`, `advance()`,
+  `skip()` and `stop()`. `locked` holds back only `advance()`. In `STORY`,
+  narration sits in the white box with no name tag, and Kenji's thoughts get a
+  violet-to-blue tag and top line, a "Thinking" pill and slanted violet text
+  in parentheses (a `FontVariation` on each font of the fallback chain).
+- HPA-957 `StoryScenePanel` (`scripts/ui/story_scene_panel.gd`) draws the
+  waiting scene over the live game view. It is a session-driven modal like the
+  morning summary: the snapshot's `pending_scene` opens and closes it, no other
+  panel replaces it, a map swap does not restart it, and `WorldShell` turns
+  `scene_acknowledged` (finish or skip) into `acknowledge_scene()`.
+  `GameHud.render()` shows one session modal at a time (month report, then
+  morning summary, then story scene) and hides the others before opening the
+  winner; presenting the same beat again keeps the current line. Its place tag
+  reads `GameRules.MAP_NAMES`, one name per `MapId`, which the truck card
+  shares.
+- HPA-957 `MessagesPanel` (`scripts/ui/messages_panel.gd`) is Kenta's chat on
+  `PhoneFrame`: the whole history, a date pill per chat, and NEW tags for the
+  chats unread when it opened (`GameHud` sends `messages_read_requested` only
+  after `open_panel()` has stored that count). It opens at the first unread
+  chat, or at the end.
 - OnboardingOverlay is code-built under `GameHud` (like DialoguePanel) and
   forwards opening/tutorial visibility through the existing
   `modal_state_changed` signal; it owns no gameplay state.
 - `ContentRules.PROLOGUE_SCENES` (with `LineKind`) is the single prologue
   story table: six scenes, 58 lines, English source text translated through
-  the CSV. `OnboardingOverlay` renders it with two transient indexes
-  (`_scene_index`, `_line_index`) and no save state; `intro_acknowledged` stays
-  the only flag, and `SlantTag.set_tag()` retitles the scene tag in place.
+  the CSV. `OnboardingOverlay` renders it through its `LinePlayer`, keeps only
+  the transient scene index (the player holds the line) and has no save state;
+  `intro_acknowledged` stays the only flag, and `SlantTag.set_tag()` retitles
+  the scene tag in place.
   Enter or Space (`ui_accept`) and a click on the passive panel advance one
   line, the last page's Begin Day 1 acknowledges once, and Esc or Skip
   acknowledges from any page without opening Pause. Narration pages draw a
@@ -639,11 +698,12 @@ There is no JavaScript or Tauri runtime in the current checkout.
   the eased camera drift, and every scene effect (glow sprites,
   `CPUParticles2D`, beams, tints, the `kei-truck.png` truck); the UI around it
   never moves with the camera.
-  `OnboardingOverlay` owns the UI motion: the fade through black, typing at
-  30 characters a second (the first Enter finishes the line, the next
-  advances), the portrait slide and breathing, the listener dim, the name and
-  scene tag entrances, the note drop, the Continue bob and the Begin Day 1
-  pulse. Its keyed tweens are transient; acknowledging kills them all and
+  `LinePlayer` owns typing at 30 characters a second (the first Enter
+  finishes the line, the next advances), the portrait slide and breathing, the
+  listener dim, the name tag entrance and the note drop; `OnboardingOverlay`
+  owns the fade through black, the scene tag entrance, the Continue bob and
+  the Begin Day 1 pulse, run through the player's keyed helpers. The keyed
+  tweens are transient; acknowledging kills them all and
   empties the stage, so Esc mid-fade or mid-typing ends in the same state as
   finishing. `OnboardingOverlay.animate` is the fixture opt-out, like
   `WorldShell.clock_running`: false shows every page whole and still, one
@@ -757,9 +817,11 @@ There is no JavaScript or Tauri runtime in the current checkout.
 - scripts/app/app_root.gd owns title/load/launch lifecycle and one concrete SaveRepository.
 - There is no result screen or completed run (HPA-1271): Continue always
   enters the world, and a report morning reopens the month report in game.
-- scripts/persistence/save_file.gd owns schema-v12 JSON transport only; older
+- scripts/persistence/save_file.gd owns schema-v13 JSON transport only; older
   schema versions are intentionally incompatible and there is no migration.
-  HPA-955 moved to schema 12 for the yen values (every amount times 100).
+  HPA-957 moved to schema 13 for `story` (beat id -> day played) and
+  `messages_read`. HPA-955 earlier moved to schema 12 for the yen values
+  (every amount times 100).
   HPA-1275 earlier moved to schema 11 for the farmhouse's `furniture` layout
   (`{item, cell, flipped}` per piece, validated against
   `HouseContract.layout_is_valid()`). HPA-1274 earlier moved to schema 10
@@ -965,6 +1027,10 @@ and late interactions end to end on the pre-seeding build.
   `TerrainTable`, one stamper and tileset for all three maps) and changed
   nothing else: the six E targets, the economy, dialogue, villager behaviour
   and the save schema are untouched.
+- HPA-957 delivered chapter 1's first two beats on a small story core:
+  `StoryRules`, the shared `LinePlayer`, the story scene, the Messages app,
+  the unread badges and the arrival banner. S3 to S5 and their triggers are
+  HPA-958; its sounds are HPA-959.
 - HPA-682 rebuilt every non-HUD surface natively — title, result, intro,
   Pause, Settings, Bag, Almanac, Calendar, Sleep, morning summary, Shop,
   Shipping, and Dialogue — with the seven phone apps on the shared
