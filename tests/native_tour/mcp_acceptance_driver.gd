@@ -925,14 +925,10 @@ func _panel_caption(hud: GameHud, surface: Control) -> String:
 
 
 func _prologue_caption(overlay: OnboardingOverlay) -> String:
-	var opening := overlay.get_node("OpeningPanel") as Control
+	var opening := overlay.get_node("OpeningPanel") as LinePlayer
 	if opening == null or not opening.is_visible_in_tree():
 		return ""
-	var caption := _first_label_caption([
-		overlay._narration,
-		overlay._body,
-		overlay._note_text,
-	])
+	var caption := opening.visible_text()
 	if caption != "":
 		return caption
 	return _label_caption(opening.find_child("Prologue", true, false) as Label)
