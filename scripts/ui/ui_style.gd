@@ -81,6 +81,13 @@ static func _weighted(base: Font, weight: int) -> FontVariation:
 	}
 	return variation
 
+## M PLUS 1 has no italic face, so a slanted look (HPA-957 thoughts) is a
+## FontVariation shear: the tops of the glyphs lean right of the baseline.
+static func slanted_font(weight: int = 500) -> FontVariation:
+	var variation := font(weight)
+	variation.variation_transform = Transform2D(Vector2(1.0, 0.0), Vector2(-0.2, 1.0), Vector2.ZERO)
+	return variation
+
 static func text(control: Control, size: int = 10, color: Color = INK, weight: int = 400) -> void:
 	control.add_theme_font_override("font", font(weight))
 	control.add_theme_font_size_override("font_size", size)

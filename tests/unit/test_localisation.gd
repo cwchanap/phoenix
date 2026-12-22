@@ -172,7 +172,7 @@ func _rules_strings() -> Array[String]:
         ItemRules.SORT_NAMES,
         ItemRules.TYPE_NAMES,
         BagPanel.TYPE_LEGEND,
-        TruckPanel.NAMES,
+        GameRules.MAP_NAMES,
         TruckPanel.NOTES,
         TruckPanel.HERE,
         TruckPanel.DRIVE,
@@ -199,6 +199,9 @@ func test_every_rules_string_is_translated() -> void:
         TranslationServer.set_locale(locale)
         for text in _rules_strings():
             assert_ne(tr(text), text, "%s has no %s translation" % [text, locale])
+
+func test_map_names_cover_every_map_id() -> void:
+    assert_eq(GameRules.MAP_NAMES.size(), GameRules.MapId.size(), "every MapId has a name")
 
 func test_translations_load_for_each_locale() -> void:
     TranslationServer.set_locale("zh_TW")

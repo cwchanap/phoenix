@@ -20,6 +20,7 @@ signal decorate_pick_up_requested(cell: Vector2i)
 signal decorate_closed
 signal morning_summary_acknowledged
 signal month_report_acknowledged
+signal scene_acknowledged
 signal intro_acknowledged
 signal modal_state_changed
 
@@ -111,6 +112,7 @@ const KUMO_MART_SCENE := preload("res://scenes/ui/kumo_mart_panel.tscn")
 const DIALOGUE_SCENE := preload("res://scenes/ui/dialogue_panel.tscn")
 const MORNING_SUMMARY_SCENE := preload("res://scenes/ui/morning_summary_panel.tscn")
 const MONTH_REPORT_SCENE := preload("res://scenes/ui/month_report_panel.tscn")
+const STORY_SCENE_PANEL_SCENE := preload("res://scenes/ui/story_scene_panel.tscn")
 const SLEEP_SCENE := preload("res://scenes/ui/sleep_panel.tscn")
 const MARKET_CONFIRM_SCENE := preload("res://scenes/ui/market_confirm_panel.tscn")
 const PAUSE_SCENE := preload("res://scenes/ui/pause_panel.tscn")
@@ -147,6 +149,7 @@ var _dialogue_panel: DialoguePanel
 var _onboarding_overlay: OnboardingOverlay
 var _morning_summary_panel: MorningSummaryPanel
 var _month_report_panel: MonthReportPanel
+var _story_scene_panel: StoryScenePanel
 var _pause_panel: PausePanel
 var _settings_panel: SettingsPanel
 var _travel_overlay: TravelOverlay
@@ -197,6 +200,7 @@ func _ready() -> void:
         _dialogue_panel,
         _morning_summary_panel,
         _month_report_panel,
+        _story_scene_panel,
         _travel_overlay,
         _settings_panel,
         _pause_panel,
@@ -342,8 +346,26 @@ func render(snapshot: Dictionary) -> void:
     var summary_opening: bool = (
         summary != null and not report_due and not _morning_summary_panel.visible
     )
-    _set_session_modal_visible(_month_report_panel, report_due)
-    _set_session_modal_visible(_morning_summary_panel, summary != null and not report_due)
+    var scene_waiting: StringName = snapshot["pending_scene"]
+    # One session modal at a time (HPA-957): the month report, then the
+    # morning summary, then the story scene win in that order. Every loser
+    # hides before the winner opens — _open_modal refuses while another
+    # session modal is visible, so a night that ends mid-scene must close
+    # the scene here or its summary would lock up. The scene re-presents,
+    # on its current line, once they close.
+    var scene_due: bool = scene_waiting != &"" and summary == null
+    var winner: Control = null
+    if report_due:
+        winner = _month_report_panel
+    elif summary != null:
+        winner = _morning_summary_panel
+    elif scene_due:
+        winner = _story_scene_panel
+    for panel in [_month_report_panel, _morning_summary_panel, _story_scene_panel]:
+        if panel != winner and panel.visible:
+            _set_session_modal_visible(panel, false)
+    if winner != null:
+        _set_session_modal_visible(winner, true)
     if summary == null:
         _morning_summary_panel.set_save_status(&"idle")
     if report_due:
@@ -357,6 +379,13 @@ func render(snapshot: Dictionary) -> void:
         if summary_opening and MorningSummaryPanel.shows_season(int(summary.get("next_day", 0))):
             if is_inside_tree():
                 _jingle_player.play()
+    elif _story_scene_panel.visible:
+        _story_scene_panel.present(
+            StoryRules.beat(scene_waiting),
+            day,
+            int(snapshot["time_minutes"]),
+            int(snapshot["location"]),
+        )
     _sleep_panel.present(snapshot)
 
 func has_blocking_modal() -> bool:
@@ -579,14 +608,15 @@ func _toggle_app(id: StringName) -> void:
 
 ## Tears down every open user modal in one transaction on map replacement.
 ## A swap is not a user close, so no CONFIRM_SFX plays; the session-driven
-## month report, morning summary, travel overlay, and opening overlay are
-## preserved if active.
+## month report, morning summary, story scene, travel overlay, and opening
+## overlay are preserved if active.
 func close_modals() -> void:
     var any_closed := false
     for panel in _primary_modals:
         if (
             panel == _morning_summary_panel
             or panel == _month_report_panel
+            or panel == _story_scene_panel
             or panel == _travel_overlay
             or not panel.visible
         ):
@@ -1074,6 +1104,11 @@ func _build_modals() -> void:
     _month_report_panel.acknowledged.connect(func() -> void:
         month_report_acknowledged.emit()
     )
+    _story_scene_panel = STORY_SCENE_PANEL_SCENE.instantiate() as StoryScenePanel
+    _root.add_child(_story_scene_panel)
+    _story_scene_panel.scene_acknowledged.connect(func() -> void:
+        scene_acknowledged.emit()
+    )
     _dialogue_panel = DIALOGUE_SCENE.instantiate() as DialoguePanel
     _root.add_child(_dialogue_panel)
     _dialogue_panel.gift_requested.connect(func(villager_id: int, crop_kind: int) -> void:
@@ -1101,6 +1136,7 @@ func _build_modals() -> void:
     _dialogue_panel.visible = false
     _morning_summary_panel.visible = false
     _month_report_panel.visible = false
+    _story_scene_panel.visible = false
     _pause_panel.visible = false
     _settings_panel.visible = false
     # Overlay above the phone menus, then travel and the later toast above it.
@@ -1130,8 +1166,9 @@ func _on_seed_card_pressed() -> void:
     var kind := GameRules.CROP_KEYS.find(_last_snapshot["selected_seed"])
     select_seed_requested.emit(GameRules.next_held_seed(kind, _last_snapshot["seeds"]))
 
-## Shows or hides a session-driven modal (the month report or the morning
-## summary): the snapshot, not the player, opens and closes them.
+## Shows or hides a session-driven modal (the month report, the morning
+## summary or the story scene): the snapshot, not the player, opens and
+## closes them.
 func _set_session_modal_visible(panel: Control, is_visible: bool) -> void:
     var was_visible := panel.visible
     if is_visible:
@@ -1163,6 +1200,7 @@ func _open_modal(panel: Control) -> bool:
     if (
         (_morning_summary_panel.visible and panel != _morning_summary_panel)
         or (_month_report_panel.visible and panel != _month_report_panel)
+        or (_story_scene_panel.visible and panel != _story_scene_panel)
         or (_travel_overlay.visible and panel != _travel_overlay)
     ):
         return false

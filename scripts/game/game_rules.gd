@@ -98,6 +98,9 @@ const STARTING_MONEY := 15000
 const TRAVEL_MINUTES := 30
 ## The maps with a parked kei truck, in MapId order.
 const TRUCK_MAPS: Array[MapId] = [MapId.FARM, MapId.TOWN, MapId.HILLS]
+## One display name per MapId, in MapId order (HPA-957). English source text,
+## translated in assets/i18n/strings.csv.
+const MAP_NAMES: Array[String] = ["Farm", "Town", "Hills", "Farmhouse"]
 
 # Crop tables, indexed by CropKind. Which store sells a seed is
 # CatalogRules' business, not the crop table's; which seasons a crop grows in
