@@ -348,6 +348,20 @@ func test_a_stone_found_after_s5_makes_no_promise_to_ask_gen_san() -> void:
     assert_eq(summer, spring.slice(0, -1), "his talk lapsed with S5, so only that line goes")
 
 
+func test_one_line_uncovers_the_stone_and_one_scene_ends_the_chapter() -> void:
+    var uncovering: Array[String] = []
+    var endings: Array[StringName] = []
+    for row in StoryRules.BEATS:
+        if row.get("ends_chapter", false):
+            endings.append(row["id"])
+        for line in row.get("lines", []):
+            if line.get("uncovers_stone", false):
+                uncovering.append(String(line["text"]))
+    assert_eq(uncovering.size(), 1)
+    assert_string_starts_with(uncovering[0], "He crouches and brushes away the moss.")
+    assert_eq(endings, [&"s5_withered"] as Array[StringName])
+
+
 func test_s5_opens_on_what_the_season_left_and_remembers_sato() -> void:
     var row := StoryRules.beat(&"s5_withered")
     var withered := StoryRules.scene_lines(row, {"last_season_withered": 3, "story": {&"s4_ledger": 80}})

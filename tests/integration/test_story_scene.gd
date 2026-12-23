@@ -560,6 +560,45 @@ func test_all_12_lines_fit_the_box_in_the_three_languages() -> void:
 	TranslationServer.set_locale("en")
 
 
+func test_the_last_line_offers_close_and_the_1_june_scene_ends_the_chapter() -> void:
+	var endings := {"en": "END OF CHAPTER 1", "zh_TW": "第1章・完", "ja": "第1章・完"}
+	var row := StoryRules.beat(&"s5_withered")
+	var withered := row.merged(
+		{"lines": StoryRules.scene_lines(row, {"last_season_withered": 2, "story": {}})}, true
+	)
+	for locale in LOCALES:
+		var panel := await _present_scene(locale)
+		if panel == null:
+			return
+		var player := panel.find_child("LinePlayer", true, false) as LinePlayer
+		var next := panel.find_child("Next", true, false) as Button
+		var caption := next.find_child("Text", true, false) as Label
+		var spring := panel.chapter_text()
+		for index in LINE_COUNT:
+			assert_eq(
+				caption.atr(caption.text),
+				tr("Close") if index == LINE_COUNT - 1 else tr("Next"),
+				"line %d (%s)" % [index + 1, locale],
+			)
+			assert_eq(panel.chapter_text(), spring, "an ordinary scene keeps its pill")
+			if index < LINE_COUNT - 1:
+				player.advance()
+
+		panel.present(withered, 93, 6 * 60, GameRules.MapId.FARM)
+		var summer := tr("CHAPTER %d · %s") % [1, tr("Summer").to_upper()]
+		var lines: int = (withered["lines"] as Array).size()
+		for index in lines - 1:
+			assert_eq(panel.chapter_text(), summer, "line %d (%s)" % [index + 1, locale])
+			assert_eq(caption.atr(caption.text), tr("Next"))
+			player.advance()
+		assert_eq(panel.line_counter_text(), "%d / %d" % [lines, lines])
+		assert_eq(panel.chapter_text(), endings[locale])
+		assert_eq(caption.atr(caption.text), tr("Close"))
+		panel.present(withered, 93, 6 * 60, GameRules.MapId.FARM)
+		assert_eq(panel.chapter_text(), endings[locale], "a re-render keeps the ending")
+		panel.queue_free()
+
+
 func test_the_skip_hint_reads_on_the_white_box() -> void:
 	var panel := await _present_scene()
 	if panel == null:

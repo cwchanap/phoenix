@@ -34,8 +34,8 @@ const COOLDOWN_DAYS := 10
 ## scene line may name its `villager`, and scene_lines() drops one whose
 ## `field`, `after` or `lapsed_by` does not hold. The boundary stone comes out
 ## of its bush as a line with `uncovers_stone` shows. `sound` is what plays while
-## the scene is up (the map's music when it has none) and `shows_field` frames
-## the field behind it.
+## the scene is up (the map's music when it has none), `shows_field` frames the
+## field behind it and `ends_chapter` closes its chapter on the last line.
 const BEATS: Array[Dictionary] = [
     {
         "id": &"s1_chat",
@@ -245,6 +245,7 @@ const BEATS: Array[Dictionary] = [
         "from_day": 93,
         "sound": SceneSound.WIND,
         "shows_field": true,
+        "ends_chapter": true,
         "lines": [
             {"kind": ContentRules.LineKind.INNER_VOICE, "text": "...Whoa.", "field": FieldOpening.WITHERED},
             {"kind": ContentRules.LineKind.NARRATION, "text": "Yesterday evening the field was still green. Now it looks as if someone had poured a layer of ash over it. The last of the spring crops still stand along the ridges in neat rows, gray from root to leaf.", "field": FieldOpening.WITHERED},
