@@ -653,9 +653,10 @@ There is no JavaScript or Tauri runtime in the current checkout.
   banner (Kenta's avatar and `StoryRules.banner_preview()`, top centre, moved
   left of a wide wallet, 5 s) only when the number of arrived chats grew since
   the last snapshot with no morning summary waiting, so a Continue and a chat
-  found on waking show only the badges. It is not a modal. Each
-  banner plays `message-ping.wav` once (HPA-959) on its own `PingPlayer`, so
-  the door sound of the same moment is not cut, and it goes as soon as nothing is unread.
+  found on waking show only the badges. It is not a modal,
+  and it goes as soon as nothing is unread. Each banner plays
+  `message-ping.wav` once (HPA-959) on its own `PingPlayer`, so the door sound
+  of the same moment is not cut.
 - HPA-1113 `scripts/ui/app_shortcuts.gd` (`AppShortcuts`) is the one ordered
   shortcut table and the one `tile()` builder both surfaces use
   (`hud_entries()` and `phone_entries()`, with `global_toggle_entries()`
@@ -1310,7 +1311,7 @@ Audio generation convention
   crossfaded into the opening (recipe in `assets/audio/README.md`).
   `GameHud.music_for()` picks farm day/night (18:00), town, hills or farmhouse
   from the snapshot (the last three keep one loop at every hour), or the
-  waiting story scene's own sound; `AppRoot`
+  mystery loop under a `MYSTERY` story scene, or none under a `WIND` one; `AppRoot`
   plays the title loop on the title screen;
   `GameHud` plays `music-prologue.wav` under the opening prologue.
   The committed WAV is the artifact of record; record the prompt,
