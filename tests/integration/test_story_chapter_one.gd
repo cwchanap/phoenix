@@ -101,6 +101,11 @@ func _assert_secret_summer_card(world: WorldShell) -> void:
     assert_false(jingle.playing, "no jingle over it")
 
 
+## The corner of the stone that shows in the waiting bush.
+func _peek(world: WorldShell) -> Sprite2D:
+    return world.get_node("FarmMap/Entities/BoundaryStone/Peek") as Sprite2D
+
+
 func _limits(camera: Camera2D) -> Rect2:
     return Rect2(
         camera.limit_left,
@@ -205,6 +210,7 @@ func test_the_brush_is_a_bush_until_1_april_then_asks_to_be_looked_into() -> voi
     assert_false(_scene(world).visible)
     assert_eq(_stone_texture(world), "boundary-stone-cracked.png", "the stone once it closes")
     assert_true(_ring_visible(world))
+    assert_false(_peek(world).visible)
     world._process(0.0)
     assert_ne(world.hud.prompt_text(), PROMPT, "nothing left to look into")
     world.interact()
@@ -228,6 +234,22 @@ func test_the_1_june_card_keeps_the_field_for_its_scene() -> void:
     var continued := _spawn_world(morning)
     continued.hud.month_report_acknowledged.emit()
     _assert_secret_summer_card(continued)
+
+
+func test_a_corner_of_the_stone_shows_in_the_bush_only_while_it_waits() -> void:
+    var world := _spawn_world()
+    assert_false(_peek(world).visible, "an ordinary bush before April")
+    _on_day(world, FIRST_OF_APRIL, {&"s2_harvest": FIRST_OF_APRIL - 4})
+    assert_false(_peek(world).visible, "an ordinary bush in the cooldown")
+    _on_day(world, FIRST_OF_APRIL)
+    assert_true(_peek(world).visible)
+    assert_eq(_peek(world).texture, FarmMap.STONE_TEXTURE)
+    assert_eq(_stone_texture(world), "bush.png")
+    var bush := world.get_node("FarmMap/Entities/BoundaryStone") as Node2D
+    assert_false(
+        bush.is_in_group("player_occluder"),
+        "a bush that faded would leave the stone floating",
+    )
 
 
 func test_e_reaches_the_brush_from_the_grass_on_the_path_side() -> void:

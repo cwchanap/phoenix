@@ -44,6 +44,7 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/world-v2/cutouts/pier.png" id="42_pier"]
 [ext_resource type="Texture2D" path="res://assets/sprites/world-v2/cutouts/bamboo.png" id="43_bamboo"]
 [ext_resource type="Texture2D" path="res://assets/sprites/world-v2/cutouts/boundary-stone-ring.png" id="44_ring"]
+[ext_resource type="Texture2D" path="res://assets/sprites/world-v2/cutouts/boundary-stone-cracked.png" id="45_stone"]
 
 [node name="FarmMap" type="Node2D" unique_id=1673576846]
 script = ExtResource("1_farm_map")
@@ -712,6 +713,13 @@ position = Vector2(928, 624)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/BoundaryStone" unique_id=1911115477]
 texture = ExtResource("9_shadow")
+
+[node name="Peek" type="Sprite2D" parent="Entities/BoundaryStone" unique_id=1324907835]
+visible = false
+texture = ExtResource("45_stone")
+scale = Vector2(0.5, 0.5)
+texture_filter = 2
+offset = Vector2(36, -112)
 
 [node name="Sprite2D" type="Sprite2D" parent="Entities/BoundaryStone" unique_id=1324907834]
 texture = ExtResource("34_5g6t3")
