@@ -286,6 +286,39 @@ func test_s5_walking_out_of_the_house_frames_the_withered_field_in_silence() -> 
     assert_true(_music(world).playing)
 
 
+func test_s5_delayed_past_1_june_still_shows_the_withered_plants() -> void:
+    var world := _spawn_world()
+    _on_day(world, END_OF_MAY, {&"s4_ledger": 80})
+    _plant_spring_crops(world)
+    world._use_door(WorldContract.HOUSE_DOOR_CELL)
+    for _night in 2:
+        assert_eq(
+            world._session.sleep(HouseContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED
+        )
+        world._session.acknowledge_month_report()
+        assert_eq(world._session.acknowledge_morning_summary(), GameRules.CommandCode.DAY_STARTED)
+    world._refresh_from_session()
+
+    world._use_door(HouseContract.DOOR_CELL)
+    assert_eq(int(world._session.snapshot()["day"]), FIRST_OF_JUNE + 1)
+    _assert_framed(world)
+    var plants: Array[Sprite2D] = []
+    for index in 2:
+        var cell: Vector2i = WorldContract.farm_cells()[index]
+        plants.append(
+            world.farm_view.get_node("FarmCrop_%d_%d/Sprite2D" % [cell.x, cell.y]) as Sprite2D
+        )
+    for plant in plants:
+        assert_true(plant.visible, "the plants he touches are there")
+        assert_eq((plant.material as ShaderMaterial).shader, FarmView.HUSK_SHADER)
+
+    _assert_withered_scene(world, 21)
+    for plant in plants:
+        assert_false(plant.visible, "bare soil once the scene closes")
+        assert_null(plant.material)
+    _assert_unframed(world)
+
+
 func test_s5_after_a_market_night_waits_for_both_morning_cards() -> void:
     var world := _spawn_world()
     _on_day(world, END_OF_MAY)

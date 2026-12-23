@@ -43,7 +43,7 @@ New saved fields, schema 14:
 | `last_season_withered` | how many crops the last season change cleared; S5's opening |
 | `last_month_weather` | the closed month's weather, one entry per day; empty in the first month |
 
-- `_end_day()` empties `husks`, then on a season's first morning fills it with what it clears and sets `last_season_withered`. The count is kept apart from the husks because Kenji could sleep through 1 June indoors, which empties the husks before S5 plays.
+- `_end_day()` empties `husks`, then on a season's first morning fills it with what it clears and sets `last_season_withered`. If Kenji sleeps through 1 June indoors, the husks and the sunny weather stay while S5 still waits, so its scene shows the plants and the dry soil it speaks of; `acknowledge_scene()` then clears them.
 - Planting on a husk's cell drops it. No other field action can reach a husk's cell: it is already tilled and has no crop.
 - Tomorrow is always sunny when it is a season's first or last day (`GameRules.weather_for_day()`): S5's lines speak of dry, pale soil and dew on 1 June. The night's roll is still drawn, so other days keep their rolls.
 - `inspect_stone(target)`: plays S3 at `WorldContract.STONE_CELL` when it is due (`STONE_FOUND`), and otherwise answers `NOTHING_TO_INTERACT`. No time or stamina.

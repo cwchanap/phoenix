@@ -635,4 +635,9 @@ func test_state_error_rejects_bad_husks() -> void:
     mid_season["farm"][0]["tilled"] = true
     mid_season["last_season_withered"] = 1
     mid_season["husks"] = [husk]
-    assert_eq(SessionStateValidator.state_error(mid_season), "husks need a season's first morning")
+    assert_eq(SessionStateValidator.state_error(mid_season), "", "S5 still waits to show them")
+    mid_season["story"] = {&"s5_withered": SeasonFixture.SUMMER_START}
+    assert_eq(
+        SessionStateValidator.state_error(mid_season),
+        "husks need a season's first morning or a waiting farm scene",
+    )

@@ -149,16 +149,6 @@ static func state_error(candidate: Variant) -> String:
     if int(withered_result["value"]) > expected_cells.size():
         return "last_season_withered is out of range"
 
-    var husks_result := _array_field(state, "husks", "husks")
-    if not bool(husks_result["ok"]):
-        return String(husks_result["error"])
-    var husks: Array = husks_result["value"]
-    var husks_error := _husks_state_error(husks, farm_result["value"], expected_cells, day)
-    if husks_error != "":
-        return husks_error
-    if husks.size() > int(withered_result["value"]):
-        return "husks are more than the last season change cleared"
-
     var spots_result := _array_field(state, "spots", "spots")
     if not bool(spots_result["ok"]):
         return String(spots_result["error"])
@@ -215,6 +205,16 @@ static func state_error(candidate: Variant) -> String:
             return String(beat_day["error"])
         if int(beat_day["value"]) < 1 or int(beat_day["value"]) > day:
             return "story day for %s is out of range" % beat_key
+
+    var husks_result := _array_field(state, "husks", "husks")
+    if not bool(husks_result["ok"]):
+        return String(husks_result["error"])
+    var husks: Array = husks_result["value"]
+    var husks_error := _husks_state_error(husks, farm_result["value"], expected_cells, day, story)
+    if husks_error != "":
+        return husks_error
+    if husks.size() > int(withered_result["value"]):
+        return "husks are more than the last season change cleared"
 
     var read_result := _non_negative_int_field(state, "messages_read", "messages_read")
     if not bool(read_result["ok"]):
@@ -558,12 +558,18 @@ static func _last_month_weather_state_error(value: Array, day: int) -> String:
     return ""
 
 ## The season change's husks: `{cell, kind, growth}` each, on a tilled farm
-## cell that has no crop, and only on a season's first morning.
+## cell that has no crop, and only on a season's first morning or while a farm
+## beat still waits to show them.
 static func _husks_state_error(
-    value: Array, farm: Array, expected_cells: Array[Vector2i], day: int
+    value: Array, farm: Array, expected_cells: Array[Vector2i], day: int, story: Dictionary
 ) -> String:
-    if not value.is_empty() and (day == 1 or not CalendarRules.is_season_start(day)):
-        return "husks need a season's first morning"
+    var fresh := day > 1 and CalendarRules.is_season_start(day)
+    if (
+        not value.is_empty()
+        and not fresh
+        and StoryRules.due_beat(StoryRules.Trigger.ON_FARM, 0, story, day) == &""
+    ):
+        return "husks need a season's first morning or a waiting farm scene"
     var seen: Array[Vector2i] = []
     for index in value.size():
         var label := "husks[%d]" % index
