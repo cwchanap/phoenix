@@ -17,8 +17,9 @@ the house's own door comes out again. E at any truck opens the
 places, Enter drives (30 game minutes), Esc stays. A new run opens on the
 skippable six-scene prologue: Enter, Space or a click finishes a line still
 typing, then advances one line, and Esc or Skip acknowledges at any moment.
-Chapter 1 (HPA-957) then runs over the live game: the story scene takes the
-same Enter, Space or click per line, and Esc skips it.
+Chapter 1 (HPA-957, HPA-958) then runs over the live game: the story scene
+takes the same Enter, Space or click per line, and Esc skips it. From 1 April
+E at the bush past the field looks into the brush.
 There is no JavaScript or Tauri runtime in the current checkout.
 
 - I/B/C/K/J open and close Bag, Almanac, Calendar, Kumo Mart, and Messages
@@ -44,7 +45,9 @@ There is no JavaScript or Tauri runtime in the current checkout.
 - The Calendar app (HPA-1271) is one month page: a Mon-first 6x7 grid with
   today, the month-end Harvest Market, known weather and one readiness
   icon per day (plus "+N"), a twelve-month strip, and a Coming Up list.
-  Q and E turn the page through the year and W/S scroll Coming Up.
+  Q and E turn the page through the year and W/S scroll Coming Up. Once a
+  month has closed, the page before the current one (Q) is last month, with
+  its weather (HPA-958).
 - E at the farm workbench (HPA-1274) opens the `WorkbenchPanel` crafting
   card: W/S pick a recipe, A/D and M set how many goods (tools and the
   warehouse shelves make one), Enter (never Space) crafts and the card
@@ -76,8 +79,10 @@ There is no JavaScript or Tauri runtime in the current checkout.
   `WorldMath.map_camera_bounds()`). Do not duplicate those values in scene
   checks or gameplay code.
 - `scripts/world/world_math.gd` is framework-free pure math for projection,
-  inverse projection, cell lookup, diamonds, facing, targets, and projected
-  logical footprints. It does not own nodes, input, physics, or gameplay state.
+  inverse projection, cell lookup, diamonds, facing, targets, projected
+  logical footprints, and `view_above()`, the camera view that centres a
+  point above a panel covering the bottom of the screen (decorate mode and a
+  field story scene). It does not own nodes, input, physics, or gameplay state.
 - `scenes/world/world.tscn` and `scripts/world/world_shell.gd` own the world
   shell: the one authored `Player` instance, the shell-owned `RainLayer`
   (persistent rain at `z_index = 6`, drawn above ground/soil/effects and
@@ -274,7 +279,11 @@ There is no JavaScript or Tauri runtime in the current checkout.
   region is unfaced, and only falls back to the exact raw target cell when
   no region is nearby and that cell's own contact is faced (the target can
   be the walkable door step under the feet) — Space/hold farming stays
-  tile-exact. Static props
+  tile-exact. The farm's
+  boundary-stone region (HPA-958) exists only while S3 waits
+  (`FarmMap.stone_waits`), so `_refresh_from_session()` re-reads
+  `interact_regions()` after every refresh and `_interactable()` refuses the
+  cell otherwise. Static props
   opted into the `player_occluder` group fade their own
   `Sprite2D.self_modulate.a` toward `FADE_ALPHA` (0.45) through
   `WorldShell._update_occluder_fade()` at the top of `_process` before every
@@ -492,6 +501,26 @@ There is no JavaScript or Tauri runtime in the current checkout.
   `read_messages()` (`MESSAGES_READ`) cost no time and are silent. Chats are
   read by count (`StoryRules.unread_count()`, which both badges and the
   banner share), and the overnight save is the only save.
+- HPA-958 finished chapter 1. A row may limit itself with `from_day`,
+  `to_day`, `seasons`, `cooldown` (10 days, `COOLDOWN_DAYS`, since the latest
+  beat of any kind) and `lapsed_by` (never once that beat has played).
+  `s3_stone` (from 1 April) plays from `inspect_stone()` at
+  `WorldContract.STONE_CELL` (`STONE_FOUND`, free and silent); `s3_gen_san`
+  (after the stone), `s35_cafe` (after the first harvest, in spring) and
+  `s4_ledger` (after the stone, 15 to 31 May) play from `talk_to()`, which
+  then gives the talk's point and flag but no daily lines, so WorldShell
+  opens no dialogue card, and it leaves the close-friend talk for later.
+  `s5_withered` (from 1 June) plays when Kenji is on the farm with no morning
+  summary pending: walking out of the house, or closing the summary there.
+  The S2 rows, Gen-san's talk, S3.5 and S4 lapse with it. A scene line may
+  carry `field` (`FieldOpening.WITHERED` or `CLEAN`, by
+  `last_season_withered`) or `after` (a beat that must have played);
+  `StoryRules.scene_lines()` picks the lines the panel plays. S5 is also
+  `quiet` (`GameHud.music_for()` returns null while it is up) and
+  `shows_field`: `WorldShell` frames the field above the text box with
+  `player.frame_camera()` and hides the target highlight until it closes.
+  The stone is the `Entities/BoundaryStone` prop, a bush until `s3_stone` has
+  played, then the cracked stone in the flat `StoneRing` (z 5).
 - The persisted HPA-597 fields (`intro_acknowledged`, `tutorial`, `shipped`)
   and HPA-1271's `month_shipped` are copied through `state()` and
   `snapshot()`; old saves missing them are intentionally incompatible.
@@ -533,7 +562,12 @@ There is no JavaScript or Tauri runtime in the current checkout.
   its own `JinglePlayer` at the Sound level, so dismissing the summary at once
   (the day-start sound on the shared `SfxPlayer`) never cuts it short.
   Tomorrow's weather rolls against `GameRules.RAIN_CHANCES` for
-  tomorrow's season. Calendar readiness markers stop at the crop's season
+  tomorrow's season, except that the last day of every season is sunny
+  (`GameRules.weather_for_day()`, HPA-958). What a season change clears stays
+  one day as `husks` (`{cell, kind, growth}`), drawn by `FarmView` in the
+  crop's own frame through `husk.gdshader` (grey; no sparkle or prompt):
+  planting on one drops it, the next night empties them, and
+  `last_season_withered` keeps the count. Calendar readiness markers stop at the crop's season
   end. `GameHud` lays a light `SeasonTint` (`SEASON_TINTS`) over the world.
 - HPA-992 evening and night light: `scripts/world/night_light.gd`
   (`NightLight`) is the one stateless curve, a multiplier colour per clock
@@ -553,9 +587,11 @@ There is no JavaScript or Tauri runtime in the current checkout.
   market day `visit_harvest_market()` at the town market (`MARKET_HELD`,
   wakes at home on the farm). On a month's last day `_end_day()` also puts
   that month's counts in `pending_morning_summary["month_shipped"]` and
-  starts `month_shipped` and the month-local `weather_history` over (the
-  validator holds `weather_history` to `day_of_month(day)` entries and
-  `month_shipped` in a summary to a market day). `GameHud` shows
+  starts `month_shipped` and the month-local `weather_history` over, keeping
+  the closed month's as `last_month_weather` (the validator holds
+  `weather_history` to `day_of_month(day)` entries, `last_month_weather` to
+  the whole of the previous month and `month_shipped` in a summary to a
+  market day). `GameHud` shows
   `MonthReportPanel` (`ContentRules.build_month_report()`, the result tiers
   per month) before the morning summary; `acknowledge_month_report()`
   (`MONTH_REPORT_CLOSED`) clears only `month_shipped`, and the summary then
@@ -670,7 +706,8 @@ There is no JavaScript or Tauri runtime in the current checkout.
   morning summary, then story scene) and hides the others before opening the
   winner; presenting the same beat again keeps the current line. Its place tag
   reads `GameRules.MAP_NAMES`, one name per `MapId`, which the truck card
-  shares.
+  shares. A talk scene's row names its `villager`, who stays up, dimmed,
+  while Kenji speaks; `COVERED_HEIGHT` is what the text box hides.
 - HPA-957 `MessagesPanel` (`scripts/ui/messages_panel.gd`) is Kenta's chat on
   `PhoneFrame`: the whole history, a date pill per chat, and one NEW tag, on
   Kenta's first message, for each chat unread when it opened (`GameHud` sends
@@ -817,9 +854,10 @@ There is no JavaScript or Tauri runtime in the current checkout.
 - scripts/app/app_root.gd owns title/load/launch lifecycle and one concrete SaveRepository.
 - There is no result screen or completed run (HPA-1271): Continue always
   enters the world, and a report morning reopens the month report in game.
-- scripts/persistence/save_file.gd owns schema-v13 JSON transport only; older
+- scripts/persistence/save_file.gd owns schema-v14 JSON transport only; older
   schema versions are intentionally incompatible and there is no migration.
-  HPA-957 moved to schema 13 for `story` (beat id -> day played) and
+  HPA-958 moved to schema 14 for `husks`, `last_season_withered` and
+  `last_month_weather`. HPA-957 earlier moved to schema 13 for `story` (beat id -> day played) and
   `messages_read`. HPA-955 earlier moved to schema 12 for the yen values
   (every amount times 100).
   HPA-1275 earlier moved to schema 11 for the farmhouse's `furniture` layout
@@ -896,7 +934,8 @@ interactable cells are the farmhouse door `(23,10)` (HPA-1275; it was the
 bed before the bed moved indoors) with contact slice
 `(23,9.75,1,0.25)`, the shipping bin `(22,19)` with the full-cell footprint
 `(22,19,1,1)`, the workbench `(27,10)` with footprint `(27,10,1,1)`
-(HPA-1274), and the truck `(33,12)` with footprint `(33,12,1,1)` and
+(HPA-1274), the boundary stone `(22,16)` with footprint `(22,16,1,1)`
+(HPA-958, an E target only while S3 waits), and the truck `(33,12)` with footprint `(33,12,1,1)` and
 arrival `(32,13)`; the world-shell smoke pins cells, footprints, anchors,
 collisions, sprite frames, and detour coverage. Blocking props are
 `WorldContract.blocking_props()`, the 12 fence runs / 85 blocking fence
@@ -1029,8 +1068,8 @@ and late interactions end to end on the pre-seeding build.
   and the save schema are untouched.
 - HPA-957 delivered chapter 1's first two beats on a small story core:
   `StoryRules`, the shared `LinePlayer`, the story scene, the Messages app,
-  the unread badges and the arrival banner. S3 to S5 and their triggers are
-  HPA-958; its sounds are HPA-959.
+  the unread badges and the arrival banner. HPA-958 delivered S3, S3.5, S4
+  and S5 and their triggers; the story's sounds are HPA-959.
 - HPA-682 rebuilt every non-HUD surface natively — title, result, intro,
   Pause, Settings, Bag, Almanac, Calendar, Sleep, morning summary, Shop,
   Shipping, and Dialogue — with the seven phone apps on the shared
@@ -1256,7 +1295,8 @@ Audio generation convention
   option, so each take is cut on a whole bar at 30 s with the next bar
   crossfaded into the opening (recipe in `assets/audio/README.md`).
   `GameHud.music_for()` picks farm day/night (18:00), town, hills or farmhouse
-  from the snapshot (the last three keep one loop at every hour); `AppRoot`
+  from the snapshot (the last three keep one loop at every hour), or none
+  while a `quiet` story scene is up; `AppRoot`
   plays the title loop on the title screen;
   `GameHud` plays `music-prologue.wav` under the opening prologue.
   The committed WAV is the artifact of record; record the prompt,

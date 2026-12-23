@@ -13,19 +13,63 @@ extends SceneTree
 ## entries, money 1000000, 3 stamina, a full bag of 40 stacks holding only
 ## Turnip and Potato seeds, a pending_shipment of Turnip x2 and
 ## intro_acknowledged true.
-## Set TOUR_STORY to s1_early, s1, s2 or s2_chat for an HPA-957 story
-## fixture, each just before its beat, on the farm (STORY_FIXTURES); s2 also
-## has one ripe Turnip on the driver's STORY_TURNIP_CELL.
+## Set TOUR_STORY to one of STORY_FIXTURES' names for a story fixture, each
+## just before its beat, on the farm: s1_early, s1, s2 and s2_chat (HPA-957;
+## s2 also has one ripe Turnip on the driver's STORY_TURNIP_CELL), then s3,
+## s3_gen, s35, s4, s5_crops and s5_empty (HPA-958; the last two are the
+## evening of 31 May, with spring crops in the field or none, so a night in
+## bed and a step outside play S5).
 ## Evidence-only companion of the native tours; not run in CI.
 
 const CaptureDriverScript := preload("res://tests/native_tour/mcp_acceptance_driver.gd")
 ## Running day, clock minutes and the beats already played (beat id -> day).
-## Every chat among them has been read.
+## Every chat among them has been read. `field` lays the first farm cells out
+## as tilled soil: a [crop key, growth] pair, or null for no crop.
 const STORY_FIXTURES := {
 	"s1_early": {"day": 1, "minutes": 12 * 60, "story": {}},
 	"s1": {"day": 1, "minutes": 18 * 60, "story": {}},
 	"s2": {"day": 4, "minutes": 9 * 60, "story": {&"s1_chat": 1}},
 	"s2_chat": {"day": 4, "minutes": 21 * 60, "story": {&"s1_chat": 1, &"s2_harvest": 4}},
+	"s3": {
+		"day": 32, "minutes": 9 * 60,
+		"story": {&"s1_chat": 1, &"s2_harvest": 4, &"s2_chat": 4},
+	},
+	"s3_gen": {
+		"day": 33, "minutes": 9 * 60,
+		"story": {&"s1_chat": 1, &"s2_harvest": 4, &"s2_chat": 4, &"s3_stone": 32},
+	},
+	"s35": {
+		"day": 42, "minutes": 9 * 60,
+		"story": {
+			&"s1_chat": 1, &"s2_harvest": 4, &"s2_chat": 4, &"s3_stone": 32, &"s3_gen_san": 32,
+		},
+	},
+	"s4": {
+		"day": 76, "minutes": 9 * 60,
+		"story": {
+			&"s1_chat": 1, &"s2_harvest": 4, &"s2_chat": 4, &"s3_stone": 32, &"s3_gen_san": 33,
+			&"s35_cafe": 43,
+		},
+	},
+	"s5_crops": {
+		"day": 92, "minutes": 21 * 60,
+		"story": {
+			&"s1_chat": 1, &"s2_harvest": 4, &"s2_chat": 4, &"s3_stone": 32, &"s3_gen_san": 33,
+			&"s35_cafe": 43, &"s4_ledger": 78,
+		},
+		"field": [
+			[&"turnip", 0], [&"turnip", 3], [&"potato", 2], [&"potato", 5],
+			[&"strawberry", 1], [&"strawberry", 6],
+		],
+	},
+	"s5_empty": {
+		"day": 92, "minutes": 21 * 60,
+		"story": {
+			&"s1_chat": 1, &"s2_harvest": 4, &"s2_chat": 4, &"s3_stone": 32, &"s3_gen_san": 33,
+			&"s35_cafe": 43,
+		},
+		"field": [null, null, null, null, null, null],
+	},
 }
 
 func _initialize() -> void:
@@ -106,15 +150,22 @@ static func _seed_story(state: Dictionary, fixture: String) -> String:
 	if not STORY_FIXTURES.has(fixture):
 		return "unknown TOUR_STORY value: %s" % fixture
 	var row: Dictionary = STORY_FIXTURES[fixture]
-	state["day"] = row["day"]
 	state["time_minutes"] = row["minutes"]
 	state["weather"] = "sunny"
-	var history: Array = []
-	history.resize(int(row["day"]))
-	history.fill("sunny")
-	state["weather_history"] = history
+	SeasonFixture.on_day(state, row["day"])
 	state["story"] = (row["story"] as Dictionary).duplicate()
 	state["messages_read"] = StoryRules.chats(state["story"]).size()
+	var field: Array = row.get("field", [])
+	for index in field.size():
+		var tile: Dictionary = state["farm"][index]
+		tile["tilled"] = true
+		if field[index] != null:
+			tile["crop"] = {
+				"kind": field[index][0],
+				"growth": field[index][1],
+				"dry_nights": 0,
+				"watered_today": false,
+			}
 	if fixture != "s2":
 		return ""
 	for tile_value in state["farm"]:

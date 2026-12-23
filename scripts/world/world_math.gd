@@ -81,6 +81,14 @@ static func footprint_to_polygon(footprint: Rect2) -> PackedVector2Array:
         grid_to_world(Vector2(top_left.x, bottom_right.y)),
     ])
 
+## The world rect one screen across at `zoom` that shows `centre` in the
+## middle of the part above the `covered` screen pixels at the bottom:
+## decorate mode and the story scene frame the camera with it.
+static func view_above(centre: Vector2, covered: float, zoom: float) -> Rect2:
+    var size := WorldContract.VIEW_SIZE * WorldContract.CAMERA_ZOOM / zoom
+    var clear_height := size.y - covered / zoom
+    return Rect2(Vector2(centre.x - size.x * 0.5, centre.y - clear_height * 0.5), size)
+
 ## HPA-743: nearest point on a collision footprint's projected boundary to a
 ## world ground position, evaluated edge by edge with the exact segment
 ## closest point.

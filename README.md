@@ -46,15 +46,16 @@ godot --path .
 ## Player contract
 
 Phoenix opens on a title screen. New Game starts a fresh run without deleting
-the current slot. Continue is enabled only for a schema-13 save accepted by
+the current slot. Continue is enabled only for a schema-14 save accepted by
 current GameSession rules at user://phoenix-save.json. Successful sleep
 advances gameplay first, then synchronously writes the completed next-morning
 state and pending morning summary. Continue restores gameplay at the authored
 farm spawn `(23.5,11.5)`. Invalid/incompatible loads and save failures never
 block New Game or roll back an already completed day.
 
-Farm saves use schema 13 (HPA-957: the story beats played and the chats
-read; HPA-955: yen values; HPA-1275: the farmhouse's furniture layout;
+Farm saves use schema 14 (HPA-958: the withered field's husks, the count the
+last season change cleared and last month's weather; HPA-957: the story beats
+played and the chats read; HPA-955: yen values; HPA-1275: the farmhouse's furniture layout;
 HPA-1274: the warehouse size and shipped counts
 for crafted goods; HPA-1273: the hills gathering spots; HPA-1272:
 twelve seasonal crops; HPA-1271: the
@@ -278,7 +279,8 @@ Winter December–February. Each crop grows only in its seasons: planting one
 out of season is refused ("Turnip grows in spring."), and on a season's
 first morning every crop that does not grow in the new season withers; the
 morning summary's Season card names the season, the crops now in season and
-how many withered. Rain is likeliest in summer and rarest in winter, and a
+how many withered. What withered stands as grey husks for that one day. The
+last day of every season is always sunny. Rain is likeliest in summer and rarest in winter, and a
 light tint marks the season over the world. The Almanac shows each crop's
 seasons and store. The HUD clock shows the date ("Mon 1 Mar") and
 season, and the wallet strip's market segment counts the days to the
@@ -293,7 +295,8 @@ from that month's shipped value and friendships (¥15,000 reaches Promising
 Farmer; ¥30,000 plus at least one Close Friend reaches Heart of the Harvest).
 Only items deposited in the shipping bin count — items carried in the bag do
 not. The Calendar app (C) shows one month page at a time, and Q/E turn the
-page through the year. The exhaustive crop
+page through the year; once a month has closed, the page before the current
+one is that month, with its weather. The exhaustive crop
 economy, action-budget, and command-code tables are frozen in
 `tests/unit/test_game_rules.gd`, `tests/unit/test_game_session.gd`, and
 `tests/integration/test_gameplay_shell.gd`; those tests are the reference,
@@ -415,7 +418,9 @@ encouraging titles. HPA-684 gives the opening Kenji's lottery/Tokyo premise, a
 ending with the endless 365-day year: the market now opens on the last day of
 every month, and its report is an in-game panel instead of a result screen.
 HPA-957 added the story core (`StoryRules`, the shared `LinePlayer`, the story
-scene and the Messages app) with chapter 1's first two beats.
+scene and the Messages app) with chapter 1's first two beats. HPA-958 finished
+chapter 1: a cracked stone found in the brush past the field from April, one
+odd remark each from the three residents, and the field withered on 1 June.
 
 ## Verification
 

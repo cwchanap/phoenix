@@ -1384,6 +1384,12 @@ func test_story_fixtures_start_just_before_each_beat() -> void:
         "s1": [1, 1080, 0],
         "s2": [4, 540, 1],
         "s2_chat": [4, 1260, 1],
+        "s3": [32, 540, 2],
+        "s3_gen": [33, 540, 2],
+        "s35": [42, 540, 2],
+        "s4": [76, 540, 2],
+        "s5_crops": [92, 1260, 2],
+        "s5_empty": [92, 1260, 2],
     }
     for fixture in expected:
         var snapshot := _story_session(fixture).snapshot()
@@ -1421,6 +1427,30 @@ func test_story_fixtures_start_just_before_each_beat() -> void:
     night.use_door(door)
     assert_eq(StoryRules.unread_count(night.snapshot()), 1)
     assert_eq(StoryRules.chats(night.snapshot()["story"]).back()["id"], &"s2_chat")
+
+    var brush := _story_session("s3")
+    assert_eq(brush.inspect_stone(WorldContract.STONE_CELL), GameRules.CommandCode.STONE_FOUND)
+    assert_eq(brush.snapshot()["pending_scene"], &"s3_stone")
+
+    for row in [
+        ["s3_gen", VillagerRules.VillagerId.FARMER, &"s3_gen_san"],
+        ["s35", VillagerRules.VillagerId.RESIDENT, &"s35_cafe"],
+        ["s4", VillagerRules.VillagerId.SHOPKEEPER, &"s4_ledger"],
+    ]:
+        var town := _story_session(row[0])
+        town.travel(WorldContract.TRUCK_CELL, GameRules.MapId.TOWN)
+        town.talk_to(row[1])
+        assert_eq(town.snapshot()["pending_scene"], row[2], row[0])
+
+    for row in [["s5_crops", 6], ["s5_empty", 0]]:
+        var summer := _story_session(row[0])
+        assert_eq(HouseFixture.sleep(summer), GameRules.CommandCode.DAY_ADVANCED)
+        summer.acknowledge_month_report()
+        assert_eq(summer.snapshot()["pending_scene"], &"", "%s waits for the morning" % row[0])
+        summer.acknowledge_morning_summary()
+        assert_eq(summer.snapshot()["pending_scene"], &"s5_withered", row[0])
+        assert_eq(summer.snapshot()["last_season_withered"], row[1], row[0])
+        assert_eq(summer.snapshot()["husks"].size(), row[1], row[0])
 
 
 ## HPA-957: from the S2 fixture the driver walks to the ripe Turnip, harvests
@@ -1468,6 +1498,19 @@ func test_driver_harvests_the_seeded_turnip_into_the_story_scene() -> void:
     assert_eq(closed["story_scene"], {"visible": false, "line": ""})
     assert_eq(int(closed["time_minutes"]), int(opened["time_minutes"]))
     assert_eq(ItemRules.count_in(world._session.snapshot()["bag"], &"turnip"), 1)
+
+
+## HPA-958: from the S3 fixture the driver walks to the brush and looks in.
+func test_driver_walks_to_the_stone_and_opens_its_scene() -> void:
+    TranslationServer.set_locale("en")
+    var started := await _start_driver("s3")
+    if started == null:
+        return
+    var world: WorldShell = driver._world()
+    await _press_and_wait("WalkStone", "At_stone")
+    driver._on_button("Interact")
+    await _wait_frames(5)
+    assert_eq(world._session.snapshot()["pending_scene"], &"s3_stone")
 
 
 ## HPA-957: HudState reports the unread count, both tiles' badges, the banner

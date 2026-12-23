@@ -169,6 +169,7 @@ func _may_snapshot() -> Dictionary:
 	state["day"] = 62
 	state["weather"] = &"sunny"
 	state["weather_history"] = [&"sunny"]
+	state["last_month_weather"] = SeasonFixture.last_month_weather(&"sunny", 62)
 	var farm: Array = state["farm"]
 	for index in GameRules.CropKind.size():
 		farm[index]["tilled"] = true

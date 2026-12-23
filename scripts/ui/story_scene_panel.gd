@@ -19,6 +19,9 @@ const DOT_SIZE := 10.0
 const DOT_ACTIVE_WIDTH := 34.0
 const DOT_IDLE := Color("f0d6e0")
 const DOT_DONE := Color("ffb3cb")
+## Screen pixels the box, and the name tag riding its top edge, cover at the
+## bottom: a scene that shows the field frames it above them.
+const COVERED_HEIGHT := LinePlayer.STORY_DOCK_MARGIN + LinePlayer.STORY_BOX_MIN_HEIGHT + 28.0
 
 ## Plays the LinePlayer's motion. Fixtures set it false for instant, still
 ## lines; turning it off mid-line settles the line at once.
@@ -105,9 +108,11 @@ func _build_chrome() -> void:
     next.pressed.connect(_player.advance)
     footer.add_child(next)
 
-## Presents `beat` as of `day`, `time_minutes` and `map`. Presenting the same
-## beat again (a re-render, or the scene coming back after a summary) keeps
-## the current line; a new beat plays from its first line.
+## Presents `beat`, its `lines` already those that apply, as of `day`,
+## `time_minutes` and `map`. A beat with a `villager` keeps that portrait
+## listening. Presenting the same beat again (a re-render, or the scene coming
+## back after a summary) keeps the current line; a new beat plays from its
+## first line.
 func present(beat: Dictionary, day: int, time_minutes: int, map: int) -> void:
     var lines: Array = beat["lines"]
     _scene_tag.set_tag(
@@ -129,7 +134,7 @@ func present(beat: Dictionary, day: int, time_minutes: int, map: int) -> void:
         _player.reshow()
     else:
         _presenting = beat_id
-        _player.play(lines)
+        _player.play(lines, int(beat.get("villager", -1)))
 
 func scene_tag_text() -> String:
     return (_scene_tag.get_node("Text") as Label).text

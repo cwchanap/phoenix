@@ -4,10 +4,18 @@ extends GutTest
 
 const EVENING_S1 := 18 * 60
 const EVENING_S2 := 21 * 60
+const FIRST_OF_APRIL := 32
+const MID_MAY := 76
+const END_OF_MAY := 92
+const FIRST_OF_JUNE := 93
 
 
-func test_the_three_beats_sit_in_table_order() -> void:
-    assert_eq(StoryRules.BEATS.size(), 3)
+func test_the_beats_sit_in_table_order() -> void:
+    var expected: Array[StringName] = [
+        &"s1_chat", &"s2_harvest", &"s2_chat", &"s3_stone", &"s3_gen_san", &"s35_cafe",
+        &"s4_ledger", &"s5_withered",
+    ]
+    assert_eq(StoryRules.ids(), expected)
     var s1: Dictionary = StoryRules.BEATS[0]
     var scene: Dictionary = StoryRules.BEATS[1]
     var s2: Dictionary = StoryRules.BEATS[2]
@@ -142,6 +150,11 @@ func test_each_rows_kind_matches_its_content() -> void:
     assert_eq(StoryRules.beat(&"s1_chat")["messages"].size(), 22)
     assert_eq(StoryRules.beat(&"s2_harvest")["lines"].size(), 12)
     assert_eq(StoryRules.beat(&"s2_chat")["messages"].size(), 7)
+    assert_eq(StoryRules.beat(&"s3_stone")["lines"].size(), 12)
+    assert_eq(StoryRules.beat(&"s3_gen_san")["lines"].size(), 20)
+    assert_eq(StoryRules.beat(&"s35_cafe")["lines"].size(), 19)
+    assert_eq(StoryRules.beat(&"s4_ledger")["lines"].size(), 24)
+    assert_eq(StoryRules.beat(&"s5_withered")["lines"].size(), 26)
     for entry in StoryRules.BEATS:
         if entry["kind"] == StoryRules.Kind.SCENE:
             assert_true(entry.has("lines"), "%s has lines" % entry["id"])
@@ -209,3 +222,124 @@ func test_every_prerequisite_id_exists() -> void:
             assert_true(known.has(id), "%s after %s" % [entry["id"], id])
         if entry.has("lapsed_by"):
             assert_true(known.has(entry["lapsed_by"]), "%s lapsed_by %s" % [entry["id"], entry["lapsed_by"]])
+
+
+## HPA-958: whether `id` fires now on its own trigger, with `value`.
+func _due(id: StringName, value: int, played: Dictionary, day: int) -> bool:
+    var row := StoryRules.beat(id)
+    return StoryRules.is_due(row, row["trigger"], value, played, day)
+
+
+func test_each_new_row_has_its_trigger_and_villager() -> void:
+    assert_eq(StoryRules.beat(&"s3_stone")["trigger"], StoryRules.Trigger.STONE)
+    assert_eq(StoryRules.beat(&"s3_gen_san")["trigger"], StoryRules.Trigger.VILLAGER_TALK)
+    assert_eq(int(StoryRules.beat(&"s3_gen_san")["villager"]), VillagerRules.VillagerId.FARMER)
+    assert_eq(int(StoryRules.beat(&"s35_cafe")["villager"]), VillagerRules.VillagerId.RESIDENT)
+    assert_eq(int(StoryRules.beat(&"s4_ledger")["villager"]), VillagerRules.VillagerId.SHOPKEEPER)
+    assert_eq(StoryRules.beat(&"s5_withered")["trigger"], StoryRules.Trigger.ON_FARM)
+    for id in [&"s3_stone", &"s3_gen_san", &"s35_cafe", &"s4_ledger", &"s5_withered"]:
+        assert_eq(StoryRules.beat(id)["kind"], StoryRules.Kind.SCENE, id)
+    for entry in StoryRules.BEATS:
+        assert_eq(entry.get("quiet", false), entry["id"] == &"s5_withered", "only S5 is quiet")
+        assert_eq(entry.get("shows_field", false), entry["id"] == &"s5_withered")
+
+
+func test_the_stone_waits_from_1_april() -> void:
+    assert_false(_due(&"s3_stone", 0, {}, FIRST_OF_APRIL - 1), "31 March is too early")
+    assert_true(_due(&"s3_stone", 0, {}, FIRST_OF_APRIL))
+    assert_true(_due(&"s3_stone", 0, {}, FIRST_OF_JUNE + 30), "a late find still counts")
+    assert_false(
+        StoryRules.is_due(StoryRules.beat(&"s3_stone"), StoryRules.Trigger.ON_FARM, 0, {}, FIRST_OF_APRIL),
+    )
+
+
+func test_the_stone_cafe_and_ledger_keep_ten_days_after_the_last_beat() -> void:
+    for id in [&"s3_stone", &"s35_cafe", &"s4_ledger"]:
+        assert_true(StoryRules.beat(id).get("cooldown", false), id)
+    for id in [&"s3_gen_san", &"s5_withered", &"s2_harvest"]:
+        assert_false(StoryRules.beat(id).get("cooldown", false), id)
+    var turnip := {&"s2_harvest": 60}
+    assert_false(_due(&"s3_stone", 0, turnip, 69), "nine days after the turnip")
+    assert_true(_due(&"s3_stone", 0, turnip, 70))
+    var cafe := {&"s2_harvest": 4, &"s3_stone": 40}
+    assert_false(_due(&"s35_cafe", VillagerRules.VillagerId.RESIDENT, cafe, 49))
+    assert_true(_due(&"s35_cafe", VillagerRules.VillagerId.RESIDENT, cafe, 50))
+    var ledger := {&"s3_stone": 40, &"s35_cafe": 70}
+    assert_false(_due(&"s4_ledger", VillagerRules.VillagerId.SHOPKEEPER, ledger, 79))
+    assert_true(_due(&"s4_ledger", VillagerRules.VillagerId.SHOPKEEPER, ledger, 80))
+
+
+func test_gen_san_answers_about_a_stone_that_was_found() -> void:
+    var farmer := VillagerRules.VillagerId.FARMER
+    assert_false(_due(&"s3_gen_san", farmer, {}, FIRST_OF_APRIL), "no stone yet")
+    assert_true(_due(&"s3_gen_san", farmer, {&"s3_stone": FIRST_OF_APRIL}, FIRST_OF_APRIL), "the same day")
+    for other in [VillagerRules.VillagerId.SHOPKEEPER, VillagerRules.VillagerId.RESIDENT]:
+        assert_false(_due(&"s3_gen_san", other, {&"s3_stone": FIRST_OF_APRIL}, 40), "only Gen-san")
+
+
+func test_hanas_cafe_needs_the_turnip_and_spring() -> void:
+    var hana := VillagerRules.VillagerId.RESIDENT
+    assert_false(_due(&"s35_cafe", hana, {}, 20), "no turnip yet")
+    assert_true(_due(&"s35_cafe", hana, {&"s2_harvest": 4}, 14), "spring, before the stone")
+    assert_false(_due(&"s35_cafe", VillagerRules.VillagerId.FARMER, {&"s2_harvest": 4}, 20))
+    assert_false(_due(&"s35_cafe", hana, {&"s2_harvest": 4}, FIRST_OF_JUNE), "not in summer")
+
+
+func test_the_ledger_has_until_31_may() -> void:
+    var sato := VillagerRules.VillagerId.SHOPKEEPER
+    var played := {&"s3_stone": FIRST_OF_APRIL}
+    assert_false(_due(&"s4_ledger", sato, {}, MID_MAY), "no stone yet")
+    assert_false(_due(&"s4_ledger", sato, played, MID_MAY - 1))
+    assert_true(_due(&"s4_ledger", sato, played, MID_MAY))
+    assert_true(_due(&"s4_ledger", sato, played, END_OF_MAY))
+    assert_false(_due(&"s4_ledger", sato, played, FIRST_OF_JUNE))
+    assert_false(_due(&"s4_ledger", sato, played, MID_MAY + CalendarRules.DAYS_PER_YEAR), "not next May")
+
+
+func test_s5_waits_for_1_june() -> void:
+    assert_false(_due(&"s5_withered", 0, {}, END_OF_MAY))
+    assert_true(_due(&"s5_withered", 0, {}, FIRST_OF_JUNE))
+    assert_false(_due(&"s5_withered", 0, {&"s5_withered": FIRST_OF_JUNE}, FIRST_OF_JUNE + 40), "once")
+
+
+func test_no_spring_beat_follows_s5() -> void:
+    var played := {&"s3_stone": FIRST_OF_APRIL, &"s5_withered": FIRST_OF_JUNE}
+    var spring_again := 14 + CalendarRules.DAYS_PER_YEAR
+    var turnip := GameRules.CropKind.TURNIP
+    assert_false(_due(&"s2_harvest", turnip, played, FIRST_OF_JUNE + 200))
+    assert_false(_due(&"s2_chat", EVENING_S2, played.merged({&"s2_harvest": 4}), FIRST_OF_JUNE + 1))
+    assert_false(_due(&"s3_gen_san", VillagerRules.VillagerId.FARMER, played, FIRST_OF_JUNE + 1))
+    assert_false(
+        _due(&"s35_cafe", VillagerRules.VillagerId.RESIDENT, played.merged({&"s2_harvest": 4}), spring_again),
+    )
+    assert_false(_due(&"s4_ledger", VillagerRules.VillagerId.SHOPKEEPER, played, MID_MAY))
+    var unfound := {&"s5_withered": FIRST_OF_JUNE}
+    assert_true(_due(&"s3_stone", 0, unfound, FIRST_OF_JUNE + 10), "the stone can still be found")
+
+
+func test_due_beat_names_the_waiting_row_and_changes_nothing() -> void:
+    var played := {}
+    assert_eq(StoryRules.due_beat(StoryRules.Trigger.STONE, 0, played, FIRST_OF_APRIL), &"s3_stone")
+    assert_eq(StoryRules.due_beat(StoryRules.Trigger.STONE, 0, played, FIRST_OF_APRIL - 1), &"")
+    assert_eq(
+        StoryRules.due_beat(StoryRules.Trigger.VILLAGER_TALK, VillagerRules.VillagerId.FARMER, played, 40),
+        &"",
+    )
+    assert_true(played.is_empty())
+
+
+func test_s5_opens_on_what_the_season_left_and_remembers_sato() -> void:
+    var row := StoryRules.beat(&"s5_withered")
+    var withered := StoryRules.scene_lines(row, {"last_season_withered": 3, "story": {&"s4_ledger": 80}})
+    assert_eq(withered.size(), 21)
+    assert_eq(String(withered[0]["text"]), "...Whoa.")
+    var clean := StoryRules.scene_lines(row, {"last_season_withered": 0, "story": {}})
+    assert_eq(clean.size(), 20)
+    assert_eq(String(clean[0]["text"]), "...Huh?")
+    var flashback := func(line: Dictionary) -> bool: return line.has("after")
+    assert_eq(withered.filter(flashback).size(), 1)
+    assert_eq(clean.filter(flashback).size(), 0, "no ledger, no flashback")
+    assert_eq(
+        StoryRules.scene_lines(StoryRules.beat(&"s4_ledger"), {}).size(), 24,
+        "a beat without conditions keeps every line",
+    )
