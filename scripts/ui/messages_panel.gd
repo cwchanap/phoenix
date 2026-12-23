@@ -165,9 +165,15 @@ func _add_chat(index: int, chat: Dictionary) -> void:
     date.add_child(stamp)
     block.add_child(date)
     var messages: Array = chat["messages"]
+    # An unread chat carries one tag, on Kenta's first message: Kenji's own are
+    # never news to him.
+    var tagged := -1
+    if index >= _unread_from:
+        tagged = messages.find_custom(func(message: Dictionary) -> bool:
+            return message["from"] == StoryRules.Sender.KENTA
+        )
     for message_index in messages.size():
-        # Only an unread chat's first bubble carries the tag.
-        var is_new := index >= _unread_from and message_index == 0
+        var is_new := message_index == tagged
         block.add_child(_message_row(messages[message_index], is_new))
 
 func _message_row(message: Dictionary, is_new: bool) -> HBoxContainer:
@@ -189,9 +195,6 @@ func _message_row(message: Dictionary, is_new: bool) -> HBoxContainer:
         tag.name = "NewTag"
         tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
         row.add_child(tag)
-        # The tag sits on the inner side of the bubble.
-        if is_kenji:
-            row.move_child(tag, 0)
     _bubbles.append({
         "from": from,
         "text": tr(String(message["text"])) if photo < 0 else "",
