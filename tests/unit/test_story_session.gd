@@ -254,6 +254,10 @@ func test_the_season_change_leaves_husks_for_one_day() -> void:
     assert_eq(restored.snapshot()["husks"], snapshot["husks"], "husks survive the save")
     assert_eq(int(restored.snapshot()["last_season_withered"]), 3)
 
+    HouseFixture.enter(session)
+    assert_eq(session.use_door(HouseContract.DOOR_CELL), GameRules.CommandCode.DOOR_USED)
+    assert_eq(session.acknowledge_scene(), GameRules.CommandCode.SCENE_ACKNOWLEDGED)
+    assert_eq(session.snapshot()["husks"], snapshot["husks"], "S5 on the day itself leaves them")
     _sleep_and_wake(session)
     assert_eq(session.snapshot()["husks"], [], "gone the next night")
     assert_eq(int(session.snapshot()["last_season_withered"]), 3, "S5 still knows")
@@ -294,22 +298,32 @@ func test_an_ordinary_night_leaves_the_last_season_count_alone() -> void:
     assert_eq(int(session.snapshot()["last_season_withered"]), 4)
 
 
-func test_s5_still_opens_withered_when_1_june_was_slept_through() -> void:
-    var session := _on_day(END_OF_MAY)
+func test_husks_wait_for_s5_when_1_june_was_slept_through() -> void:
+    var session := _on_day(END_OF_MAY, {}, 0.0)
     _plant(session, {0: [&"turnip", 1]})
     HouseFixture.enter(session)
     assert_eq(session.sleep(HouseContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
     session.acknowledge_month_report()
     assert_eq(session.acknowledge_morning_summary(), GameRules.CommandCode.DAY_STARTED)
     assert_eq(session.sleep(HouseContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(session.snapshot()["weather"], &"sunny", "his lines speak of dry soil")
+    var husks := [{"cell": WorldContract.farm_cells()[0], "kind": &"turnip", "growth": 1}]
+    assert_eq(session.snapshot()["husks"], husks)
+    var loaded := SaveFileCodec.decode(SaveFileCodec.encode(session.state()))
+    assert_true(_session().restore_state(loaded["state"]), "the overnight save keeps them")
+
     assert_eq(session.acknowledge_morning_summary(), GameRules.CommandCode.DAY_STARTED)
     assert_eq(session.use_door(HouseContract.DOOR_CELL), GameRules.CommandCode.DOOR_USED)
     assert_eq(_pending(session), &"s5_withered")
     var snapshot := session.snapshot()
     assert_eq(snapshot["story"][&"s5_withered"], FIRST_OF_JUNE + 1)
-    assert_eq(snapshot["husks"], [])
+    assert_eq(snapshot["husks"], husks, "the plants the scene speaks of")
     var lines := StoryRules.scene_lines(StoryRules.beat(&"s5_withered"), snapshot)
     assert_eq(String(lines[0]["text"]), "...Whoa.")
+
+    assert_eq(session.acknowledge_scene(), GameRules.CommandCode.SCENE_ACKNOWLEDGED)
+    assert_eq(session.snapshot()["husks"], [], "gone as the scene closes")
+    assert_eq(SessionStateValidator.state_error(session.state()), "")
 
 
 func test_both_ends_of_every_season_are_sunny_whatever_the_roll() -> void:

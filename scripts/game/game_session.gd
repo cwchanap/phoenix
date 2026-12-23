@@ -50,10 +50,10 @@ var _pending_scene: StringName = &""
 var _farm: Array[Dictionary] = []
 var _farm_index_by_cell: Dictionary = {}
 ## The crops the season change cleared last night (HPA-958), `{cell, kind,
-## growth}` each: drawn grey until the next night or until planted over.
+## growth}` each: drawn grey until the next night or until planted over. While
+## a farm beat still waits to show the field, they stay until its scene closes.
 var _husks: Array[Dictionary] = []
-## How many crops the last season change cleared. Kept apart from `_husks`
-## because a night spent indoors empties those before the field is seen.
+## How many crops the last season change cleared; it outlives `_husks`.
 var _last_season_withered := 0
 ## One entry per HillsContract spot, in its order: the hits it has left and,
 ## once used up, the nights until it grows back (HPA-1273).
@@ -1053,11 +1053,18 @@ func _end_day() -> void:
     var next_season := CalendarRules.season_of_day(completed_day + 1)
     var season_changes := CalendarRules.is_season_start(completed_day + 1)
     var next_weather := GameRules.weather_for_day(completed_day + 1, float(_weather_roll.call()))
+    # A farm beat still waiting to show the field keeps its husks and its sun.
+    var field_waits := (
+        StoryRules.due_beat(StoryRules.Trigger.ON_FARM, 0, _story, completed_day + 1) != &""
+    )
+    if field_waits:
+        next_weather = GameRules.Weather.SUNNY
 
     var crops_advanced := 0
     var crops_withered := 0
     var season_withered := 0
-    _husks = []
+    if season_changes or not field_waits:
+        _husks = []
     for index in _farm.size():
         var tile: Dictionary = _farm[index]
         if tile["crop"] == null:
@@ -1192,6 +1199,9 @@ func acknowledge_scene() -> GameRules.CommandCode:
     if _pending_scene == &"":
         return GameRules.CommandCode.NO_SCENE
     _pending_scene = &""
+    # Husks kept past their day for a delayed farm scene go as it closes.
+    if not CalendarRules.is_season_start(_day):
+        _husks = []
     return GameRules.CommandCode.SCENE_ACKNOWLEDGED
 
 ## Looks in the brush by the field (HPA-958): it plays the stone's scene

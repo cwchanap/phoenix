@@ -572,7 +572,9 @@ There is no JavaScript or Tauri runtime in the current checkout.
   one day as `husks` (`{cell, kind, growth}`), drawn by `FarmView` in the
   crop's own frame through `husk.gdshader` (grey; no sparkle or prompt):
   planting on one drops it, the next night empties them, and
-  `last_season_withered` keeps the count. Calendar readiness markers stop at the crop's season
+  `last_season_withered` keeps the count. When Kenji sleeps through 1 June
+  indoors they stay, and the days stay sunny, until S5 has played; they go as
+  its scene closes. Calendar readiness markers stop at the crop's season
   end. `GameHud` lays a light `SeasonTint` (`SEASON_TINTS`) over the world.
 - HPA-992 evening and night light: `scripts/world/night_light.gd`
   (`NightLight`) is the one stateless curve, a multiplier colour per clock
