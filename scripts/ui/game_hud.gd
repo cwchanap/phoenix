@@ -395,10 +395,16 @@ func render(snapshot: Dictionary) -> void:
         if report_opening:
             _play_sfx(FINALE_SFX)
     elif summary != null:
-        _morning_summary_panel.present(summary)
+        # While the 1 June field scene is still to come, neither the season
+        # card nor its jingle gets ahead of it.
+        var next_day := int(summary.get("next_day", 0))
+        var field_unseen := StoryRules.due_beat(
+            StoryRules.Trigger.ON_FARM, 0, snapshot["story"], next_day
+        ) != &""
+        _morning_summary_panel.present(summary, field_unseen)
         # Once, as the summary opens: on a season's first morning that is right
         # after the month report closes, whose close is silent.
-        if summary_opening and MorningSummaryPanel.shows_season(int(summary.get("next_day", 0))):
+        if summary_opening and not field_unseen and MorningSummaryPanel.shows_season(next_day):
             if is_inside_tree():
                 _jingle_player.play()
     elif _story_scene_panel.visible:

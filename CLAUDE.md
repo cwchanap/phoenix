@@ -569,7 +569,10 @@ There is no JavaScript or Tauri runtime in the current checkout.
   `GameHud.render()` plays `season-change.wav` once as the summary opens with
   the card (right after the month report closes, whose close is silent), on
   its own `JinglePlayer` at the Sound level, so dismissing the summary at once
-  (the day-start sound on the shared `SfxPlayer`) never cuts it short.
+  (the day-start sound on the shared `SfxPlayer`) never cuts it short. While
+  a farm scene is still to show what the night did (`due_beat(ON_FARM)` on
+  the new day: the 1 June morning), the card leaves out its withered count and
+  the jingle stays silent (PHX-77).
   Tomorrow's weather rolls against `GameRules.RAIN_CHANCES` for
   tomorrow's season, except that the first and last days of every season are
   sunny
