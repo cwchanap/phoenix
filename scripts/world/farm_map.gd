@@ -70,8 +70,8 @@ func refresh(snapshot: Dictionary) -> void:
 ## ring: the stone's scene does that on the line that brushes it
 ## (uncover_stone()), and one skipped before that line does it as it closes. The
 ## beat counts as played when it fires, so the scene still being up is read
-## from `pending_scene`. Until then a corner of the stone shows behind the bush
-## (`Peek`), which no other bush has.
+## from `pending_scene`. While the stone waits, and until its scene uncovers it,
+## a corner of it shows behind the bush (`Peek`), which no other bush has.
 func _refresh_stone(snapshot: Dictionary) -> void:
     var story: Dictionary = snapshot["story"]
     var found := story.has(&"s3_stone")
