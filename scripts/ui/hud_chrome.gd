@@ -603,7 +603,7 @@ func _build_banner() -> void:
 	lines.add_child(sender)
 	_banner_preview = UiStyle.label("", 18, UiStyle.INK, 700)
 	_banner_preview.name = "Preview"
-	_banner_preview.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_banner_preview.text_overrun_behavior = TextServer.OVERRUN_TRIM_WORD_ELLIPSIS
 	lines.add_child(_banner_preview)
 
 ## Top centre; a wide wallet pushes it left, never into the clock card.

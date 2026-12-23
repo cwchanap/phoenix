@@ -659,11 +659,11 @@ There is no JavaScript or Tauri runtime in the current checkout.
   fallback).
 - HPA-957 banner and badges: `GameHud.render()` puts the unread count on the
   HUD and phone Messages tiles (`AppShortcuts.set_unread()`), and shows the
-  banner (Kenta's avatar and `StoryRules.banner_preview()`, top centre, moved
-  left of a wide wallet, 5 s) only when the number of arrived chats grew since
-  the last snapshot with no morning summary waiting, so a Continue and a chat
-  found on waking show only the badges. It is not a modal,
-  and it goes as soon as nothing is unread. Each banner plays
+  banner (Kenta's avatar and `StoryRules.banner_preview()` cut at a word,
+  top centre, moved left of a wide wallet, 5 s) only when the number of
+  arrived chats grew since the last snapshot with no morning summary waiting,
+  so a Continue and a chat found on waking show only the badges. It is not a
+  modal, and it goes as soon as nothing is unread. Each banner plays
   `message-ping.wav` once (HPA-959) on its own `PingPlayer`, so the door sound
   of the same moment is not cut.
 - HPA-1113 `scripts/ui/app_shortcuts.gd` (`AppShortcuts`) is the one ordered
