@@ -1327,7 +1327,7 @@ func test_entities_is_farm_view_and_only_y_sort_node() -> void:
     if enabled_y_sort_nodes.size() == 1:
         assert_eq(enabled_y_sort_nodes[0], entities)
 
-## Contract-driven runtime order: the 47 blocking-prop sort nodes in
+## Contract-driven runtime order: the 48 blocking-prop sort nodes in
 ## WorldContract.blocking_props() order (multi-cell props use SortProxy parents),
 ## then all 85 fence roots, then the 30 FarmView crop roots. The Player is
 ## reparented to index 0 at map load.
@@ -7979,6 +7979,7 @@ func _evidence_region_footprints(map_id: GameRules.MapId) -> Array:
             WorldContract.house_door_contact_footprint(),
             WorldContract.SHIPPING_FOOTPRINT,
             WorldContract.TRUCK_FOOTPRINT,
+            WorldContract.STONE_FOOTPRINT,
         ]
     return [
         TownContract.TRUCK_FOOTPRINT,
@@ -8138,6 +8139,9 @@ func _run_contact_table(world: WorldShell, map_id: GameRules.MapId, minimum_face
                 TownContract.MARKET_CELL:
                     assert_true(hud.toast_text().contains("last day of the month"), "market contact E routes by day")
                     assert_false(_panel(hud, "MarketConfirmPanel").visible)
+                WorldContract.STONE_CELL:
+                    assert_true(_panel(hud, "StoryScenePanel").visible, "stone contact E must play its scene")
+                    world._on_scene_acknowledged()
         hud.close_modals()
         assert_false(hud.has_blocking_modal())
         world._process(0.0)
@@ -8147,6 +8151,11 @@ func test_farm_contact_table_covers_every_reachable_face() -> void:
     var world := _world()
     if world == null:
         return
+    # The boundary stone takes E only while its scene waits (HPA-958).
+    var state := world._session.state()
+    SeasonFixture.on_day(state, 32)
+    assert_true(world._session.restore_state(state))
+    world._refresh_from_session()
     await _run_contact_table(world, GameRules.MapId.FARM, 8)
 
 func test_town_contact_table_covers_every_reachable_face() -> void:

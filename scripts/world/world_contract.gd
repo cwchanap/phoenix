@@ -19,6 +19,10 @@ const TRUCK_FOOTPRINT := Rect2(33.0, 12.0, 1.0, 1.0)
 ## The crafting station beside the tool shed (HPA-1274).
 const WORKBENCH_CELL := Vector2i(27, 10)
 const WORKBENCH_FOOTPRINT := Rect2(27.0, 10.0, 1.0, 1.0)
+## HPA-958: the cracked boundary stone on the grass west of the path, between
+## the yard gate and the field. It stands under a bush until it is found.
+const STONE_CELL := Vector2i(22, 16)
+const STONE_FOOTPRINT := Rect2(22.0, 16.0, 1.0, 1.0)
 # One world (art) pixel draws as CAMERA_ZOOM screen pixels on the 1920x1080
 # canvas, so the camera still frames a 640x360 world view (VIEW_SIZE).
 const CAMERA_ZOOM := 3.0
@@ -128,6 +132,7 @@ static func blocking_props() -> Array:
         {"node": "RockMeadow2", "footprint": Rect2(17.0, 17.0, 1.0, 1.0)},
         {"node": "Bush3", "footprint": Rect2(26.0, 18.0, 1.0, 1.0)},
         {"node": "RockMeadow3", "footprint": Rect2(3.0, 17.0, 1.0, 1.0)},
+        {"node": "BoundaryStone", "footprint": STONE_FOOTPRINT},
     ]
 
 ## Looks up a blocking prop's authored footprint by node name.
@@ -236,6 +241,7 @@ static func interact_regions() -> Array:
         {"cell": SHIPPING_CELL, "footprint": SHIPPING_FOOTPRINT},
         {"cell": TRUCK_CELL, "footprint": TRUCK_FOOTPRINT},
         {"cell": WORKBENCH_CELL, "footprint": WORKBENCH_FOOTPRINT},
+        {"cell": STONE_CELL, "footprint": STONE_FOOTPRINT},
     ]
 
 static func perimeter_footprints(map_size: Vector2i) -> Array[Rect2]:

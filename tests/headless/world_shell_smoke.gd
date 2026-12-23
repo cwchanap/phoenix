@@ -342,6 +342,7 @@ func _run() -> void:
         "Ground",
         "FarmSoil",
         "PierDeck",
+        "StoneRing",
         "FarmActionEffects",
         "HomesteadAmbience",
         "StaticCollision",
@@ -1846,7 +1847,7 @@ func _run() -> void:
     world.hud._sfx_player.stop()
     await create_timer(0.2).timeout
 
-    print("world shell smoke passed: 48x40 stamped ground/backdrop, 47 props, 85 fences, 8 passable decor, 18 bamboo clumps, a 3-plank below-actor pier deck, collisions, player, camera, the farmhouse door swap, assets")
+    print("world shell smoke passed: 48x40 stamped ground/backdrop, 48 props, 85 fences, 8 passable decor, 18 bamboo clumps, a 3-plank below-actor pier deck, collisions, player, camera, the farmhouse door swap, assets")
     quit(0)
 
 func _init() -> void:

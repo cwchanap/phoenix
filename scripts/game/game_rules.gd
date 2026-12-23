@@ -85,6 +85,7 @@ enum CommandCode {
     SCENE_ACKNOWLEDGED,
     NO_SCENE,
     MESSAGES_READ,
+    STONE_FOUND,
 }
 
 const DAY_START_MINUTES := 360
@@ -281,6 +282,14 @@ static func rain_chance(season: CalendarRules.Season) -> float:
 static func weather_from_roll(roll: float, season: CalendarRules.Season) -> Weather:
     assert(roll >= 0.0 and roll < 1.0)
     return Weather.RAINY if roll < rain_chance(season) else Weather.SUNNY
+
+## The weather of running day `day` for `roll`: the last day of every season
+## is always sunny (HPA-958), so the field S5 looks back on was not lost to
+## rain.
+static func weather_for_day(day: int, roll: float) -> Weather:
+    if day == CalendarRules.season_end(day):
+        return Weather.SUNNY
+    return weather_from_roll(roll, CalendarRules.season_of_day(day))
 
 ## Where the truck parked on `location` can drive: the other truck maps, in
 ## MapId order. The house has no truck and is never a destination.

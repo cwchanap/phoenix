@@ -127,7 +127,7 @@ func _water_target_session(stamina: int, upgraded: bool, weather: StringName = &
 func test_new_session_has_exact_starter_state() -> void:
     var session := GameSession.new(func() -> float: return 0.9)
     var snapshot := session.snapshot()
-    assert_eq(snapshot.size(), 29)
+    assert_eq(snapshot.size(), 32)
     assert_eq(snapshot.keys(), [
         "day",
         "time_minutes",
@@ -135,6 +135,7 @@ func test_new_session_has_exact_starter_state() -> void:
         "max_stamina",
         "weather",
         "weather_history",
+        "last_month_weather",
         "selected_seed",
         "money",
         "bag",
@@ -144,6 +145,8 @@ func test_new_session_has_exact_starter_state() -> void:
         "harvested",
         "pending_shipment",
         "farm",
+        "husks",
+        "last_season_withered",
         "spots",
         "furniture",
         "pending_morning_summary",
@@ -168,6 +171,9 @@ func test_new_session_has_exact_starter_state() -> void:
     assert_eq(snapshot["stamina"], GameRules.MAX_STAMINA)
     assert_eq(snapshot["weather"], &"sunny")
     assert_eq(snapshot["weather_history"], [&"sunny"])
+    assert_eq(snapshot["last_month_weather"], [])
+    assert_eq(snapshot["husks"], [])
+    assert_eq(snapshot["last_season_withered"], 0)
     assert_eq(snapshot["money"], GameRules.STARTING_MONEY)
     assert_eq(snapshot["seeds"], {&"turnip": 3, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0})
     assert_eq(snapshot["harvested"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0})
@@ -1982,6 +1988,7 @@ func test_the_year_wraps_from_28_february_to_1_march() -> void:
     seeded["weather_history"] = []
     for _day in CalendarRules.month_length(2):
         seeded["weather_history"].append(&"sunny")
+    seeded["last_month_weather"] = SeasonFixture.last_month_weather(&"sunny", CalendarRules.DAYS_PER_YEAR)
     assert_eq(SessionStateValidator.state_error(seeded), "")
     assert_true(session.restore_state(seeded))
     assert_true(CalendarRules.is_market_day(CalendarRules.DAYS_PER_YEAR))

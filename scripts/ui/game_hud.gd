@@ -390,8 +390,9 @@ func render(snapshot: Dictionary) -> void:
             if is_inside_tree():
                 _jingle_player.play()
     elif _story_scene_panel.visible:
+        var beat := StoryRules.beat(scene_waiting)
         _story_scene_panel.present(
-            StoryRules.beat(scene_waiting),
+            beat.merged({"lines": StoryRules.scene_lines(beat, snapshot)}, true),
             day,
             int(snapshot["time_minutes"]),
             int(snapshot["location"]),
@@ -593,6 +594,9 @@ func open_decorate(start_cell: Vector2i) -> void:
 func close_decorate() -> void:
     _close_modal(_decorate_panel)
 
+func is_showing_scene() -> bool:
+    return _story_scene_panel.visible
+
 func is_decorating() -> bool:
     return _decorate_panel.visible
 
@@ -720,7 +724,8 @@ func feedback_text(code: GameRules.CommandCode) -> String:
         GameRules.CommandCode.FURNITURE_PICKED_UP, \
         GameRules.CommandCode.SCENE_ACKNOWLEDGED, \
         GameRules.CommandCode.NO_SCENE, \
-        GameRules.CommandCode.MESSAGES_READ:
+        GameRules.CommandCode.MESSAGES_READ, \
+        GameRules.CommandCode.STONE_FOUND:
             return ""
         GameRules.CommandCode.BAG_FULL:
             return "Bag full. Send items home with I."
@@ -898,7 +903,8 @@ func _sfx_for_code(code: GameRules.CommandCode) -> AudioStream:
         GameRules.CommandCode.INTRO_ALREADY_ACKNOWLEDGED, \
         GameRules.CommandCode.SCENE_ACKNOWLEDGED, \
         GameRules.CommandCode.NO_SCENE, \
-        GameRules.CommandCode.MESSAGES_READ:
+        GameRules.CommandCode.MESSAGES_READ, \
+        GameRules.CommandCode.STONE_FOUND:
             return null
         _:
             return CANCEL_SFX
@@ -921,7 +927,11 @@ func _build_audio() -> void:
 
 ## The background loop for the live map. The farm swaps to its night loop at
 ## 18:00; the town, the hills and the farmhouse each keep one loop all day.
+## A `quiet` story scene has none while it is up (HPA-958).
 static func music_for(snapshot: Dictionary) -> AudioStream:
+    var scene: StringName = snapshot.get("pending_scene", &"")
+    if scene != &"" and StoryRules.beat(scene).get("quiet", false):
+        return null
     match snapshot["location"]:
         GameRules.MapId.TOWN:
             return MUSIC_TOWN
@@ -1001,8 +1011,9 @@ func _kill_music_fade() -> void:
 func _play_music(stream: AudioStream) -> void:
     if _music_player.stream == stream:
         return
+    _music_player.stop()
     _music_player.stream = stream
-    if is_inside_tree():
+    if stream != null and is_inside_tree():
         _music_player.play()
 
 func _add_audio_player(

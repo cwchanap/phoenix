@@ -9,6 +9,15 @@ const MAP_SIZE := WorldContract.MAP_SIZE
 # The three props with authored named CollisionPolygon2D nodes; skipped when
 # generating generic PropCollision polygons from WorldContract.blocking_props().
 const NAMED_COLLISION_PROPS: Array[String] = ["House", "Shipping", "Truck"]
+const BUSH_TEXTURE: Texture2D = preload("res://assets/sprites/world-v2/cutouts/bush.png")
+const STONE_TEXTURE: Texture2D = preload(
+    "res://assets/sprites/world-v2/cutouts/boundary-stone-cracked.png"
+)
+
+## Whether the brush past the field is waiting to be looked into (HPA-958):
+## the stone's E region and prompt exist only then, so an ordinary bush never
+## takes E from the shipping bin.
+var stone_waits := false
 
 @onready var entities: FarmView = $Entities as FarmView
 @onready var effects: FarmActionEffects = $FarmActionEffects as FarmActionEffects
@@ -40,7 +49,12 @@ func spawn_position(arrival: Arrival = Arrival.SPAWN) -> Vector2:
     return SPAWN
 
 func interact_regions() -> Array:
-    return WorldContract.interact_regions()
+    var regions := WorldContract.interact_regions()
+    if stone_waits:
+        return regions
+    return regions.filter(
+        func(region: Dictionary) -> bool: return region["cell"] != WorldContract.STONE_CELL
+    )
 
 func truck_cell() -> Vector2i:
     return WorldContract.TRUCK_CELL
@@ -50,6 +64,14 @@ func multi_cell_occluders() -> Dictionary:
 
 func refresh(snapshot: Dictionary) -> void:
     entities.refresh(snapshot)
+    _refresh_stone(snapshot["story"], int(snapshot["day"]))
+
+## A bush until the stone is found, then the cracked stone in its bare ring.
+func _refresh_stone(story: Dictionary, day: int) -> void:
+    var found := story.has(&"s3_stone")
+    ($Entities/BoundaryStone/Sprite2D as Sprite2D).texture = STONE_TEXTURE if found else BUSH_TEXTURE
+    ($StoneRing as Sprite2D).visible = found
+    stone_waits = StoryRules.due_beat(StoryRules.Trigger.STONE, 0, story, day) != &""
 
 func camera_bounds() -> Rect2:
     return WorldMath.map_camera_bounds(MAP_SIZE)

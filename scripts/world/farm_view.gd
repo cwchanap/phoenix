@@ -11,7 +11,10 @@ const SPARKLE_CROP_OFFSET := Vector2(0, -44)
 # Rows 7-12 (the HPA-1277 seasonal crops) are drawn ahead of the crops that use them.
 const CROP_OFFSET := Vector2(0, -48)
 const DRY_CROP_TINT := Color("c87c56")
+# A husk (HPA-958) is its crop's own frame, greyed.
+const HUSK_SHADER: Shader = preload("res://scripts/world/husk.gdshader")
 
+var _husk_material := ShaderMaterial.new()
 var _farm_soil: Node2D
 var _soil_sprites: Dictionary = {}
 var _crop_sprites: Dictionary = {}
@@ -41,6 +44,7 @@ func _crop_name(cell: Vector2i) -> StringName:
     return StringName("FarmCrop_%d_%d" % [cell.x, cell.y])
 
 func _ready() -> void:
+    _husk_material.shader = HUSK_SHADER
     _farm_soil = get_node("../FarmSoil") as Node2D
     for cell in WorldContract.farm_cells():
         var soil := Sprite2D.new()
@@ -88,6 +92,9 @@ func refresh(snapshot: Dictionary) -> void:
         "weather",
         GameRules.weather_key(GameRules.Weather.SUNNY),
     ) == GameRules.weather_key(GameRules.Weather.RAINY)
+    var husks := {}
+    for husk in snapshot.get("husks", []):
+        husks[husk["cell"]] = husk
     for entry_variant in snapshot["farm"]:
         var entry: Dictionary = entry_variant
         var cell: Vector2i = entry["cell"]
@@ -95,9 +102,11 @@ func refresh(snapshot: Dictionary) -> void:
         var crop: Sprite2D = _crop_sprites[cell]
         var tilled := bool(entry["tilled"])
         var crop_data: Variant = entry["crop"]
+        var husk: Variant = husks.get(cell)
+        var plant: Variant = crop_data if crop_data != null else husk
 
         soil.visible = tilled
-        crop.visible = tilled and crop_data != null
+        crop.visible = tilled and plant != null
         (_crop_shadows[cell] as Sprite2D).visible = crop.visible
         if not tilled:
             crop.self_modulate = Color.WHITE
@@ -105,17 +114,16 @@ func refresh(snapshot: Dictionary) -> void:
 
         soil.frame = 1 if rainy or (crop_data != null and bool(crop_data["watered_today"])) else 0
         var mature := false
-        if crop_data != null:
-            var kind: GameRules.CropKind = _crop_kind(crop_data["kind"])
-            mature = GameRules.is_mature(kind, int(crop_data["growth"]))
-            crop.frame = int(kind) * 4 + GameRules.visual_stage(kind, int(crop_data["growth"]))
-        crop.self_modulate = (
-            DRY_CROP_TINT
-            if crop_data != null
-            and int(crop_data["dry_nights"]) > 0
-            and not rainy
-            else Color.WHITE
-        )
+        var tint := Color.WHITE
+        if plant != null:
+            var kind: GameRules.CropKind = _crop_kind(plant["kind"])
+            crop.frame = int(kind) * 4 + GameRules.visual_stage(kind, int(plant["growth"]))
+            if crop_data != null:
+                mature = GameRules.is_mature(kind, int(crop_data["growth"]))
+                if int(crop_data["dry_nights"]) > 0 and not rainy:
+                    tint = DRY_CROP_TINT
+        crop.self_modulate = tint
+        crop.material = _husk_material if crop_data == null and husk != null else null
         _crop_mature[cell] = mature
     _update_readiness_cue()
 

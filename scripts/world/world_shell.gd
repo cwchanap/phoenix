@@ -59,6 +59,8 @@ var _map: GameMap
 var _interact_regions: Array = []
 var _interact_target: Variant = null
 var _multi_cell_occluders: Dictionary = {}
+## Whether a story scene has the camera on the field (HPA-958).
+var _field_framed := false
 
 @onready var player: PlayerController = $Player as PlayerController
 @onready var rain_layer: RainLayer = $RainLayer as RainLayer
@@ -135,6 +137,10 @@ func load_map(arrival: GameMap.Arrival = GameMap.Arrival.SPAWN) -> void:
     hud.hide_prompt()
     hud.close_modals()
     player.set_target_tint(PlayerController.TargetTint.NEUTRAL)
+    # enter_map() puts the camera back, so any field framing ends here.
+    if _field_framed:
+        _field_framed = false
+        player.highlight_enabled = true
 
     if player.get_parent() != self:
         player.get_parent().remove_child(player)
@@ -286,6 +292,13 @@ func _interactable(target: Variant) -> Dictionary:
                 return {"label": "Shipping", "action": hud.open_shipping}
             WorldContract.WORKBENCH_CELL:
                 return {"label": "Workbench", "action": hud.open_workbench}
+            WorldContract.STONE_CELL:
+                # The raw target can be this cell while the bush is just a bush.
+                if (_map as FarmMap).stone_waits:
+                    return {
+                        "label": "Look in the brush",
+                        "action": func() -> void: _finish_command(_session.inspect_stone(target)),
+                    }
     elif _map is HouseMap:
         match target:
             HouseContract.BED_CELL:
@@ -426,10 +439,35 @@ func _refresh_from_session(snapshot: Dictionary = {}) -> void:
         snapshot = _session.snapshot()
     rain_layer.render(snapshot)
     _map.refresh(snapshot)
-    # Placed furniture changes the farmhouse's multi-cell occluders at runtime.
+    # The stone's E region comes and goes with the story, and placed furniture
+    # changes the farmhouse's multi-cell occluders at runtime.
+    _interact_regions = _map.interact_regions()
     _multi_cell_occluders = _map.multi_cell_occluders()
     hud.render(snapshot)
+    _frame_story_field(snapshot)
     _refresh_world_input_gate()
+
+## A `shows_field` scene frames the field above its text box while it is up
+## (HPA-958), because the house door is a screen away from it, and hides the
+## target highlight as decorate mode does.
+func _frame_story_field(snapshot: Dictionary) -> void:
+    var shows: bool = (
+        hud.is_showing_scene()
+        and _map is FarmMap
+        and StoryRules.beat(snapshot["pending_scene"]).get("shows_field", false)
+    )
+    if shows == _field_framed:
+        return
+    _field_framed = shows
+    if shows:
+        var centre := WorldMath.grid_to_world(Rect2(WorldContract.FARM_PATCH).get_center())
+        player.frame_camera(
+            WorldMath.view_above(centre, StoryScenePanel.COVERED_HEIGHT, WorldContract.CAMERA_ZOOM),
+            WorldContract.CAMERA_ZOOM,
+        )
+    else:
+        player.unframe_camera()
+    player.highlight_enabled = not shows
 
 func _refresh_world_input_gate() -> void:
     _world_input_enabled = not hud.has_blocking_modal()
@@ -745,6 +783,9 @@ func _on_intro_acknowledged() -> void:
 func _finish_social_command(villager_id: int, result: Dictionary) -> void:
     hud.show_feedback(result["code"])
     _refresh_from_session()
+    # A story beat took the line's place (HPA-958): the HUD has its scene up.
+    if _session.snapshot()["pending_scene"] != &"":
+        return
     if result["code"] == GameRules.CommandCode.VILLAGER_TALKED:
         hud.open_dialogue(villager_id, result, _session.snapshot())
     elif result["code"] == GameRules.CommandCode.CROP_GIFTED:

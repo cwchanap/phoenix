@@ -7,7 +7,7 @@
 # three villager walks and WalkTownArrival, and every walk logs its measured
 # `walk_seconds` of physics time; HPA-1113 added Almanac, Controls, Settings,
 # ClockOn and the read-only HudState log; HPA-957 added Messages and
-# WalkRipeTurnip):
+# WalkRipeTurnip; HPA-958 added WalkStone):
 # every movement and interaction below still travels through Input actions and
 # the live WorldShell/collision path — nothing teleports or edits the session.
 # Remaining fixture controls are presentation-only: `ClockOff` pauses and
@@ -179,7 +179,7 @@ func _build_ui() -> void:
 		"Left", "Right", "Max", "SpaceKey", "TabLeft", "TabRight", "Decorate", "Flip", "PickUp", "WalkWorkbench",
 		"WalkHillsTruck", "WalkCedar", "WalkBoulder", "WalkOreVein", "WalkBambooSpot",
 		"WalkReed", "WalkClay", "WalkQuarryWall", "WalkWestCorner", "PushRight", "PushDown",
-		"WalkFrontDoor", "WalkStorehouse", "WalkField", "WalkRipeTurnip", "WalkBin", "WalkHouseDoor",
+		"WalkFrontDoor", "WalkStorehouse", "WalkField", "WalkRipeTurnip", "WalkStone", "WalkBin", "WalkHouseDoor",
 		"WalkBed",
 		"WalkHouseExit", "WalkFarmTruck",
 		"WalkShop", "WalkMarket", "WalkSato", "WalkGen", "WalkHana", "WalkTownArrival",
@@ -334,6 +334,8 @@ func _on_button(action_name: String) -> void:
 			_goto_interact(_capture_goal(
 				{"label": "ripe_turnip", "facing": WorldMath.Facing.UP}, STORY_TURNIP_CELL,
 			))
+		"WalkStone":
+			_goto_interact(_farm_pose(WorldContract.STONE_CELL, WorldContract.STONE_FOOTPRINT, 2, "stone"))
 		"WalkFrontDoor":
 			_goto_interact(_farm_pose(Vector2i(23, 10), WorldContract.HOUSE_FOOTPRINT, 2, "front_door"))
 		"WalkStorehouse":

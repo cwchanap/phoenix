@@ -39,6 +39,7 @@ func test_weather_history_requires_one_entry_per_day_of_this_month() -> void:
     # On 2 April the history restarts: two entries, not thirty-three.
     state["day"] = 33
     state["weather_history"] = [&"sunny", &"sunny"]
+    state["last_month_weather"] = SeasonFixture.last_month_weather(&"sunny", 33)
     assert_eq(SessionStateValidator.state_error(state), "")
     var march_and_april: Array = []
     for _day in 33:
@@ -575,3 +576,61 @@ func test_story_and_messages_read_hold_known_beats_and_arrived_chats() -> void:
     valid["story"] = {&"s1_chat": 1}
     valid["messages_read"] = 1
     assert_eq(SessionStateValidator.state_error(valid), "")
+
+## HPA-958: the husks, the last season's count and last month's weather.
+func test_state_error_rejects_bad_last_month_weather() -> void:
+    var first_month := GameSession.new().state()
+    first_month["last_month_weather"] = [&"sunny"]
+    var wrong_size := "last_month_weather must contain one entry per day of last month"
+    assert_eq(SessionStateValidator.state_error(first_month), wrong_size)
+
+    var april := SeasonFixture.session_on(33).state()
+    assert_eq(SessionStateValidator.state_error(april), "")
+    april["last_month_weather"].pop_back()
+    assert_eq(SessionStateValidator.state_error(april), wrong_size, "March has 31 days")
+    april["last_month_weather"].append(&"stormy")
+    assert_eq(SessionStateValidator.state_error(april), "last_month_weather[30] is unknown")
+    april.erase("last_month_weather")
+    assert_eq(SessionStateValidator.state_error(april), "last_month_weather is missing")
+
+func test_state_error_rejects_bad_husks() -> void:
+    var valid := SeasonFixture.session_on(SeasonFixture.SUMMER_START).state()
+    valid["farm"][0]["tilled"] = true
+    valid["farm"][1]["tilled"] = true
+    valid["last_season_withered"] = 2
+    var cells := WorldContract.farm_cells()
+    var husk := {"cell": cells[0], "kind": &"turnip", "growth": 1}
+    valid["husks"] = [husk]
+    assert_eq(SessionStateValidator.state_error(valid), "")
+
+    var cases := {
+        "husks must be an Array": func(state: Dictionary) -> void: state["husks"] = {},
+        "husks[0] has an invalid shape": func(state: Dictionary) -> void: state["husks"][0].erase("growth"),
+        "husks[0].cell must be a Vector2i": func(state: Dictionary) -> void: state["husks"][0]["cell"] = "a",
+        "husks[0].cell must be a farm cell of its own":
+            func(state: Dictionary) -> void: state["husks"][0]["cell"] = Vector2i.ZERO,
+        "husks[1].cell must be a farm cell of its own":
+            func(state: Dictionary) -> void: state["husks"].append(husk.duplicate()),
+        "husks[0].cell must be tilled soil with no crop":
+            func(state: Dictionary) -> void: state["husks"][0]["cell"] = cells[2],
+        "husks[0].kind is unknown": func(state: Dictionary) -> void: state["husks"][0]["kind"] = &"rice",
+        "husks[0].growth is out of range": func(state: Dictionary) -> void: state["husks"][0]["growth"] = 99,
+        "husks are more than the last season change cleared":
+            func(state: Dictionary) -> void: state["last_season_withered"] = 0,
+        "last_season_withered must be non-negative":
+            func(state: Dictionary) -> void: state["last_season_withered"] = -1,
+        "last_season_withered is out of range":
+            func(state: Dictionary) -> void: state["last_season_withered"] = cells.size() + 1,
+        "last_season_withered is missing":
+            func(state: Dictionary) -> void: state.erase("last_season_withered"),
+    }
+    for expected in cases:
+        var broken := valid.duplicate(true)
+        (cases[expected] as Callable).call(broken)
+        assert_eq(SessionStateValidator.state_error(broken), expected)
+
+    var mid_season := SeasonFixture.session_on(SeasonFixture.SUMMER_START + 1).state()
+    mid_season["farm"][0]["tilled"] = true
+    mid_season["last_season_withered"] = 1
+    mid_season["husks"] = [husk]
+    assert_eq(SessionStateValidator.state_error(mid_season), "husks need a season's first morning")

@@ -61,10 +61,7 @@ const DECORATE_ZOOM := 2.0
 ## with the room centred in the part of it above the bottom `covered` screen
 ## pixels (the tray and its key hints).
 static func decorate_view(covered: float) -> Rect2:
-    var size := WorldContract.VIEW_SIZE * WorldContract.CAMERA_ZOOM / DECORATE_ZOOM
-    var clear_height := size.y - covered / DECORATE_ZOOM
-    var centre := room_bounds().get_center()
-    return Rect2(Vector2(centre.x - size.x * 0.5, centre.y - clear_height * 0.5), size)
+    return WorldMath.view_above(room_bounds().get_center(), covered, DECORATE_ZOOM)
 
 ## E-interact regions in contract order: the bed, then the door.
 static func interact_regions() -> Array:
