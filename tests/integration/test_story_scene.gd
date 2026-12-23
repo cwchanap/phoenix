@@ -560,6 +560,42 @@ func test_all_12_lines_fit_the_box_in_the_three_languages() -> void:
 	TranslationServer.set_locale("en")
 
 
+## The box grows with a line too long for it, so every line of every scene (both
+## 1 June openings included) must leave it at its one height, and the pill and
+## button of the last line must stay on it.
+func test_every_scene_line_keeps_the_box_its_size_in_the_three_languages() -> void:
+	for locale in LOCALES:
+		var panel := await _present_scene(locale)
+		if panel == null:
+			return
+		var player := panel.find_child("LinePlayer", true, false) as LinePlayer
+		var box := player.find_child("Box", true, false) as Control
+		var body := player.find_child("Content", true, false).get_node("Body") as Label
+		var pill := panel.find_child("ChapterPill", true, false) as Control
+		var next := panel.find_child("Next", true, false) as Button
+		var box_rect := box.get_global_rect()
+		for row in StoryRules.BEATS:
+			if row["kind"] != StoryRules.Kind.SCENE:
+				continue
+			panel.present(row, 93, 6 * 60, GameRules.MapId.FARM)
+			var count: int = (row["lines"] as Array).size()
+			for index in count:
+				# The label's height trails its text by a frame or two.
+				for _frame in 3:
+					await get_tree().process_frame
+				var where := "%s line %d (%s)" % [row["id"], index + 1, locale]
+				assert_eq(box.get_global_rect(), box_rect, where)
+				assert_lte(_body_text_height(body), body.size.y + 1.0, where)
+				if index < count - 1:
+					player.advance()
+			for chrome: Control in [pill, next]:
+				var rect := chrome.get_global_rect()
+				assert_gte(rect.position.x, box_rect.position.x, "%s (%s)" % [chrome.name, locale])
+				assert_lte(rect.end.x, box_rect.end.x, "%s (%s)" % [chrome.name, locale])
+		panel.queue_free()
+	TranslationServer.set_locale("en")
+
+
 func test_the_last_line_offers_close_and_the_1_june_scene_ends_the_chapter() -> void:
 	var endings := {"en": "END OF CHAPTER 1", "zh_TW": "第1章・完", "ja": "第1章・完"}
 	var row := StoryRules.beat(&"s5_withered")
