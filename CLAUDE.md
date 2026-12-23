@@ -672,9 +672,9 @@ There is no JavaScript or Tauri runtime in the current checkout.
   reads `GameRules.MAP_NAMES`, one name per `MapId`, which the truck card
   shares.
 - HPA-957 `MessagesPanel` (`scripts/ui/messages_panel.gd`) is Kenta's chat on
-  `PhoneFrame`: the whole history, a date pill per chat, and NEW tags for the
-  chats unread when it opened (`GameHud` sends `messages_read_requested` only
-  after `open_panel()` has stored that count). It opens at the first unread
+  `PhoneFrame`: the whole history, a date pill per chat, and one NEW tag, on
+  Kenta's first message, for each chat unread when it opened (`GameHud` sends
+  `messages_read_requested` only after `open_panel()` has stored that count). It opens at the first unread
   chat, or at the end.
 - OnboardingOverlay is code-built under `GameHud` (like DialoguePanel) and
   forwards opening/tutorial visibility through the existing

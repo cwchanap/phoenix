@@ -166,7 +166,7 @@ The harvest pose and pop still play, under the box, because `PlayerController` a
 - **Chat:** a date pill per chat ("Mon 1 Mar · 18:00", from `DateText.with_weekday()` and the row's hour), Kenta's light bubbles on the left with a 40 px avatar, and Kenji's green bubbles on the right.
 - **Photo:** a framed bubble with three Turnips from `UiStyle.crop_texture()`.
 - **Scrolling:** W and S, holding repeats, with the held-key check `DecoratePanel` already uses. The whole history stays. The app opens at the first unread chat, or at the end if there is none.
-- **Reading:** opening the app reads everything. The first bubble of each chat that was unread keeps a NEW tag, and the header keeps its pill, until the app closes. Marking the chats read re-renders the open panel at once, so `open_panel()` stores the old read count in `_unread_from` **before** the read signal goes out, and `present()` uses that stored value until the app closes.
+- **Reading:** opening the app reads everything. Kenta's first message in each chat that was unread keeps a NEW tag, and the header keeps its pill, until the app closes. Marking the chats read re-renders the open panel at once, so `open_panel()` stores the old read count in `_unread_from` **before** the read signal goes out, and `present()` uses that stored value until the app closes.
 - **Empty state:** before S1 the chat area shows "No messages yet."
 - **Footer:** the scroll keys, and a clickable "J close" button named `CloseButton` like Kumo Mart's. The HUD and phone tiles are hidden while the app is open, so the mouse needs this one.
 

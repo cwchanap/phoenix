@@ -352,8 +352,11 @@ func test_new_tags_and_the_pill_survive_the_read_and_clear_on_the_next_open() ->
 	assert_eq(int(world._session.snapshot()["messages_read"]), 2, "the read ran")
 	assert_eq(panel.pill_text(), "1 new", "the pill stays after the re-render")
 	var marked := panel.bubbles().filter(func(bubble: Dictionary) -> bool: return bubble["new"])
-	assert_eq(marked.size(), 1, "one NEW tag, on the unread chat's first bubble")
-	assert_eq(marked[0]["photo"], GameRules.CropKind.TURNIP, "S2 opens with the photo")
+	assert_eq(marked.size(), 1, "one NEW tag, on the unread chat")
+	assert_eq(
+		marked[0]["text"], StoryRules.banner_preview(&"s2_chat"),
+		"on Kenta's first message, not on Kenji's own photo above it",
+	)
 	world._refresh_from_session()
 	await _settle()
 	assert_eq(panel.pill_text(), "1 new")
