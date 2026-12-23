@@ -272,11 +272,11 @@ func test_the_banner_stays_clear_of_a_wide_wallet_and_the_clock_card() -> void:
 		assert_gte(rect.position.x - clock.get_global_rect().end.x, 16.0, "%s: clock" % locale)
 		assert_lt(rect.position.x, (chrome.size.x - 496.0) / 2.0, "%s: it moved left" % locale)
 
-func test_the_banner_preview_is_one_trimmed_line() -> void:
+func test_the_banner_preview_is_one_line_cut_at_a_word() -> void:
 	var world := _world({"time_minutes": 18 * 60})
 	await _walk_inside(world)
 	var preview := _banner(world).find_child("Preview", true, false) as Label
-	assert_eq(preview.text_overrun_behavior, TextServer.OVERRUN_TRIM_ELLIPSIS)
+	assert_eq(preview.text_overrun_behavior, TextServer.OVERRUN_TRIM_WORD_ELLIPSIS)
 	for locale in LOCALES:
 		TranslationServer.set_locale(locale)
 		await _settle()
@@ -285,6 +285,47 @@ func test_the_banner_preview_is_one_trimmed_line() -> void:
 			_banner(world).get_global_rect().encloses(preview.get_global_rect()),
 			"%s: the preview stays inside the banner" % locale,
 		)
+		for chat in [&"s1_chat", &"s2_chat"]:
+			preview.text = StoryRules.banner_preview(chat)
+			var text := preview.atr(preview.text)
+			var shown := _trimmed(preview)
+			var cut: int = shown["cut"]
+			assert_lt(cut, text.length(), "%s %s: too long to show whole" % [locale, chat])
+			if locale == "en":
+				assert_eq(
+					text[cut], " ",
+					"%s: cut inside a word: %s|%s" % [chat, text.left(cut), text.substr(cut, 8)],
+				)
+			else:
+				assert_gte(
+					float(shown["width"]), preview.size.x * 0.85,
+					"%s %s: the preview fills the line" % [locale, chat],
+				)
+
+## What `label` draws of its one line under its overrun mode: the character it
+## is cut before and the width of what shows, read from the TextServer the way
+## Label trims.
+func _trimmed(label: Label) -> Dictionary:
+	var server := TextServerManager.get_primary_interface()
+	var font := label.get_theme_font("font")
+	var text := label.atr(label.text)
+	var line := server.create_shaped_text()
+	server.shaped_text_add_string(
+		line, text, font.get_rids(), label.get_theme_font_size("font_size"),
+		font.get_opentype_features(), TranslationServer.get_locale(),
+	)
+	var flags: int = TextServer.OVERRUN_TRIM | TextServer.OVERRUN_ADD_ELLIPSIS
+	if label.text_overrun_behavior == TextServer.OVERRUN_TRIM_WORD_ELLIPSIS:
+		flags |= TextServer.OVERRUN_TRIM_WORD_ONLY
+	server.shaped_text_overrun_trim_to_width(line, label.size.x, flags)
+	var trim := server.shaped_text_get_trim_pos(line)
+	var glyphs: Array = server.shaped_text_get_glyphs(line)
+	var cut: int = text.length() if trim < 0 else int(glyphs[trim]["start"])
+	var width := 0.0
+	for index in (glyphs.size() if trim < 0 else trim):
+		width += float(glyphs[index]["advance"]) * int(glyphs[index]["repeat"])
+	server.free_rid(line)
+	return {"cut": cut, "width": width}
 
 # --- Opening, reading, closing ---
 
