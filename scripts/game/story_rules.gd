@@ -29,8 +29,8 @@ const COOLDOWN_DAYS := 10
 ## prerequisites `after`, `from_day`, `to_day` (the last running day the row
 ## may play), `seasons`, `cooldown` and `lapsed_by` narrow a row further. A
 ## scene line may name its `villager`, and scene_lines() drops one whose
-## `field` or `after` does not hold. `quiet` stops the music while the scene
-## is up and `shows_field` frames the field behind it.
+## `field`, `after` or `lapsed_by` does not hold. `quiet` stops the music while
+## the scene is up and `shows_field` frames the field behind it.
 const BEATS: Array[Dictionary] = [
     {
         "id": &"s1_chat",
@@ -125,7 +125,7 @@ const BEATS: Array[Dictionary] = [
             {"kind": ContentRules.LineKind.INNER_VOICE, "text": "...Strange. The weeds are this thick all around, but the ring of soil right against the stone is completely bare."},
             {"kind": ContentRules.LineKind.NARRATION, "text": "He reaches out, hesitates, and pulls his hand back."},
             {"kind": ContentRules.LineKind.INNER_VOICE, "text": "Better leave it. Out here it could be an old boundary stone, or part of a roadside shrine. I shouldn't go moving things around."},
-            {"kind": ContentRules.LineKind.INNER_VOICE, "text": "Next time I drive into town, I'll ask Gen-san about it."},
+            {"kind": ContentRules.LineKind.INNER_VOICE, "text": "Next time I drive into town, I'll ask Gen-san about it.", "lapsed_by": &"s5_withered"},
         ],
     },
     {
@@ -338,7 +338,8 @@ static func due_beat(trigger: Trigger, value: int, played: Dictionary, day: int)
 
 ## The lines of scene `row` that apply to `snapshot`: a `field` line only for
 ## that opening (withered when the last season change cleared any crop), an
-## `after` line only once that beat has played.
+## `after` line only once that beat has played, a `lapsed_by` line never once
+## that one has.
 static func scene_lines(row: Dictionary, snapshot: Dictionary) -> Array:
     var opening := (
         FieldOpening.WITHERED
@@ -350,6 +351,7 @@ static func scene_lines(row: Dictionary, snapshot: Dictionary) -> Array:
         return (
             int(line.get("field", opening)) == opening
             and (not line.has("after") or story.has(line["after"]))
+            and not story.has(line.get("lapsed_by", &""))
         )
     return (row["lines"] as Array).filter(applies)
 

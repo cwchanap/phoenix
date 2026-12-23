@@ -29,7 +29,7 @@ All are `SCENE` rows in `StoryRules.BEATS`, chapter 1.
 - "Cooldown" is the core's rule: 10 days after the last beat that played, whichever it was. Gen-san's talk has none, because it answers the find.
 - `StoryRules.due_beat()` answers "is a beat waiting for this trigger" without changing anything. The farm uses it for the clump's prompt.
 
-**S5's two openings.** A line may carry `field` (`FieldOpening.WITHERED` or `CLEAN`) or `after` (a beat id that must have played). `StoryRules.scene_lines(beat, snapshot)` returns the lines that apply, and the HUD hands those to the scene panel. Only S5 uses this: two openings and the flashback to Sato-san's ledger.
+**S5's two openings.** A line may carry `field` (`FieldOpening.WITHERED` or `CLEAN`), `after` (a beat id that must have played) or `lapsed_by` (a beat id that must not have). `StoryRules.scene_lines(beat, snapshot)` returns the lines that apply, and the HUD hands those to the scene panel. S5 uses the first two: two openings and the flashback to Sato-san's ledger. S3's closing "I'll ask Gen-san" uses the third, because his talk lapses at S5 while the stone never does.
 
 S5's row also has `quiet` (the music stops while it waits or plays) and `shows_field` (the camera frames the field above the text box, because the house door is a screen away from it).
 

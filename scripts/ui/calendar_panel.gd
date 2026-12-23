@@ -473,15 +473,16 @@ func _update_calendar() -> void:
 		(cell["market"] as TextureRect).visible = is_market
 		var weather := cell["weather"] as TextureRect
 		var history_index := day_of_month - 1
-		# Today's market keeps its icon alone; a past one shows its weather too.
+		var kinds: Array = readiness.get(day, []) if in_month else []
+		# On today's market two ripe crops fill the row; weather then gives way
+		# so the column keeps its width.
 		weather.visible = (
-			in_month and history_index < history.size() and not (is_market and is_today)
+			in_month and history_index < history.size() and not (is_market and kinds.size() > 1)
 		)
 		if weather.visible:
 			weather.texture = load(
 				WEATHER_TEXTURES.get(StringName(history[history_index]), WEATHER_TEXTURES[&"sunny"])
 			) as Texture2D
-		var kinds: Array = readiness.get(day, []) if in_month else []
 		cell["kinds"] = kinds
 		var readiness_icon := cell["readiness_icon"] as TextureRect
 		readiness_icon.visible = not kinds.is_empty()

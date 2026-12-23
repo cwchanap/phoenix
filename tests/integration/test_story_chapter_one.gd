@@ -327,6 +327,63 @@ func test_a_continue_on_1_june_plays_s5_after_the_summary() -> void:
     _assert_unframed(world)
 
 
+func test_untilling_a_husks_cell_drops_its_grey_and_a_ripe_cells_sparkle() -> void:
+    var world := _spawn_world()
+    _on_day(world, FIRST_OF_JUNE)
+    var view := world.farm_view
+    var cells := WorldContract.farm_cells()
+    var snapshot := world._session.snapshot()
+    snapshot["farm"][0]["tilled"] = true
+    snapshot["farm"][1]["tilled"] = true
+    snapshot["farm"][1]["crop"] = {
+        "kind": &"tomato", "growth": 4, "dry_nights": 0, "watered_today": false,
+    }
+    snapshot["husks"] = [{"cell": cells[0], "kind": &"turnip", "growth": 1}]
+    view.refresh(snapshot)
+    view.set_target_cell(cells[1])
+    var husk := view.get_node("FarmCrop_%d_%d/Sprite2D" % [cells[0].x, cells[0].y]) as Sprite2D
+    var sparkle := view.get_node(
+        "FarmCrop_%d_%d/Sprite2D/ReadinessSparkle" % [cells[1].x, cells[1].y]
+    ) as Sprite2D
+    assert_not_null(husk.material)
+    assert_true(sparkle.visible)
+
+    view.refresh(world._session.snapshot())
+    assert_null(husk.material)
+    assert_false(sparkle.visible)
+
+
+func test_market_day_shows_its_weather_unless_ripe_crops_fill_the_row() -> void:
+    var world := _spawn_world()
+    _on_day(world, END_OF_MAY)
+    var calendar := _panel(world, "CalendarPanel") as CalendarPanel
+    var ripe: Array[StringName] = [&"turnip", &"potato", &"strawberry", &"komatsuna"]
+    for count in [0, 1, 4]:
+        var state := world._session.state()
+        for index in count:
+            state["farm"][index]["tilled"] = true
+            state["farm"][index]["crop"] = {
+                "kind": ripe[index],
+                "growth": GameRules.growth_nights(GameRules.CROP_KEYS.find(ripe[index])),
+                "dry_nights": 0,
+                "watered_today": false,
+            }
+        assert_true(world._session.restore_state(state))
+        calendar.open_panel(world._session.snapshot())
+        calendar.visible = true
+        await get_tree().process_frame
+        await get_tree().process_frame
+        var today := calendar.day_state(31)
+        assert_true(today["today"])
+        assert_true(today["market"])
+        assert_eq((today["readiness_kinds"] as Array).size(), count)
+        assert_eq(today["weather_known"], count < 2, "%d ripe crops" % count)
+        # 31 May is a Monday: its column stays as wide as the next one.
+        var monday := calendar._cells[calendar._slot_for(24)]["cell"] as Control
+        var tuesday := calendar._cells[calendar._slot_for(25)]["cell"] as Control
+        assert_almost_eq(monday.size.x, tuesday.size.x, 1.0, "%d ripe crops widen no column" % count)
+
+
 func test_the_calendar_keeps_31_may_and_its_market_on_the_page_before_june() -> void:
     var world := _spawn_world()
     _on_day(world, FIRST_OF_JUNE, {&"s5_withered": FIRST_OF_JUNE})

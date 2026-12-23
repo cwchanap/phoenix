@@ -590,6 +590,8 @@ static func _husks_state_error(
         if not bool(kind_result["ok"]):
             return String(kind_result["error"])
         var kind := GameRules.CROP_KEYS.find(StringName(kind_result["value"]))
+        if GameRules.grows_on(kind, day):
+            return "%s.kind must be out of season" % label
         var growth_result := _non_negative_int_field(husk, "growth", label + ".growth")
         if not bool(growth_result["ok"]):
             return String(growth_result["error"])

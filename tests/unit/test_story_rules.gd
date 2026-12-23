@@ -328,6 +328,14 @@ func test_due_beat_names_the_waiting_row_and_changes_nothing() -> void:
     assert_true(played.is_empty())
 
 
+func test_a_stone_found_after_s5_makes_no_promise_to_ask_gen_san() -> void:
+    var row := StoryRules.beat(&"s3_stone")
+    var spring := StoryRules.scene_lines(row, {"story": {&"s3_stone": 40}})
+    var summer := StoryRules.scene_lines(row, {"story": {&"s5_withered": 93, &"s3_stone": 110}})
+    assert_string_contains(String(spring.back()["text"]), "ask Gen-san")
+    assert_eq(summer, spring.slice(0, -1), "his talk lapsed with S5, so only that line goes")
+
+
 func test_s5_opens_on_what_the_season_left_and_remembers_sato() -> void:
     var row := StoryRules.beat(&"s5_withered")
     var withered := StoryRules.scene_lines(row, {"last_season_withered": 3, "story": {&"s4_ledger": 80}})
