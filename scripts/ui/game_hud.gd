@@ -269,10 +269,11 @@ func apply_settings() -> void:
     _sfx_player.volume_db = sound_db
     _jingle_player.volume_db = sound_db
     _ping_player.volume_db = sound_db
+    # The wind's file is quiet, so it takes no ambience headroom.
+    _wind_player.volume_db = sound_db
     var ambience_db := maxf(sound_db + AMBIENCE_HEADROOM_DB, -80.0)
     _river_ambience_player.volume_db = ambience_db
     _rain_ambience_player.volume_db = ambience_db
-    _wind_player.volume_db = ambience_db
     # Sound 0 is the project's -80 dB mute; pausing also stops the decode.
     var muted := _sound_muted()
     _rain_ambience_player.stream_paused = muted
@@ -1034,8 +1035,8 @@ func _play_music(stream: AudioStream) -> void:
     if stream != null and is_inside_tree():
         _music_player.play()
 
-## The wind blows alone under its story scene: the river, which is louder, waits
-## for the scene to close. Sound 0 pauses both, like the rain.
+## The wind blows alone under its story scene: the river waits for the scene to
+## close. Sound 0 pauses both, like the rain.
 func _update_river_and_wind() -> void:
     var scene: StringName = _last_snapshot.get("pending_scene", &"")
     var windy := StoryRules.scene_sound(scene) == StoryRules.SceneSound.WIND

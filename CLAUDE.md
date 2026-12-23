@@ -522,8 +522,9 @@ There is no JavaScript or Tauri runtime in the current checkout.
   `sound` (`SceneSound`, HPA-959) is what plays while its scene waits or is up:
   `MYSTERY` (Gen-san's talk and S4) swaps the map's loop for
   `music-mystery.wav`, `WIND` (S5) stops the music and loops `story-wind.wav`
-  on `GameHud`'s `StoryWind` player at the ambience level with the river
-  paused, and a row without one keeps the map's music. S5 is also
+  on `GameHud`'s `StoryWind` player at the Sound level (its file is quiet, so
+  it skips the ambience headroom) with the river paused, and a row without one
+  keeps the map's music. S5 is also
   `shows_field`: `WorldShell` frames the field above the text box with
   `player.frame_camera()` and hides the target highlight until it closes.
   The stone is the `Entities/BoundaryStone` prop, a bush until `s3_stone`'s
