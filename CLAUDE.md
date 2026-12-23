@@ -518,8 +518,12 @@ There is no JavaScript or Tauri runtime in the current checkout.
   carry `field` (`FieldOpening.WITHERED` or `CLEAN`, by
   `last_season_withered`), `after` (a beat that must have played) or
   `lapsed_by` (S3's "I'll ask Gen-san", dropped once his talk has lapsed);
-  `StoryRules.scene_lines()` picks the lines the panel plays. S5 is also
-  `quiet` (`GameHud.music_for()` returns null while it is up) and
+  `StoryRules.scene_lines()` picks the lines the panel plays. A row's
+  `sound` (`SceneSound`, HPA-959) is what plays while its scene waits or is up:
+  `MYSTERY` (Gen-san's talk and S4) swaps the map's loop for
+  `music-mystery.wav`, `WIND` (S5) stops the music and loops `story-wind.wav`
+  on `GameHud`'s `StoryWind` player at the ambience level with the river
+  paused, and a row without one keeps the map's music. S5 is also
   `shows_field`: `WorldShell` frames the field above the text box with
   `player.frame_camera()` and hides the target highlight until it closes.
   The stone is the `Entities/BoundaryStone` prop, a bush until `s3_stone`'s
@@ -649,8 +653,9 @@ There is no JavaScript or Tauri runtime in the current checkout.
   banner (Kenta's avatar and `StoryRules.banner_preview()`, top centre, moved
   left of a wide wallet, 5 s) only when the number of arrived chats grew since
   the last snapshot with no morning summary waiting, so a Continue and a chat
-  found on waking show only the badges. It is not a modal and makes no sound,
-  and it goes as soon as nothing is unread.
+  found on waking show only the badges. It is not a modal. Each
+  banner plays `message-ping.wav` once (HPA-959) on its own `PingPlayer`, so
+  the door sound of the same moment is not cut, and it goes as soon as nothing is unread.
 - HPA-1113 `scripts/ui/app_shortcuts.gd` (`AppShortcuts`) is the one ordered
   shortcut table and the one `tile()` builder both surfaces use
   (`hud_entries()` and `phone_entries()`, with `global_toggle_entries()`
@@ -1078,7 +1083,7 @@ and late interactions end to end on the pre-seeding build.
 - HPA-957 delivered chapter 1's first two beats on a small story core:
   `StoryRules`, the shared `LinePlayer`, the story scene, the Messages app,
   the unread badges and the arrival banner. HPA-958 delivered S3, S3.5, S4
-  and S5 and their triggers; the story's sounds are HPA-959.
+  and S5 and their triggers, and HPA-959 the ping, the wind and the mystery loop.
 - HPA-682 rebuilt every non-HUD surface natively — title, result, intro,
   Pause, Settings, Bag, Almanac, Calendar, Sleep, morning summary, Shop,
   Shipping, and Dialogue — with the seven phone apps on the shared
@@ -1304,8 +1309,8 @@ Audio generation convention
   option, so each take is cut on a whole bar at 30 s with the next bar
   crossfaded into the opening (recipe in `assets/audio/README.md`).
   `GameHud.music_for()` picks farm day/night (18:00), town, hills or farmhouse
-  from the snapshot (the last three keep one loop at every hour), or none
-  while a `quiet` story scene is up; `AppRoot`
+  from the snapshot (the last three keep one loop at every hour), or the
+  waiting story scene's own sound; `AppRoot`
   plays the title loop on the title screen;
   `GameHud` plays `music-prologue.wav` under the opening prologue.
   The committed WAV is the artifact of record; record the prompt,

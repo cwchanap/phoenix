@@ -46,6 +46,9 @@ func _chrome(world: WorldShell) -> HudChrome:
 func _banner(world: WorldShell) -> Control:
 	return _chrome(world).get_node("Banner") as Control
 
+func _ping(world: WorldShell) -> AudioStreamPlayer:
+	return world.hud.get_node("PingPlayer") as AudioStreamPlayer
+
 func _panel(world: WorldShell) -> MessagesPanel:
 	return world.hud.get_node("HudRoot/MessagesPanel") as MessagesPanel
 
@@ -188,14 +191,27 @@ func test_the_banner_is_496_by_80_at_the_top_centre_stays_5_seconds_and_leaves()
 	assert_false(banner.visible, "then it slides away")
 	_assert_badges(world, "1", "the chat is still unread")
 
-func test_the_banner_hides_with_the_hud_under_a_modal_and_plays_no_cue() -> void:
+func test_each_banner_pings_once_over_the_door_sound() -> void:
 	var world := _world({"time_minutes": 18 * 60})
+	var ping := _ping(world)
+	assert_eq(ping.volume_db, world.hud._settings.db_for_level(UiSettings.DEFAULT_SOUND))
+	assert_false(ping.playing, "nothing has arrived")
 	await _walk_inside(world)
+	assert_true(_banner(world).visible)
+	assert_true(ping.playing)
+	assert_eq(ping.stream, GameHud.MESSAGE_PING_SFX)
 	assert_eq(
 		(world.hud.get_node("SfxPlayer") as AudioStreamPlayer).stream,
-		world.hud.DOOR_SFX,
-		"only the door sounds",
+		GameHud.DOOR_SFX,
+		"the ping leaves the door sound alone",
 	)
+	ping.stop()
+	world._refresh_from_session()
+	assert_false(ping.playing, "the same chat never pings twice")
+
+func test_the_banner_hides_with_the_hud_under_a_modal() -> void:
+	var world := _world({"time_minutes": 18 * 60})
+	await _walk_inside(world)
 	world.hud.open_pause()
 	assert_false(_banner(world).is_visible_in_tree())
 	world.hud.close_pause()
@@ -211,12 +227,14 @@ func test_after_an_early_night_there_is_no_banner_and_one_unread_in_the_morning(
 	world.hud.morning_summary_acknowledged.emit()
 	await _settle()
 	assert_false(_banner(world).visible, "nor in the morning")
+	assert_false(_ping(world).playing, "and no banner means no ping")
 	_assert_badges(world, "1", "the morning")
 
 func test_a_continued_run_shows_only_the_badge() -> void:
 	var world := _world({"story": {&"s1_chat": 1}})
 	await _settle()
 	assert_false(_banner(world).visible)
+	assert_false(_ping(world).playing)
 	_assert_badges(world, "1", "Continue")
 
 func test_s2s_banner_shows_kentas_first_text_not_kenjis_photo() -> void:

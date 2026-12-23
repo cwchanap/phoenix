@@ -6,13 +6,13 @@ The older SFX WAV files here are project-generated placeholder tones created for
 
 The three approved takes are option A in the [ElevenLabs flow](https://elevenlabs.io/app/flows/pLX9fPl3oy3BcHQqx181). All three are stereo 44,100 Hz PCM-16. The ping plays once. The two beds use full-clip forward loops in Godot.
 
-| File | Intended cue | Frames | RMS (dBFS) |
+| File | Plays when | Frames | RMS (dBFS) |
 | --- | --- | ---: | ---: |
-| `message-ping.wav` | A story banner appears | 35,280 | −25.97 |
-| `story-wind.wav` | 1 June morning with map music stopped | 441,000 | −43.00 |
-| `music-mystery.wav` | S3 stone and S4 ledger conversations, then resume map music | 1,323,000 | −19.70 |
+| `message-ping.wav` | Each new-message banner, over the door sound | 35,280 | −25.97 |
+| `story-wind.wav` | The 1 June scene (S5), with the map music stopped and the river paused | 441,000 | −43.00 |
+| `music-mystery.wav` | Gen-san's stone talk (S3) and Sato-san's ledger talk (S4), then the map music again | 1,323,000 | −19.70 |
 
-`story-wind.wav` is authored as a Sound/ambience bed, not a music bed. Route it on a Sound-controlled ambience player using the existing −12 dB ambience headroom while `MusicPlayer` is stopped. Its −43.00 dBFS source RMS intentionally sits 3–4 dB below the farm ambience beds, so do not add makeup gain or route it through `MusicPlayer`.
+`story-wind.wav` is authored as a Sound/ambience bed, not a music bed. `GameHud` plays it on `StoryWind`, a Sound-controlled ambience player with the existing −12 dB ambience headroom, while `MusicPlayer` is stopped and `RiverAmbience` is paused. The ping has its own `PingPlayer` at the Sound level. Its −43.00 dBFS source RMS intentionally sits 3–4 dB below the farm ambience beds, so do not add makeup gain or route it through `MusicPlayer`.
 
 The owner confirmed on 2026-12-22 that these generations were made while a paid ElevenLabs plan was active. ElevenLabs states that content generated during a paid subscription may be used commercially indefinitely, subject to the service-specific terms. The Sound Effects terms permit commercial use inside games only when the output is combined with other material; selling or distributing the isolated WAVs, samples, or a sound library is not permitted. The Music Commercial Rights table gives paid plans the same relevant media rights: online and offline commercial use without attribution, except film, TV, radio and Studio Games. Phoenix currently qualifies as an Indie Game under the Music Terms, so embedding the mystery loop in the exported game is covered; if it stops qualifying, a plan permitting Studio Games is required within 60 days. See ElevenLabs' [publishing guidance](https://elevenlabs.io/docs/help-center/legal/can-i-publish-the-content-i-generate-on-the-platform), [Sound Effects terms](https://elevenlabs.io/creative-terms), and [Music Terms](https://elevenlabs.io/music-terms).
 

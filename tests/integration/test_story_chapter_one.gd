@@ -1,7 +1,7 @@
 extends GutTest
 
 ## HPA-958 on screen: the stone in the brush by the field, a story talk in
-## place of the daily card, the 1 June field (framing, silence, husks,
+## place of the daily card, the 1 June field (framing, wind, husks,
 ## portraits) by each route into it, and the calendar's last-month page.
 
 const FIRST_OF_APRIL := 32
@@ -70,6 +70,14 @@ func _line_player(world: WorldShell) -> LinePlayer:
 
 func _music(world: WorldShell) -> AudioStreamPlayer:
     return world.hud.get_node("MusicPlayer") as AudioStreamPlayer
+
+
+func _wind(world: WorldShell) -> AudioStreamPlayer:
+    return world.hud.get_node("StoryWind") as AudioStreamPlayer
+
+
+func _river(world: WorldShell) -> AudioStreamPlayer:
+    return world.hud.get_node("RiverAmbience") as AudioStreamPlayer
 
 
 func _stone_texture(world: WorldShell) -> String:
@@ -147,8 +155,10 @@ func _assert_withered_scene(world: WorldShell, lines: int) -> void:
     assert_eq(world._session.snapshot()["pending_scene"], &"s5_withered")
     assert_eq(panel.dot_count(), lines)
     assert_eq(panel.line_counter_text(), "1 / %d" % lines)
-    assert_null(_music(world).stream, "the field is found in silence")
+    assert_null(_music(world).stream, "no music over the field")
     assert_false(_music(world).playing)
+    assert_true(_wind(world).playing, "only the wind")
+    assert_false(_river(world).playing)
     var portrait := _line_player(world).find_child("Portrait", true, false) as TextureRect
     for index in lines:
         assert_false(portrait.visible, "nobody stands beside line %d" % (index + 1))
@@ -176,7 +186,8 @@ func test_the_brush_is_a_bush_until_1_april_then_asks_to_be_looked_into() -> voi
     assert_eq(_stone_texture(world), "bush.png", "still a bush while the scene plays")
     assert_false(_ring_visible(world))
     _assert_unframed(world)
-    assert_eq(_music(world).stream, GameHud.MUSIC_FARM_DAY, "only S5 is quiet")
+    assert_eq(_music(world).stream, GameHud.MUSIC_FARM_DAY, "the stone keeps the farm's music")
+    assert_false(_wind(world).playing)
 
     _close_scene()
     assert_false(_scene(world).visible)
@@ -226,6 +237,8 @@ func test_a_story_talk_opens_the_scene_and_the_next_talk_the_daily_card() -> voi
 
     world.interact()
     assert_true(_scene(world).visible, "the story takes the talk")
+    assert_eq(_music(world).stream, GameHud.MUSIC_MYSTERY)
+    assert_true(_music(world).playing)
     assert_false(_panel(world, "DialoguePanel").visible)
     var lines: Array = StoryRules.beat(&"s3_gen_san")["lines"]
     var player := _line_player(world)
@@ -246,6 +259,8 @@ func test_a_story_talk_opens_the_scene_and_the_next_talk_the_daily_card() -> voi
     assert_gt(kenji_beside_him, 0)
     assert_eq(LinePlayer.STORY_LISTENER_TINT.a, 1.0, "the town never shows through him")
     assert_false(_scene(world).visible, "the last line closes the scene")
+    assert_eq(_music(world).stream, GameHud.MUSIC_TOWN, "the town's own music comes back")
+    assert_true(_music(world).playing)
 
     world._process(0.0)
     world.interact()
@@ -253,7 +268,7 @@ func test_a_story_talk_opens_the_scene_and_the_next_talk_the_daily_card() -> voi
     assert_false(_scene(world).visible)
 
 
-func test_s5_walking_out_of_the_house_frames_the_withered_field_in_silence() -> void:
+func test_s5_walking_out_of_the_house_frames_the_withered_field_in_the_wind() -> void:
     var world := _spawn_world()
     _on_day(world, END_OF_MAY, {&"s4_ledger": 80})
     _plant_spring_crops(world)
@@ -284,6 +299,52 @@ func test_s5_walking_out_of_the_house_frames_the_withered_field_in_silence() -> 
     _assert_unframed(world)
     assert_eq(_music(world).stream, GameHud.MUSIC_FARM_DAY, "the music comes back")
     assert_true(_music(world).playing)
+    assert_false(_wind(world).playing, "the wind drops")
+    assert_true(_river(world).playing, "and the river is heard again")
+
+
+func test_the_wind_follows_the_sound_setting_through_its_scene() -> void:
+    var world := _spawn_world()
+    _on_day(world, FIRST_OF_JUNE)
+    var hud := world.hud
+    var snapshot := world._session.snapshot()
+    snapshot["pending_scene"] = &"s5_withered"
+    hud._settings.sound = 0
+    hud.apply_settings()
+    hud.render(snapshot)
+    assert_false(_wind(world).playing, "muted from the start")
+
+    hud._settings.sound = UiSettings.DEFAULT_SOUND
+    hud.apply_settings()
+    assert_true(_wind(world).playing, "the unmute starts it")
+    assert_false(_river(world).playing, "but not the river")
+    assert_eq(
+        _wind(world).volume_db,
+        hud._settings.db_for_level(UiSettings.DEFAULT_SOUND) + GameHud.AMBIENCE_HEADROOM_DB,
+    )
+    var playback := _wind(world).get_stream_playback()
+    hud.render(snapshot)
+    assert_same(_wind(world).get_stream_playback(), playback, "a render never restarts it")
+
+    hud._settings.sound = 0
+    hud.apply_settings()
+    assert_false(_wind(world).playing)
+    snapshot["pending_scene"] = &""
+    hud.render(snapshot)
+    hud._settings.sound = UiSettings.DEFAULT_SOUND
+    hud.apply_settings()
+    assert_false(_wind(world).playing, "a scene closed while muted leaves no wind behind")
+    assert_true(_river(world).playing)
+
+
+func test_the_ledger_talk_brings_the_mystery_loop_and_hanas_does_not() -> void:
+    var world := _spawn_world()
+    var snapshot := world._session.snapshot()
+    snapshot["location"] = GameRules.MapId.TOWN
+    snapshot["pending_scene"] = &"s4_ledger"
+    assert_eq(GameHud.music_for(snapshot), GameHud.MUSIC_MYSTERY)
+    snapshot["pending_scene"] = &"s35_cafe"
+    assert_eq(GameHud.music_for(snapshot), GameHud.MUSIC_TOWN)
 
 
 func test_s5_delayed_past_1_june_still_shows_the_withered_plants() -> void:

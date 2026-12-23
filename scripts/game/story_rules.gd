@@ -17,6 +17,9 @@ enum Trigger { EVENING, CROP_HARVESTED, STONE, VILLAGER_TALK, ON_FARM }
 ## What a conditional scene line is about: the field the last season change
 ## cleared crops from, or one that had nothing on it to lose.
 enum FieldOpening { WITHERED, CLEAN }
+## What plays under a scene (HPA-959): the map's own music, the mystery loop, or
+## the morning wind with the music stopped.
+enum SceneSound { MAP_MUSIC, MYSTERY, WIND }
 
 ## Rows with `cooldown` wait this many days after the last beat that played.
 const COOLDOWN_DAYS := 10
@@ -29,8 +32,9 @@ const COOLDOWN_DAYS := 10
 ## prerequisites `after`, `from_day`, `to_day` (the last running day the row
 ## may play), `seasons`, `cooldown` and `lapsed_by` narrow a row further. A
 ## scene line may name its `villager`, and scene_lines() drops one whose
-## `field`, `after` or `lapsed_by` does not hold. `quiet` stops the music while
-## the scene is up and `shows_field` frames the field behind it.
+## `field`, `after` or `lapsed_by` does not hold. `sound` is what plays while
+## the scene is up (the map's music when it has none) and `shows_field` frames
+## the field behind it.
 const BEATS: Array[Dictionary] = [
     {
         "id": &"s1_chat",
@@ -136,6 +140,7 @@ const BEATS: Array[Dictionary] = [
         "villager": VillagerRules.VillagerId.FARMER,
         "after": [&"s3_stone"],
         "lapsed_by": &"s5_withered",
+        "sound": SceneSound.MYSTERY,
         "lines": [
             {"kind": ContentRules.LineKind.DIALOGUE, "villager": VillagerRules.VillagerId.FARMER, "text": "Hey, Tokyo. Those blisters on your hands gone yet?"},
             {"kind": ContentRules.LineKind.DIALOGUE, "villager": VillagerRules.VillagerId.FARMER, "text": "You're walking better today. Not limping like you were a couple of weeks back."},
@@ -202,6 +207,7 @@ const BEATS: Array[Dictionary] = [
         "to_day": 92,
         "cooldown": true,
         "lapsed_by": &"s5_withered",
+        "sound": SceneSound.MYSTERY,
         "lines": [
             {"kind": ContentRules.LineKind.NARRATION, "text": "The shop smells of hay and paper bags. Behind his reading glasses, Sato-san is penciling numbers into a thick ledger on the counter, its corners worn fuzzy."},
             {"kind": ContentRules.LineKind.DIALOGUE, "villager": VillagerRules.VillagerId.SHOPKEEPER, "text": "Oh, Kenji-san! Come in, come in. The field seems to be going well. That shipping bin of yours has been busy."},
@@ -236,7 +242,7 @@ const BEATS: Array[Dictionary] = [
         "trigger": Trigger.ON_FARM,
         "after": [],
         "from_day": 93,
-        "quiet": true,
+        "sound": SceneSound.WIND,
         "shows_field": true,
         "lines": [
             {"kind": ContentRules.LineKind.INNER_VOICE, "text": "...Whoa.", "field": FieldOpening.WITHERED},
@@ -288,6 +294,13 @@ static func beat(id: StringName) -> Dictionary:
     var index := _index(id)
     assert(index >= 0, "unknown story beat: %s" % id)
     return BEATS[index]
+
+
+## What plays under the waiting scene `id`; &"" is no scene, so the map's music.
+static func scene_sound(id: StringName) -> SceneSound:
+    if id == &"":
+        return SceneSound.MAP_MUSIC
+    return beat(id).get("sound", SceneSound.MAP_MUSIC)
 
 
 ## Whether `row` fires now: it has not played, the trigger matches (`value`

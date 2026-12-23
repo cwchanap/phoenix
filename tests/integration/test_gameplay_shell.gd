@@ -5406,7 +5406,8 @@ func test_hud_audio_players_and_representative_feedback_streams() -> void:
     assert_eq(music.stream.resource_path, "res://assets/audio/music-farm-day.wav")
     for stream: AudioStreamWAV in [
         GameHud.MUSIC_FARM_DAY, GameHud.MUSIC_FARM_NIGHT, GameHud.MUSIC_TOWN,
-        GameHud.MUSIC_HILLS, GameHud.MUSIC_HOUSE, GameHud.MUSIC_PROLOGUE, AppRoot.MUSIC_TITLE,
+        GameHud.MUSIC_HILLS, GameHud.MUSIC_HOUSE, GameHud.MUSIC_MYSTERY, GameHud.MUSIC_PROLOGUE,
+        AppRoot.MUSIC_TITLE,
     ]:
         assert_eq(stream.loop_mode, AudioStreamWAV.LOOP_FORWARD, stream.resource_path)
         assert_eq(stream.loop_begin, 0, stream.resource_path)
