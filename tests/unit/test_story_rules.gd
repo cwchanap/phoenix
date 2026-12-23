@@ -240,8 +240,20 @@ func test_each_new_row_has_its_trigger_and_villager() -> void:
     for id in [&"s3_stone", &"s3_gen_san", &"s35_cafe", &"s4_ledger", &"s5_withered"]:
         assert_eq(StoryRules.beat(id)["kind"], StoryRules.Kind.SCENE, id)
     for entry in StoryRules.BEATS:
-        assert_eq(entry.get("quiet", false), entry["id"] == &"s5_withered", "only S5 is quiet")
         assert_eq(entry.get("shows_field", false), entry["id"] == &"s5_withered")
+
+
+func test_only_two_talks_bring_the_mystery_loop_and_only_s5_the_wind() -> void:
+    var sounds := {
+        &"s3_gen_san": StoryRules.SceneSound.MYSTERY,
+        &"s4_ledger": StoryRules.SceneSound.MYSTERY,
+        &"s5_withered": StoryRules.SceneSound.WIND,
+    }
+    for id in StoryRules.ids():
+        assert_eq(
+            StoryRules.scene_sound(id), sounds.get(id, StoryRules.SceneSound.MAP_MUSIC), id
+        )
+    assert_eq(StoryRules.scene_sound(&""), StoryRules.SceneSound.MAP_MUSIC, "no scene")
 
 
 func test_the_stone_waits_from_1_april() -> void:

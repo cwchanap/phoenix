@@ -70,6 +70,8 @@ const BAG_FULL_SFX := preload("res://assets/audio/bag-full.wav")
 const DOOR_SFX := preload("res://assets/audio/door.wav")
 ## The jingle for a season's first morning, under the summary's Season card.
 const SEASON_CHANGE_SFX := preload("res://assets/audio/season-change.wav")
+## The chime of a chat's arrival banner.
+const MESSAGE_PING_SFX := preload("res://assets/audio/message-ping.wav")
 const ACTION_ICONS: Array[Texture2D] = [
     preload("res://assets/ui/icons/hoe.png"),
     preload("res://assets/ui/icons/seeds.png"),
@@ -92,6 +94,7 @@ const MUSIC_FARM_NIGHT := preload("res://assets/audio/music-farm-night.wav")
 const MUSIC_TOWN := preload("res://assets/audio/music-town.wav")
 const MUSIC_HILLS := preload("res://assets/audio/music-hills.wav")
 const MUSIC_HOUSE := preload("res://assets/audio/music-house.wav")
+const MUSIC_MYSTERY := preload("res://assets/audio/music-mystery.wav")
 const MUSIC_PROLOGUE := preload("res://assets/audio/music-prologue.wav")
 const MUSIC_SILENT_DB := -80.0
 ## The prologue loop fades in under the opening, then hands over to the
@@ -102,6 +105,7 @@ const PROLOGUE_MUSIC_FADE_OUT_SECONDS := 2.5
 const NIGHT_MUSIC_START_MINUTES := 18 * 60
 const RIVER_AMBIENCE := preload("res://assets/audio/river-ambience.wav")
 const RAIN_AMBIENCE := preload("res://assets/audio/rain-ambience.wav")
+const STORY_WIND := preload("res://assets/audio/story-wind.wav")
 const AMBIENCE_HEADROOM_DB := -12.0
 const ONBOARDING_SCENE := preload("res://scenes/ui/onboarding_overlay.tscn")
 const SHOP_SCENE := preload("res://scenes/ui/shop_panel.tscn")
@@ -160,6 +164,9 @@ var _sfx_player: AudioStreamPlayer
 ## The season jingle has its own player, so the day-start sound that follows
 ## a quick summary dismissal on the shared SfxPlayer never cuts it short.
 var _jingle_player: AudioStreamPlayer
+## So does the message ping: the door Kenji walks in by sounds on SfxPlayer in
+## the same moment.
+var _ping_player: AudioStreamPlayer
 var _music_player: AudioStreamPlayer
 var _prologue_music_player: AudioStreamPlayer
 var _music_fade: Tween
@@ -169,6 +176,7 @@ var _prologue_ending := false
 var _music_level_db := NAN
 var _river_ambience_player: AudioStreamPlayer
 var _rain_ambience_player: AudioStreamPlayer
+var _wind_player: AudioStreamPlayer
 var _settings: UiSettings
 var _last_snapshot: Dictionary = {}
 var _primary_modals: Array[Control] = []
@@ -260,13 +268,15 @@ func apply_settings() -> void:
     var sound_db := _settings.db_for_level(_settings.sound)
     _sfx_player.volume_db = sound_db
     _jingle_player.volume_db = sound_db
+    _ping_player.volume_db = sound_db
     var ambience_db := maxf(sound_db + AMBIENCE_HEADROOM_DB, -80.0)
     _river_ambience_player.volume_db = ambience_db
     _rain_ambience_player.volume_db = ambience_db
+    _wind_player.volume_db = ambience_db
     # Sound 0 is the project's -80 dB mute; pausing also stops the decode.
     var muted := _sound_muted()
-    _river_ambience_player.stream_paused = muted
     _rain_ambience_player.stream_paused = muted
+    _update_river_and_wind()
     # A muted rainy render leaves Rain idle, and unpausing an idle player
     # starts nothing; the unmute itself must start it or Rain stays silent
     # until the next command-driven render.
@@ -334,6 +344,7 @@ func render(snapshot: Dictionary) -> void:
     elif _rain_ambience_player.playing or _rain_ambience_player.stream_paused:
         _rain_ambience_player.stop()
     _update_music(snapshot)
+    _update_river_and_wind()
     _chrome.render(snapshot)
     var day := int(snapshot["day"])
     var status_time := GameRules.format_time(int(snapshot["time_minutes"]))
@@ -416,6 +427,8 @@ func _render_messages(snapshot: Dictionary, previous: Dictionary) -> void:
     var chats := StoryRules.chats(snapshot["story"])
     if chats.size() > StoryRules.chats(previous["story"]).size():
         _chrome.show_banner(StoryRules.banner_preview(chats.back()["id"]))
+        if is_inside_tree():
+            _ping_player.play()
 
 ## The arrival banner's preview line, or "" when none is up.
 func banner_text() -> String:
@@ -918,20 +931,25 @@ func play_gather_sfx(kind: GatherRules.SpotKind) -> void:
 func _build_audio() -> void:
     _sfx_player = _add_audio_player(&"SfxPlayer", null, -8.0)
     _jingle_player = _add_audio_player(&"JinglePlayer", SEASON_CHANGE_SFX, -8.0)
+    _ping_player = _add_audio_player(&"PingPlayer", MESSAGE_PING_SFX, -8.0)
     # Neither loop starts here: render() starts the prologue loop or the
     # in-game loop, so nothing plays for a frame before the right one.
     _music_player = _add_audio_player(&"MusicPlayer", null, -20.0)
     _prologue_music_player = _add_audio_player(&"PrologueMusic", MUSIC_PROLOGUE, -20.0)
     _river_ambience_player = _add_audio_player(&"RiverAmbience", RIVER_AMBIENCE, -80.0, true)
     _rain_ambience_player = _add_audio_player(&"RainAmbience", RAIN_AMBIENCE, -80.0)
+    _wind_player = _add_audio_player(&"StoryWind", STORY_WIND, -80.0)
 
 ## The background loop for the live map. The farm swaps to its night loop at
 ## 18:00; the town, the hills and the farmhouse each keep one loop all day.
-## A `quiet` story scene has none while it is up (HPA-958).
+## A story scene may bring the mystery loop instead, or stop the music for the
+## wind (HPA-959).
 static func music_for(snapshot: Dictionary) -> AudioStream:
-    var scene: StringName = snapshot.get("pending_scene", &"")
-    if scene != &"" and StoryRules.beat(scene).get("quiet", false):
-        return null
+    match StoryRules.scene_sound(snapshot.get("pending_scene", &"")):
+        StoryRules.SceneSound.MYSTERY:
+            return MUSIC_MYSTERY
+        StoryRules.SceneSound.WIND:
+            return null
     match snapshot["location"]:
         GameRules.MapId.TOWN:
             return MUSIC_TOWN
@@ -1015,6 +1033,21 @@ func _play_music(stream: AudioStream) -> void:
     _music_player.stream = stream
     if stream != null and is_inside_tree():
         _music_player.play()
+
+## The wind blows alone under its story scene: the river, which is louder, waits
+## for the scene to close. Sound 0 pauses both, like the rain.
+func _update_river_and_wind() -> void:
+    var scene: StringName = _last_snapshot.get("pending_scene", &"")
+    var windy := StoryRules.scene_sound(scene) == StoryRules.SceneSound.WIND
+    var muted := _sound_muted()
+    _river_ambience_player.stream_paused = muted or windy
+    if not windy:
+        _wind_player.stop()
+        return
+    _wind_player.stream_paused = muted
+    # Pausing an idle player does nothing, so a muted scene starts the wind on unmute.
+    if not muted and is_inside_tree() and not _wind_player.playing:
+        _wind_player.play()
 
 func _add_audio_player(
     node_name: StringName,
