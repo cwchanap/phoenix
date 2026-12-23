@@ -246,7 +246,7 @@ func test_a_story_line_kenji_says_aloud_is_tagged_as_his() -> void:
     story.play([{"kind": ContentRules.LineKind.DIALOGUE, "text": "Morning."}])
     await _settle()
     var tag := story.find_child("NameTag", true, false) as SlantTag
-    assert_eq((tag.get_node("Text") as Label).text, ContentRules.OPENING_SPEAKER)
+    assert_eq((tag.get_node("Text") as Label).text, "Kenji", "named like everyone else")
     assert_eq((story.find_child("Role", true, false) as Label).text, ContentRules.OPENING_ROLE)
     assert_false((story.find_child("Portrait", true, false) as Control).visible)
 

@@ -7,7 +7,7 @@ enum LineKind { NARRATION, DIALOGUE, INNER_VOICE, NOTE }
 const PROMISING_SHIPPED_VALUE := 15000
 const HEART_SHIPPED_VALUE := 30000
 
-const OPENING_SPEAKER := "KENJI"
+const OPENING_SPEAKER := "Kenji"
 const OPENING_ROLE := "Former software engineer"
 
 const INNER_VOICE_LABEL := "Inner voice"
