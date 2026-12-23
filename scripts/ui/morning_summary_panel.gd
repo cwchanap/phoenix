@@ -83,7 +83,9 @@ func _ready() -> void:
 	_acknowledge.pressed.connect(_on_acknowledge_pressed)
 	visible = false
 
-func present(summary: Dictionary) -> void:
+## `field_unseen`: a farm scene is still to show what the night did to the
+## field, so the season card does not count what withered (PHX-77).
+func present(summary: Dictionary, field_unseen := false) -> void:
 	var completed_day := int(summary.get("completed_day", 0))
 	var next_day := int(summary.get("next_day", 0))
 	_day_line.text = "%s → %s" % [DateText.short(completed_day), DateText.short(next_day)]
@@ -114,7 +116,9 @@ func present(summary: Dictionary) -> void:
 			tr("%d CROP WITHERED") if crops_withered == 1 else tr("%d CROPS WITHERED")
 		) % crops_withered
 
-	_render_season(completed_day, next_day, int(summary.get("season_withered", 0)))
+	_render_season(
+		completed_day, next_day, 0 if field_unseen else int(summary.get("season_withered", 0))
+	)
 
 	var income := int(summary.get("shipping_income", 0))
 	_card_values[2].text = (
@@ -169,7 +173,8 @@ func _render_shipment_row(row: Dictionary, shipment: Dictionary, dense := false)
 	(row["icon"] as TextureRect).texture = load(ItemRules.icon_path(item_id)) as Texture2D
 
 ## Whether the morning of `next_day` opens a new season: it shows the Season
-## card and plays the season jingle. Day 1 starts spring but has no summary.
+## card and, unless a farm scene is still to come, plays the season jingle.
+## Day 1 starts spring but has no summary.
 static func shows_season(next_day: int) -> bool:
 	return next_day > 1 and CalendarRules.is_season_start(next_day)
 

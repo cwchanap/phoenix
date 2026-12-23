@@ -89,6 +89,18 @@ func _ring_visible(world: WorldShell) -> bool:
     return (world.get_node("FarmMap/StoneRing") as Sprite2D).visible
 
 
+func _assert_secret_summer_card(world: WorldShell) -> void:
+    var card := _panel(world, "MorningSummaryPanel") as MorningSummaryPanel
+    assert_true(card.visible)
+    var state := card.summary_state()
+    assert_true(state["season_visible"], "the season card stays")
+    assert_eq(state["season_headline"], "Summer begins")
+    assert_eq(state["season_crops"], [&"tomato", &"corn", &"eggplant", &"melon"])
+    assert_eq(state["season_withered"], "", "the field is for the scene to show")
+    var jingle := world.hud.get_node("JinglePlayer") as AudioStreamPlayer
+    assert_false(jingle.playing, "no jingle over it")
+
+
 func _limits(camera: Camera2D) -> Rect2:
     return Rect2(
         camera.limit_left,
@@ -197,6 +209,25 @@ func test_the_brush_is_a_bush_until_1_april_then_asks_to_be_looked_into() -> voi
     assert_ne(world.hud.prompt_text(), PROMPT, "nothing left to look into")
     world.interact()
     assert_false(_scene(world).visible)
+
+
+func test_the_1_june_card_keeps_the_field_for_its_scene() -> void:
+    var world := _spawn_world()
+    _on_day(world, END_OF_MAY)
+    _plant_spring_crops(world)
+    world._use_door(WorldContract.HOUSE_DOOR_CELL)
+    assert_eq(
+        world._session.sleep(HouseContract.BED_CELL), GameRules.CommandCode.DAY_ADVANCED
+    )
+    var morning := world._session.state()
+    assert_eq(int(morning["pending_morning_summary"]["season_withered"]), 2)
+    world._refresh_from_session()
+    world.hud.month_report_acknowledged.emit()
+    _assert_secret_summer_card(world)
+
+    var continued := _spawn_world(morning)
+    continued.hud.month_report_acknowledged.emit()
+    _assert_secret_summer_card(continued)
 
 
 func test_e_reaches_the_brush_from_the_grass_on_the_path_side() -> void:

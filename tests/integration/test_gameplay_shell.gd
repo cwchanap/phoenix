@@ -2526,16 +2526,18 @@ func test_the_season_jingle_plays_once_when_a_season_s_first_summary_opens() -> 
     assert_false(jingle.playing, "an ordinary morning has no jingle")
     hud.morning_summary_acknowledged.emit()
 
-    # The night before summer is a market night: the report opens first with
+    # The night before autumn is a market night: the report opens first with
     # its own fanfare over the overnight sound, and its silent close leaves
-    # the jingle to play out.
+    # the jingle to play out. Autumn, with the 1 June scene long played: while
+    # that scene waits, a season morning has no jingle (PHX-77).
     var state := world._session.state()
-    SeasonFixture.on_day(state, SeasonFixture.SUMMER_START - 1)
+    SeasonFixture.on_day(state, SeasonFixture.AUTUMN_START - 1)
+    state["story"] = {&"s5_withered": SeasonFixture.SUMMER_START}
     assert_true(world._session.restore_state(state))
     world.load_map(GameMap.Arrival.SPAWN)
     await _go_to_bed(world)
     hud.sleep_requested.emit()
-    assert_eq(int(world._session.snapshot()["day"]), SeasonFixture.SUMMER_START)
+    assert_eq(int(world._session.snapshot()["day"]), SeasonFixture.AUTUMN_START)
     assert_true(_panel(hud, "MonthReportPanel").visible)
     assert_false(_panel(hud, "MorningSummaryPanel").visible)
     assert_eq(sfx.stream, GameHud.FINALE_SFX)
