@@ -649,12 +649,10 @@ func test_an_acknowledged_scene_stops_its_line_player() -> void:
 				player.advance()
 			player.advance()
 		else:
-			panel.present(
-				StoryRules.beat(&"s2_harvest").merged({"id": &"replay"}, true),
-				1,
-				9 * 60,
-				GameRules.MapId.FARM,
-			)
+			# Coming back from behind another card types the current line again.
+			panel.visible = false
+			panel.visible = true
+			_present_beat(panel)
 			assert_true(player.is_processing(), "a playing scene processes")
 		assert_false(player.is_line_revealed(), "the line is still typing")
 		await _press_key(keycode)
@@ -663,7 +661,53 @@ func test_an_acknowledged_scene_stops_its_line_player() -> void:
 		assert_signal_emit_count(panel, "scene_acknowledged", 1)
 		assert_false(player.is_running(&"reveal"), "no reveal outlives the scene")
 		assert_false(player.is_processing(), "the hidden scene stops processing")
+		_present_beat(panel)
+		assert_eq(
+			panel.line_counter_text(), "1 / %d" % LINE_COUNT,
+			"the same beat presented after an acknowledge starts over",
+		)
 		panel.queue_free()
+
+
+func test_a_scene_hidden_by_another_card_stops_and_keeps_its_line() -> void:
+	var panel := await _present_scene()
+	if panel == null:
+		return
+	var player := panel.find_child("LinePlayer", true, false) as LinePlayer
+	panel.animate = true
+	player.advance()
+	assert_true(player.is_processing())
+	assert_true(player.is_running(&"reveal"), "line 2 is typing")
+	panel.visible = false
+	assert_false(player.is_processing(), "a hidden scene does not process")
+	assert_false(player.is_running(&"reveal"), "nor type")
+	watch_signals(player)
+	panel.animate = false
+	assert_signal_not_emitted(player, "line_shown", "turning motion off redraws nothing hidden")
+	panel.visible = true
+	_present_beat(panel)
+	assert_eq(panel.line_counter_text(), "2 / %d" % LINE_COUNT, "it comes back on its line")
+
+
+func test_only_a_line_with_a_name_tag_pops_the_tag_in() -> void:
+	var panel := await _present_scene()
+	if panel == null:
+		return
+	var player := panel.find_child("LinePlayer", true, false) as LinePlayer
+	panel.animate = true
+	var kinds := {}
+	for index in range(1, LINE_COUNT):
+		# The last line's pop may still run; only this line's counts.
+		player.kill_tween(&"name")
+		player.advance()
+		var kind := int(StoryRules.beat(SCENE_BEAT)["lines"][index]["kind"])
+		kinds[kind] = true
+		assert_eq(
+			player.is_running(&"name"), kind != ContentRules.LineKind.NARRATION, "line %d" % (index + 1)
+		)
+		player.advance()
+	assert_true(kinds.has(ContentRules.LineKind.NARRATION), "both kinds were played")
+	assert_gt(kinds.size(), 1, "both kinds were played")
 
 
 ## The band is a texture built for its own size (so its corners follow the
@@ -705,6 +749,10 @@ func _body_text_height(body: Label) -> float:
 	)
 
 
+func _present_beat(panel: StoryScenePanel) -> void:
+	panel.present(StoryRules.beat(SCENE_BEAT), 1, 9 * 60 + 40, GameRules.MapId.FARM)
+
+
 func _present_scene(locale := "en") -> StoryScenePanel:
 	get_window().size = UiSettings.WINDOW_SIZE
 	TranslationServer.set_locale(locale)
@@ -721,6 +769,6 @@ func _present_scene(locale := "en") -> StoryScenePanel:
 	panel.visible = true
 	panel.animate = false
 	await get_tree().process_frame
-	panel.present(StoryRules.beat(SCENE_BEAT), 1, 9 * 60 + 40, GameRules.MapId.FARM)
+	_present_beat(panel)
 	await get_tree().process_frame
 	return panel

@@ -28,7 +28,7 @@ var animate := true:
         if _player == null:
             return
         _player.animate = value
-        if not value and _player.visible:
+        if not value and visible:
             _player.stop()
             _player.reshow()
 
@@ -46,6 +46,7 @@ func _ready() -> void:
     _build_player()
     _build_chrome()
     visible = false
+    visibility_changed.connect(_on_visibility_changed)
 
 func _build_player() -> void:
     _player = LinePlayer.new(LinePlayer.Mode.STORY)
@@ -153,11 +154,18 @@ func _on_line_shown(index: int, _first: bool) -> void:
             UiStyle.ACCENT if active else DOT_DONE if dot_index < index else DOT_IDLE
         )
 
-## Finishing and skipping end the same way; nothing keeps typing or breathing
-## behind the closed scene.
+## Finishing and skipping end the same way, and the beat is over: presenting it
+## again would start from its first line.
 func _acknowledge() -> void:
     _player.stop()
+    _presenting = &""
     scene_acknowledged.emit()
+
+## Nothing keeps typing or breathing behind a hidden scene. The beat and its
+## line stay, so a scene that made way for a summary comes back on that line.
+func _on_visibility_changed() -> void:
+    if not visible:
+        _player.stop()
 
 func _build_dots(count: int) -> void:
     if _dots.get_child_count() == count:
