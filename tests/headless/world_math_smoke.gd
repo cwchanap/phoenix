@@ -343,7 +343,7 @@ func _init() -> void:
     if not _expect(prop_lookup["Truck"] == Rect2(33, 12, 1, 1), "farm truck full-cell footprint"):
         return
     if not _expect(
-        prop_lookup["BoundaryStone"] == Rect2(22, 16, 1, 1), "boundary stone full-cell footprint"
+        prop_lookup["BoundaryStone"] == Rect2(21, 16, 1, 1), "boundary stone full-cell footprint"
     ):
         return
     if not _expect(prop_lookup["Storehouse"] == Rect2(12, 8, 5, 4), "storehouse footprint"):

@@ -2,7 +2,7 @@ extends GutTest
 
 ## HPA-958: the session's side of chapter 1's second half — the stone, the
 ## three talks, the 1 June field, the season change's husks, the sunny season
-## end and the saved fields behind them.
+## ends and the saved fields behind them.
 
 const FIRST_OF_APRIL := 32
 const MID_MAY := 76
@@ -140,7 +140,7 @@ func test_only_the_beats_villager_plays_it() -> void:
         assert_eq(_pending(session), &"")
 
 
-func test_the_stone_cafe_and_ledger_keep_ten_days_apart() -> void:
+func test_the_cafe_waits_ten_days_after_the_stone() -> void:
     var session := _on_day(FIRST_OF_APRIL, {&"s2_harvest": 10})
     assert_eq(session.inspect_stone(STONE), GameRules.CommandCode.STONE_FOUND)
     _close(session)
@@ -312,7 +312,7 @@ func test_s5_still_opens_withered_when_1_june_was_slept_through() -> void:
     assert_eq(String(lines[0]["text"]), "...Whoa.")
 
 
-func test_the_last_day_of_every_season_is_sunny_whatever_the_roll() -> void:
+func test_both_ends_of_every_season_are_sunny_whatever_the_roll() -> void:
     for first in [
         SeasonFixture.SPRING_START,
         SeasonFixture.SUMMER_START,
@@ -320,17 +320,28 @@ func test_the_last_day_of_every_season_is_sunny_whatever_the_roll() -> void:
         SeasonFixture.WINTER_START,
     ]:
         var last := CalendarRules.season_end(first)
-        assert_eq(GameRules.weather_for_day(last, 0.0), GameRules.Weather.SUNNY, "day %d" % last)
-        assert_eq(GameRules.weather_for_day(last - 1, 0.0), GameRules.Weather.RAINY, "day %d" % (last - 1))
+        for day in [first, last]:
+            assert_eq(GameRules.weather_for_day(day, 0.0), GameRules.Weather.SUNNY, "day %d" % day)
+        for day in [first + 1, last - 1]:
+            assert_eq(GameRules.weather_for_day(day, 0.0), GameRules.Weather.RAINY, "day %d" % day)
 
 
-func test_a_rainy_roll_still_wakes_to_a_sunny_31_may() -> void:
-    var session := _on_day(END_OF_MAY - 2, {}, 0.0)
-    _sleep_and_wake(session)
-    assert_eq(session.snapshot()["weather"], &"rainy")
-    _sleep_and_wake(session)
-    assert_eq(session.snapshot()["day"], END_OF_MAY)
-    assert_eq(session.snapshot()["weather"], &"sunny")
+func test_a_rainy_roll_is_drawn_and_still_wakes_to_a_sunny_31_may_and_1_june() -> void:
+    var rolls := [0]
+    var session := GameSession.new(func() -> float:
+        rolls[0] += 1
+        return 0.0
+    )
+    var state := session.state()
+    SeasonFixture.on_day(state, END_OF_MAY - 2)
+    assert_true(session.restore_state(state))
+    var weather: Array = []
+    for _night in 4:
+        _sleep_and_wake(session)
+        weather.append(session.snapshot()["weather"])
+    assert_eq(session.snapshot()["day"], FIRST_OF_JUNE + 1)
+    assert_eq(weather, [&"rainy", &"sunny", &"sunny", &"rainy"], "30 May to 2 June")
+    assert_eq(rolls[0], 4, "a sunny night still draws its roll")
 
 
 func test_the_month_close_keeps_the_closed_months_weather() -> void:

@@ -1045,7 +1045,7 @@ func acknowledge_month_report() -> GameRules.CommandCode:
 ## start over. On a season's last night every crop that does not grow in the
 ## new season withers before it can grow (HPA-1272), leaving a husk for one
 ## day (HPA-958); tomorrow's weather rolls against the new season's rain
-## chance, and is sunny on a season's last day.
+## chance, and is sunny on a season's first and last days.
 func _end_day() -> void:
     var completed_day := _day
     var completed_weather := _weather
@@ -1194,7 +1194,7 @@ func acknowledge_scene() -> GameRules.CommandCode:
     _pending_scene = &""
     return GameRules.CommandCode.SCENE_ACKNOWLEDGED
 
-## Looks in the brush past the field (HPA-958): it plays the stone's scene
+## Looks in the brush by the field (HPA-958): it plays the stone's scene
 ## while that is waiting, and costs no time or stamina.
 func inspect_stone(target_cell: Variant) -> GameRules.CommandCode:
     var active_failure := _active_day_failure()

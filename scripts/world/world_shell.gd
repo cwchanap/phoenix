@@ -137,10 +137,6 @@ func load_map(arrival: GameMap.Arrival = GameMap.Arrival.SPAWN) -> void:
     hud.hide_prompt()
     hud.close_modals()
     player.set_target_tint(PlayerController.TargetTint.NEUTRAL)
-    # enter_map() puts the camera back, so any field framing ends here.
-    if _field_framed:
-        _field_framed = false
-        player.highlight_enabled = true
 
     if player.get_parent() != self:
         player.get_parent().remove_child(player)

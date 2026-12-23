@@ -138,7 +138,9 @@ as `python build.py --raw ../raw --out <repo>/assets`):
 
 - `cutouts/boundary-stone-ring.png` and `cutouts/boundary-stone-cracked.png`:
   the HPA-956 chapter boundary marker (generation record in
-  `assets/sprites/hpa-956-review/README.md`). Nothing loads them yet. Both
+  `assets/sprites/hpa-956-review/README.md`), drawn by `farm_map.tscn`
+  (HPA-958): the stone on `Entities/BoundaryStone` once its scene has closed
+  and the ring as the flat `StoneRing`. Both
   are 2x art at `PROP_ART_SCALE` with linear filtering. The 192 × 96 ring is
   a flat bare-soil decal centred on the ground beneath the player and marker;
   its filled 184 × 92 oval spans about two cells across the isometric grid.

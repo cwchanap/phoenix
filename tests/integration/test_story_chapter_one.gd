@@ -1,6 +1,6 @@
 extends GutTest
 
-## HPA-958 on screen: the stone in the brush past the field, a story talk in
+## HPA-958 on screen: the stone in the brush by the field, a story talk in
 ## place of the daily card, the 1 June field (framing, silence, husks,
 ## portraits) by each route into it, and the calendar's last-month page.
 
@@ -172,17 +172,35 @@ func test_the_brush_is_a_bush_until_1_april_then_asks_to_be_looked_into() -> voi
     world.interact()
     assert_true(_scene(world).visible)
     assert_eq(world._session.snapshot()["story"], {&"s3_stone": FIRST_OF_APRIL})
-    assert_eq(_stone_texture(world), "boundary-stone-cracked.png")
-    assert_true(_ring_visible(world))
+    assert_eq(world._session.snapshot()["pending_scene"], &"s3_stone")
+    assert_eq(_stone_texture(world), "bush.png", "still a bush while the scene plays")
+    assert_false(_ring_visible(world))
     _assert_unframed(world)
     assert_eq(_music(world).stream, GameHud.MUSIC_FARM_DAY, "only S5 is quiet")
 
     _close_scene()
     assert_false(_scene(world).visible)
+    assert_eq(_stone_texture(world), "boundary-stone-cracked.png", "the stone once it closes")
+    assert_true(_ring_visible(world))
     world._process(0.0)
     assert_ne(world.hud.prompt_text(), PROMPT, "nothing left to look into")
     world.interact()
     assert_false(_scene(world).visible)
+
+
+func test_e_reaches_the_brush_from_the_grass_on_the_path_side() -> void:
+    var world := _spawn_world()
+    _on_day(world, FIRST_OF_APRIL)
+    assert_eq(WorldContract.material_at(STONE + Vector2i.RIGHT), "grass")
+    assert_eq(WorldContract.material_at(STONE + Vector2i.RIGHT * 2), "path")
+    world.player.global_position = WorldMath.grid_to_world(Vector2(STONE) + Vector2(1.3, 0.5))
+    world.player.facing = WorldMath.Facing.LEFT
+    world.player.velocity = Vector2.ZERO
+    await get_tree().physics_frame
+    world._process(0.0)
+    assert_eq(world.hud.prompt_text(), PROMPT)
+    world.interact()
+    assert_true(_scene(world).visible)
 
 
 func test_the_shipping_bin_keeps_e_while_the_brush_waits() -> void:
@@ -222,10 +240,11 @@ func test_a_story_talk_opens_the_scene_and_the_next_talk_the_daily_card() -> voi
                 VillagerRules.PORTRAIT_NAMES[VillagerRules.VillagerId.FARMER]
             ))
             var speaks: bool = line.has("villager")
-            assert_eq(portrait.modulate, Color.WHITE if speaks else DialoguePanel.DIMMED)
+            assert_eq(portrait.modulate, Color.WHITE if speaks else LinePlayer.STORY_LISTENER_TINT)
             kenji_beside_him += 0 if speaks else 1
         player.advance()
     assert_gt(kenji_beside_him, 0)
+    assert_eq(LinePlayer.STORY_LISTENER_TINT.a, 1.0, "the town never shows through him")
     assert_false(_scene(world).visible, "the last line closes the scene")
 
     world._process(0.0)
@@ -311,6 +330,10 @@ func test_a_continue_on_1_june_plays_s5_after_the_summary() -> void:
 func test_the_calendar_keeps_31_may_and_its_market_on_the_page_before_june() -> void:
     var world := _spawn_world()
     _on_day(world, FIRST_OF_JUNE, {&"s5_withered": FIRST_OF_JUNE})
+    var state := world._session.state()
+    state["last_month_weather"][29] = &"rainy"  # 30 May
+    assert_true(world._session.restore_state(state))
+    world._refresh_from_session()
     var calendar := _panel(world, "CalendarPanel") as CalendarPanel
     calendar.open_panel(world._session.snapshot())
     calendar.turn_page(-1)
@@ -319,5 +342,8 @@ func test_the_calendar_keeps_31_may_and_its_market_on_the_page_before_june() -> 
     assert_true(last_day["past"])
     assert_true(last_day["weather_known"])
     assert_true(last_day["market"])
-    var weather := calendar._cells[calendar._slot_for(31)]["weather"] as TextureRect
-    assert_eq(weather.texture.resource_path.get_file(), "sun.png")
+    var icon := func(day_of_month: int) -> String:
+        var weather := calendar._cells[calendar._slot_for(day_of_month)]["weather"] as TextureRect
+        return weather.texture.resource_path.get_file()
+    assert_eq(icon.call(30), "rain.png", "May's own weather")
+    assert_eq(icon.call(31), "sun.png")

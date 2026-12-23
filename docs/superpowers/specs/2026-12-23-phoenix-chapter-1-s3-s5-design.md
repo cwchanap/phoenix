@@ -45,18 +45,18 @@ New saved fields, schema 14:
 
 - `_end_day()` empties `husks`, then on a season's first morning fills it with what it clears and sets `last_season_withered`. The count is kept apart from the husks because Kenji could sleep through 1 June indoors, which empties the husks before S5 plays.
 - Planting on a husk's cell drops it. No other field action can reach a husk's cell: it is already tilled and has no crop.
-- Tomorrow is always sunny when it is a season's last day (`GameRules.weather_for_day()`). The night's roll is still drawn, so other days keep their rolls.
+- Tomorrow is always sunny when it is a season's first or last day (`GameRules.weather_for_day()`): S5's lines speak of dry, pale soil and dew on 1 June. The night's roll is still drawn, so other days keep their rolls.
 - `inspect_stone(target)`: plays S3 at `WorldContract.STONE_CELL` when it is due (`STONE_FOUND`), and otherwise answers `NOTHING_TO_INTERACT`. No time or stamina.
 - `talk_to()` marks the day's talk and gives the point as today, then plays a waiting beat instead of the daily line. The close-friend talk is not used up by it.
 - `ON_FARM` beats play in `use_door()` on the way out and in `acknowledge_morning_summary()` when Kenji woke on the farm, and never while a morning summary is pending. The second also covers a market night and a Continue on 1 June. `pending_scene` stays unsaved.
 
 ## World and HUD
 
-- **The stone stands at cell `(22, 16)`**, on the grass touching the west side of the path between the yard gate and the field. It is one blocking prop, `BoundaryStone`: the bush cutout until S3 has played, then the cracked stone, with the flat bare ring under the farmer. Which one shows is derived from `story`.
+- **The stone stands at cell `(21, 16)`**, on the grass one cell west of the path between the yard gate and the field, so its bare ring stays on the grass. It is one blocking prop, `BoundaryStone`: the bush cutout until S3's scene has closed, then the cracked stone, with the flat bare ring under the farmer. Which one shows is derived from `story` and `pending_scene`.
 - Its E region is in `WorldContract.interact_regions()`. `FarmMap.interact_regions()` leaves it out unless S3 waits, so an ordinary bush never takes E from the shipping bin.
 - `FarmView` draws a husk with its own crop frame, greyed by a small shader (a modulate only scales channels, so it cannot take the green out of a leaf). Husks have no sparkle and no prompt of their own.
 - The Calendar draws last month's weather on last month's page, also on its market day, so 31 May reads as sunny on 1 June.
-- The story talk opens the story scene and not the dialogue card, so there is no gift row and no hearts. The resident's portrait stays up and dims while Kenji speaks.
+- The story talk opens the story scene and not the dialogue card, so there is no gift row and no hearts. The resident's portrait stays up while Kenji speaks, darkened but opaque: the prologue's see-through dim would show the town through it.
 
 ## Copy
 
