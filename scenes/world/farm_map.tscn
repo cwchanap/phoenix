@@ -103,7 +103,7 @@ offset = Vector2(0, -96)
 [node name="StoneRing" type="Sprite2D" parent="." unique_id=693196811]
 visible = false
 z_index = 5
-position = Vector2(960, 640)
+position = Vector2(928, 624)
 scale = Vector2(0.5, 0.5)
 texture_filter = 2
 texture = ExtResource("44_ring")
@@ -708,7 +708,7 @@ texture_filter = 2
 offset = Vector2(0, -96)
 
 [node name="BoundaryStone" type="Node2D" parent="Entities" unique_id=2005120698]
-position = Vector2(960, 640)
+position = Vector2(928, 624)
 
 [node name="Shadow" type="Sprite2D" parent="Entities/BoundaryStone" unique_id=1911115477]
 texture = ExtResource("9_shadow")

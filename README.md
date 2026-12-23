@@ -82,7 +82,11 @@ from 18:00 (or going to bed, if he never did) brings the first chat from
 Kenta, a former colleague. The first Turnip harvest plays a short scene at the
 field, and Kenta answers that evening from 21:00, again at the door or at
 bedtime. A new chat raises an unread badge and, if it arrives while you play,
-a short banner.
+a short banner. From 1 April, E at the brush between the yard gate and the
+field turns up a cracked boundary stone (HPA-958). Talking to Gen-san (after
+the stone), Hana (in spring, after the first harvest) or Sato-san (15–31 May,
+after the stone) can then play a short scene in place of the daily line, and
+on 1 June the field has withered overnight.
 
 ## Controls
 
@@ -91,7 +95,7 @@ a short banner.
 | WASD | Move; facing selects the adjacent target cell |
 | `2` | Cycle to the next seed the Bag holds (in crop order, wrapping) |
 | Space | Automatically till, plant, water, or harvest the faced farm cell; in the hills, chop, mine, cut or dig the faced spot |
-| E | Interact from near contact with the faced door, bed, shipping, truck, shop, market, or villager |
+| E | Interact from near contact with the faced door, bed, shipping, truck, shop, market, villager, or (from April) the brush by the field |
 | Esc | Close the open modal; skip a story scene |
 | Enter / Space / click | Advance the prologue or a story scene by one line |
 | Tab | Dismiss the visible contextual tip |
@@ -280,7 +284,8 @@ out of season is refused ("Turnip grows in spring."), and on a season's
 first morning every crop that does not grow in the new season withers; the
 morning summary's Season card names the season, the crops now in season and
 how many withered. What withered stands as grey husks for that one day. The
-last day of every season is always sunny. Rain is likeliest in summer and rarest in winter, and a
+first and last days of every season are always sunny. Rain is likeliest in
+summer and rarest in winter, and a
 light tint marks the season over the world. The Almanac shows each crop's
 seasons and store. The HUD clock shows the date ("Mon 1 Mar") and
 season, and the wallet strip's market segment counts the days to the
@@ -419,8 +424,9 @@ ending with the endless 365-day year: the market now opens on the last day of
 every month, and its report is an in-game panel instead of a result screen.
 HPA-957 added the story core (`StoryRules`, the shared `LinePlayer`, the story
 scene and the Messages app) with chapter 1's first two beats. HPA-958 finished
-chapter 1: a cracked stone found in the brush past the field from April, one
-odd remark each from the three residents, and the field withered on 1 June.
+chapter 1: a cracked stone found in the brush between the yard gate and the
+field from April, one odd remark each from the three residents, and the field
+withered on 1 June.
 
 ## Verification
 

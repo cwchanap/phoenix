@@ -20,9 +20,10 @@ const TRUCK_FOOTPRINT := Rect2(33.0, 12.0, 1.0, 1.0)
 const WORKBENCH_CELL := Vector2i(27, 10)
 const WORKBENCH_FOOTPRINT := Rect2(27.0, 10.0, 1.0, 1.0)
 ## HPA-958: the cracked boundary stone on the grass west of the path, between
-## the yard gate and the field. It stands under a bush until it is found.
-const STONE_CELL := Vector2i(22, 16)
-const STONE_FOOTPRINT := Rect2(22.0, 16.0, 1.0, 1.0)
+## the yard gate and the field, one cell clear of the path so its bare ring
+## stays on the grass. It stands under a bush until it is found.
+const STONE_CELL := Vector2i(21, 16)
+const STONE_FOOTPRINT := Rect2(Vector2(STONE_CELL), Vector2.ONE)
 # One world (art) pixel draws as CAMERA_ZOOM screen pixels on the 1920x1080
 # canvas, so the camera still frames a 640x360 world view (VIEW_SIZE).
 const CAMERA_ZOOM := 3.0

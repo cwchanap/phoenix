@@ -14,7 +14,7 @@ const STONE_TEXTURE: Texture2D = preload(
     "res://assets/sprites/world-v2/cutouts/boundary-stone-cracked.png"
 )
 
-## Whether the brush past the field is waiting to be looked into (HPA-958):
+## Whether the brush by the field is waiting to be looked into (HPA-958):
 ## the stone's E region and prompt exist only then, so an ordinary bush never
 ## takes E from the shipping bin.
 var stone_waits := false
@@ -64,13 +64,19 @@ func multi_cell_occluders() -> Dictionary:
 
 func refresh(snapshot: Dictionary) -> void:
     entities.refresh(snapshot)
-    _refresh_stone(snapshot["story"], int(snapshot["day"]))
+    _refresh_stone(snapshot)
 
-## A bush until the stone is found, then the cracked stone in its bare ring.
-func _refresh_stone(story: Dictionary, day: int) -> void:
-    var found := story.has(&"s3_stone")
-    ($Entities/BoundaryStone/Sprite2D as Sprite2D).texture = STONE_TEXTURE if found else BUSH_TEXTURE
-    ($StoneRing as Sprite2D).visible = found
+## A bush until the stone's scene has played and closed, then the cracked stone
+## in its bare ring. The beat counts as played when it fires, so the scene
+## still being up is read from `pending_scene`.
+func _refresh_stone(snapshot: Dictionary) -> void:
+    var story: Dictionary = snapshot["story"]
+    var revealed: bool = story.has(&"s3_stone") and snapshot["pending_scene"] != &"s3_stone"
+    ($Entities/BoundaryStone/Sprite2D as Sprite2D).texture = (
+        STONE_TEXTURE if revealed else BUSH_TEXTURE
+    )
+    ($StoneRing as Sprite2D).visible = revealed
+    var day := int(snapshot["day"])
     stone_waits = StoryRules.due_beat(StoryRules.Trigger.STONE, 0, story, day) != &""
 
 func camera_bounds() -> Rect2:

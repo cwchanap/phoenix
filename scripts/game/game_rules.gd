@@ -283,11 +283,11 @@ static func weather_from_roll(roll: float, season: CalendarRules.Season) -> Weat
     assert(roll >= 0.0 and roll < 1.0)
     return Weather.RAINY if roll < rain_chance(season) else Weather.SUNNY
 
-## The weather of running day `day` for `roll`: the last day of every season
-## is always sunny (HPA-958), so the field S5 looks back on was not lost to
-## rain.
+## The weather of running day `day` for `roll`: the first and last days of
+## every season are always sunny (HPA-958), so the field S5 looks back on was
+## not lost to rain, and the morning it is found has its dry soil and dew.
 static func weather_for_day(day: int, roll: float) -> Weather:
-    if day == CalendarRules.season_end(day):
+    if day == CalendarRules.season_end(day) or CalendarRules.is_season_start(day):
         return Weather.SUNNY
     return weather_from_roll(roll, CalendarRules.season_of_day(day))
 

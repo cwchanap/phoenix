@@ -3,7 +3,7 @@ extends RefCounted
 ## The story beat table (HPA-957): chapter 1 opens when Kenta's first chat
 ## arrives in the evening (s1_chat), and the first Turnip harvest plays a
 ## short scene at the field (s2_harvest) with Kenta's reaction chat that
-## same evening (s2_chat). HPA-958 goes on: the cracked stone past the field
+## same evening (s2_chat). HPA-958 goes on: the cracked stone by the field
 ## (s3_stone), Gen-san, Hana and Sato-san each saying something slightly off
 ## when talked to (s3_gen_san, s35_cafe, s4_ledger), and the field on the
 ## morning of 1 June or later (s5_withered), after which the spring beats

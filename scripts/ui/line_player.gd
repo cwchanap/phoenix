@@ -40,6 +40,9 @@ const PORTRAIT_ENTER_SECONDS := 0.5
 const PORTRAIT_DIM_SECONDS := 0.2
 const PORTRAIT_BREATH := 3.0
 const NAME_POP_SECONDS := 0.22
+## A story scene's listening resident (HPA-958): darker but opaque, because it
+## stands over the live world, which DialoguePanel.DIMMED would show through.
+const STORY_LISTENER_TINT := Color(0.6, 0.6, 0.6)
 ## The story scene's box (HPA-957): it sits 40 px above the screen's bottom
 ## edge and never shrinks below 300 px.
 const STORY_DOCK_MARGIN := 40.0
@@ -401,7 +404,8 @@ func _build_scrim() -> TextureRect:
     scrim.visible = false
     return scrim
 
-## The speaking villager stands at full strength; otherwise the scene's own portrait listens, dimmed.
+## The speaking villager stands at full strength; otherwise the scene's own portrait listens, dimmed
+## (see-through over the prologue's painting, darker in a story scene).
 ## With motion the portrait slides in on its first line in a scene, fades back after
 ## narration, and dims or brightens smoothly.
 func _render_portrait(scene_portrait: int, kind: int, speaker: int) -> void:
@@ -414,7 +418,8 @@ func _render_portrait(scene_portrait: int, kind: int, speaker: int) -> void:
     var portrait_path := "res://assets/ui/portraits/%s.png" % VillagerRules.PORTRAIT_NAMES[villager]
     if _portrait.texture == null or _portrait.texture.resource_path != portrait_path:
         _portrait.texture = load(portrait_path)
-    var strength := Color.WHITE if speaker >= 0 else DialoguePanel.DIMMED
+    var listening := STORY_LISTENER_TINT if _mode == Mode.STORY else DialoguePanel.DIMMED
+    var strength := Color.WHITE if speaker >= 0 else listening
     if not animate:
         _portrait.modulate = strength
         return

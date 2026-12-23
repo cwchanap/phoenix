@@ -19,7 +19,7 @@ skippable six-scene prologue: Enter, Space or a click finishes a line still
 typing, then advances one line, and Esc or Skip acknowledges at any moment.
 Chapter 1 (HPA-957, HPA-958) then runs over the live game: the story scene
 takes the same Enter, Space or click per line, and Esc skips it. From 1 April
-E at the bush past the field looks into the brush.
+E at the bush between the yard gate and the field looks into the brush.
 There is no JavaScript or Tauri runtime in the current checkout.
 
 - I/B/C/K/J open and close Bag, Almanac, Calendar, Kumo Mart, and Messages
@@ -496,7 +496,9 @@ There is no JavaScript or Tauri runtime in the current checkout.
   runs after all refusals in `harvest()` (the crop), `use_door()` on the way
   in (the clock) and `sleep()` before the day ends (24:00, so a chat is dated
   the evening Kenji lay down). While one scene waits, another scene beat
-  stays unplayed until its next trigger, and a waiting scene refuses nothing.
+  stays unplayed until its next trigger. A waiting scene refuses only
+  `inspect_stone()` (`NOTHING_TO_INTERACT`, HPA-958), whose beat could not
+  play then.
   `acknowledge_scene()` (`SCENE_ACKNOWLEDGED`/`NO_SCENE`) and
   `read_messages()` (`MESSAGES_READ`) cost no time and are silent. Chats are
   read by count (`StoryRules.unread_count()`, which both badges and the
@@ -519,8 +521,9 @@ There is no JavaScript or Tauri runtime in the current checkout.
   `quiet` (`GameHud.music_for()` returns null while it is up) and
   `shows_field`: `WorldShell` frames the field above the text box with
   `player.frame_camera()` and hides the target highlight until it closes.
-  The stone is the `Entities/BoundaryStone` prop, a bush until `s3_stone` has
-  played, then the cracked stone in the flat `StoneRing` (z 5).
+  The stone is the `Entities/BoundaryStone` prop, a bush until `s3_stone`'s
+  scene has closed, then the cracked stone in the flat `StoneRing` (z 5). The
+  beat counts as played when it fires, so `FarmMap` reads `pending_scene` too.
 - The persisted HPA-597 fields (`intro_acknowledged`, `tutorial`, `shipped`)
   and HPA-1271's `month_shipped` are copied through `state()` and
   `snapshot()`; old saves missing them are intentionally incompatible.
@@ -562,7 +565,8 @@ There is no JavaScript or Tauri runtime in the current checkout.
   its own `JinglePlayer` at the Sound level, so dismissing the summary at once
   (the day-start sound on the shared `SfxPlayer`) never cuts it short.
   Tomorrow's weather rolls against `GameRules.RAIN_CHANCES` for
-  tomorrow's season, except that the last day of every season is sunny
+  tomorrow's season, except that the first and last days of every season are
+  sunny
   (`GameRules.weather_for_day()`, HPA-958). What a season change clears stays
   one day as `husks` (`{cell, kind, growth}`), drawn by `FarmView` in the
   crop's own frame through `husk.gdshader` (grey; no sparkle or prompt):
@@ -706,8 +710,10 @@ There is no JavaScript or Tauri runtime in the current checkout.
   morning summary, then story scene) and hides the others before opening the
   winner; presenting the same beat again keeps the current line. Its place tag
   reads `GameRules.MAP_NAMES`, one name per `MapId`, which the truck card
-  shares. A talk scene's row names its `villager`, who stays up, dimmed,
-  while Kenji speaks; `COVERED_HEIGHT` is what the text box hides.
+  shares. A talk scene's row names its `villager`, who stays up while Kenji
+  speaks, darkened but opaque (`LinePlayer.STORY_LISTENER_TINT`, HPA-958; the
+  prologue's listener stays see-through); `COVERED_HEIGHT` is what the text
+  box hides.
 - HPA-957 `MessagesPanel` (`scripts/ui/messages_panel.gd`) is Kenta's chat on
   `PhoneFrame`: the whole history, a date pill per chat, and one NEW tag, on
   Kenta's first message, for each chat unread when it opened (`GameHud` sends
@@ -934,7 +940,7 @@ interactable cells are the farmhouse door `(23,10)` (HPA-1275; it was the
 bed before the bed moved indoors) with contact slice
 `(23,9.75,1,0.25)`, the shipping bin `(22,19)` with the full-cell footprint
 `(22,19,1,1)`, the workbench `(27,10)` with footprint `(27,10,1,1)`
-(HPA-1274), the boundary stone `(22,16)` with footprint `(22,16,1,1)`
+(HPA-1274), the boundary stone `(21,16)` with footprint `(21,16,1,1)`
 (HPA-958, an E target only while S3 waits), and the truck `(33,12)` with footprint `(33,12,1,1)` and
 arrival `(32,13)`; the world-shell smoke pins cells, footprints, anchors,
 collisions, sprite frames, and detour coverage. Blocking props are
