@@ -614,6 +614,8 @@ func test_state_error_rejects_bad_husks() -> void:
         "husks[0].cell must be tilled soil with no crop":
             func(state: Dictionary) -> void: state["husks"][0]["cell"] = cells[2],
         "husks[0].kind is unknown": func(state: Dictionary) -> void: state["husks"][0]["kind"] = &"rice",
+        "husks[0].kind must be out of season":
+            func(state: Dictionary) -> void: state["husks"][0]["kind"] = &"tomato",
         "husks[0].growth is out of range": func(state: Dictionary) -> void: state["husks"][0]["growth"] = 99,
         "husks are more than the last season change cleared":
             func(state: Dictionary) -> void: state["last_season_withered"] = 0,

@@ -516,7 +516,8 @@ There is no JavaScript or Tauri runtime in the current checkout.
   summary pending: walking out of the house, or closing the summary there.
   The S2 rows, Gen-san's talk, S3.5 and S4 lapse with it. A scene line may
   carry `field` (`FieldOpening.WITHERED` or `CLEAN`, by
-  `last_season_withered`) or `after` (a beat that must have played);
+  `last_season_withered`), `after` (a beat that must have played) or
+  `lapsed_by` (S3's "I'll ask Gen-san", dropped once his talk has lapsed);
   `StoryRules.scene_lines()` picks the lines the panel plays. S5 is also
   `quiet` (`GameHud.music_for()` returns null while it is up) and
   `shows_field`: `WorldShell` frames the field above the text box with

@@ -110,6 +110,8 @@ func refresh(snapshot: Dictionary) -> void:
         (_crop_shadows[cell] as Sprite2D).visible = crop.visible
         if not tilled:
             crop.self_modulate = Color.WHITE
+            crop.material = null
+            _crop_mature[cell] = false
             continue
 
         soil.frame = 1 if rainy or (crop_data != null and bool(crop_data["watered_today"])) else 0
