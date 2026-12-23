@@ -548,6 +548,16 @@ func test_story_and_messages_read_hold_known_beats_and_arrived_chats() -> void:
     unknown["story"] = {&"s3_party": 1}
     assert_eq(SessionStateValidator.state_error(unknown), "story beat s3_party is unknown")
 
+    # A key that is no name must refuse before anything restores.
+    var session := GameSession.new()
+    var before := session.snapshot()
+    var not_a_name := session.state()
+    not_a_name["story"] = {42: 1}
+    not_a_name["money"] = 567
+    assert_eq(SessionStateValidator.state_error(not_a_name), "story beat 42 must be a name")
+    assert_false(session.restore_state(not_a_name))
+    assert_eq(session.snapshot(), before, "a refused restore changes nothing")
+
     var day_zero := GameSession.new().state()
     day_zero["story"] = {&"s1_chat": 0}
     assert_eq(SessionStateValidator.state_error(day_zero), "story day for s1_chat is out of range")

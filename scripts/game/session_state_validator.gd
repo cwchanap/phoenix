@@ -184,13 +184,9 @@ static func state_error(candidate: Variant) -> String:
         return String(story_result["error"])
     var story: Dictionary = story_result["value"]
     for beat_key in story:
-        var known := false
-        for beat_row in StoryRules.BEATS:
-            if beat_row["id"] == StringName(beat_key):
-                known = true
-                break
-        if not known:
-            return "story beat %s is unknown" % beat_key
+        var beat_result := _named(beat_key, StoryRules.ids(), "story beat %s" % beat_key)
+        if not bool(beat_result["ok"]):
+            return String(beat_result["error"])
         var beat_day := _whole_int(story[beat_key], "story day for %s" % beat_key)
         if not bool(beat_day["ok"]):
             return String(beat_day["error"])

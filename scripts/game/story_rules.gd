@@ -97,6 +97,13 @@ const BEATS: Array[Dictionary] = [
 ]
 
 
+static func ids() -> Array[StringName]:
+    var result: Array[StringName] = []
+    for row in BEATS:
+        result.append(row["id"])
+    return result
+
+
 static func _index(id: StringName) -> int:
     for index in BEATS.size():
         if BEATS[index]["id"] == id:
