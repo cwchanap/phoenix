@@ -32,7 +32,8 @@ const COOLDOWN_DAYS := 10
 ## prerequisites `after`, `from_day`, `to_day` (the last running day the row
 ## may play), `seasons`, `cooldown` and `lapsed_by` narrow a row further. A
 ## scene line may name its `villager`, and scene_lines() drops one whose
-## `field`, `after` or `lapsed_by` does not hold. `sound` is what plays while
+## `field`, `after` or `lapsed_by` does not hold. The boundary stone comes out
+## of its bush as a line with `uncovers_stone` shows. `sound` is what plays while
 ## the scene is up (the map's music when it has none) and `shows_field` frames
 ## the field behind it.
 const BEATS: Array[Dictionary] = [
@@ -123,7 +124,7 @@ const BEATS: Array[Dictionary] = [
             {"kind": ContentRules.LineKind.INNER_VOICE, "text": "Even just clearing a path along the edge would keep me busy for a good while."},
             {"kind": ContentRules.LineKind.NARRATION, "text": "His toe hits something hard, with a dull knock."},
             {"kind": ContentRules.LineKind.INNER_VOICE, "text": "Hm? A rock? No... the edges are too square. That's not a natural stone."},
-            {"kind": ContentRules.LineKind.NARRATION, "text": "He crouches and brushes away the moss. Half buried in the dirt is an old gray-white stone marker, about knee high, split on a slant right down the middle."},
+            {"kind": ContentRules.LineKind.NARRATION, "text": "He crouches and brushes away the moss. Half buried in the dirt is an old gray-white stone marker, about knee high, split on a slant right down the middle.", "uncovers_stone": true},
             {"kind": ContentRules.LineKind.INNER_VOICE, "text": "There seem to be letters carved on it. But it's so weathered, and the crack runs right through them. I can't read a thing."},
             {"kind": ContentRules.LineKind.INNER_VOICE, "text": "It looks like old script. Or maybe some kind of sutra?"},
             {"kind": ContentRules.LineKind.INNER_VOICE, "text": "...Strange. The weeds are this thick all around, but the ring of soil right against the stone is completely bare."},

@@ -528,10 +528,13 @@ There is no JavaScript or Tauri runtime in the current checkout.
   `shows_field`: `WorldShell` frames the field above the text box with
   `player.frame_camera()` and hides the target highlight until it closes.
   The stone is the `Entities/BoundaryStone` prop, a bush until `s3_stone`'s
-  scene has closed, then the cracked stone in the flat `StoneRing` (z 5). The
-  beat counts as played when it fires, so `FarmMap` reads `pending_scene` too. While it waits, `BoundaryStone/Peek` (the stone's cutout behind the bush,
-  PHX-77) shows a corner of it; the prop stays out of `player_occluder`, or a
-  faded bush would leave that corner floating.
+  line flagged `uncovers_stone` shows (`StoryScenePanel.stone_uncovered` ->
+  `FarmMap.uncover_stone()`, PHX-77; a skip before it uncovers it on close),
+  then the cracked stone in the flat `StoneRing` (z 5). The beat counts as
+  played when it fires, so `FarmMap` reads `pending_scene` too. Until the stone
+  is uncovered, `BoundaryStone/Peek` (its cutout behind the bush) shows a
+  corner of it; the prop stays out of `player_occluder`, or a faded bush would
+  leave that corner floating.
 - The persisted HPA-597 fields (`intro_acknowledged`, `tutorial`, `shipped`)
   and HPA-1271's `month_shipped` are copied through `state()` and
   `snapshot()`; old saves missing them are intentionally incompatible.

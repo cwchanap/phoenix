@@ -21,6 +21,7 @@ signal decorate_closed
 signal morning_summary_acknowledged
 signal month_report_acknowledged
 signal scene_acknowledged
+signal stone_uncovered
 signal messages_read_requested
 signal intro_acknowledged
 signal modal_state_changed
@@ -1209,6 +1210,9 @@ func _build_modals() -> void:
     )
     _story_scene_panel = STORY_SCENE_PANEL_SCENE.instantiate() as StoryScenePanel
     _root.add_child(_story_scene_panel)
+    _story_scene_panel.stone_uncovered.connect(func() -> void:
+        stone_uncovered.emit()
+    )
     _story_scene_panel.scene_acknowledged.connect(func() -> void:
         scene_acknowledged.emit()
     )

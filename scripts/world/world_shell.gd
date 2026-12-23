@@ -120,6 +120,7 @@ func _ready() -> void:
     hud.morning_summary_acknowledged.connect(_on_morning_summary_acknowledged)
     hud.month_report_acknowledged.connect(_on_month_report_acknowledged)
     hud.scene_acknowledged.connect(_on_scene_acknowledged)
+    hud.stone_uncovered.connect(_on_stone_uncovered)
     hud.messages_read_requested.connect(_on_messages_read_requested)
     hud.intro_acknowledged.connect(_on_intro_acknowledged)
     hud.modal_state_changed.connect(_refresh_world_input_gate)
@@ -769,6 +770,11 @@ func _on_month_report_acknowledged() -> void:
 
 func _on_scene_acknowledged() -> void:
     _finish_command(_session.acknowledge_scene())
+
+func _on_stone_uncovered() -> void:
+    var farm := _map as FarmMap
+    if farm != null:
+        farm.uncover_stone()
 
 func _on_messages_read_requested() -> void:
     _finish_command(_session.read_messages())
