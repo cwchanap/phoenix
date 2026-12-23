@@ -686,6 +686,7 @@ scroll,捲動,スクロール
 Thinking,心想,心の中
 (%s),（%s）,（%s）
 CHAPTER %d · %s,第%d章・%s,第%d章・%s
+END OF CHAPTER %d,第%d章・完,第%d章・完
 skip,跳過,スキップ
 Next,下一句,次へ
 Farmhouse,農舍,母屋

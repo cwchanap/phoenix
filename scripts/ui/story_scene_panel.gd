@@ -43,9 +43,14 @@ var _chapter: Label
 var _season_dot: PanelContainer
 var _dots: HBoxContainer
 var _counter: Label
+var _next_caption: Label
 # The beat now playing, so presenting it again keeps the current line.
 var _presenting := &""
 var _lines: Array = []
+# The chapter pill's usual text, and the one an `ends_chapter` beat shows on
+# its last line ("" otherwise).
+var _pill_text := ""
+var _ending_text := ""
 
 func _ready() -> void:
     mouse_filter = Control.MOUSE_FILTER_STOP
@@ -110,6 +115,7 @@ func _build_chrome() -> void:
     next.size_flags_vertical = Control.SIZE_SHRINK_CENTER
     next.pressed.connect(_player.advance)
     footer.add_child(next)
+    _next_caption = next.find_child("Text", true, false) as Label
 
 ## Presents `beat`, its `lines` already those that apply, as of `day`,
 ## `time_minutes` and `map`. A beat with a `villager` keeps that portrait
@@ -123,10 +129,13 @@ func present(beat: Dictionary, day: int, time_minutes: int, map: int) -> void:
         [UiStyle.ACCENT_2],
     )
     var season := CalendarRules.season_of_day(day)
-    _chapter.text = tr("CHAPTER %d · %s") % [
+    _pill_text = tr("CHAPTER %d · %s") % [
         int(beat["chapter"]),
         tr(CalendarRules.season_name(season)).to_upper(),
     ]
+    _ending_text = (
+        tr("END OF CHAPTER %d") % int(beat["chapter"]) if beat.get("ends_chapter", false) else ""
+    )
     _season_dot.add_theme_stylebox_override(
         "panel",
         UiStyle.card(UiStyle.SEASON_COLORS[season], UiStyle.PILL_RADIUS, [0, 0, 0, 0], false),
@@ -138,6 +147,8 @@ func present(beat: Dictionary, day: int, time_minutes: int, map: int) -> void:
     else:
         _presenting = beat_id
         _player.play(_lines, int(beat.get("villager", -1)))
+    # A re-render shows no new line, so the pill and button are set here too.
+    _label_last_line()
 
 func scene_tag_text() -> String:
     return (_scene_tag.get_node("Text") as Label).text
@@ -151,7 +162,14 @@ func line_counter_text() -> String:
 func dot_count() -> int:
     return _dots.get_child_count()
 
+## The last line offers Close, and ends the chapter if its beat does.
+func _label_last_line() -> void:
+    var last := _player.line_index() == _lines.size() - 1
+    _next_caption.text = "Close" if last else "Next"
+    _chapter.text = _ending_text if last and _ending_text != "" else _pill_text
+
 func _on_line_shown(index: int, _first: bool) -> void:
+    _label_last_line()
     if (_lines[index] as Dictionary).get("uncovers_stone", false):
         stone_uncovered.emit()
     var total := _dots.get_child_count()

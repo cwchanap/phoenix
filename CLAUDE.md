@@ -731,7 +731,9 @@ There is no JavaScript or Tauri runtime in the current checkout.
   shares. A talk scene's row names its `villager`, who stays up while Kenji
   speaks, darkened but opaque (`LinePlayer.STORY_LISTENER_TINT`, HPA-958; the
   prologue's listener stays see-through); `COVERED_HEIGHT` is what the text
-  box hides.
+  box hides. On a scene's last line the button reads "Close" instead of
+  "Next", and a row with `ends_chapter` (S5) turns the chapter pill into
+  "END OF CHAPTER 1".
 - HPA-957 `MessagesPanel` (`scripts/ui/messages_panel.gd`) is Kenta's chat on
   `PhoneFrame`: the whole history, a date pill per chat, and one NEW tag, on
   Kenta's first message, for each chat unread when it opened (`GameHud` sends
