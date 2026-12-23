@@ -665,7 +665,11 @@ func _run() -> void:
             "%s runtime root ground anchor" % entry["node"],
         ):
             return
-        if not _expect_names(prop, ["Shadow", "Sprite2D"], "%s entity" % entry["node"]):
+        # The waiting stone's bush also holds the corner that peeks out of it.
+        var parts := ["Shadow", "Sprite2D"]
+        if entry["node"] == "BoundaryStone":
+            parts.append("Peek")
+        if not _expect_names(prop, parts, "%s entity" % entry["node"]):
             return
         var shadow := prop.get_node("Shadow") as Sprite2D
         if not _expect(

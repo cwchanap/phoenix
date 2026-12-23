@@ -68,7 +68,8 @@ func refresh(snapshot: Dictionary) -> void:
 
 ## A bush until the stone's scene has played and closed, then the cracked stone
 ## in its bare ring. The beat counts as played when it fires, so the scene
-## still being up is read from `pending_scene`.
+## still being up is read from `pending_scene`. While the stone waits, a corner
+## of it shows behind the bush (`Peek`), which no other bush has.
 func _refresh_stone(snapshot: Dictionary) -> void:
     var story: Dictionary = snapshot["story"]
     var revealed: bool = story.has(&"s3_stone") and snapshot["pending_scene"] != &"s3_stone"
@@ -78,6 +79,10 @@ func _refresh_stone(snapshot: Dictionary) -> void:
     ($StoneRing as Sprite2D).visible = revealed
     var day := int(snapshot["day"])
     stone_waits = StoryRules.due_beat(StoryRules.Trigger.STONE, 0, story, day) != &""
+    # The bush is no `player_occluder`: faded, it would leave the corner floating.
+    ($Entities/BoundaryStone/Peek as Sprite2D).visible = (
+        not revealed and (stone_waits or story.has(&"s3_stone"))
+    )
 
 func camera_bounds() -> Rect2:
     return WorldMath.map_camera_bounds(MAP_SIZE)
