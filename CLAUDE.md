@@ -531,9 +531,10 @@ There is no JavaScript or Tauri runtime in the current checkout.
   line flagged `uncovers_stone` shows (`StoryScenePanel.stone_uncovered` ->
   `FarmMap.uncover_stone()`, PHX-77; a skip before it uncovers it on close),
   then the cracked stone in the flat `StoneRing` (z 5). The beat counts as
-  played when it fires, so `FarmMap` reads `pending_scene` too. Until the stone
-  is uncovered, `BoundaryStone/Peek` (its cutout behind the bush) shows a
-  corner of it; the prop stays out of `player_occluder`, or a faded bush would
+  played when it fires, so `FarmMap` reads `pending_scene` too. While the stone
+  waits, and until its scene uncovers it, `BoundaryStone/Peek` (its cutout
+  behind the bush) shows a corner of it; at any other time it is an ordinary
+  bush. The prop stays out of `player_occluder`, or a faded bush would
   leave that corner floating.
 - The persisted HPA-597 fields (`intro_acknowledged`, `tutorial`, `shipped`)
   and HPA-1271's `month_shipped` are copied through `state()` and
