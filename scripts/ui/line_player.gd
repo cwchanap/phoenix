@@ -336,7 +336,7 @@ func _play_line_entrance(kind: int, first_in_scene: bool) -> void:
         var typing := restart_tween(&"reveal")
         typing.tween_interval(delay)
         typing.tween_property(label, "visible_ratio", 1.0, characters / TYPING_CHARACTERS_PER_SECOND)
-    if _dock.visible:
+    if _dock.visible and _name_row.visible:
         _name_row.pivot_offset = Vector2(0, _name_row.size.y / 2.0)
         _name_row.scale = Vector2.ONE * 0.92
         _name_row.modulate.a = 0.0
