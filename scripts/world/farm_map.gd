@@ -66,23 +66,37 @@ func refresh(snapshot: Dictionary) -> void:
     entities.refresh(snapshot)
     _refresh_stone(snapshot)
 
-## A bush until the stone's scene has played and closed, then the cracked stone
-## in its bare ring. The beat counts as played when it fires, so the scene
-## still being up is read from `pending_scene`. While the stone waits, a corner
-## of it shows behind the bush (`Peek`), which no other bush has.
+## A bush until the stone is brushed clear, then the cracked stone in its bare
+## ring: the stone's scene does that on the line that brushes it
+## (uncover_stone()), and one skipped before that line does it as it closes. The
+## beat counts as played when it fires, so the scene still being up is read
+## from `pending_scene`. Until then a corner of the stone shows behind the bush
+## (`Peek`), which no other bush has.
 func _refresh_stone(snapshot: Dictionary) -> void:
     var story: Dictionary = snapshot["story"]
-    var revealed: bool = story.has(&"s3_stone") and snapshot["pending_scene"] != &"s3_stone"
-    ($Entities/BoundaryStone/Sprite2D as Sprite2D).texture = (
-        STONE_TEXTURE if revealed else BUSH_TEXTURE
+    var found := story.has(&"s3_stone")
+    # Once the scene's line has uncovered it, a re-render keeps it uncovered.
+    var uncovered: bool = found and (
+        snapshot["pending_scene"] != &"s3_stone" or ($StoneRing as Sprite2D).visible
     )
-    ($StoneRing as Sprite2D).visible = revealed
+    _show_stone(uncovered)
     var day := int(snapshot["day"])
     stone_waits = StoryRules.due_beat(StoryRules.Trigger.STONE, 0, story, day) != &""
     # The bush is no `player_occluder`: faded, it would leave the corner floating.
     ($Entities/BoundaryStone/Peek as Sprite2D).visible = (
-        not revealed and (stone_waits or story.has(&"s3_stone"))
+        not uncovered and (stone_waits or found)
     )
+
+## The bush gives way to the stone while its scene is still up.
+func uncover_stone() -> void:
+    _show_stone(true)
+    ($Entities/BoundaryStone/Peek as Sprite2D).visible = false
+
+func _show_stone(uncovered: bool) -> void:
+    ($Entities/BoundaryStone/Sprite2D as Sprite2D).texture = (
+        STONE_TEXTURE if uncovered else BUSH_TEXTURE
+    )
+    ($StoneRing as Sprite2D).visible = uncovered
 
 func camera_bounds() -> Rect2:
     return WorldMath.map_camera_bounds(MAP_SIZE)

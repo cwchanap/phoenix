@@ -7,6 +7,8 @@ extends Control
 ## GameSession.acknowledge_scene(). The panel owns only presentation.
 
 signal scene_acknowledged
+## A line flagged `uncovers_stone` came on screen.
+signal stone_uncovered
 
 ## The place-and-time tag sits where the prologue's scene tag does, but
 ## higher: it floats over the live world above the box.
@@ -43,6 +45,7 @@ var _dots: HBoxContainer
 var _counter: Label
 # The beat now playing, so presenting it again keeps the current line.
 var _presenting := &""
+var _lines: Array = []
 
 func _ready() -> void:
     mouse_filter = Control.MOUSE_FILTER_STOP
@@ -114,7 +117,7 @@ func _build_chrome() -> void:
 ## back after a summary) keeps the current line; a new beat plays from its
 ## first line.
 func present(beat: Dictionary, day: int, time_minutes: int, map: int) -> void:
-    var lines: Array = beat["lines"]
+    _lines = beat["lines"]
     _scene_tag.set_tag(
         "%s · %s" % [tr(GameRules.MAP_NAMES[map]), GameRules.format_time(time_minutes)],
         [UiStyle.ACCENT_2],
@@ -128,13 +131,13 @@ func present(beat: Dictionary, day: int, time_minutes: int, map: int) -> void:
         "panel",
         UiStyle.card(UiStyle.SEASON_COLORS[season], UiStyle.PILL_RADIUS, [0, 0, 0, 0], false),
     )
-    _build_dots(lines.size())
+    _build_dots(_lines.size())
     var beat_id: StringName = beat["id"]
     if _presenting == beat_id:
         _player.reshow()
     else:
         _presenting = beat_id
-        _player.play(lines, int(beat.get("villager", -1)))
+        _player.play(_lines, int(beat.get("villager", -1)))
 
 func scene_tag_text() -> String:
     return (_scene_tag.get_node("Text") as Label).text
@@ -149,6 +152,8 @@ func dot_count() -> int:
     return _dots.get_child_count()
 
 func _on_line_shown(index: int, _first: bool) -> void:
+    if (_lines[index] as Dictionary).get("uncovers_stone", false):
+        stone_uncovered.emit()
     var total := _dots.get_child_count()
     _counter.text = "%d / %d" % [index + 1, total]
     for dot_index in total:
