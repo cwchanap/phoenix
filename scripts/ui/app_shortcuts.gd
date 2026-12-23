@@ -5,6 +5,10 @@ extends RefCounted
 ## HUD tiles draw on UiStyle.CREAM.
 
 const PHONE_ICON: Texture2D = preload("res://assets/ui/icons/phone.png")
+const UNREAD_RED := Color("ea3155")
+const UNREAD_SIZE := 34.0
+## The unread circle sits this far outside the tile's top-left corner.
+const UNREAD_OUTSET := 6.0
 
 const APPS: Array[Dictionary] = [
 	{
@@ -52,6 +56,18 @@ const APPS: Array[Dictionary] = [
 		"house_only": false,
 	},
 	{
+		"id": &"messages",
+		"caption": "Messages",
+		"key": "J",
+		"action": &"toggle_messages",
+		"icon": preload("res://assets/ui/icons/dialogue.png"),
+		"hue": Color("91ddff"),
+		"hud": true,
+		"phone": true,
+		"house_only": false,
+	},
+	{
+		# On neither surface's row: the phone home sets it beside Resume.
 		"id": &"controls",
 		"caption": "Controls",
 		"key": "?",
@@ -59,7 +75,7 @@ const APPS: Array[Dictionary] = [
 		"icon": preload("res://assets/ui/icons/controls.png"),
 		"hue": Color("c2b2ff"),
 		"hud": false,
-		"phone": true,
+		"phone": false,
 		"house_only": false,
 	},
 	{
@@ -97,44 +113,51 @@ const APPS: Array[Dictionary] = [
 	},
 ]
 
+## The row with `id`, or {} for none.
+static func entry(id: StringName) -> Dictionary:
+	for row in APPS:
+		if row["id"] == id:
+			return row
+	return {}
+
 static func hud_entries() -> Array[Dictionary]:
 	var entries: Array[Dictionary] = []
-	for entry in APPS:
-		if entry["hud"]:
-			entries.append(entry)
+	for row in APPS:
+		if row["hud"]:
+			entries.append(row)
 	return entries
 
 static func phone_entries() -> Array[Dictionary]:
 	var entries: Array[Dictionary] = []
-	for entry in APPS:
-		if entry["phone"]:
-			entries.append(entry)
+	for row in APPS:
+		if row["phone"]:
+			entries.append(row)
 	return entries
 
 ## The apps on both surfaces, whose keys toggle from the world and the phone.
 ## Nothing matches on the `toggle_` prefix: Controls and Decorate stay local.
 static func global_toggle_entries() -> Array[Dictionary]:
 	var entries: Array[Dictionary] = []
-	for entry in APPS:
-		if entry["hud"] and entry["phone"]:
-			entries.append(entry)
+	for row in APPS:
+		if row["hud"] and row["phone"]:
+			entries.append(row)
 	return entries
 
 ## One shortcut tile: a focusless button (UiStyle.hit_button) holding a rounded
 ## fill, the app icon at two thirds of `size`, and a plum key badge anchored to
 ## the top or bottom right corner.
-static func tile(entry: Dictionary, size: int, hue: Color, badge_top: bool) -> Button:
+static func tile(row: Dictionary, size: int, hue: Color, badge_top: bool) -> Button:
 	var surface := Panel.new()
 	surface.name = "Surface"
 	surface.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	surface.custom_minimum_size = Vector2(size, size)
 	surface.add_theme_stylebox_override("panel", UiStyle.card(hue, 24))
 	var icon_size := size * 2 / 3
-	var icon := UiStyle.icon(entry["icon"] as Texture2D, icon_size)
+	var icon := UiStyle.icon(row["icon"] as Texture2D, icon_size)
 	icon.name = "Icon"
 	icon.position = Vector2((size - icon_size) / 2.0, (size - icon_size) / 2.0)
 	surface.add_child(icon)
-	var badge := UiStyle.badge_keycap(entry["key"] as String)
+	var badge := UiStyle.badge_keycap(row["key"] as String)
 	badge.name = "KeyBadge"
 	surface.add_child(badge)
 	badge.set_anchors_and_offsets_preset(
@@ -142,6 +165,33 @@ static func tile(entry: Dictionary, size: int, hue: Color, badge_top: bool) -> B
 		Control.PRESET_MODE_MINSIZE,
 	)
 	var button := UiStyle.hit_button(surface, Vector2(size, size))
-	button.name = "%sShortcut" % String(entry["caption"]).replace(" ", "")
-	button.tooltip_text = entry["caption"] as String
+	button.name = "%sShortcut" % String(row["caption"]).replace(" ", "")
+	button.tooltip_text = row["caption"] as String
 	return button
+
+## The red unread circle on a tile made by tile(), showing `count`; zero hides
+## it. Built on the first count above zero.
+static func set_unread(button: Button, count: int) -> void:
+	var circle := button.get_node_or_null("Unread") as Panel
+	if circle == null:
+		if count <= 0:
+			return
+		circle = Panel.new()
+		circle.name = "Unread"
+		circle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		circle.position = Vector2(-UNREAD_OUTSET, -UNREAD_OUTSET)
+		circle.size = Vector2(UNREAD_SIZE, UNREAD_SIZE)
+		var box := UiStyle.card(UNREAD_RED, int(UNREAD_SIZE / 2.0), [0, 0, 0, 0], false)
+		box.border_color = UiStyle.CARD
+		box.set_border_width_all(3)
+		circle.add_theme_stylebox_override("panel", box)
+		var label := UiStyle.label("", 18, UiStyle.CARD, 900)
+		label.name = "Count"
+		label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		label.set_anchors_preset(Control.PRESET_FULL_RECT)
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		circle.add_child(label)
+		button.add_child(circle)
+	circle.visible = count > 0
+	(circle.get_node("Count") as Label).text = str(count)

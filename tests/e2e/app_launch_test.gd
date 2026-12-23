@@ -106,7 +106,7 @@ func test_new_game_enter_advances_a_typed_page_and_escape_skips_to_day_one() -> 
 	assert_bool(
 		await game.wait_for_property(overlay + "/OpeningPanel", "visible", true, 10.0)
 	).is_true()
-	assert_int(int(await game.get_property(overlay, "_line_index"))).is_equal(0)
+	assert_int(int(await game.get_property(overlay + "/OpeningPanel", "_line_index"))).is_equal(0)
 
 	# HPA-1250: page 1 types itself out, then one Enter advances. The
 	# finish-first Enter is timing-sensitive over the bridge, so
@@ -114,7 +114,9 @@ func test_new_game_enter_advances_a_typed_page_and_escape_skips_to_day_one() -> 
 	assert_bool(await _wait_for_call_value(game, overlay, "is_line_revealed", true, 10.0)).is_true()
 	assert_bool(await game.input_key(KEY_ENTER, true)).is_true()
 	assert_bool(await game.input_key(KEY_ENTER, false)).is_true()
-	assert_bool(await game.wait_for_property(overlay, "_line_index", 1, 10.0)).is_true()
+	assert_bool(
+		await game.wait_for_property(overlay + "/OpeningPanel", "_line_index", 1, 10.0)
+	).is_true()
 	assert_bool(await game.get_property(overlay + "/OpeningPanel", "visible")).is_true()
 
 	assert_bool(await game.input_key(KEY_ESCAPE, true)).is_true()

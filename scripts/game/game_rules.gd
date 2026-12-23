@@ -82,6 +82,10 @@ enum CommandCode {
     CANNOT_PLACE_THERE,
     NO_FURNITURE_THERE,
     NOT_IN_HOUSE,
+    SCENE_ACKNOWLEDGED,
+    NO_SCENE,
+    MESSAGES_READ,
+    STONE_FOUND,
 }
 
 const DAY_START_MINUTES := 360
@@ -95,6 +99,9 @@ const STARTING_MONEY := 15000
 const TRAVEL_MINUTES := 30
 ## The maps with a parked kei truck, in MapId order.
 const TRUCK_MAPS: Array[MapId] = [MapId.FARM, MapId.TOWN, MapId.HILLS]
+## One display name per MapId, in MapId order (HPA-957). English source text,
+## translated in assets/i18n/strings.csv.
+const MAP_NAMES: Array[String] = ["Farm", "Town", "Hills", "Farmhouse"]
 
 # Crop tables, indexed by CropKind. Which store sells a seed is
 # CatalogRules' business, not the crop table's; which seasons a crop grows in
@@ -275,6 +282,14 @@ static func rain_chance(season: CalendarRules.Season) -> float:
 static func weather_from_roll(roll: float, season: CalendarRules.Season) -> Weather:
     assert(roll >= 0.0 and roll < 1.0)
     return Weather.RAINY if roll < rain_chance(season) else Weather.SUNNY
+
+## The weather of running day `day` for `roll`: the first and last days of
+## every season are always sunny (HPA-958), so the field S5 looks back on was
+## not lost to rain, and the morning it is found has its dry soil and dew.
+static func weather_for_day(day: int, roll: float) -> Weather:
+    if day == CalendarRules.season_end(day) or CalendarRules.is_season_start(day):
+        return Weather.SUNNY
+    return weather_from_roll(roll, CalendarRules.season_of_day(day))
 
 ## Where the truck parked on `location` can drive: the other truck maps, in
 ## MapId order. The house has no truck and is never a destination.

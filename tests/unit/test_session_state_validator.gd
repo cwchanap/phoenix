@@ -39,6 +39,7 @@ func test_weather_history_requires_one_entry_per_day_of_this_month() -> void:
     # On 2 April the history restarts: two entries, not thirty-three.
     state["day"] = 33
     state["weather_history"] = [&"sunny", &"sunny"]
+    state["last_month_weather"] = SeasonFixture.last_month_weather(&"sunny", 33)
     assert_eq(SessionStateValidator.state_error(state), "")
     var march_and_april: Array = []
     for _day in 33:
@@ -534,3 +535,109 @@ func test_bag_may_not_exceed_its_stack_limit_but_the_warehouse_may() -> void:
     state["bag"] = {}
     state["warehouse"] = {"turnip_seeds": ItemRules.STACK_SIZE * ItemRules.warehouse_stacks(0) + 5}
     assert_eq(SessionStateValidator.state_error(state), "")
+
+func test_story_and_messages_read_hold_known_beats_and_arrived_chats() -> void:
+    var missing := GameSession.new().state()
+    missing.erase("story")
+    assert_eq(SessionStateValidator.state_error(missing), "story is missing")
+
+    var missing_marker := GameSession.new().state()
+    missing_marker.erase("messages_read")
+    assert_eq(SessionStateValidator.state_error(missing_marker), "messages_read is missing")
+
+    var unknown := GameSession.new().state()
+    unknown["story"] = {&"s3_party": 1}
+    assert_eq(SessionStateValidator.state_error(unknown), "story beat s3_party is unknown")
+
+    # A key that is no name must refuse before anything restores.
+    var session := GameSession.new()
+    var before := session.snapshot()
+    var not_a_name := session.state()
+    not_a_name["story"] = {42: 1}
+    not_a_name["money"] = 567
+    assert_eq(SessionStateValidator.state_error(not_a_name), "story beat 42 must be a name")
+    assert_false(session.restore_state(not_a_name))
+    assert_eq(session.snapshot(), before, "a refused restore changes nothing")
+
+    var day_zero := GameSession.new().state()
+    day_zero["story"] = {&"s1_chat": 0}
+    assert_eq(SessionStateValidator.state_error(day_zero), "story day for s1_chat is out of range")
+
+    var day_after_today := GameSession.new().state()
+    day_after_today["story"] = {&"s1_chat": 2}
+    assert_eq(SessionStateValidator.state_error(day_after_today), "story day for s1_chat is out of range")
+
+    var unreadable := GameSession.new().state()
+    unreadable["story"] = {&"s1_chat": 1}
+    unreadable["messages_read"] = 2
+    assert_eq(SessionStateValidator.state_error(unreadable), "messages_read is above the arrived chats")
+
+    var valid := GameSession.new().state()
+    valid["story"] = {&"s1_chat": 1}
+    valid["messages_read"] = 1
+    assert_eq(SessionStateValidator.state_error(valid), "")
+
+## HPA-958: the husks, the last season's count and last month's weather.
+func test_state_error_rejects_bad_last_month_weather() -> void:
+    var first_month := GameSession.new().state()
+    first_month["last_month_weather"] = [&"sunny"]
+    var wrong_size := "last_month_weather must contain one entry per day of last month"
+    assert_eq(SessionStateValidator.state_error(first_month), wrong_size)
+
+    var april := SeasonFixture.session_on(33).state()
+    assert_eq(SessionStateValidator.state_error(april), "")
+    april["last_month_weather"].pop_back()
+    assert_eq(SessionStateValidator.state_error(april), wrong_size, "March has 31 days")
+    april["last_month_weather"].append(&"stormy")
+    assert_eq(SessionStateValidator.state_error(april), "last_month_weather[30] is unknown")
+    april.erase("last_month_weather")
+    assert_eq(SessionStateValidator.state_error(april), "last_month_weather is missing")
+
+func test_state_error_rejects_bad_husks() -> void:
+    var valid := SeasonFixture.session_on(SeasonFixture.SUMMER_START).state()
+    valid["farm"][0]["tilled"] = true
+    valid["farm"][1]["tilled"] = true
+    valid["last_season_withered"] = 2
+    var cells := WorldContract.farm_cells()
+    var husk := {"cell": cells[0], "kind": &"turnip", "growth": 1}
+    valid["husks"] = [husk]
+    assert_eq(SessionStateValidator.state_error(valid), "")
+
+    var cases := {
+        "husks must be an Array": func(state: Dictionary) -> void: state["husks"] = {},
+        "husks[0] has an invalid shape": func(state: Dictionary) -> void: state["husks"][0].erase("growth"),
+        "husks[0].cell must be a Vector2i": func(state: Dictionary) -> void: state["husks"][0]["cell"] = "a",
+        "husks[0].cell must be a farm cell of its own":
+            func(state: Dictionary) -> void: state["husks"][0]["cell"] = Vector2i.ZERO,
+        "husks[1].cell must be a farm cell of its own":
+            func(state: Dictionary) -> void: state["husks"].append(husk.duplicate()),
+        "husks[0].cell must be tilled soil with no crop":
+            func(state: Dictionary) -> void: state["husks"][0]["cell"] = cells[2],
+        "husks[0].kind is unknown": func(state: Dictionary) -> void: state["husks"][0]["kind"] = &"rice",
+        "husks[0].kind must be out of season":
+            func(state: Dictionary) -> void: state["husks"][0]["kind"] = &"tomato",
+        "husks[0].growth is out of range": func(state: Dictionary) -> void: state["husks"][0]["growth"] = 99,
+        "husks are more than the last season change cleared":
+            func(state: Dictionary) -> void: state["last_season_withered"] = 0,
+        "last_season_withered must be non-negative":
+            func(state: Dictionary) -> void: state["last_season_withered"] = -1,
+        "last_season_withered is out of range":
+            func(state: Dictionary) -> void: state["last_season_withered"] = cells.size() + 1,
+        "last_season_withered is missing":
+            func(state: Dictionary) -> void: state.erase("last_season_withered"),
+    }
+    for expected in cases:
+        var broken := valid.duplicate(true)
+        (cases[expected] as Callable).call(broken)
+        assert_eq(SessionStateValidator.state_error(broken), expected)
+
+    var mid_season := SeasonFixture.session_on(SeasonFixture.SUMMER_START + 1).state()
+    mid_season["farm"][0]["tilled"] = true
+    mid_season["last_season_withered"] = 1
+    mid_season["husks"] = [husk]
+    assert_eq(SessionStateValidator.state_error(mid_season), "", "S5 still waits to show them")
+    mid_season["story"] = {&"s5_withered": SeasonFixture.SUMMER_START}
+    assert_eq(
+        SessionStateValidator.state_error(mid_season),
+        "husks need a season's first morning or a waiting farm scene",
+    )

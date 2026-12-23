@@ -2,6 +2,9 @@ extends GutTest
 
 const CSV_PATH := "res://assets/i18n/strings.csv"
 const SETTINGS_PATH := "user://phoenix-localisation-test.cfg"
+## HPA-957: "4G" in Kenta's story chat is phone signal, not money, so the
+## guard skips a lone 4G but still catches 14G, 40G and 44G.
+const MONEY_G_PATTERN := "%dG|(?<!\\d)(?!4G)\\d+G\\b"
 const TRANSLATED_LOCALES: Array[String] = ["zh_TW", "ja"]
 
 func after_each() -> void:
@@ -146,6 +149,12 @@ func _rules_strings() -> Array[String]:
         for line in scene["lines"]:
             result.append(String(line["text"]))
     result.append(ContentRules.INNER_VOICE_LABEL)
+    for story in StoryRules.BEATS:
+        for line in story.get("lines", []):
+            result.append(String(line["text"]))
+        for message in story.get("messages", []):
+            if message.has("text"):
+                result.append(String(message["text"]))
     for item_id in CatalogRules.ids():
         result.append(CatalogRules.display_name(item_id))
         var entry := CatalogRules.item(item_id)
@@ -163,7 +172,7 @@ func _rules_strings() -> Array[String]:
         ItemRules.SORT_NAMES,
         ItemRules.TYPE_NAMES,
         BagPanel.TYPE_LEGEND,
-        TruckPanel.NAMES,
+        GameRules.MAP_NAMES,
         TruckPanel.NOTES,
         TruckPanel.HERE,
         TruckPanel.DRIVE,
@@ -190,6 +199,9 @@ func test_every_rules_string_is_translated() -> void:
         TranslationServer.set_locale(locale)
         for text in _rules_strings():
             assert_ne(tr(text), text, "%s has no %s translation" % [text, locale])
+
+func test_map_names_cover_every_map_id() -> void:
+    assert_eq(GameRules.MAP_NAMES.size(), GameRules.MapId.size(), "every MapId has a name")
 
 func test_translations_load_for_each_locale() -> void:
     TranslationServer.set_locale("zh_TW")
@@ -348,7 +360,10 @@ func test_sato_san_reads_as_male_in_zh_tw() -> void:
 
 ## HPA-955: every amount is displayed in yen, so no G money text may remain.
 func test_no_g_money_text_is_left() -> void:
-    var money_g := RegEx.create_from_string("%dG|\\d+G\\b")
+    var money_g := RegEx.create_from_string(MONEY_G_PATTERN)
+    assert_null(money_g.search("even 4G is down"), "\"4G\" is phone signal, not money")
+    for amount in ["14G", "40G", "44G"]:
+        assert_not_null(money_g.search(amount), "\"%s\" is still money" % amount)
     var offenders := PackedStringArray()
     var rows := _rows()
     for row_index in range(rows.size()):
@@ -380,7 +395,7 @@ func test_no_g_money_text_is_left() -> void:
     )
 
 func test_g_guard_ignores_quoted_amounts_in_comments_and_catches_literals() -> void:
-    var money_g := RegEx.create_from_string("%dG|\\d+G\\b")
+    var money_g := RegEx.create_from_string(MONEY_G_PATTERN)
     var source := "\n".join(PackedStringArray([
         "# Previously displayed \"100G\" and '50G' and \"%dG\"",
         "var good := \"¥100\" # old label \"250G\"",

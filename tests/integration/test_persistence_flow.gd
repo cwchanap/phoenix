@@ -135,6 +135,8 @@ func _market_day_state() -> Dictionary:
     for _day in MARKET_DAY:
         seeded["weather_history"].append(&"sunny")
     seeded["intro_acknowledged"] = true
+    seeded["story"] = {&"s1_chat": 1}
+    seeded["messages_read"] = 1
     BagFixture.harvested(seeded, {&"turnip": 3, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0})
     seeded["pending_shipment"] = {&"turnip": 2, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0, &"bamboo_basket": 0, &"charcoal": 0, &"clay_pot": 0}
     seeded["shipped"] = {&"turnip": 1, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0, &"bamboo_basket": 0, &"charcoal": 0, &"clay_pot": 0}
@@ -441,6 +443,51 @@ func test_sleep_keeps_morning_and_reports_save_failure() -> void:
     assert_not_null(state["pending_morning_summary"])
     var summary := world.hud.get_node("HudRoot/MorningSummaryPanel") as MorningSummaryPanel
     assert_eq(summary.save_status_text(), "Save failed — this morning is not persisted.")
+
+## HPA-957: an unread chat and then the same chat read both survive the
+## overnight save and a Continue, which shows the badge only, never the banner.
+func test_unread_and_read_chats_survive_continue_without_a_banner() -> void:
+    var seeded := GameSession.new(func() -> float: return 0.9).state()
+    seeded["intro_acknowledged"] = true
+    seeded["time_minutes"] = 18 * 60
+    assert_eq(SessionStateValidator.state_error(seeded), "")
+    _seed_slot(seeded)
+    var repository := SaveRepository.new(TEST_PATH)
+
+    # Day 1 evening: walking in brings S1; bed saves it unread.
+    var app := await _launch_continued(repository)
+    var world := app.get_node("World") as WorldShell
+    _target_bed(world)
+    world.hud.sleep_requested.emit()
+    app.queue_free()
+    await get_tree().process_frame
+
+    app = await _launch_continued(repository)
+    world = app.get_node("World") as WorldShell
+    var tile := world.hud.get_node("HudRoot/Chrome/Shortcuts/MessagesShortcut")
+    assert_eq(world._session.state()["story"], {&"s1_chat": 1})
+    assert_eq(world._session.state()["messages_read"], 0)
+    assert_eq(world.hud.banner_text(), "", "Continue shows no banner")
+    assert_true((tile.get_node("Unread") as Control).visible, "only the badge")
+
+    # Read it, then sleep: the next Continue holds it as read.
+    world.hud.morning_summary_acknowledged.emit()
+    world.hud.open_messages()
+    assert_eq(world._session.state()["messages_read"], 1)
+    world.hud.close_messages()
+    _target_bed(world)
+    world.hud.sleep_requested.emit()
+    app.queue_free()
+    await get_tree().process_frame
+
+    app = await _launch_continued(repository)
+    world = app.get_node("World") as WorldShell
+    tile = world.hud.get_node("HudRoot/Chrome/Shortcuts/MessagesShortcut")
+    assert_eq(world._session.state()["story"], {&"s1_chat": 1})
+    assert_eq(world._session.state()["messages_read"], 1)
+    assert_eq(world.hud.banner_text(), "")
+    var circle := tile.get_node_or_null("Unread") as Control
+    assert_true(circle == null or not circle.visible, "a read chat has no badge")
 
 func _press_key(keycode: Key) -> void:
     for pressed in [true, false]:

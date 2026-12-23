@@ -714,7 +714,7 @@ func test_narration_page_has_no_dock_or_portrait_and_keeps_continue() -> void:
 	var scrim := opening.find_child("Scrim", true, false) as Control
 	assert_true(scrim.visible, "narration darkens the lower painting")
 	assert_eq(scrim.mouse_filter, Control.MOUSE_FILTER_IGNORE, "the scrim never takes clicks")
-	assert_eq(scrim.get_global_rect(), Rect2(0, 1080.0 - OnboardingOverlay.SCRIM_HEIGHT, 1920, OnboardingOverlay.SCRIM_HEIGHT), "the scrim fills the bottom 560 px")
+	assert_eq(scrim.get_global_rect(), Rect2(0, 1080.0 - LinePlayer.SCRIM_HEIGHT, 1920, LinePlayer.SCRIM_HEIGHT), "the scrim fills the bottom 560 px")
 	assert_true((opening.find_child("Continue", true, false) as Control).is_visible_in_tree())
 	assert_false((opening.find_child("Accept", true, false) as Control).visible)
 
@@ -763,8 +763,8 @@ func test_inner_voice_uses_the_kenji_tag_and_inner_voice_pill_without_a_portrait
 	assert_eq((opening.find_child("NameTag", true, false) as SlantTag).get_node("Text").text, ContentRules.OPENING_SPEAKER)
 	var role := opening.find_child("Role", true, false) as Label
 	assert_eq(role.text, ContentRules.INNER_VOICE_LABEL)
-	assert_eq(role.get_theme_color("font_color"), OnboardingOverlay.INNER_VOICE_INK)
-	assert_eq(_dock_body(overlay).get_theme_color("font_color"), OnboardingOverlay.INNER_VOICE_BODY)
+	assert_eq(role.get_theme_color("font_color"), LinePlayer.INNER_VOICE_INK)
+	assert_eq(_dock_body(overlay).get_theme_color("font_color"), LinePlayer.INNER_VOICE_BODY)
 	assert_eq(_dock_body(overlay).get_theme_font_size("font_size"), 34, "inner voice runs at the mockup's 34px")
 	assert_false((opening.find_child("Portrait", true, false) as Control).visible, "Kenji alone has no portrait")
 
@@ -1204,6 +1204,43 @@ func test_escape_during_a_scene_fade_acknowledges_once_and_stays_closed() -> voi
 	assert_null(_background(overlay).texture)
 	assert_eq(_stage(overlay).find_child("Effects", true, false).get_child_count(), 0, "the stage is emptied")
 	assert_signal_emit_count(overlay, "intro_acknowledged", 1)
+
+func test_clicking_skip_during_a_scene_fade_acknowledges_once_and_stays_closed() -> void:
+	var overlay := _intro()
+	if overlay == null:
+		return
+	await _settle()
+	await _go_to_page(overlay, _page_of(1, 0) - 1)
+	overlay.animate = true
+	await _press(&"ui_accept")
+	await _settle()
+	assert_true(overlay.is_changing_scene(), "Enter on a scene's last line fades through black")
+	watch_signals(overlay)
+	await _click(_opening(overlay).find_child("Skip", true, false) as Button)
+	assert_signal_emit_count(overlay, "intro_acknowledged", 1, "Skip mid-fade acknowledges once")
+	_dismiss_intro(overlay)
+	assert_false(overlay.is_opening_visible())
+	assert_false(overlay.is_changing_scene(), "acknowledging stops the fade")
+	assert_eq(_fade(overlay).modulate.a, 0.0, "no black veil is left behind")
+	await get_tree().create_timer(OnboardingOverlay.FADE_OUT_SECONDS + 0.3).timeout
+	assert_false(overlay.is_opening_visible(), "the stopped fade never brings the next scene up")
+	assert_null(_background(overlay).texture)
+	assert_eq(_stage(overlay).find_child("Effects", true, false).get_child_count(), 0, "the stage is emptied")
+	assert_signal_emit_count(overlay, "intro_acknowledged", 1)
+
+func test_a_click_on_a_scene_ending_line_carries_into_the_next_scene() -> void:
+	var overlay := _intro()
+	if overlay == null:
+		return
+	await _settle()
+	await _go_to_page(overlay, _page_of(1, 0) - 1)
+	overlay.animate = true
+	watch_signals(overlay)
+	await _click(_opening(overlay))
+	assert_true(overlay.is_changing_scene(), "a click on a scene's last line fades through black")
+	await get_tree().create_timer(OnboardingOverlay.FADE_OUT_SECONDS + 0.3).timeout
+	assert_eq(int(overlay.current_page()["scene"]), 1, "the click enters the next scene")
+	assert_signal_not_emitted(overlay, "intro_acknowledged", "only the last page's click does nothing")
 
 func test_escape_mid_typing_acknowledges_once_and_settles_the_page() -> void:
 	var overlay := _animated_intro()

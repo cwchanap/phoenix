@@ -259,6 +259,11 @@ func test_tip_follows_allowed_phone_menus_and_tab_dismisses_inside_settings() ->
             "open": Callable(hud, "open_calendar"),
             "close": Callable(hud, "close_calendar"),
         },
+        {
+            "name": "MessagesPanel",
+            "open": Callable(hud, "open_messages"),
+            "close": Callable(hud, "close_messages"),
+        },
     ]:
         (entry["open"] as Callable).call()
         var panel := _panel(hud, entry["name"])
@@ -640,6 +645,11 @@ func test_tip_layer_sits_above_phone_menus_below_travel_and_toast() -> void:
             "name": "CalendarPanel",
             "open": Callable(hud, "open_calendar"),
             "close": Callable(hud, "close_calendar"),
+        },
+        {
+            "name": "MessagesPanel",
+            "open": Callable(hud, "open_messages"),
+            "close": Callable(hud, "close_messages"),
         },
     ]
     for entry in menus:
@@ -1042,13 +1052,14 @@ func test_shortcuts_hold_hud_tiles_in_table_order_and_decorate_shows_only_in_the
         shortcuts.get_children().map(func(child: Node) -> String: return String(child.name)),
         [
             "BagShortcut", "AlmanacShortcut", "CalendarShortcut", "KumoMartShortcut",
-            "DecorateShortcut", "PhoneShortcut",
+            "MessagesShortcut", "DecorateShortcut", "PhoneShortcut",
         ],
     )
     var expected_tooltips := {
         "BagShortcut": "Bag", "AlmanacShortcut": "Almanac",
         "CalendarShortcut": "Calendar", "KumoMartShortcut": "Kumo Mart",
-        "DecorateShortcut": "Decorate", "PhoneShortcut": "Phone",
+        "MessagesShortcut": "Messages", "DecorateShortcut": "Decorate",
+        "PhoneShortcut": "Phone",
     }
     for tile in shortcuts.get_children():
         assert_true(tile is Button, "%s is a Button" % tile.name)
@@ -1129,6 +1140,7 @@ func test_hud_shortcut_tiles_open_their_apps_and_keys_close_them() -> void:
         {"tile": "AlmanacShortcut", "panel": "AlmanacPanel", "action": &"toggle_almanac"},
         {"tile": "CalendarShortcut", "panel": "CalendarPanel", "action": &"toggle_calendar"},
         {"tile": "KumoMartShortcut", "panel": "KumoMartPanel", "action": &"toggle_kumo_mart"},
+        {"tile": "MessagesShortcut", "panel": "MessagesPanel", "action": &"toggle_messages"},
     ]:
         var tile := shortcuts.get_node(entry["tile"]) as Button
         assert_not_null(tile, entry["tile"])
@@ -1315,7 +1327,7 @@ func test_entities_is_farm_view_and_only_y_sort_node() -> void:
     if enabled_y_sort_nodes.size() == 1:
         assert_eq(enabled_y_sort_nodes[0], entities)
 
-## Contract-driven runtime order: the 47 blocking-prop sort nodes in
+## Contract-driven runtime order: the 48 blocking-prop sort nodes in
 ## WorldContract.blocking_props() order (multi-cell props use SortProxy parents),
 ## then all 85 fence roots, then the 30 FarmView crop roots. The Player is
 ## reparented to index 0 at map load.
@@ -2356,12 +2368,13 @@ func test_inventory_modal_keys_are_exclusive_same_key_closes_and_gate_input() ->
     var hud := _hud(world)
     if hud == null:
         return
-    assert_eq(hud._primary_modals.size(), 17)
+    assert_eq(hud._primary_modals.size(), 19)
     for entry in [
         {"action": &"toggle_bag", "panel": "BagPanel"},
         {"action": &"toggle_almanac", "panel": "AlmanacPanel"},
         {"action": &"toggle_calendar", "panel": "CalendarPanel"},
         {"action": &"toggle_kumo_mart", "panel": "KumoMartPanel"},
+        {"action": &"toggle_messages", "panel": "MessagesPanel"},
     ]:
         await _press_panel_action(entry["action"])
         assert_true(_panel(hud, entry["panel"]).visible)
@@ -3011,7 +3024,7 @@ func test_primary_modal_registry_keeps_surfaces_exclusive() -> void:
     var hud := _hud(world)
     if hud == null:
         return
-    assert_eq(hud._primary_modals.size(), 17)
+    assert_eq(hud._primary_modals.size(), 19)
     for entry in [
         {"name": "ShopPanel", "open": Callable(hud, "open_shop"), "close": Callable(hud, "close_shop")},
         {"name": "ShippingPanel", "open": Callable(hud, "open_shipping"), "close": Callable(hud, "close_shipping")},
@@ -3020,6 +3033,7 @@ func test_primary_modal_registry_keeps_surfaces_exclusive() -> void:
         {"name": "TruckPanel", "open": Callable(hud, "open_truck"), "close": Callable(hud, "close_truck")},
         {"name": "DecoratePanel", "open": Callable(hud, "open_decorate").bind(Vector2i(2, 2)), "close": Callable(hud, "close_decorate")},
         {"name": "KumoMartPanel", "open": Callable(hud, "open_kumo_mart"), "close": Callable(hud, "close_kumo_mart")},
+        {"name": "MessagesPanel", "open": Callable(hud, "open_messages"), "close": Callable(hud, "close_messages")},
         {"name": "DialoguePanel", "open": Callable(hud, "open_dialogue").bind(
             VillagerRules.VillagerId.RESIDENT,
             {"code": GameRules.CommandCode.VILLAGER_TALKED, "lines": ["Hello"]},
@@ -4701,6 +4715,7 @@ func test_pause_almanac_calendar_and_kumo_mart_shortcuts_open_apps() -> void:
         {"action": &"toggle_almanac", "panel": "AlmanacPanel"},
         {"action": &"toggle_calendar", "panel": "CalendarPanel"},
         {"action": &"toggle_kumo_mart", "panel": "KumoMartPanel"},
+        {"action": &"toggle_messages", "panel": "MessagesPanel"},
     ]:
         await _press_escape()
         assert_true(_panel(hud, "PausePanel").visible)
@@ -7329,7 +7344,7 @@ func test_travel_overlay_gates_input_clock_esc_and_mouse_until_the_beat_finishes
     if overlay == null:
         return
     assert_false(overlay.visible, "overlay starts hidden")
-    assert_eq(hud._primary_modals.size(), 17, "overlay is registered in primary modals")
+    assert_eq(hud._primary_modals.size(), 19, "overlay is registered in primary modals")
     assert_true(hud._primary_modals.has(overlay))
     var hud_root := hud.get_node("HudRoot")
     assert_eq(
@@ -7964,6 +7979,7 @@ func _evidence_region_footprints(map_id: GameRules.MapId) -> Array:
             WorldContract.house_door_contact_footprint(),
             WorldContract.SHIPPING_FOOTPRINT,
             WorldContract.TRUCK_FOOTPRINT,
+            WorldContract.STONE_FOOTPRINT,
         ]
     return [
         TownContract.TRUCK_FOOTPRINT,
@@ -8123,6 +8139,9 @@ func _run_contact_table(world: WorldShell, map_id: GameRules.MapId, minimum_face
                 TownContract.MARKET_CELL:
                     assert_true(hud.toast_text().contains("last day of the month"), "market contact E routes by day")
                     assert_false(_panel(hud, "MarketConfirmPanel").visible)
+                WorldContract.STONE_CELL:
+                    assert_true(_panel(hud, "StoryScenePanel").visible, "stone contact E must play its scene")
+                    world._on_scene_acknowledged()
         hud.close_modals()
         assert_false(hud.has_blocking_modal())
         world._process(0.0)
@@ -8132,6 +8151,11 @@ func test_farm_contact_table_covers_every_reachable_face() -> void:
     var world := _world()
     if world == null:
         return
+    # The boundary stone takes E only while its scene waits (HPA-958).
+    var state := world._session.state()
+    SeasonFixture.on_day(state, 32)
+    assert_true(world._session.restore_state(state))
+    world._refresh_from_session()
     await _run_contact_table(world, GameRules.MapId.FARM, 8)
 
 func test_town_contact_table_covers_every_reachable_face() -> void:
@@ -8664,6 +8688,9 @@ func test_bin_contact_panel_submit_deposits_into_the_canonical_bin() -> void:
     var cell: Vector2i = WorldContract.farm_cells()[0]
     _grow_mature_turnip(world, cell)
     assert_eq(session.harvest(cell), GameRules.CommandCode.CROP_HARVESTED)
+    # The harvest fires S2; the bin flow below uses the live HUD, so the
+    # scene waits no longer.
+    assert_eq(session.acknowledge_scene(), GameRules.CommandCode.SCENE_ACKNOWLEDGED)
     var bin_rows := _face_rows(WorldContract.SHIPPING_FOOTPRINT)
     var stop_info := await _contact_stop(world, GameRules.MapId.FARM, WorldContract.SHIPPING_FOOTPRINT, bin_rows[0])
     assert_true(stop_info["ok"], "the bin's north face must be physically reachable")
@@ -9621,6 +9648,8 @@ func test_modal_submit_reuses_saved_interact_target_even_if_player_moves_or_turn
     var crop_cell: Vector2i = WorldContract.farm_cells()[0]
     _grow_mature_turnip(world, crop_cell)
     assert_eq(session.harvest(crop_cell), GameRules.CommandCode.CROP_HARVESTED)
+    # The harvest fires S2; the live-HUD flow below needs it acknowledged.
+    assert_eq(session.acknowledge_scene(), GameRules.CommandCode.SCENE_ACKNOWLEDGED)
     var bin_rows := _face_rows(WorldContract.SHIPPING_FOOTPRINT)
     var bin_stop := await _contact_stop(world, GameRules.MapId.FARM, WorldContract.SHIPPING_FOOTPRINT, bin_rows[0])
     assert_true(bin_stop["ok"], "the bin's north face must be physically reachable")

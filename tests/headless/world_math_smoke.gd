@@ -314,7 +314,7 @@ func _init() -> void:
 
     # --- Blocking props: full approved footprints and exact 1x1s ---
     var props := WorldContract.blocking_props()
-    if not _expect(props.size() == 47, "47 blocking sprite roots"):
+    if not _expect(props.size() == 48, "48 blocking sprite roots"):
         return
     var one_by_one := 0
     for entry in props:
@@ -327,7 +327,7 @@ func _init() -> void:
                 "%s uses the exact approved 1x1 cell footprint" % entry["node"],
             ):
                 return
-    if not _expect(one_by_one == 41, "41 exact 1x1 blocking prop footprints"):
+    if not _expect(one_by_one == 42, "42 exact 1x1 blocking prop footprints"):
         return
     var prop_lookup := {}
     for entry in props:
@@ -342,6 +342,10 @@ func _init() -> void:
         return
     if not _expect(prop_lookup["Truck"] == Rect2(33, 12, 1, 1), "farm truck full-cell footprint"):
         return
+    if not _expect(
+        prop_lookup["BoundaryStone"] == Rect2(21, 16, 1, 1), "boundary stone full-cell footprint"
+    ):
+        return
     if not _expect(prop_lookup["Storehouse"] == Rect2(12, 8, 5, 4), "storehouse footprint"):
         return
     if not _expect(prop_lookup["Greenhouse"] == Rect2(27, 19, 5, 4), "greenhouse footprint"):
@@ -353,7 +357,7 @@ func _init() -> void:
 
     # --- Interact regions: a real area each, and the door slice not the origin ---
     var regions := WorldContract.interact_regions()
-    if not _expect(regions.size() == 4, "four farm E regions"):
+    if not _expect(regions.size() == 5, "five farm E regions"):
         return
     for region in regions:
         if not _expect(
@@ -549,17 +553,17 @@ func _init() -> void:
     ):
         return
 
-    # --- Physical reachability: 1,129 coarse cells, 1,127 unoccupied ---
+    # --- Physical reachability: 1,128 coarse cells, 1,126 unoccupied ---
     var coarse_footprints := _physical_footprints(false)
-    if not _expect(_free_cell_count(coarse_footprints) == 1129, "1,129 coarse free cells"):
+    if not _expect(_free_cell_count(coarse_footprints) == 1128, "1,128 coarse free cells"):
         return
     var physical_footprints := _physical_footprints(true)
-    if not _expect(_free_cell_count(physical_footprints) == 1127, "1,127 physically free cells"):
+    if not _expect(_free_cell_count(physical_footprints) == 1126, "1,126 physically free cells"):
         return
     var reached := _flood_reachable(
         WorldContract.MAP_SIZE, WorldContract.TRUCK_ARRIVAL, physical_footprints
     )
-    if not _expect(reached.size() == 1127, "farm flood reaches every physically free cell"):
+    if not _expect(reached.size() == 1126, "farm flood reaches every physically free cell"):
         return
     var spawn_cell := Vector2i(
         floori(WorldContract.PLAYER_SPAWN.x), floori(WorldContract.PLAYER_SPAWN.y)

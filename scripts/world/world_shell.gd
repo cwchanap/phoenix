@@ -59,6 +59,8 @@ var _map: GameMap
 var _interact_regions: Array = []
 var _interact_target: Variant = null
 var _multi_cell_occluders: Dictionary = {}
+## Whether a story scene has the camera on the field (HPA-958).
+var _field_framed := false
 
 @onready var player: PlayerController = $Player as PlayerController
 @onready var rain_layer: RainLayer = $RainLayer as RainLayer
@@ -117,6 +119,8 @@ func _ready() -> void:
     hud.gift_requested.connect(_on_gift_requested)
     hud.morning_summary_acknowledged.connect(_on_morning_summary_acknowledged)
     hud.month_report_acknowledged.connect(_on_month_report_acknowledged)
+    hud.scene_acknowledged.connect(_on_scene_acknowledged)
+    hud.messages_read_requested.connect(_on_messages_read_requested)
     hud.intro_acknowledged.connect(_on_intro_acknowledged)
     hud.modal_state_changed.connect(_refresh_world_input_gate)
 
@@ -284,6 +288,13 @@ func _interactable(target: Variant) -> Dictionary:
                 return {"label": "Shipping", "action": hud.open_shipping}
             WorldContract.WORKBENCH_CELL:
                 return {"label": "Workbench", "action": hud.open_workbench}
+            WorldContract.STONE_CELL:
+                # The raw target can be this cell while the bush is just a bush.
+                if (_map as FarmMap).stone_waits:
+                    return {
+                        "label": "Look in the brush",
+                        "action": func() -> void: _finish_command(_session.inspect_stone(target)),
+                    }
     elif _map is HouseMap:
         match target:
             HouseContract.BED_CELL:
@@ -424,10 +435,35 @@ func _refresh_from_session(snapshot: Dictionary = {}) -> void:
         snapshot = _session.snapshot()
     rain_layer.render(snapshot)
     _map.refresh(snapshot)
-    # Placed furniture changes the farmhouse's multi-cell occluders at runtime.
+    # The stone's E region comes and goes with the story, and placed furniture
+    # changes the farmhouse's multi-cell occluders at runtime.
+    _interact_regions = _map.interact_regions()
     _multi_cell_occluders = _map.multi_cell_occluders()
     hud.render(snapshot)
+    _frame_story_field(snapshot)
     _refresh_world_input_gate()
+
+## A `shows_field` scene frames the field above its text box while it is up
+## (HPA-958), because the house door is a screen away from it, and hides the
+## target highlight as decorate mode does.
+func _frame_story_field(snapshot: Dictionary) -> void:
+    var shows: bool = (
+        hud.is_showing_scene()
+        and _map is FarmMap
+        and StoryRules.beat(snapshot["pending_scene"]).get("shows_field", false)
+    )
+    if shows == _field_framed:
+        return
+    _field_framed = shows
+    if shows:
+        var centre := WorldMath.grid_to_world(Rect2(WorldContract.FARM_PATCH).get_center())
+        player.frame_camera(
+            WorldMath.view_above(centre, StoryScenePanel.COVERED_HEIGHT, WorldContract.CAMERA_ZOOM),
+            WorldContract.CAMERA_ZOOM,
+        )
+    else:
+        player.unframe_camera()
+    player.highlight_enabled = not shows
 
 func _refresh_world_input_gate() -> void:
     _world_input_enabled = not hud.has_blocking_modal()
@@ -731,12 +767,21 @@ func _on_morning_summary_acknowledged() -> void:
 func _on_month_report_acknowledged() -> void:
     _finish_command(_session.acknowledge_month_report())
 
+func _on_scene_acknowledged() -> void:
+    _finish_command(_session.acknowledge_scene())
+
+func _on_messages_read_requested() -> void:
+    _finish_command(_session.read_messages())
+
 func _on_intro_acknowledged() -> void:
     _finish_command(_session.acknowledge_intro())
 
 func _finish_social_command(villager_id: int, result: Dictionary) -> void:
     hud.show_feedback(result["code"])
     _refresh_from_session()
+    # A story beat took the line's place (HPA-958): the HUD has its scene up.
+    if _session.snapshot()["pending_scene"] != &"":
+        return
     if result["code"] == GameRules.CommandCode.VILLAGER_TALKED:
         hud.open_dialogue(villager_id, result, _session.snapshot())
     elif result["code"] == GameRules.CommandCode.CROP_GIFTED:

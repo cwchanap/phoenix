@@ -62,10 +62,29 @@ func _wait_frames(count: int) -> void:
         await get_tree().process_frame
 
 
-func _start_driver() -> Node:
+## A story fixture's state, seeded as seed_save.gd does it.
+func _story_state(fixture: String) -> Dictionary:
+    var state := GameSession.new().state()
+    assert_eq(SeedSaveScript._seed_story(state, fixture), "", fixture)
+    state["intro_acknowledged"] = true
+    assert_eq(SessionStateValidator.state_error(state), "", fixture)
+    return state
+
+
+func _story_session(fixture: String) -> GameSession:
+    var session := GameSession.new()
+    assert_true(session.restore_state(_story_state(fixture)), fixture)
+    return session
+
+
+## New Game through the prologue, or Continue from a story `fixture`.
+func _start_driver(fixture := "") -> Node:
     # Keep GUT's driver instance from overwriting the retained native-run log
     # or playtest save/settings storage.
     _clean_test_storage()
+    if fixture != "":
+        DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(TEST_STORAGE_DIR))
+        assert_eq(SaveRepository.new(TEST_SAVE_PATH).save(_story_state(fixture)), OK)
     OS.set_environment("PHOENIX_MCP_LOG", TEST_LOG_PATH)
     driver = DriverScene.instantiate()
     driver.call("configure_storage_dir", TEST_STORAGE_DIR)
@@ -94,15 +113,18 @@ func _start_driver() -> Node:
     assert_not_null(title, "title screen must exist")
     if title == null:
         return null
-    title.new_game_requested.emit()
+    if fixture != "":
+        title.continue_requested.emit()
+    else:
+        title.new_game_requested.emit()
+        await _wait_frames(3)
+        var skip := driver.app.find_child("Skip", true, false) as BaseButton
+        assert_not_null(skip, "new game must open the skippable prologue")
+        if skip == null:
+            return null
+        skip.pressed.emit()
     await _wait_frames(3)
-    var skip := driver.app.find_child("Skip", true, false) as BaseButton
-    assert_not_null(skip, "new game must open the skippable prologue")
-    if skip == null:
-        return null
-    skip.pressed.emit()
-    await _wait_frames(3)
-    assert_not_null(driver._world(), "new game must reach the live world")
+    assert_not_null(driver._world(), "the driver must reach the live world")
     if driver._world() == null:
         return null
     driver._world().clock_running = false
@@ -1192,7 +1214,7 @@ func test_hud_buttons_and_hud_state_log() -> void:
         _log_events("hud_state").back()["panels"],
         {
             "bag": false, "almanac": true, "calendar": false,
-            "kumo_mart": false, "pause": false, "settings": false,
+            "kumo_mart": false, "pause": false, "settings": false, "messages": false,
         },
         "HudState names only the open app panel",
     )
@@ -1230,7 +1252,7 @@ func test_hud_buttons_and_hud_state_log() -> void:
         reported["panels"],
         {
             "bag": false, "almanac": false, "calendar": false,
-            "kumo_mart": false, "pause": false, "settings": false,
+            "kumo_mart": false, "pause": false, "settings": false, "messages": false,
         },
     )
     assert_eq(reported["controls"], false)
@@ -1244,6 +1266,7 @@ func test_hud_buttons_and_hud_state_log() -> void:
             "AlmanacShortcut": "Almanac",
             "CalendarShortcut": "Calendar",
             "KumoMartShortcut": "Kumo Mart",
+            "MessagesShortcut": "Messages",
             "PhoneShortcut": "Phone",
         },
         "only the visible HUD shortcut tiles are logged",
@@ -1295,10 +1318,11 @@ func test_hud_buttons_and_hud_state_log() -> void:
             "AlmanacShortcut": "Almanac",
             "CalendarShortcut": "Calendar",
             "KumoMartShortcut": "Kumo Mart",
+            "MessagesShortcut": "Messages",
             "ControlsShortcut": "Controls",
             "SettingsShortcut": "Settings",
         },
-        "the phone grid's visible shortcut tiles replace the hidden HUD row",
+        "the phone's visible shortcut tiles replace the hidden HUD row",
     )
     assert_eq(paused["hover"]["clock"], reported["hover"]["clock"])
 
@@ -1329,7 +1353,7 @@ func test_hud_buttons_and_hud_state_log() -> void:
     var grid: Dictionary = _log_events("hud_state").back()
     assert_eq(grid["panels"]["pause"], true)
     assert_eq(grid["controls"], false, "Esc returns Pause to the grid")
-    assert_eq(grid["hover"]["shortcuts"].size(), 6, "the phone grid tiles show again on the grid")
+    assert_eq(grid["hover"]["shortcuts"].size(), 7, "the phone grid tiles show again on the grid")
 
     driver._on_button("Settings")
     await _wait_frames(3)
@@ -1349,6 +1373,224 @@ func test_hud_buttons_and_hud_state_log() -> void:
     await _wait_frames(3)
     assert_false(hud._pause_panel.is_visible_in_tree(), "Esc on the grid closes Pause")
     TranslationServer.set_locale("en")
+
+
+## HPA-957: each TOUR_STORY fixture starts just before its beat, so the real
+## command that follows is what plays it.
+func test_story_fixtures_start_just_before_each_beat() -> void:
+    # Day, clock minutes and chats already read.
+    var expected := {
+        "s1_early": [1, 720, 0],
+        "s1": [1, 1080, 0],
+        "s2": [4, 540, 1],
+        "s2_chat": [4, 1260, 1],
+        "s3": [32, 540, 2],
+        "s3_gen": [33, 540, 2],
+        "s35": [42, 540, 2],
+        "s4": [76, 540, 2],
+        "s5_crops": [92, 1260, 2],
+        "s5_empty": [92, 1260, 2],
+    }
+    for fixture in expected:
+        var snapshot := _story_session(fixture).snapshot()
+        assert_eq(
+            [snapshot["day"], snapshot["time_minutes"], snapshot["messages_read"]],
+            expected[fixture],
+            fixture,
+        )
+        assert_eq(StoryRules.unread_count(snapshot), 0, "%s starts with nothing unread" % fixture)
+        assert_eq(snapshot["pending_scene"], &"", "%s starts with no scene waiting" % fixture)
+    assert_ne(
+        SeedSaveScript._seed_story(GameSession.new().state(), "s9"), "",
+        "an unknown fixture is refused",
+    )
+
+    var door := WorldContract.HOUSE_DOOR_CELL
+    var early := _story_session("s1_early")
+    early.use_door(door)
+    assert_eq(StoryRules.unread_count(early.snapshot()), 0, "noon is too early for S1")
+
+    var evening := _story_session("s1")
+    evening.use_door(door)
+    assert_eq(StoryRules.unread_count(evening.snapshot()), 1, "S1 arrives at the door")
+
+    var field := _story_session("s2")
+    var preview := field.preview_target_action(DriverScript.STORY_TURNIP_CELL)
+    assert_eq(preview["action"], GameRules.FarmingAction.HANDS)
+    assert_eq(preview["code"], GameRules.CommandCode.CROP_HARVESTED)
+    field.apply_target_action(DriverScript.STORY_TURNIP_CELL)
+    assert_eq(field.snapshot()["pending_scene"], &"s2_harvest", "the harvest opens S2")
+    field.use_door(door)
+    assert_eq(StoryRules.unread_count(field.snapshot()), 0, "no S2 chat before 21:00")
+
+    var night := _story_session("s2_chat")
+    night.use_door(door)
+    assert_eq(StoryRules.unread_count(night.snapshot()), 1)
+    assert_eq(StoryRules.chats(night.snapshot()["story"]).back()["id"], &"s2_chat")
+
+    var brush := _story_session("s3")
+    assert_eq(brush.inspect_stone(WorldContract.STONE_CELL), GameRules.CommandCode.STONE_FOUND)
+    assert_eq(brush.snapshot()["pending_scene"], &"s3_stone")
+
+    for row in [
+        ["s3_gen", VillagerRules.VillagerId.FARMER, &"s3_gen_san"],
+        ["s35", VillagerRules.VillagerId.RESIDENT, &"s35_cafe"],
+        ["s4", VillagerRules.VillagerId.SHOPKEEPER, &"s4_ledger"],
+    ]:
+        var town := _story_session(row[0])
+        town.travel(WorldContract.TRUCK_CELL, GameRules.MapId.TOWN)
+        town.talk_to(row[1])
+        assert_eq(town.snapshot()["pending_scene"], row[2], row[0])
+
+    for row in [["s5_crops", 6], ["s5_empty", 0]]:
+        var summer := _story_session(row[0])
+        assert_eq(HouseFixture.sleep(summer), GameRules.CommandCode.DAY_ADVANCED)
+        summer.acknowledge_month_report()
+        assert_eq(summer.snapshot()["pending_scene"], &"", "%s waits for the morning" % row[0])
+        summer.acknowledge_morning_summary()
+        assert_eq(summer.snapshot()["pending_scene"], &"s5_withered", row[0])
+        assert_eq(summer.snapshot()["last_season_withered"], row[1], row[0])
+        assert_eq(summer.snapshot()["husks"].size(), row[1], row[0])
+
+
+## HPA-957: from the S2 fixture the driver walks to the ripe Turnip, harvests
+## it and drives the scene, and HudState reports the scene and its line.
+func test_driver_harvests_the_seeded_turnip_into_the_story_scene() -> void:
+    TranslationServer.set_locale("en")
+    var started := await _start_driver("s2")
+    if started == null:
+        return
+    var world: WorldShell = driver._world()
+    var hud := world.hud
+    hud._story_scene_panel.animate = false
+    for button in ["Messages", "WalkRipeTurnip"]:
+        assert_not_null(
+            driver.get_node_or_null("DriverLayer/DriverPanel/Rows/%s" % button),
+            "%s is a button" % button,
+        )
+
+    await _press_and_wait("WalkRipeTurnip", "At_ripe_turnip")
+    assert_eq(driver.player().current_target_cell(), DriverScript.STORY_TURNIP_CELL)
+
+    driver._on_button("Action")
+    await _wait_frames(5)
+    driver._on_button("HudState")
+    var opened: Dictionary = _log_events("hud_state").back()
+    assert_eq(opened["story_scene"], {"visible": true, "line": "1 / 12"})
+
+    var english := String(driver._surface_caption(world))
+    assert_eq(english, "CHAPTER 1 · SPRING")
+    await driver._on_button("JapaneseUI")
+    var japanese := String(_log_events("japanese_ui").back()["caption"])
+    assert_ne(japanese, "", "the story scene has a caption")
+    assert_ne(japanese, english, "the Japanese caption is re-rendered")
+    await driver._on_button("EnglishUI")
+
+    driver._on_button("Enter")
+    await _wait_frames(5)
+    driver._on_button("HudState")
+    assert_eq(_log_events("hud_state").back()["story_scene"]["line"], "2 / 12")
+
+    driver._on_button("Cancel")
+    await _wait_frames(5)
+    driver._on_button("HudState")
+    var closed: Dictionary = _log_events("hud_state").back()
+    assert_eq(closed["story_scene"], {"visible": false, "line": ""})
+    assert_eq(int(closed["time_minutes"]), int(opened["time_minutes"]))
+    assert_eq(ItemRules.count_in(world._session.snapshot()["bag"], &"turnip"), 1)
+
+
+## HPA-958: from the S3 fixture the driver walks to the brush and looks in.
+func test_driver_walks_to_the_stone_and_opens_its_scene() -> void:
+    TranslationServer.set_locale("en")
+    var started := await _start_driver("s3")
+    if started == null:
+        return
+    var world: WorldShell = driver._world()
+    await _press_and_wait("WalkStone", "At_stone")
+    driver._on_button("Interact")
+    await _wait_frames(5)
+    assert_eq(world._session.snapshot()["pending_scene"], &"s3_stone")
+
+
+## HPA-957: HudState reports the unread count, both tiles' badges, the banner
+## and the Messages app as S1 arrives at the door and is read.
+func test_driver_state_follows_the_first_chat_to_the_messages_app() -> void:
+    TranslationServer.set_locale("en")
+    var started := await _start_driver("s1")
+    if started == null:
+        return
+    var world: WorldShell = driver._world()
+    var hud := world.hud
+    var no_badge := {"text": "", "visible": false}
+
+    driver._on_button("HudState")
+    var before: Dictionary = _log_events("hud_state").back()
+    assert_eq(int(before["unread"]), 0)
+    assert_eq(before["badges"], {"hud": no_badge, "phone": no_badge})
+    assert_eq(before["banner"], {"text": "", "visible": false})
+    assert_eq(before["story_scene"], {"visible": false, "line": ""})
+    assert_null(before["messages"])
+
+    await _press_and_wait("WalkHouseDoor", "At_house_door")
+    driver._on_button("Interact")
+    await _wait_frames(5)
+    driver._on_button("HudState")
+    var arrived: Dictionary = _log_events("hud_state").back()
+    assert_eq(int(arrived["unread"]), 1)
+    assert_eq(arrived["badges"]["hud"], {"text": "1", "visible": true})
+    assert_eq(
+        arrived["banner"],
+        {"text": StoryRules.banner_preview(&"s1_chat"), "visible": true},
+    )
+
+    driver._on_button("Cancel")
+    await _wait_frames(3)
+    driver._on_button("HudState")
+    var home: Dictionary = _log_events("hud_state").back()
+    assert_eq(home["badges"]["phone"], {"text": "1", "visible": true})
+    assert_eq(home["badges"]["hud"], {"text": "1", "visible": false}, "the HUD hides under Pause")
+    driver._on_button("Cancel")
+    await _wait_frames(3)
+
+    driver._on_button("Messages")
+    await _wait_frames(8)
+    driver._on_button("HudState")
+    var reading: Dictionary = _log_events("hud_state").back()
+    assert_eq(reading["panels"]["messages"], true)
+    assert_eq(reading["messages"]["dates"], ["Mon 1 Mar · 18:00"])
+    assert_eq(reading["messages"]["new"], "1 new")
+    assert_eq(int(reading["unread"]), 0)
+    assert_eq(reading["badges"], {"hud": no_badge, "phone": no_badge})
+    assert_eq(reading["banner"]["visible"], false)
+
+    driver._on_button("Down")
+    await _wait_frames(3)
+    driver._on_button("HudState")
+    var scrolled: Dictionary = _log_events("hud_state").back()
+    assert_gt(int(scrolled["messages"]["scroll"]), int(reading["messages"]["scroll"]))
+    driver._on_button("Up")
+    await _wait_frames(3)
+    driver._on_button("HudState")
+    assert_eq(
+        int(_log_events("hud_state").back()["messages"]["scroll"]),
+        int(reading["messages"]["scroll"]),
+    )
+
+    var english := String(driver._surface_caption(world))
+    assert_eq(english, "Former colleague")
+    await driver._on_button("ChineseUI")
+    var chinese := String(_log_events("chinese_ui").back()["caption"])
+    assert_ne(chinese, english, "the Chinese caption is re-rendered")
+    assert_true(_visible_caption_texts(hud._messages_panel).has(chinese))
+    await driver._on_button("EnglishUI")
+
+    driver._on_button("Messages")
+    await _wait_frames(3)
+    driver._on_button("HudState")
+    var after: Dictionary = _log_events("hud_state").back()
+    assert_eq(after["panels"]["messages"], false)
+    assert_null(after["messages"])
 
 
 ## HPA-1113: with the HUD chrome up and no modal, the language log's caption

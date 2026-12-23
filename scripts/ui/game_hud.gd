@@ -20,6 +20,8 @@ signal decorate_pick_up_requested(cell: Vector2i)
 signal decorate_closed
 signal morning_summary_acknowledged
 signal month_report_acknowledged
+signal scene_acknowledged
+signal messages_read_requested
 signal intro_acknowledged
 signal modal_state_changed
 
@@ -108,9 +110,11 @@ const BAG_SCENE := preload("res://scenes/ui/bag_panel.tscn")
 const ALMANAC_SCENE := preload("res://scenes/ui/almanac_panel.tscn")
 const CALENDAR_SCENE := preload("res://scenes/ui/calendar_panel.tscn")
 const KUMO_MART_SCENE := preload("res://scenes/ui/kumo_mart_panel.tscn")
+const MESSAGES_SCENE := preload("res://scenes/ui/messages_panel.tscn")
 const DIALOGUE_SCENE := preload("res://scenes/ui/dialogue_panel.tscn")
 const MORNING_SUMMARY_SCENE := preload("res://scenes/ui/morning_summary_panel.tscn")
 const MONTH_REPORT_SCENE := preload("res://scenes/ui/month_report_panel.tscn")
+const STORY_SCENE_PANEL_SCENE := preload("res://scenes/ui/story_scene_panel.tscn")
 const SLEEP_SCENE := preload("res://scenes/ui/sleep_panel.tscn")
 const MARKET_CONFIRM_SCENE := preload("res://scenes/ui/market_confirm_panel.tscn")
 const PAUSE_SCENE := preload("res://scenes/ui/pause_panel.tscn")
@@ -138,6 +142,7 @@ var _bag_panel: BagPanel
 var _almanac_panel: AlmanacPanel
 var _calendar_panel: CalendarPanel
 var _kumo_panel: KumoMartPanel
+var _messages_panel: MessagesPanel
 var _sleep_panel: SleepPanel
 var _market_panel: MarketConfirmPanel
 var _truck_panel: TruckPanel
@@ -147,6 +152,7 @@ var _dialogue_panel: DialoguePanel
 var _onboarding_overlay: OnboardingOverlay
 var _morning_summary_panel: MorningSummaryPanel
 var _month_report_panel: MonthReportPanel
+var _story_scene_panel: StoryScenePanel
 var _pause_panel: PausePanel
 var _settings_panel: SettingsPanel
 var _travel_overlay: TravelOverlay
@@ -189,6 +195,7 @@ func _ready() -> void:
         _almanac_panel,
         _calendar_panel,
         _kumo_panel,
+        _messages_panel,
         _sleep_panel,
         _market_panel,
         _truck_panel,
@@ -197,6 +204,7 @@ func _ready() -> void:
         _dialogue_panel,
         _morning_summary_panel,
         _month_report_panel,
+        _story_scene_panel,
         _travel_overlay,
         _settings_panel,
         _pause_panel,
@@ -209,6 +217,7 @@ func _ready() -> void:
         _almanac_panel,
         _calendar_panel,
         _kumo_panel,
+        _messages_panel,
     ]
     _esc_close_order = [
         {"control": _dialogue_panel, "close": close_dialogue},
@@ -218,6 +227,7 @@ func _ready() -> void:
         {"control": _almanac_panel, "close": close_almanac},
         {"control": _calendar_panel, "close": close_calendar},
         {"control": _kumo_panel, "close": close_kumo_mart},
+        {"control": _messages_panel, "close": close_messages},
         {"control": _sleep_panel, "close": close_sleep_confirmation},
         {"control": _market_panel, "close": close_market_confirmation},
         {"control": _truck_panel, "close": close_truck},
@@ -276,6 +286,7 @@ func _sound_muted() -> bool:
     return _settings != null and _settings.sound == 0
 
 func render(snapshot: Dictionary) -> void:
+    var previous := _last_snapshot
     _last_snapshot = snapshot.duplicate(true)
     # Hidden modals re-present through their open_*() paths, so a render —
     # including each passive-clock tick — only pays for panels on screen.
@@ -291,6 +302,8 @@ func render(snapshot: Dictionary) -> void:
         _calendar_panel.present(snapshot)
     if _kumo_panel.visible:
         _kumo_panel.present(snapshot)
+    if _messages_panel.visible:
+        _messages_panel.present(snapshot)
     if _market_panel.visible:
         _market_panel.present(snapshot)
     if _workbench_panel.visible:
@@ -329,6 +342,7 @@ func render(snapshot: Dictionary) -> void:
     _almanac_panel.set_status_time(status_time)
     _calendar_panel.set_status_time(status_time)
     _kumo_panel.set_status_time(status_time)
+    _messages_panel.set_status_time(status_time)
     _settings_panel.set_status_time(status_time)
     _sleep_panel.set_status_time(status_time)
     _morning_summary_panel.set_status_time(status_time)
@@ -342,8 +356,26 @@ func render(snapshot: Dictionary) -> void:
     var summary_opening: bool = (
         summary != null and not report_due and not _morning_summary_panel.visible
     )
-    _set_session_modal_visible(_month_report_panel, report_due)
-    _set_session_modal_visible(_morning_summary_panel, summary != null and not report_due)
+    var scene_waiting: StringName = snapshot["pending_scene"]
+    # One session modal at a time (HPA-957): the month report, then the
+    # morning summary, then the story scene win in that order. Every loser
+    # hides before the winner opens — _open_modal refuses while another
+    # session modal is visible, so a night that ends mid-scene must close
+    # the scene here or its summary would lock up. The scene re-presents,
+    # on its current line, once they close.
+    var scene_due: bool = scene_waiting != &"" and summary == null
+    var winner: Control = null
+    if report_due:
+        winner = _month_report_panel
+    elif summary != null:
+        winner = _morning_summary_panel
+    elif scene_due:
+        winner = _story_scene_panel
+    for panel in [_month_report_panel, _morning_summary_panel, _story_scene_panel]:
+        if panel != winner and panel.visible:
+            _set_session_modal_visible(panel, false)
+    if winner != null:
+        _set_session_modal_visible(winner, true)
     if summary == null:
         _morning_summary_panel.set_save_status(&"idle")
     if report_due:
@@ -357,7 +389,37 @@ func render(snapshot: Dictionary) -> void:
         if summary_opening and MorningSummaryPanel.shows_season(int(summary.get("next_day", 0))):
             if is_inside_tree():
                 _jingle_player.play()
+    elif _story_scene_panel.visible:
+        var beat := StoryRules.beat(scene_waiting)
+        _story_scene_panel.present(
+            beat.merged({"lines": StoryRules.scene_lines(beat, snapshot)}, true),
+            day,
+            int(snapshot["time_minutes"]),
+            int(snapshot["location"]),
+        )
     _sleep_panel.present(snapshot)
+    _render_messages(snapshot, previous)
+
+## The unread circles and the arrival banner (HPA-957). The banner answers a
+## chat that arrived since the last snapshot with no morning card waiting, so
+## a Continue (no earlier snapshot) and a chat found on waking show only the
+## circles; reading everything takes it down.
+func _render_messages(snapshot: Dictionary, previous: Dictionary) -> void:
+    var unread := StoryRules.unread_count(snapshot)
+    _chrome.set_unread(unread)
+    _pause_panel.set_unread(unread)
+    if unread == 0:
+        _chrome.dismiss_banner()
+        return
+    if previous.is_empty() or snapshot["pending_morning_summary"] != null:
+        return
+    var chats := StoryRules.chats(snapshot["story"])
+    if chats.size() > StoryRules.chats(previous["story"]).size():
+        _chrome.show_banner(StoryRules.banner_preview(chats.back()["id"]))
+
+## The arrival banner's preview line, or "" when none is up.
+func banner_text() -> String:
+    return _chrome.banner_text()
 
 func has_blocking_modal() -> bool:
     if _onboarding_overlay.is_opening_visible():
@@ -480,6 +542,18 @@ func open_kumo_mart() -> void:
 func close_kumo_mart() -> void:
     _close_modal(_kumo_panel)
 
+## Opening reads every chat. The panel takes the old read count first, so its
+## NEW tags outlive the read's re-render.
+func open_messages() -> void:
+    if not _open_modal(_messages_panel):
+        return
+    _messages_panel.open_panel(_last_snapshot)
+    if StoryRules.unread_count(_last_snapshot) > 0:
+        messages_read_requested.emit()
+
+func close_messages() -> void:
+    _close_modal(_messages_panel)
+
 func open_sleep_confirmation() -> void:
     if _open_modal(_sleep_panel):
         _sleep_panel.present(_last_snapshot)
@@ -519,6 +593,9 @@ func open_decorate(start_cell: Vector2i) -> void:
 
 func close_decorate() -> void:
     _close_modal(_decorate_panel)
+
+func is_showing_scene() -> bool:
+    return _story_scene_panel.visible
 
 func is_decorating() -> bool:
     return _decorate_panel.visible
@@ -565,6 +642,11 @@ func _toggle_app(id: StringName) -> void:
                 close_kumo_mart()
             elif not has_blocking_modal() or _pause_panel.visible:
                 open_kumo_mart()
+        &"messages":
+            if _messages_panel.visible:
+                close_messages()
+            elif not has_blocking_modal() or _pause_panel.visible:
+                open_messages()
         &"settings":
             open_settings()
         &"controls":
@@ -579,14 +661,15 @@ func _toggle_app(id: StringName) -> void:
 
 ## Tears down every open user modal in one transaction on map replacement.
 ## A swap is not a user close, so no CONFIRM_SFX plays; the session-driven
-## month report, morning summary, travel overlay, and opening overlay are
-## preserved if active.
+## month report, morning summary, story scene, travel overlay, and opening
+## overlay are preserved if active.
 func close_modals() -> void:
     var any_closed := false
     for panel in _primary_modals:
         if (
             panel == _morning_summary_panel
             or panel == _month_report_panel
+            or panel == _story_scene_panel
             or panel == _travel_overlay
             or not panel.visible
         ):
@@ -638,7 +721,11 @@ func feedback_text(code: GameRules.CommandCode) -> String:
         GameRules.CommandCode.ITEM_CRAFTED, \
         GameRules.CommandCode.DOOR_USED, \
         GameRules.CommandCode.FURNITURE_PLACED, \
-        GameRules.CommandCode.FURNITURE_PICKED_UP:
+        GameRules.CommandCode.FURNITURE_PICKED_UP, \
+        GameRules.CommandCode.SCENE_ACKNOWLEDGED, \
+        GameRules.CommandCode.NO_SCENE, \
+        GameRules.CommandCode.MESSAGES_READ, \
+        GameRules.CommandCode.STONE_FOUND:
             return ""
         GameRules.CommandCode.BAG_FULL:
             return "Bag full. Send items home with I."
@@ -813,7 +900,11 @@ func _sfx_for_code(code: GameRules.CommandCode) -> AudioStream:
         GameRules.CommandCode.MARKET_HELD, \
         GameRules.CommandCode.MONTH_REPORT_CLOSED, \
         GameRules.CommandCode.INTRO_ACKNOWLEDGED, \
-        GameRules.CommandCode.INTRO_ALREADY_ACKNOWLEDGED:
+        GameRules.CommandCode.INTRO_ALREADY_ACKNOWLEDGED, \
+        GameRules.CommandCode.SCENE_ACKNOWLEDGED, \
+        GameRules.CommandCode.NO_SCENE, \
+        GameRules.CommandCode.MESSAGES_READ, \
+        GameRules.CommandCode.STONE_FOUND:
             return null
         _:
             return CANCEL_SFX
@@ -836,7 +927,11 @@ func _build_audio() -> void:
 
 ## The background loop for the live map. The farm swaps to its night loop at
 ## 18:00; the town, the hills and the farmhouse each keep one loop all day.
+## A `quiet` story scene has none while it is up (HPA-958).
 static func music_for(snapshot: Dictionary) -> AudioStream:
+    var scene: StringName = snapshot.get("pending_scene", &"")
+    if scene != &"" and StoryRules.beat(scene).get("quiet", false):
+        return null
     match snapshot["location"]:
         GameRules.MapId.TOWN:
             return MUSIC_TOWN
@@ -916,8 +1011,9 @@ func _kill_music_fade() -> void:
 func _play_music(stream: AudioStream) -> void:
     if _music_player.stream == stream:
         return
+    _music_player.stop()
     _music_player.stream = stream
-    if is_inside_tree():
+    if stream != null and is_inside_tree():
         _music_player.play()
 
 func _add_audio_player(
@@ -1019,6 +1115,9 @@ func _build_modals() -> void:
         order_requested.emit(item_id, quantity)
     )
     _kumo_panel.close_requested.connect(close_kumo_mart)
+    _messages_panel = MESSAGES_SCENE.instantiate() as MessagesPanel
+    _root.add_child(_messages_panel)
+    _messages_panel.close_requested.connect(close_messages)
     _sleep_panel = SLEEP_SCENE.instantiate() as SleepPanel
     _root.add_child(_sleep_panel)
     _sleep_panel.sleep_requested.connect(func() -> void:
@@ -1068,6 +1167,11 @@ func _build_modals() -> void:
     _month_report_panel.acknowledged.connect(func() -> void:
         month_report_acknowledged.emit()
     )
+    _story_scene_panel = STORY_SCENE_PANEL_SCENE.instantiate() as StoryScenePanel
+    _root.add_child(_story_scene_panel)
+    _story_scene_panel.scene_acknowledged.connect(func() -> void:
+        scene_acknowledged.emit()
+    )
     _dialogue_panel = DIALOGUE_SCENE.instantiate() as DialoguePanel
     _root.add_child(_dialogue_panel)
     _dialogue_panel.gift_requested.connect(func(villager_id: int, crop_kind: int) -> void:
@@ -1088,6 +1192,7 @@ func _build_modals() -> void:
     _almanac_panel.visible = false
     _calendar_panel.visible = false
     _kumo_panel.visible = false
+    _messages_panel.visible = false
     _sleep_panel.visible = false
     _market_panel.visible = false
     _workbench_panel.visible = false
@@ -1095,6 +1200,7 @@ func _build_modals() -> void:
     _dialogue_panel.visible = false
     _morning_summary_panel.visible = false
     _month_report_panel.visible = false
+    _story_scene_panel.visible = false
     _pause_panel.visible = false
     _settings_panel.visible = false
     # Overlay above the phone menus, then travel and the later toast above it.
@@ -1124,8 +1230,9 @@ func _on_seed_card_pressed() -> void:
     var kind := GameRules.CROP_KEYS.find(_last_snapshot["selected_seed"])
     select_seed_requested.emit(GameRules.next_held_seed(kind, _last_snapshot["seeds"]))
 
-## Shows or hides a session-driven modal (the month report or the morning
-## summary): the snapshot, not the player, opens and closes them.
+## Shows or hides a session-driven modal (the month report, the morning
+## summary or the story scene): the snapshot, not the player, opens and
+## closes them.
 func _set_session_modal_visible(panel: Control, is_visible: bool) -> void:
     var was_visible := panel.visible
     if is_visible:
@@ -1157,6 +1264,7 @@ func _open_modal(panel: Control) -> bool:
     if (
         (_morning_summary_panel.visible and panel != _morning_summary_panel)
         or (_month_report_panel.visible and panel != _month_report_panel)
+        or (_story_scene_panel.visible and panel != _story_scene_panel)
         or (_travel_overlay.visible and panel != _travel_overlay)
     ):
         return false

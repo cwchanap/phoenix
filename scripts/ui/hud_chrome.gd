@@ -2,9 +2,9 @@ class_name HudChrome
 extends Control
 ## The always-visible City Pop HUD (HPA-681, HPA-1113), drawn natively at
 ## 1920x1080: the night clock card, the leaf stamina pill, the cream wallet
-## strip, the seed card, the shortcut tiles, and the floating context prompt.
-## Code-built like DialoguePanel; it renders snapshots and owns no gameplay
-## state.
+## strip, the seed card, the shortcut tiles, the new-message banner and the
+## floating context prompt. Code-built like DialoguePanel; it renders snapshots
+## and owns no gameplay state.
 
 signal seed_card_pressed
 ## A HUD shortcut tile was pressed: the id is its AppShortcuts entry id.
@@ -30,6 +30,12 @@ const SEED_CARD_HEIGHT := 96.0
 const SHORTCUT_SIZE := 96
 const SHORTCUT_GAP := 16
 const SHORTCUT_MARGIN := Vector2(38, 33)
+const BANNER_SIZE := Vector2(496, 80)
+## The banner stays this clear of the wallet and the clock card.
+const BANNER_GAP := 16.0
+const BANNER_SECONDS := 5.0
+const BANNER_SLIDE_SECONDS := 0.3
+const KENTA_AVATAR := preload("res://assets/ui/portraits/kenta-avatar.png")
 
 const SUN_ICON := preload("res://assets/ui/icons/sun.png")
 const RAIN_ICON := preload("res://assets/ui/icons/rain.png")
@@ -111,6 +117,10 @@ var _wallet_segments: Array[Control] = []
 var _wallet_dividers: Array[ColorRect] = []
 ## The `house_only` shortcut tiles, shown only while the farmer is in the farmhouse.
 var _house_shortcuts: Array[Control] = []
+var _messages_tile: Button
+var _banner: Panel
+var _banner_preview: Label
+var _banner_tween: Tween
 var _seed_packet: TextureRect
 var _seed_count: Label
 var _seed_name: Label
@@ -131,6 +141,7 @@ func _init() -> void:
 	_build_wallet()
 	_build_seed_card()
 	_build_shortcuts()
+	_build_banner()
 	_build_prompt()
 
 func render(snapshot: Dictionary) -> void:
@@ -196,11 +207,45 @@ func render(snapshot: Dictionary) -> void:
 	# The bin pays out the next morning, market day included.
 	_bin.tooltip_text = "%s · %s" % [tr("Bin"), tr("tomorrow")]
 	_layout_wallet()
+	_layout_banner()
 
 	var kind := GameRules.CROP_KEYS.find(snapshot["selected_seed"])
 	_seed_packet.texture = UiStyle.seed_packet_texture(kind)
 	_seed_count.text = "×%d" % int(snapshot["seeds"].get(snapshot["selected_seed"], 0))
 	_seed_name.text = tr(GameRules.crop_display_name(kind))
+
+## The unread circle on the Messages tile.
+func set_unread(count: int) -> void:
+	AppShortcuts.set_unread(_messages_tile, count)
+
+## Slides the newest chat's preview down, holds it, and slides it back up. Its
+## time runs on under a modal; the unread badge is what lasts.
+func show_banner(preview: String) -> void:
+	dismiss_banner()
+	_banner_preview.text = preview
+	_banner.position.y = -BANNER_SIZE.y
+	_banner.visible = true
+	_layout_banner()
+	# A detached HUD has no tree to tween in.
+	if not is_inside_tree():
+		return
+	_banner_tween = create_tween()
+	_banner_tween.tween_property(_banner, "position:y", TOP, BANNER_SLIDE_SECONDS) \
+		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_banner_tween.tween_interval(BANNER_SECONDS)
+	_banner_tween.tween_property(_banner, "position:y", -BANNER_SIZE.y, BANNER_SLIDE_SECONDS) \
+		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	_banner_tween.tween_callback(dismiss_banner)
+
+func dismiss_banner() -> void:
+	if _banner_tween != null:
+		_banner_tween.kill()
+		_banner_tween = null
+	_banner.visible = false
+
+## The banner's preview line, or "" when no banner is up; a test and e2e seam.
+func banner_text() -> String:
+	return _banner_preview.text if _banner.visible else ""
 
 ## The HUD bag meter as one line ("Bag 9 / 40"); a test seam.
 func bag_meter_text() -> String:
@@ -520,12 +565,52 @@ func _build_shortcuts() -> void:
 		var tile := AppShortcuts.tile(entry, SHORTCUT_SIZE, UiStyle.CREAM, false)
 		tile.pressed.connect(_on_shortcut_pressed.bind(entry["id"] as StringName))
 		shortcuts.add_child(tile)
+		if entry["id"] == &"messages":
+			_messages_tile = tile
 		if entry["house_only"]:
 			_house_shortcuts.append(tile)
 			tile.visible = false
 
 func _on_shortcut_pressed(id: StringName) -> void:
 	app_requested.emit(id)
+
+func _build_banner() -> void:
+	_banner = Panel.new()
+	_banner.name = "Banner"
+	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_banner.add_theme_stylebox_override("panel", UiStyle.card(UiStyle.CREAM, 24))
+	_banner.size = BANNER_SIZE
+	_banner.visible = false
+	add_child(_banner)
+	var row := UiStyle.hbox(16)
+	row.name = "Row"
+	row.position = Vector2(20, 8)
+	row.size = Vector2(BANNER_SIZE.x - 44.0, BANNER_SIZE.y - 16.0)
+	_banner.add_child(row)
+	var avatar := UiStyle.icon(KENTA_AVATAR, 56)
+	avatar.name = "Avatar"
+	# A painted portrait, not pixel art.
+	avatar.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	avatar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(avatar)
+	var lines := UiStyle.vbox(0)
+	lines.name = "Lines"
+	lines.alignment = BoxContainer.ALIGNMENT_CENTER
+	lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(lines)
+	var sender := UiStyle.label("Kenta", 20, UiStyle.INK, 900)
+	sender.name = "Name"
+	lines.add_child(sender)
+	_banner_preview = UiStyle.label("", 18, UiStyle.INK, 700)
+	_banner_preview.name = "Preview"
+	_banner_preview.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	lines.add_child(_banner_preview)
+
+## Top centre; a wide wallet pushes it left, never into the clock card.
+func _layout_banner() -> void:
+	var wallet_left := size.x - MARGIN - _wallet.custom_minimum_size.x
+	var x := minf((size.x - BANNER_SIZE.x) / 2.0, wallet_left - BANNER_GAP - BANNER_SIZE.x)
+	_banner.position.x = maxf(x, MARGIN + CLOCK_CARD_SIZE.x + BANNER_GAP)
 
 func _build_prompt() -> void:
 	_prompt = Control.new()

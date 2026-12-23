@@ -6,7 +6,8 @@
 # TabLeft, Decorate, Flip and PickUp for decorate mode; HPA-1364 added the
 # three villager walks and WalkTownArrival, and every walk logs its measured
 # `walk_seconds` of physics time; HPA-1113 added Almanac, Controls, Settings,
-# ClockOn and the read-only HudState log):
+# ClockOn and the read-only HudState log; HPA-957 added Messages and
+# WalkRipeTurnip; HPA-958 added WalkStone):
 # every movement and interaction below still travels through Input actions and
 # the live WorldShell/collision path — nothing teleports or edits the session.
 # Remaining fixture controls are presentation-only: `ClockOff` pauses and
@@ -14,10 +15,12 @@
 # `JapaneseUI` set the runtime locale and rebuild the screen from the last
 # snapshot (logging the locale and one translated caption from the open
 # surface), `SmallWindow` toggles the window between 1920x1080 and 960x540,
-# `KumoMart`, `Almanac`, `Controls` and `Settings` tap their real Input
-# actions, `HudState` logs the HUD and phone state (clock, wallet segments,
-# seed, visible app panels, Controls flag, TutorialCard visibility, translated
-# hover text, session time and player position), `DismissTutorial` presses the
+# `KumoMart`, `Almanac`, `Controls`, `Settings` and `Messages` tap their real
+# Input actions, `HudState` logs the HUD and phone state (clock, wallet
+# segments, seed, visible app panels, Controls flag, TutorialCard visibility,
+# translated hover text, session time and player position, the unread count,
+# both Messages badges, the banner, the story scene's line and the Messages
+# app's dates, NEW pill and scroll), `DismissTutorial` presses the
 # real tip dismiss
 # button and `ToggleUI` hides this panel. They do not touch player position,
 # facing or session state.
@@ -92,6 +95,9 @@ enum CaptureResult { RETRY, SAVED, MISSED }
 const HOLD_WALK_SECONDS := 9.0
 const HOLD_WALK_SAMPLE_MS := 250
 const HOLD_WALK_STAND := Vector2i(17, 23)
+## HPA-957: the ripe Turnip of seed_save.gd's `s2` fixture, which
+## WalkRipeTurnip walks to face.
+const STORY_TURNIP_CELL := Vector2i(18, 21)
 
 var app: Node
 var log_file: FileAccess
@@ -167,13 +173,14 @@ func _build_ui() -> void:
 	box.add_child(status)
 	for action_name in [
 		"EnglishUI", "ChineseUI", "JapaneseUI", "SmallWindow", "KumoMart",
-		"Almanac", "Controls", "Settings",
+		"Almanac", "Controls", "Settings", "Messages",
 		"SkipIntro", "DismissTutorial", "ClockOff", "ClockOn", "HudState", "ToggleUI", "Cancel", "Enter", "Calendar", "Interact", "Action", "CaptureAction",
 		"Up", "Down", "Seed", "HoldAction", "HoldFarmWalk", "Bag",
 		"Left", "Right", "Max", "SpaceKey", "TabLeft", "TabRight", "Decorate", "Flip", "PickUp", "WalkWorkbench",
 		"WalkHillsTruck", "WalkCedar", "WalkBoulder", "WalkOreVein", "WalkBambooSpot",
 		"WalkReed", "WalkClay", "WalkQuarryWall", "WalkWestCorner", "PushRight", "PushDown",
-		"WalkFrontDoor", "WalkStorehouse", "WalkField", "WalkBin", "WalkHouseDoor", "WalkBed",
+		"WalkFrontDoor", "WalkStorehouse", "WalkField", "WalkRipeTurnip", "WalkStone", "WalkBin", "WalkHouseDoor",
+		"WalkBed",
 		"WalkHouseExit", "WalkFarmTruck",
 		"WalkShop", "WalkMarket", "WalkSato", "WalkGen", "WalkHana", "WalkTownArrival",
 		"WalkInert", "WalkTownTruck", "WalkSouthWest",
@@ -211,6 +218,8 @@ func _on_button(action_name: String) -> void:
 			_tap(&"toggle_controls")
 		"Settings":
 			_tap(&"open_settings")
+		"Messages":
+			_tap(&"toggle_messages")
 		"HudState":
 			_log("hud_state", _hud_state(_world()))
 		"ToggleUI":
@@ -321,6 +330,12 @@ func _on_button(action_name: String) -> void:
 			_hold(&"move_down", 1.5)
 		"WalkField":
 			_goto_interact(_farm_pose(Vector2i(15, 24), WorldContract.FARM_PATCH, 2, "field"))
+		"WalkRipeTurnip":
+			_goto_interact(_capture_goal(
+				{"label": "ripe_turnip", "facing": WorldMath.Facing.UP}, STORY_TURNIP_CELL,
+			))
+		"WalkStone":
+			_goto_interact(_farm_pose(WorldContract.STONE_CELL, WorldContract.STONE_FOOTPRINT, 2, "stone"))
 		"WalkFrontDoor":
 			_goto_interact(_farm_pose(Vector2i(23, 10), WorldContract.HOUSE_FOOTPRINT, 2, "front_door"))
 		"WalkStorehouse":
@@ -914,6 +929,12 @@ func _panel_caption(hud: GameHud, surface: Control) -> String:
 		])
 	if surface == hud._settings_panel:
 		return _settings_caption(hud._settings_panel)
+	if surface == hud._messages_panel:
+		return _first_label_caption([
+			hud._messages_panel.find_child("Role", true, false) as Label,
+		])
+	if surface == hud._story_scene_panel:
+		return _first_label_caption([hud._story_scene_panel._chapter])
 	if surface == hud._pause_panel:
 		if hud._pause_panel.is_showing_controls():
 			return _label_caption(hud._pause_panel._controls_title)
@@ -925,14 +946,10 @@ func _panel_caption(hud: GameHud, surface: Control) -> String:
 
 
 func _prologue_caption(overlay: OnboardingOverlay) -> String:
-	var opening := overlay.get_node("OpeningPanel") as Control
+	var opening := overlay.get_node("OpeningPanel") as LinePlayer
 	if opening == null or not opening.is_visible_in_tree():
 		return ""
-	var caption := _first_label_caption([
-		overlay._narration,
-		overlay._body,
-		overlay._note_text,
-	])
+	var caption := opening.visible_text()
 	if caption != "":
 		return caption
 	return _label_caption(opening.find_child("Prologue", true, false) as Label)
@@ -1700,8 +1717,9 @@ func _decorate_state(world: WorldShell) -> Variant:
 ## panels, PausePanel.is_showing_controls(), the TutorialCard's visibility,
 ## the translated hover text of the
 ## clock card, Market and Bin segments and every visible shortcut tile (the
-## HUD row or the phone's AppGrid), and the live session time and player
-## position.
+## HUD row or the phone's AppGrid), the live session time and player position,
+## and the HPA-957 surfaces: the unread count, each Messages tile's badge, the
+## banner, the story scene's line counter and the open Messages app.
 func _hud_state(world: WorldShell) -> Dictionary:
 	if world == null:
 		return {}
@@ -1719,13 +1737,15 @@ func _hud_state(world: WorldShell) -> Dictionary:
 			"text": _label_text(value),
 			"visible": segment != null and segment.is_visible_in_tree(),
 		}
-	# The HUD row and the phone AppGrid reuse the same tile node names, and
-	# only one surface can show at a time: the chrome hides under a modal, and
-	# the phone grid hides while Pause is closed or its Controls view is up.
+	# The HUD row and the phone reuse the same tile node names, and only one
+	# surface can show at a time: the chrome hides under a modal, and the
+	# phone's grid and Controls tile hide while Pause is closed or its
+	# Controls view is up.
 	var shortcuts := {}
 	for bar in [
 		chrome.get_node_or_null("Shortcuts") as Control,
 		hud._pause_panel.find_child("AppGrid", true, false) as Control,
+		hud._pause_panel.find_child("Actions", true, false) as Control,
 	]:
 		if bar == null:
 			continue
@@ -1749,6 +1769,7 @@ func _hud_state(world: WorldShell) -> Dictionary:
 			"kumo_mart": hud._kumo_panel.is_visible_in_tree(),
 			"pause": hud._pause_panel.is_visible_in_tree(),
 			"settings": hud._settings_panel.is_visible_in_tree(),
+			"messages": hud._messages_panel.is_visible_in_tree(),
 		},
 		"controls": hud._pause_panel.is_showing_controls(),
 		"tutorial_visible": tutorial != null and tutorial.is_visible_in_tree(),
@@ -1760,6 +1781,41 @@ func _hud_state(world: WorldShell) -> Dictionary:
 		},
 		"time_minutes": int(snapshot["time_minutes"]),
 		"player_position": player().global_position,
+		"unread": StoryRules.unread_count(snapshot),
+		"badges": {
+			"hud": _badge_state(chrome._messages_tile),
+			"phone": _badge_state(hud._pause_panel._messages_tile),
+		},
+		"banner": {
+			"text": _label_text(chrome._banner_preview) if chrome._banner.visible else "",
+			"visible": chrome._banner.is_visible_in_tree(),
+		},
+		"story_scene": _story_scene_state(hud._story_scene_panel),
+		"messages": _messages_state(hud._messages_panel),
+	}
+
+## A Messages tile's unread circle: the count it holds, "" for none, and
+## whether that circle is on screen now.
+func _badge_state(tile: Button) -> Dictionary:
+	var circle := tile.get_node_or_null("Unread") as Panel
+	return {
+		"text": (circle.get_node("Count") as Label).text if circle != null and circle.visible else "",
+		"visible": circle != null and circle.is_visible_in_tree(),
+	}
+
+## Whether the story scene shows, and its "line / total" counter.
+func _story_scene_state(scene: StoryScenePanel) -> Dictionary:
+	var shown := scene.is_visible_in_tree()
+	return {"visible": shown, "line": scene.line_counter_text() if shown else ""}
+
+## The open Messages app's date pills, NEW pill and scroll offset.
+func _messages_state(messages: MessagesPanel) -> Variant:
+	if not messages.is_visible_in_tree():
+		return null
+	return {
+		"dates": messages.date_texts(),
+		"new": messages.pill_text(),
+		"scroll": (messages.find_child("Chat", true, false) as ScrollContainer).scroll_vertical,
 	}
 
 ## A label's displayed text, auto-translated like every HUD label, whether or

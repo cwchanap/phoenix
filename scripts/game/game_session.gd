@@ -19,6 +19,8 @@ var _stamina: int = GameRules.MAX_STAMINA
 var _weather: GameRules.Weather = GameRules.Weather.SUNNY
 ## This month's weather, one entry per day so far: it restarts each month.
 var _weather_history: Array[StringName] = [GameRules.weather_key(GameRules.Weather.SUNNY)]
+## The closed month's weather, one entry per day; empty in the first month.
+var _last_month_weather: Array[StringName] = []
 var _selected_seed: GameRules.CropKind = GameRules.CropKind.TURNIP
 var _money: int = GameRules.STARTING_MONEY
 ## The bag and the warehouse (HPA-1270): item id -> count, canonical.
@@ -38,8 +40,21 @@ var _tutorial_progress: Dictionary = ContentRules.initial_tutorial_progress()
 var _owned_tools: Array[StringName] = []
 ## Today's Kumo Mart parcel: item id -> quantity, paid and delivered overnight.
 var _parcel: Dictionary = {}
+## The story beats played so far (HPA-957): beat id -> running day.
+var _story: Dictionary = {}
+## How many arrived chats the Messages app has read.
+var _messages_read := 0
+## The scene beat waiting to be shown, or &"" when none is. Never saved: the
+## scene blocks the world until it closes and the game saves only overnight.
+var _pending_scene: StringName = &""
 var _farm: Array[Dictionary] = []
 var _farm_index_by_cell: Dictionary = {}
+## The crops the season change cleared last night (HPA-958), `{cell, kind,
+## growth}` each: drawn grey until the next night or until planted over. While
+## a farm beat still waits to show the field, they stay until its scene closes.
+var _husks: Array[Dictionary] = []
+## How many crops the last season change cleared; it outlives `_husks`.
+var _last_season_withered := 0
 ## One entry per HillsContract spot, in its order: the hits it has left and,
 ## once used up, the nights until it grows back (HPA-1273).
 var _spots: Array[Dictionary] = []
@@ -80,6 +95,7 @@ func state() -> Dictionary:
         "stamina": _stamina,
         "weather": GameRules.weather_key(_weather),
         "weather_history": _weather_history.duplicate(),
+        "last_month_weather": _last_month_weather.duplicate(),
         "selected_seed": GameRules.crop_key(_selected_seed),
         "money": _money,
         "bag": _bag.duplicate(),
@@ -87,6 +103,8 @@ func state() -> Dictionary:
         "warehouse_level": _warehouse_level,
         "pending_shipment": _pending_shipment.duplicate(),
         "farm": _farm_snapshot(),
+        "husks": _husks_snapshot(),
+        "last_season_withered": _last_season_withered,
         "spots": _spots.duplicate(true),
         "furniture": _furniture.duplicate(true),
         "pending_morning_summary": _pending_morning_summary,
@@ -97,6 +115,8 @@ func state() -> Dictionary:
         "month_shipped": _month_shipped.duplicate(),
         "owned_tools": _owned_tools.duplicate(),
         "parcel": _parcel.duplicate(),
+        "story": _story.duplicate(),
+        "messages_read": _messages_read,
     }.duplicate(true)
 
 func snapshot() -> Dictionary:
@@ -108,6 +128,7 @@ func snapshot() -> Dictionary:
         "max_stamina": GameRules.MAX_STAMINA,
         "weather": state_result["weather"],
         "weather_history": state_result["weather_history"],
+        "last_month_weather": state_result["last_month_weather"],
         "selected_seed": state_result["selected_seed"],
         "money": state_result["money"],
         "bag": state_result["bag"],
@@ -119,6 +140,8 @@ func snapshot() -> Dictionary:
         "harvested": ItemRules.crop_counts(_bag, ItemRules.ItemType.CROP),
         "pending_shipment": state_result["pending_shipment"],
         "farm": state_result["farm"],
+        "husks": state_result["husks"],
+        "last_season_withered": state_result["last_season_withered"],
         "spots": state_result["spots"],
         "furniture": state_result["furniture"],
         "pending_morning_summary": state_result["pending_morning_summary"],
@@ -129,6 +152,11 @@ func snapshot() -> Dictionary:
         "month_shipped": state_result["month_shipped"],
         "owned_tools": state_result["owned_tools"],
         "parcel": state_result["parcel"],
+        "story": state_result["story"],
+        "messages_read": state_result["messages_read"],
+        # The scene waiting to be shown is live state only: the game saves
+        # overnight, when no scene can be open.
+        "pending_scene": _pending_scene,
         "location": _location,
     }
     for id in range(VillagerRules.VillagerId.size()):
@@ -143,11 +171,7 @@ func restore_state(candidate: Dictionary) -> bool:
     if SessionStateValidator.state_error(candidate) != "":
         return false
 
-    var weather_history: Array[StringName] = []
-    for weather_value in candidate["weather_history"]:
-        var weather_key := StringName(weather_value)
-        var weather_index := GameRules.WEATHER_KEYS.find(weather_key)
-        weather_history.append(GameRules.WEATHER_KEYS[weather_index])
+    var weather_history := _weather_array(candidate["weather_history"])
     var tutorial_progress := {}
     for id in ContentRules.tutorial_keys():
         var field := SessionStateValidator.named_dictionary_value(candidate["tutorial"], id, "tutorial %s" % id)
@@ -188,6 +212,7 @@ func restore_state(candidate: Dictionary) -> bool:
     _stamina = int(candidate["stamina"])
     _weather = GameRules.WEATHER_KEYS.find(StringName(candidate["weather"]))
     _weather_history = weather_history
+    _last_month_weather = _weather_array(candidate["last_month_weather"])
     _selected_seed = GameRules.CROP_KEYS.find(StringName(candidate["selected_seed"]))
     _money = int(candidate["money"])
     _bag = ItemRules.canonical(candidate["bag"])
@@ -200,8 +225,15 @@ func restore_state(candidate: Dictionary) -> bool:
     _month_shipped = _sellable_counts(candidate["month_shipped"])
     _owned_tools = CatalogRules.canonical_tools(candidate["owned_tools"])
     _parcel = CatalogRules.canonical_parcel(candidate["parcel"])
+    _story = {}
+    for beat_key in candidate["story"]:
+        _story[StringName(beat_key)] = int(candidate["story"][beat_key])
+    _messages_read = int(candidate["messages_read"])
+    _pending_scene = &""
     _farm = farm
     _rebuild_farm_index()
+    _husks = _husks_array(candidate["husks"])
+    _last_season_withered = int(candidate["last_season_withered"])
     _spots = spots
     _furniture = furniture
     _relationships = relationships
@@ -464,6 +496,10 @@ func plant(target_cell: Variant) -> GameRules.CommandCode:
         "watered_today": false,
     }
     _farm[index] = tile
+    for husk_index in _husks.size():
+        if _husks[husk_index]["cell"] == tile["cell"]:
+            _husks.remove_at(husk_index)
+            break
     _bag = ItemRules.removed(_bag, ItemRules.seed_item(_selected_seed), 1)
     _commit_budget(budget)
     return _commit(GameRules.CommandCode.CROP_PLANTED)
@@ -512,6 +548,7 @@ func harvest(target_cell: Variant) -> GameRules.CommandCode:
     _farm[index] = tile
     _bag = ItemRules.added(_bag, ItemRules.crop_item(kind), 1)
     _commit_budget(budget)
+    _play_beats(StoryRules.Trigger.CROP_HARVESTED, kind)
     return _commit(GameRules.CommandCode.CROP_HARVESTED)
 
 ## Works the faced hills spot once: the same day rules as farming, so it
@@ -825,6 +862,14 @@ func talk_to(
         points_gained = VillagerRules.TALK_POINTS
         relationship["points"] = int(relationship["points"]) + points_gained
 
+    # A waiting story beat takes the daily line's place (HPA-958): the scene
+    # opens instead of the card, and the close-friend talk stays unused.
+    var waiting := _pending_scene
+    _play_beats(StoryRules.Trigger.VILLAGER_TALK, villager_id)
+    if _pending_scene != waiting:
+        var no_lines: Array[String] = []
+        return _social_success(GameRules.CommandCode.VILLAGER_TALKED, no_lines, points_gained)
+
     var level: VillagerRules.RelationshipLevel = VillagerRules.relationship_level(int(relationship["points"]))
     if level == VillagerRules.RelationshipLevel.CLOSE_FRIEND and not bool(relationship["close_friend_dialogue_seen"]):
         relationship["close_friend_dialogue_seen"] = true
@@ -885,6 +930,9 @@ func sleep(target_cell: Variant) -> GameRules.CommandCode:
         or target_cell != HouseContract.BED_CELL
     ):
         return GameRules.CommandCode.NOT_AT_BED
+    # Bedtime counts as that evening, so an un-arrived chat is dated the day
+    # he lay down and not the morning he wakes.
+    _play_beats(StoryRules.Trigger.EVENING, 24 * 60)
     _end_day()
     return _commit(GameRules.CommandCode.DAY_ADVANCED)
 
@@ -899,8 +947,10 @@ func use_door(target_cell: Variant) -> GameRules.CommandCode:
         return GameRules.CommandCode.NOT_AT_DOOR
     if _location == GameRules.MapId.FARM and target_cell == WorldContract.HOUSE_DOOR_CELL:
         _location = GameRules.MapId.HOUSE
+        _play_beats(StoryRules.Trigger.EVENING, _time_minutes)
     elif _location == GameRules.MapId.HOUSE and target_cell == HouseContract.DOOR_CELL:
         _location = GameRules.MapId.FARM
+        _play_farm_beats()
     else:
         return GameRules.CommandCode.NOT_AT_DOOR
     return _commit(GameRules.CommandCode.DOOR_USED)
@@ -993,19 +1043,28 @@ func acknowledge_month_report() -> GameRules.CommandCode:
 ## month's last day it also closes the month: the summary carries that
 ## month's shipped counts for the report, and the month's counts and weather
 ## start over. On a season's last night every crop that does not grow in the
-## new season withers before it can grow (HPA-1272); tomorrow's weather rolls
-## against the new season's rain chance.
+## new season withers before it can grow (HPA-1272), leaving a husk for one
+## day (HPA-958); tomorrow's weather rolls against the new season's rain
+## chance, and is sunny on a season's first and last days.
 func _end_day() -> void:
     var completed_day := _day
     var completed_weather := _weather
     var stamina_restored := GameRules.MAX_STAMINA - _stamina
     var next_season := CalendarRules.season_of_day(completed_day + 1)
     var season_changes := CalendarRules.is_season_start(completed_day + 1)
-    var next_weather := GameRules.weather_from_roll(float(_weather_roll.call()), next_season)
+    var next_weather := GameRules.weather_for_day(completed_day + 1, float(_weather_roll.call()))
+    # A farm beat still waiting to show the field keeps its husks and its sun.
+    var field_waits := (
+        StoryRules.due_beat(StoryRules.Trigger.ON_FARM, 0, _story, completed_day + 1) != &""
+    )
+    if field_waits:
+        next_weather = GameRules.Weather.SUNNY
 
     var crops_advanced := 0
     var crops_withered := 0
     var season_withered := 0
+    if season_changes or not field_waits:
+        _husks = []
     for index in _farm.size():
         var tile: Dictionary = _farm[index]
         if tile["crop"] == null:
@@ -1013,6 +1072,7 @@ func _end_day() -> void:
         var crop: Dictionary = tile["crop"]
         var kind: GameRules.CropKind = crop["kind"]
         if season_changes and not GameRules.grows_in(kind, next_season):
+            _husks.append({"cell": tile["cell"], "kind": kind, "growth": int(crop["growth"])})
             tile["crop"] = null
             _farm[index] = tile
             season_withered += 1
@@ -1034,6 +1094,9 @@ func _end_day() -> void:
         tile["crop"] = crop
         _farm[index] = tile
 
+    if season_changes:
+        _last_season_withered = season_withered
+
     # A used-up spot counts down its nights and grows back whole.
     for index in _spots.size():
         var spot: Dictionary = _spots[index]
@@ -1048,6 +1111,7 @@ func _end_day() -> void:
     if CalendarRules.is_market_day(completed_day):
         month_shipped = _month_shipped.duplicate()
         _month_shipped = ItemRules.empty_sellable_counts()
+        _last_month_weather = _weather_history
         _weather_history = []
     _day += 1
     _time_minutes = GameRules.DAY_START_MINUTES
@@ -1109,6 +1173,7 @@ func acknowledge_morning_summary() -> GameRules.CommandCode:
     if _pending_morning_summary["month_shipped"] != null:
         return GameRules.CommandCode.DAY_SUMMARY_PENDING
     _pending_morning_summary = null
+    _play_farm_beats()
     return GameRules.CommandCode.DAY_STARTED
 
 func advance_clock(minutes: int) -> bool:
@@ -1126,6 +1191,62 @@ func acknowledge_intro() -> GameRules.CommandCode:
         return GameRules.CommandCode.INTRO_ALREADY_ACKNOWLEDGED
     _intro_acknowledged = true
     return GameRules.CommandCode.INTRO_ACKNOWLEDGED
+
+## Closes the scene waiting to be shown: finishing it and Esc both land
+## here. The scene counted as played when its trigger fired, so this only
+## clears the wait. It costs no time and works at any hour.
+func acknowledge_scene() -> GameRules.CommandCode:
+    if _pending_scene == &"":
+        return GameRules.CommandCode.NO_SCENE
+    _pending_scene = &""
+    # Husks kept past their day for a delayed farm scene go as it closes.
+    if not CalendarRules.is_season_start(_day):
+        _husks = []
+    return GameRules.CommandCode.SCENE_ACKNOWLEDGED
+
+## Looks in the brush by the field (HPA-958): it plays the stone's scene
+## while that is waiting, and costs no time or stamina.
+func inspect_stone(target_cell: Variant) -> GameRules.CommandCode:
+    var active_failure := _active_day_failure()
+    if active_failure != -1:
+        return active_failure
+    if (
+        _location != GameRules.MapId.FARM
+        or not (target_cell is Vector2i)
+        or target_cell != WorldContract.STONE_CELL
+        or _pending_scene != &""
+        or StoryRules.due_beat(StoryRules.Trigger.STONE, 0, _story, _day) == &""
+    ):
+        return GameRules.CommandCode.NOTHING_TO_INTERACT
+    _play_beats(StoryRules.Trigger.STONE, 0)
+    return _commit(GameRules.CommandCode.STONE_FOUND)
+
+## Marks every arrived chat read. It costs no time and works on any map.
+func read_messages() -> GameRules.CommandCode:
+    _messages_read = StoryRules.chats(_story).size()
+    return GameRules.CommandCode.MESSAGES_READ
+
+## Records every beat the trigger makes due today: the beat's id maps to
+## today's running day, and a scene beat also becomes the scene waiting to
+## be shown. While one scene waits, another scene beat stays unplayed until
+## its next trigger. Each caller runs this after every refusal of its
+## command, so a refused command never plays a beat.
+func _play_beats(trigger: StoryRules.Trigger, value: int) -> void:
+    for beat_row in StoryRules.BEATS:
+        if not StoryRules.is_due(beat_row, trigger, value, _story, _day):
+            continue
+        var kind: int = beat_row["kind"]
+        if kind == StoryRules.Kind.SCENE and _pending_scene != &"":
+            continue
+        _story[StringName(beat_row["id"])] = _day
+        if kind == StoryRules.Kind.SCENE:
+            _pending_scene = StringName(beat_row["id"])
+
+## The beats of Kenji being on the farm (HPA-958): after he walks out of the
+## house or wakes in the yard. They never play over a morning summary.
+func _play_farm_beats() -> void:
+    if _pending_morning_summary == null and _location == GameRules.MapId.FARM:
+        _play_beats(StoryRules.Trigger.ON_FARM, 0)
 
 func preview_travel(target_cell: Variant, destination: GameRules.MapId) -> Dictionary:
     var failure := _travel_failure(target_cell, destination)
@@ -1248,6 +1369,22 @@ static func _farm_array(value: Array) -> Variant:
         result.append(tile)
     return result
 
+static func _weather_array(value: Array) -> Array[StringName]:
+    var result: Array[StringName] = []
+    for weather_value in value:
+        result.append(GameRules.WEATHER_KEYS[GameRules.WEATHER_KEYS.find(StringName(weather_value))])
+    return result
+
+static func _husks_array(value: Array) -> Array[Dictionary]:
+    var result: Array[Dictionary] = []
+    for source in value:
+        result.append({
+            "cell": source["cell"],
+            "kind": GameRules.CROP_KEYS.find(StringName(source["kind"])),
+            "growth": int(source["growth"]),
+        })
+    return result
+
 static func _spots_array(value: Array) -> Array[Dictionary]:
     var result: Array[Dictionary] = []
     for source in value:
@@ -1299,6 +1436,16 @@ func _relationships_state() -> Dictionary:
             "gifted_today": relationship["gifted_today"],
             "close_friend_dialogue_seen": relationship["close_friend_dialogue_seen"],
         }
+    return result
+
+func _husks_snapshot() -> Array[Dictionary]:
+    var result: Array[Dictionary] = []
+    for husk in _husks:
+        result.append({
+            "cell": husk["cell"],
+            "kind": GameRules.crop_key(husk["kind"]),
+            "growth": husk["growth"],
+        })
     return result
 
 func _farm_snapshot() -> Array[Dictionary]:

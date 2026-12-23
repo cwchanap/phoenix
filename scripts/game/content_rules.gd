@@ -382,7 +382,7 @@ const PROLOGUE_SCENES: Array[Dictionary] = [
             },
             {
                 "kind": LineKind.NOTE,
-                "text": "The soil here is good. It has only been lonely. Please take good care of it for me. — Moriyama",
+                "text": "The soil here is good. It has only been lonely. Please take good care of it for me. Please don't let it go hungry. — Moriyama",
             },
             {
                 "kind": LineKind.INNER_VOICE,

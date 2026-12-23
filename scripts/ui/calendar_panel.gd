@@ -1,9 +1,11 @@
 class_name CalendarPanel
 extends Control
 ## The calendar phone app: a month page (HPA-1271). Q and E page through the
-## twelve months ahead on a strip coloured by season. A page marks today, the
-## Harvest Market on the month's last day, this month's weather so far
-## (never a forecast) and each planted crop's earliest harvest, computed from
+## twelve months ahead on a strip coloured by season; once a month has closed
+## the page before the current one is that month instead (HPA-958). A page
+## marks today, the Harvest Market on the month's last day, the weather so far
+## this month and all of last month's (never a forecast) and each planted
+## crop's earliest harvest, computed from
 ## the farm snapshot; the Coming Up card lists those days in order. GameHud
 ## owns the modal; the panel owns only which page it shows.
 
@@ -25,7 +27,8 @@ const COMING_UP_SCROLL_STEP := 44
 
 var _snapshot: Dictionary = {}
 var _frame: PhoneFrame
-## How many months past the current one the page shows, 0..11.
+## How many months past the current one the page shows, 0..11; the last one
+## is last month, when there is one.
 var _page := 0
 var _season_tag: SlantTag
 var _strip: Array[Dictionary] = []
@@ -61,7 +64,7 @@ func set_status_time(time_text: String) -> void:
 func status_time_text() -> String:
 	return _frame.status_time_text()
 
-## Pages forward (1) or back (-1), wrapping within the twelve months ahead.
+## Pages forward (1) or back (-1), wrapping round the twelve pages.
 func turn_page(step: int) -> void:
 	_page = posmod(_page + step, MONTHS)
 	_update_calendar()
@@ -72,6 +75,8 @@ func page() -> int:
 ## The day counter of the shown month's 1st.
 func page_start() -> int:
 	var start := CalendarRules.month_start(_current_day())
+	if _page == MONTHS - 1 and start > 1:
+		return CalendarRules.month_start(start - 1)
 	for _step in _page:
 		start = CalendarRules.next_month_start(start)
 	return start
@@ -431,8 +436,12 @@ func _update_calendar() -> void:
 	_market_note.text = tr("Market · %s") % DateText.short(market_day)
 	_update_strip(int(first["month"]))
 
-	var history: Array = _snapshot.get("weather_history", [])
-	var this_month := start == CalendarRules.month_start(current_day)
+	var this_month_start := CalendarRules.month_start(current_day)
+	var history: Array = []
+	if start == this_month_start:
+		history = _snapshot.get("weather_history", [])
+	elif start < this_month_start:
+		history = _snapshot.get("last_month_weather", [])
 	var readiness := _readiness_markers(current_day)
 	var offset := int(first["weekday"])
 	for slot in GRID_SLOTS:
@@ -464,14 +473,16 @@ func _update_calendar() -> void:
 		(cell["market"] as TextureRect).visible = is_market
 		var weather := cell["weather"] as TextureRect
 		var history_index := day_of_month - 1
+		var kinds: Array = readiness.get(day, []) if in_month else []
+		# On today's market two ripe crops fill the row; weather then gives way
+		# so the column keeps its width.
 		weather.visible = (
-			in_month and this_month and not is_market and history_index < history.size()
+			in_month and history_index < history.size() and not (is_market and kinds.size() > 1)
 		)
 		if weather.visible:
 			weather.texture = load(
 				WEATHER_TEXTURES.get(StringName(history[history_index]), WEATHER_TEXTURES[&"sunny"])
 			) as Texture2D
-		var kinds: Array = readiness.get(day, []) if in_month else []
 		cell["kinds"] = kinds
 		var readiness_icon := cell["readiness_icon"] as TextureRect
 		readiness_icon.visible = not kinds.is_empty()

@@ -28,10 +28,7 @@ func _snapshot(fields: Dictionary = {}) -> Dictionary:
 	for key in fields:
 		state[key] = fields[key]
 	if fields.has("day"):
-		var history: Array = []
-		for _day in CalendarRules.day_of_month(int(fields["day"])):
-			history.append(&"sunny")
-		state["weather_history"] = history
+		SeasonFixture.on_day(state, int(fields["day"]))
 	assert_eq(SessionStateValidator.state_error(state), "")
 	assert_true(session.restore_state(state))
 	return session.snapshot()

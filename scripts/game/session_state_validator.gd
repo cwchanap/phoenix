@@ -61,6 +61,13 @@ static func state_error(candidate: Variant) -> String:
         ):
             return "weather_history final entry must match weather"
 
+    var last_month_result := _array_field(state, "last_month_weather", "last_month_weather")
+    if not bool(last_month_result["ok"]):
+        return String(last_month_result["error"])
+    var last_month_error := _last_month_weather_state_error(last_month_result["value"], day)
+    if last_month_error != "":
+        return last_month_error
+
     var seed_result := _named_field(
         state,
         "selected_seed",
@@ -136,6 +143,12 @@ static func state_error(candidate: Variant) -> String:
     if farm_error != "":
         return farm_error
 
+    var withered_result := _non_negative_int_field(state, "last_season_withered", "last_season_withered")
+    if not bool(withered_result["ok"]):
+        return String(withered_result["error"])
+    if int(withered_result["value"]) > expected_cells.size():
+        return "last_season_withered is out of range"
+
     var spots_result := _array_field(state, "spots", "spots")
     if not bool(spots_result["ok"]):
         return String(spots_result["error"])
@@ -178,6 +191,36 @@ static func state_error(candidate: Variant) -> String:
     var tools_error := _owned_tools_state_error(tools_result["value"])
     if tools_error != "":
         return tools_error
+
+    var story_result := _dict_field(state, "story", "story")
+    if not bool(story_result["ok"]):
+        return String(story_result["error"])
+    var story: Dictionary = story_result["value"]
+    for beat_key in story:
+        var beat_result := _named(beat_key, StoryRules.ids(), "story beat %s" % beat_key)
+        if not bool(beat_result["ok"]):
+            return String(beat_result["error"])
+        var beat_day := _whole_int(story[beat_key], "story day for %s" % beat_key)
+        if not bool(beat_day["ok"]):
+            return String(beat_day["error"])
+        if int(beat_day["value"]) < 1 or int(beat_day["value"]) > day:
+            return "story day for %s is out of range" % beat_key
+
+    var husks_result := _array_field(state, "husks", "husks")
+    if not bool(husks_result["ok"]):
+        return String(husks_result["error"])
+    var husks: Array = husks_result["value"]
+    var husks_error := _husks_state_error(husks, farm_result["value"], expected_cells, day, story)
+    if husks_error != "":
+        return husks_error
+    if husks.size() > int(withered_result["value"]):
+        return "husks are more than the last season change cleared"
+
+    var read_result := _non_negative_int_field(state, "messages_read", "messages_read")
+    if not bool(read_result["ok"]):
+        return String(read_result["error"])
+    if int(read_result["value"]) > StoryRules.chats(story).size():
+        return "messages_read is above the arrived chats"
 
     var parcel_result := _dict_field(state, "parcel", "parcel")
     if not bool(parcel_result["ok"]):
@@ -499,6 +542,67 @@ static func _farm_state_error(value: Array, expected_cells: Array[Vector2i]) -> 
             return "farm[%d].crop.dry_nights must be zero on a mature or watered crop" % index
         if not bool(tilled_result["value"]):
             return "farm[%d] cannot contain a crop on untilled soil" % index
+    return ""
+
+## The closed month's weather: a whole month of it, or none before the first
+## month has closed.
+static func _last_month_weather_state_error(value: Array, day: int) -> String:
+    var month_start := CalendarRules.month_start(day)
+    var expected := 0 if month_start == 1 else CalendarRules.day_of_month(month_start - 1)
+    if value.size() != expected:
+        return "last_month_weather must contain one entry per day of last month"
+    for index in value.size():
+        var weather := _named(value[index], GameRules.WEATHER_KEYS, "last_month_weather[%d]" % index)
+        if not bool(weather["ok"]):
+            return String(weather["error"])
+    return ""
+
+## The season change's husks: `{cell, kind, growth}` each, on a tilled farm
+## cell that has no crop, and only on a season's first morning or while a farm
+## beat still waits to show them.
+static func _husks_state_error(
+    value: Array, farm: Array, expected_cells: Array[Vector2i], day: int, story: Dictionary
+) -> String:
+    var fresh := day > 1 and CalendarRules.is_season_start(day)
+    if (
+        not value.is_empty()
+        and not fresh
+        and StoryRules.due_beat(StoryRules.Trigger.ON_FARM, 0, story, day) == &""
+    ):
+        return "husks need a season's first morning or a waiting farm scene"
+    var seen: Array[Vector2i] = []
+    for index in value.size():
+        var label := "husks[%d]" % index
+        var husk_result := _dictionary(value[index], label)
+        if not bool(husk_result["ok"]):
+            return String(husk_result["error"])
+        var husk: Dictionary = husk_result["value"]
+        if husk.size() != 3:
+            return "%s has an invalid shape" % label
+        var cell_field := _field(husk, "cell", label + ".cell")
+        if not bool(cell_field["ok"]):
+            return String(cell_field["error"])
+        if not (cell_field["value"] is Vector2i):
+            return "%s.cell must be a Vector2i" % label
+        var cell: Vector2i = cell_field["value"]
+        var tile_index := expected_cells.find(cell)
+        if tile_index == -1 or seen.has(cell):
+            return "%s.cell must be a farm cell of its own" % label
+        seen.append(cell)
+        var tile: Dictionary = farm[tile_index]
+        if not bool(tile["tilled"]) or tile["crop"] != null:
+            return "%s.cell must be tilled soil with no crop" % label
+        var kind_result := _named_field(husk, "kind", GameRules.CROP_KEYS, label + ".kind")
+        if not bool(kind_result["ok"]):
+            return String(kind_result["error"])
+        var kind := GameRules.CROP_KEYS.find(StringName(kind_result["value"]))
+        if GameRules.grows_on(kind, day):
+            return "%s.kind must be out of season" % label
+        var growth_result := _non_negative_int_field(husk, "growth", label + ".growth")
+        if not bool(growth_result["ok"]):
+            return String(growth_result["error"])
+        if int(growth_result["value"]) > GameRules.growth_nights(kind):
+            return "%s.growth is out of range" % label
     return ""
 
 static func _relationship_state_error(value: Dictionary) -> String:

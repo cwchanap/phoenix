@@ -52,8 +52,12 @@ func test_the_door_goes_in_and_out_for_free_at_any_hour() -> void:
     assert_eq(_location(session), GameRules.MapId.FARM)
     assert_eq(session.snapshot(), before, "no minute, stamina, item or day moved")
 
-    # Past the farming cutoff a farmer can still go in and out.
-    _restore_with(session, {"time_minutes": GameRules.ACTION_CUTOFF_MINUTES})
+    # Past the farming cutoff a farmer can still go in and out; S1 has
+    # already played, so the evening visit records nothing new (HPA-957).
+    _restore_with(session, {
+        "time_minutes": GameRules.ACTION_CUTOFF_MINUTES,
+        "story": {&"s1_chat": 1},
+    })
     before = session.snapshot()
     assert_eq(session.use_door(FARM_DOOR), GameRules.CommandCode.DOOR_USED)
     assert_eq(session.use_door(HOUSE_DOOR), GameRules.CommandCode.DOOR_USED)
@@ -415,7 +419,7 @@ func _full_layout() -> Array:
     ]
 
 func test_a_layout_survives_the_save_file() -> void:
-    assert_eq(SaveFileCodec.SCHEMA_VERSION, 12)
+    assert_eq(SaveFileCodec.SCHEMA_VERSION, 14)
     var session := _indoors({&"wood": 4}, _full_layout())
     var original := session.state()
     assert_eq(SessionStateValidator.state_error(original), "")
