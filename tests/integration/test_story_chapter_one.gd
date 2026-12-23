@@ -320,7 +320,8 @@ func test_the_wind_follows_the_sound_setting_through_its_scene() -> void:
     assert_false(_river(world).playing, "but not the river")
     assert_eq(
         _wind(world).volume_db,
-        hud._settings.db_for_level(UiSettings.DEFAULT_SOUND) + GameHud.AMBIENCE_HEADROOM_DB,
+        hud._settings.db_for_level(UiSettings.DEFAULT_SOUND),
+        "the quiet take plays without the ambience headroom",
     )
     var playback := _wind(world).get_stream_playback()
     hud.render(snapshot)
