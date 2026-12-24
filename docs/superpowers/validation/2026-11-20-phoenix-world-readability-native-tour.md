@@ -1,5 +1,7 @@
 # HPA-743 native visual verification — world readability tour and Linear B2 comparison
 
+> Archived evidence: referenced generated captures are no longer tracked in the current tree. See [validation evidence at the pre-cleanup revision](https://github.com/cwchanap/phoenix/tree/46991d6d922ffa09f77725ea541f5e1e9c233158/docs/superpowers/validation). Filenames and results retain their original meaning.
+
 Date: 2026-11-20
 Build: committed `HEAD` = `95f6c28` (branch `jack65786656/hpa-743-make-the-world-easy-to-use-and-read`, PR #46)
 Operator: agent-operated native run (agent vision review of real rendered captures), not a human playtest.
@@ -36,7 +38,7 @@ Runtime: Godot 4.7.1.stable.official.a13da4feb (`Godot_v4.7.1-stable_linux.arm64
 
 ## Captures
 
-The [full 22-frame evidence set](https://github.com/cwchanap/phoenix/tree/b14a3756e54c9949ca437c9f9ecfe0598140dd35/docs/superpowers/validation/hpa-743-tour-captures) is preserved at the original merge revision. The current tree keeps the truck fade/restore pair, east-edge prompt, and restored shop frame.
+The [full 22-frame evidence set](https://github.com/cwchanap/phoenix/tree/b14a3756e54c9949ca437c9f9ecfe0598140dd35/docs/superpowers/validation/hpa-743-tour-captures) is preserved at the original merge revision. The [previously retained truck and shop frames](https://github.com/cwchanap/phoenix/tree/46991d6d922ffa09f77725ea541f5e1e9c233158/docs/superpowers/validation/hpa-743-tour-captures) are archived at the pre-cleanup revision.
 
 | Capture | Asserted in-tour / visually verified |
 |---|---|

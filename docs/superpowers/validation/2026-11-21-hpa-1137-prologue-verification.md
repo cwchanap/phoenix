@@ -1,12 +1,14 @@
 # HPA-1137 prologue: verification record
 
+> Archived evidence: referenced generated captures are no longer tracked in the current tree. See [validation evidence at the pre-cleanup revision](https://github.com/cwchanap/phoenix/tree/46991d6d922ffa09f77725ea541f5e1e9c233158/docs/superpowers/validation). Filenames and results retain their original meaning.
+
 Agent-run evidence for the skippable six-scene prologue. The MCP-driven
 gate below is verified: the visual/signal-path run on `3982ac1` and the
 real-input (Enter/Esc) run on `08abbc6`. GitHub CI is green on `08abbc6`
 and remains the authority for the GdUnit e2e lane, which was not clean in
 a single full run on the shared host.
 
-The [complete checked-in capture set at the original merge revision](https://github.com/cwchanap/phoenix/tree/b14a3756e54c9949ca437c9f9ecfe0598140dd35/docs/superpowers/validation/hpa-1137-prologue) remains available. The current tree retains the English MCP sheet, Enter/Esc evidence pair, and narration-scrim sheet; other filenames below refer to the archived set.
+The [complete checked-in capture set at the original merge revision](https://github.com/cwchanap/phoenix/tree/b14a3756e54c9949ca437c9f9ecfe0598140dd35/docs/superpowers/validation/hpa-1137-prologue) remains available. The [previously retained English MCP sheet, Enter/Esc evidence pair, and narration-scrim sheet](https://github.com/cwchanap/phoenix/tree/46991d6d922ffa09f77725ea541f5e1e9c233158/docs/superpowers/validation/hpa-1137-prologue) are archived at the pre-cleanup revision.
 
 ## Environment
 
