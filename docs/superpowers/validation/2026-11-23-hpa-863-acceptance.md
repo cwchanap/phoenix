@@ -1,5 +1,7 @@
 # HPA-863 acceptance ledger — farm v2 world art
 
+> Archived evidence: referenced generated captures are no longer tracked in the current tree. See [validation evidence at the pre-cleanup revision](https://github.com/cwchanap/phoenix/tree/46991d6d922ffa09f77725ea541f5e1e9c233158/docs/superpowers/validation). Filenames and results retain their original meaning.
+
 Date: 2026-11-23, updated 2026-11-25
 Branch: `plan/hpa-863-farm-map-v2-world-art`
 Status: **Implementation and local acceptance evidence recorded at `b0726f4`;
