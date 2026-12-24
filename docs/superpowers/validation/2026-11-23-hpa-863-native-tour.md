@@ -45,7 +45,7 @@ capture's dimensions before writing it.
 
 ## Captures
 
-Committed at `docs/superpowers/validation/hpa-863-tour-captures/`.
+The generated PNG captures are archived at [`docs/superpowers/validation/hpa-863-tour-captures/`](https://github.com/cwchanap/phoenix/tree/46991d6d922ffa09f77725ea541f5e1e9c233158/docs/superpowers/validation/hpa-863-tour-captures).
 
 | Capture | Pose | Check |
 | --- | --- | --- |
