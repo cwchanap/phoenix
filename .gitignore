@@ -32,4 +32,6 @@ playwright-report/
 /docs/superpowers/validation/**/*.[hH][eE][iI][cC]
 /docs/superpowers/validation/**/*.[sS][vV][gG]
 /docs/superpowers/validation/**/*.[iI][cC][oO]
+/docs/superpowers/validation/**/*.[wW][eE][bB][mM]
+/docs/superpowers/validation/**/*.[mM][pP][4]
 !/docs/superpowers/validation/source/**
