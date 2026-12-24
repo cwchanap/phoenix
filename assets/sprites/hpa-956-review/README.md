@@ -14,7 +14,7 @@ OpenAI built-in image generation in Codex Cloud, with the owner's approval for t
 
 Run `bash assets/sprites/hpa-956-review/build.sh` from the repository root after restoring the two sources. The script separates the stone and soil, fits the soil to the 2:1 projection, pads both layers and applies a supersampled circular mask to Kenta. ImageMagick 7 uses area averaging for each reduction.
 
-The [contact sheet](../../../docs/superpowers/validation/hpa-956-comparison.png) composites Godot 4.7.2 imports with existing farm grass, fences, bushes, reeds and Kenji's right-facing idle frame at 3× camera zoom. The avatar samples use area averaging.
+The [contact sheet](https://github.com/cwchanap/phoenix/blob/46991d6d922ffa09f77725ea541f5e1e9c233158/docs/superpowers/validation/hpa-956-comparison.png) composites Godot 4.7.2 imports with existing farm grass, fences, bushes, reeds and Kenji's right-facing idle frame at 3× camera zoom. The avatar samples use area averaging.
 
 ## Stone and soil
 

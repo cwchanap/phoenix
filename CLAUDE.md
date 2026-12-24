@@ -1108,8 +1108,9 @@ and late interactions end to end on the pre-seeding build.
   promoted `assets/sprites/world-v2/` art. The v2 contract above and
   `docs/superpowers/specs/2026-11-21-phoenix-farm-v2-world-art-design.md`
   are the reference; HPA-863 validation lives in
-  `docs/superpowers/validation/2026-11-23-hpa-863-native-tour.md` and its
-  capture folder. Old `24x20` saves are rejected by farm-cell validation,
+  `docs/superpowers/validation/2026-11-23-hpa-863-native-tour.md`; its
+  generated capture folder is archived at the record's pinned pre-cleanup
+  revision. Old `24x20` saves are rejected by farm-cell validation,
   with no migration.
 
 ## DVC assets
@@ -1119,8 +1120,10 @@ live in DVC, not Git: each file has an explicit per-file `.dvc` pointer next
 to its tracked `.import` sidecar, and the bytes sit in the `gdrive_storage`
 remote (`.dvc/config`). A fresh checkout has pointer stubs until assets are
 restored. Text, `.import`/`.uid` sidecars, prompts, JSON and licenses stay
-tracked in Git; curated evidence under `docs/` and `tests/visual/` also
-stays in Git.
+tracked in Git. Generated validation captures under
+`docs/superpowers/validation/` stay out of Git; written validation records,
+source mockups under `docs/superpowers/validation/source/`, and curated
+reference evidence under `tests/visual/` stay in Git.
 
 Install the pinned tooling once per machine (never `pip`; uv only):
 
