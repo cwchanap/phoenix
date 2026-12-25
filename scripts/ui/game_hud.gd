@@ -2,6 +2,7 @@ class_name GameHud
 extends CanvasLayer
 
 signal pick_slot_requested(index: int)
+signal assign_slot_requested(seed_id: StringName, index: int)
 signal buy_requested(kind: int, quantity: int)
 signal tool_requested(item_id: StringName)
 signal order_requested(item_id: StringName, quantity: int)
@@ -1283,7 +1284,11 @@ func _handle_slot_press(index: int) -> bool:
     if _onboarding_overlay.is_opening_visible():
         return false
     if _bag_panel.visible:
-        return false
+        var seed_id := _bag_panel.assignable_seed()
+        if seed_id == &"":
+            return false
+        assign_slot_requested.emit(seed_id, index)
+        return true
     if has_blocking_modal():
         return false
     pick_slot_requested.emit(index)

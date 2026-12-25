@@ -101,6 +101,7 @@ func _ready() -> void:
     player.target_highlight = $TargetHighlight as Line2D
 
     hud.pick_slot_requested.connect(_on_pick_slot_requested)
+    hud.assign_slot_requested.connect(_on_assign_slot_requested)
     hud.buy_requested.connect(_on_buy_requested)
     hud.tool_requested.connect(_on_tool_requested)
     hud.order_requested.connect(_on_order_requested)
@@ -698,6 +699,9 @@ func _on_pick_slot_requested(index: int) -> void:
     if code == GameRules.CommandCode.SEED_SELECTED:
         _cancel_action_hold()
     _finish_command(code)
+
+func _on_assign_slot_requested(seed_id: StringName, index: int) -> void:
+    _finish_command(_session.assign_slot(seed_id, index))
 
 func _on_buy_requested(kind: int, quantity: int) -> void:
     _finish_command(_session.buy_seeds(kind, quantity, _submit_target_cell()))

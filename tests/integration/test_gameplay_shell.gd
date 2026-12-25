@@ -3803,6 +3803,165 @@ func test_seed_slot_row_hides_under_every_panel_except_bag_and_respects_prologue
         hud._reconcile_modal_presentation()
     assert_true(row.visible, "SeedSlotRow returns once modals close")
 
+func test_bag_arranges_seed_slots_by_key_and_click_and_keeps_cursor() -> void:
+    var world := _world()
+    var hud := _hud(world)
+    var bag := hud._bag_panel
+    var row := hud.seed_slot_row()
+    # Start with Turnip (slot 1), Tomato (slot 3), Corn unslotted in the Bag.
+    var state := world._session.state()
+    state["bag"] = {&"turnip_seeds": 2, &"tomato_seeds": 2, &"corn_seeds": 3}
+    state["seed_slots"] = [
+        &"turnip_seeds", &"", &"tomato_seeds", &"", &"", &"", &"", &"",
+    ]
+    state["picked_slot"] = 0
+    assert_true(world._session.restore_state(state))
+    world._refresh_from_session()
+    hud.open_bag()
+    await get_tree().process_frame
+
+    var find_tile := func(item_id: StringName) -> int:
+        var list := bag.stacks()
+        for i in list.size():
+            if list[i]["item"] == item_id:
+                return i
+        return -1
+
+    # Select Corn (unslotted) and assign to empty slot 4 by key, then by click.
+    for via_click in [false, true]:
+        if via_click:
+            state["bag"] = {&"turnip_seeds": 2, &"tomato_seeds": 2, &"corn_seeds": 3}
+            state["seed_slots"] = [
+                &"turnip_seeds", &"", &"tomato_seeds", &"", &"", &"", &"", &"",
+            ]
+            state["picked_slot"] = 0
+            assert_true(world._session.restore_state(state))
+            world._refresh_from_session()
+            await get_tree().process_frame
+
+        var corn_idx: int = find_tile.call(&"corn_seeds")
+        var turnip_idx: int = find_tile.call(&"turnip_seeds")
+        var tomato_idx: int = find_tile.call(&"tomato_seeds")
+        assert_eq(bag.tile_slot_number(turnip_idx), 1)
+        assert_eq(bag.tile_slot_number(tomato_idx), 3)
+        assert_eq(bag.tile_slot_number(corn_idx), 0)
+
+        var trigger := func(slot_index: int) -> void:
+            if via_click:
+                row.slot_button(slot_index).pressed.emit()
+            else:
+                var ev := InputEventKey.new()
+                ev.physical_keycode = KEY_1 + slot_index
+                ev.pressed = true
+                hud._unhandled_input(ev)
+
+        bag._cursor = corn_idx
+        bag._update_view()
+        var cursor_before := bag.selected_stack()
+        trigger.call(3)  # Corn -> empty slot 4
+        assert_eq(bag.selected_stack(), cursor_before, "cursor never moves on assign")
+        assert_eq(world._session.snapshot()["seed_slots"][3], &"corn_seeds")
+        assert_eq(bag.tile_slot_number(corn_idx), 4)
+        assert_eq(row.slot_count_text(3), "3")
+
+        # Swap Turnip (slot 1) with Tomato (slot 3).
+        bag._cursor = turnip_idx
+        bag._update_view()
+        trigger.call(2)
+        assert_eq(world._session.snapshot()["seed_slots"][0], &"tomato_seeds")
+        assert_eq(world._session.snapshot()["seed_slots"][2], &"turnip_seeds")
+        assert_eq(bag.tile_slot_number(tomato_idx), 1)
+        assert_eq(bag.tile_slot_number(turnip_idx), 3)
+        assert_eq(world._session.snapshot()["picked_slot"], 0, "pick stays on slot 1")
+        assert_eq(row.picked_name_text(), "Tomato")
+
+        # Move Turnip (slot 3) to empty slot 2 (swap with empty).
+        trigger.call(1)
+        assert_eq(world._session.snapshot()["seed_slots"][1], &"turnip_seeds")
+        assert_eq(world._session.snapshot()["seed_slots"][2], &"")
+        assert_eq(bag.tile_slot_number(turnip_idx), 2)
+
+        # Take Corn (slot 4) out with its own slot number.
+        bag._cursor = corn_idx
+        bag._update_view()
+        trigger.call(3)
+        assert_eq(world._session.snapshot()["seed_slots"][3], &"")
+        assert_eq(bag.tile_slot_number(corn_idx), 0)
+
+        # Replace Tomato (slot 1) with unslotted Corn.
+        trigger.call(0)
+        assert_eq(world._session.snapshot()["seed_slots"][0], &"corn_seeds")
+        assert_eq(bag.tile_slot_number(corn_idx), 1)
+        assert_eq(bag.tile_slot_number(tomato_idx), 0)
+        assert_eq(row.picked_name_text(), "Corn")
+
+    # Bag footer stays inside the phone footer across all 3 locales.
+    var footer_row := bag.phone_frame().footer_mount()
+    for locale in ["en", "zh_TW", "ja"]:
+        TranslationServer.set_locale(locale)
+        bag.present(world._session.snapshot())
+        await get_tree().process_frame
+        await get_tree().process_frame
+        assert_lte(
+            footer_row.get_combined_minimum_size().x,
+            480.0,
+            "%s Bag footer fits within 480 px" % locale,
+        )
+    TranslationServer.set_locale("en")
+    hud.close_bag()
+
+func test_bag_slot_assignment_is_inert_on_warehouse_sheet_and_non_seeds() -> void:
+    var world := _world()
+    var hud := _hud(world)
+    var bag := hud._bag_panel
+    var row := hud.seed_slot_row()
+    var state := world._session.state()
+    state["bag"] = {&"turnip_seeds": 2, &"turnip": 1, &"wood": 2, &"tatami_mat": 1}
+    state["warehouse"] = {&"potato_seeds": 2}
+    state["seed_slots"] = [&"turnip_seeds", &"", &"", &"", &"", &"", &"", &""]
+    assert_true(world._session.restore_state(state))
+    world._refresh_from_session()
+    hud.open_bag()
+    await get_tree().process_frame
+
+    var slots_before: Array = world._session.snapshot()["seed_slots"].duplicate()
+    var trigger := func(slot_index: int) -> void:
+        row.slot_button(slot_index).pressed.emit()
+        var ev := InputEventKey.new()
+        ev.physical_keycode = KEY_1 + slot_index
+        ev.pressed = true
+        hud._unhandled_input(ev)
+
+    # Non-seeds in Bag tab (crop, material, furniture).
+    for non_seed in [&"turnip", &"wood", &"tatami_mat"]:
+        for i in bag.stacks().size():
+            if bag.stacks()[i]["item"] == non_seed:
+                bag._cursor = i
+                bag._update_view()
+                assert_eq(bag.assignable_seed(), &"")
+                trigger.call(1)
+                assert_eq(world._session.snapshot()["seed_slots"], slots_before, "%s is inert" % non_seed)
+
+    # Seed selected with send sheet open.
+    for i in bag.stacks().size():
+        if bag.stacks()[i]["item"] == &"turnip_seeds":
+            bag._cursor = i
+            bag._update_view()
+    assert_eq(bag.assignable_seed(), &"turnip_seeds")
+    bag.open_sheet()
+    assert_true(bag.is_sheet_open())
+    assert_eq(bag.assignable_seed(), &"")
+    trigger.call(1)
+    assert_eq(world._session.snapshot()["seed_slots"], slots_before, "open send sheet is inert")
+    bag.close_sheet()
+
+    # Warehouse tab with a seed selected.
+    bag.select_tab(BagPanel.Tab.WAREHOUSE)
+    assert_eq(bag.assignable_seed(), &"")
+    assert_eq(bag.tile_slot_number(0), 0, "Warehouse tab hides slot numbers")
+    trigger.call(1)
+    assert_eq(world._session.snapshot()["seed_slots"], slots_before, "Warehouse tab is inert")
+    hud.close_bag()
 
 func test_market_day_copy_is_explicit_about_shipped_only() -> void:
     var world := _world()
