@@ -269,7 +269,8 @@ func test_planting_on_a_husk_drops_it() -> void:
     _sleep_and_wake(session)
     var state := session.state()
     state["bag"] = {&"tomato_seeds": 1}
-    state["selected_seed"] = &"tomato"
+    state["seed_slots"] = [&"tomato_seeds", &"", &"", &"", &"", &"", &"", &""]
+    state["picked_slot"] = 0
     assert_true(session.restore_state(state))
     var cells := WorldContract.farm_cells()
     assert_eq(session.plant(cells[0]), GameRules.CommandCode.CROP_PLANTED)

@@ -86,6 +86,8 @@ enum CommandCode {
     NO_SCENE,
     MESSAGES_READ,
     STONE_FOUND,
+    SLOT_ASSIGNED,
+    SLOT_UNCHANGED,
 }
 
 const DAY_START_MINUTES := 360
@@ -225,6 +227,16 @@ static func grows_in(kind: CropKind, season: CalendarRules.Season) -> bool:
 
 static func grows_on(kind: CropKind, day: int) -> bool:
     return grows_in(kind, CalendarRules.season_of_day(day))
+
+## The next season after `day`'s season in which `kind` grows (wrapping).
+static func next_growing_season(kind: CropKind, day: int) -> CalendarRules.Season:
+    var current := int(CalendarRules.season_of_day(day))
+    var count := CalendarRules.Season.size()
+    for step in range(1, count + 1):
+        var candidate := ((current + step) % count) as CalendarRules.Season
+        if grows_in(kind, candidate):
+            return candidate
+    return CalendarRules.season_of_day(day)
 
 ## The last day of the unbroken run of seasons `kind` grows in that holds
 ## `day` (Komatsuna's runs from 1 September to 31 May), or -1 when it does not

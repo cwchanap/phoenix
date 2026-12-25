@@ -68,14 +68,19 @@ static func state_error(candidate: Variant) -> String:
     if last_month_error != "":
         return last_month_error
 
-    var seed_result := _named_field(
-        state,
-        "selected_seed",
-        GameRules.CROP_KEYS,
-        "selected_seed",
-    )
-    if not bool(seed_result["ok"]):
-        return String(seed_result["error"])
+    var slots_result := _array_field(state, "seed_slots", "seed_slots")
+    if not bool(slots_result["ok"]):
+        return String(slots_result["error"])
+    var slots_error := _seed_slots_state_error(slots_result["value"])
+    if slots_error != "":
+        return slots_error
+
+    var picked_result := _int_field(state, "picked_slot", "picked_slot")
+    if not bool(picked_result["ok"]):
+        return String(picked_result["error"])
+    var picked_slot := int(picked_result["value"])
+    if picked_slot < 0 or picked_slot >= SeedSlots.SLOT_COUNT:
+        return "picked_slot is out of range"
 
     var money_result := _non_negative_int_field(state, "money", "money")
     if not bool(money_result["ok"]):
@@ -840,3 +845,21 @@ static func _morning_summary_state_error(
     if not CalendarRules.is_market_day(completed_day):
         return "pending_morning_summary.month_shipped needs a month's last day"
     return _counts_state_error(month_result["value"])
+
+static func _seed_slots_state_error(slots: Array) -> String:
+    if slots.size() != SeedSlots.SLOT_COUNT:
+        return "seed_slots must contain exactly %d entries" % SeedSlots.SLOT_COUNT
+    var seen: Dictionary = {}
+    for index in slots.size():
+        var entry: Variant = slots[index]
+        if not (entry is String or entry is StringName):
+            return "seed_slots[%d] must be a name" % index
+        var seed_id := StringName(entry)
+        if seed_id == &"":
+            continue
+        if not SeedSlots.is_seed_item(seed_id):
+            return "seed_slots[%d] is not a known seed item" % index
+        if seen.has(seed_id):
+            return "seed_slots contains duplicate seed %s" % seed_id
+        seen[seed_id] = true
+    return ""

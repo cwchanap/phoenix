@@ -746,7 +746,9 @@ func feedback_text(code: GameRules.CommandCode) -> String:
         GameRules.CommandCode.SCENE_ACKNOWLEDGED, \
         GameRules.CommandCode.NO_SCENE, \
         GameRules.CommandCode.MESSAGES_READ, \
-        GameRules.CommandCode.STONE_FOUND:
+        GameRules.CommandCode.STONE_FOUND, \
+        GameRules.CommandCode.SLOT_ASSIGNED, \
+        GameRules.CommandCode.SLOT_UNCHANGED:
             return ""
         GameRules.CommandCode.BAG_FULL:
             return "Bag full. Send items home with I."
@@ -857,7 +859,7 @@ func show_feedback(code: GameRules.CommandCode) -> void:
     # out-of-season refusal keeps the plain line.
     if code == GameRules.CommandCode.OUT_OF_SEASON and not _last_snapshot.is_empty():
         var seed := GameRules.CROP_KEYS.find(_last_snapshot["selected_seed"])
-        if not GameRules.grows_on(seed, int(_last_snapshot["day"])):
+        if seed >= 0 and not GameRules.grows_on(seed, int(_last_snapshot["day"])):
             text = DateText.grows_in(seed)
     if text != "":
         _toast_label.text = text
@@ -876,6 +878,7 @@ func show_feedback(code: GameRules.CommandCode) -> void:
 func _sfx_for_code(code: GameRules.CommandCode) -> AudioStream:
     match code:
         GameRules.CommandCode.SEED_SELECTED, \
+        GameRules.CommandCode.SLOT_ASSIGNED, \
         GameRules.CommandCode.TRAVELLED:
             return ACTION_SFX
         GameRules.CommandCode.SOIL_TILLED:
@@ -925,7 +928,8 @@ func _sfx_for_code(code: GameRules.CommandCode) -> AudioStream:
         GameRules.CommandCode.SCENE_ACKNOWLEDGED, \
         GameRules.CommandCode.NO_SCENE, \
         GameRules.CommandCode.MESSAGES_READ, \
-        GameRules.CommandCode.STONE_FOUND:
+        GameRules.CommandCode.STONE_FOUND, \
+        GameRules.CommandCode.SLOT_UNCHANGED:
             return null
         _:
             return CANCEL_SFX

@@ -21,7 +21,8 @@ var _weather: GameRules.Weather = GameRules.Weather.SUNNY
 var _weather_history: Array[StringName] = [GameRules.weather_key(GameRules.Weather.SUNNY)]
 ## The closed month's weather, one entry per day; empty in the first month.
 var _last_month_weather: Array[StringName] = []
-var _selected_seed: GameRules.CropKind = GameRules.CropKind.TURNIP
+var _seed_slots: Array[StringName] = SeedSlots.initial_slots()
+var _picked_slot: int = 0
 var _money: int = GameRules.STARTING_MONEY
 ## The bag and the warehouse (HPA-1270): item id -> count, canonical.
 var _bag: Dictionary = ItemRules.starting_bag()
@@ -96,7 +97,8 @@ func state() -> Dictionary:
         "weather": GameRules.weather_key(_weather),
         "weather_history": _weather_history.duplicate(),
         "last_month_weather": _last_month_weather.duplicate(),
-        "selected_seed": GameRules.crop_key(_selected_seed),
+        "seed_slots": _seed_slots.duplicate(),
+        "picked_slot": _picked_slot,
         "money": _money,
         "bag": _bag.duplicate(),
         "warehouse": _warehouse.duplicate(),
@@ -121,6 +123,7 @@ func state() -> Dictionary:
 
 func snapshot() -> Dictionary:
     var state_result := state()
+    var picked := _picked_crop()
     var result: Dictionary = {
         "day": state_result["day"],
         "time_minutes": state_result["time_minutes"],
@@ -129,12 +132,14 @@ func snapshot() -> Dictionary:
         "weather": state_result["weather"],
         "weather_history": state_result["weather_history"],
         "last_month_weather": state_result["last_month_weather"],
-        "selected_seed": state_result["selected_seed"],
+        "seed_slots": state_result["seed_slots"],
+        "picked_slot": state_result["picked_slot"],
+        "selected_seed": GameRules.crop_key(picked) if picked >= 0 else &"",
         "money": state_result["money"],
         "bag": state_result["bag"],
         "warehouse": state_result["warehouse"],
         "warehouse_level": state_result["warehouse_level"],
-        # Crop key -> count views of the bag for the seed card, shop,
+        # Crop key -> count views of the bag for the seed slots, shop,
         # shipping and gift lists; the bag map stays the one source.
         "seeds": ItemRules.crop_counts(_bag, ItemRules.ItemType.SEED),
         "harvested": ItemRules.crop_counts(_bag, ItemRules.ItemType.CROP),
@@ -213,7 +218,8 @@ func restore_state(candidate: Dictionary) -> bool:
     _weather = GameRules.WEATHER_KEYS.find(StringName(candidate["weather"]))
     _weather_history = weather_history
     _last_month_weather = _weather_array(candidate["last_month_weather"])
-    _selected_seed = GameRules.CROP_KEYS.find(StringName(candidate["selected_seed"]))
+    _seed_slots = SeedSlots.canonical_slots(candidate["seed_slots"])
+    _picked_slot = int(candidate["picked_slot"])
     _money = int(candidate["money"])
     _bag = ItemRules.canonical(candidate["bag"])
     _warehouse = ItemRules.canonical(candidate["warehouse"])
@@ -244,15 +250,52 @@ func restore_state(candidate: Dictionary) -> bool:
 func day() -> int:
     return _day
 
-func selected_seed() -> GameRules.CropKind:
-    return _selected_seed
+func _picked_crop() -> int:
+    var seed_id := _seed_slots[_picked_slot]
+    return -1 if seed_id == &"" else ItemRules.crop_for(seed_id)
 
+func selected_seed() -> int:
+    return _picked_crop()
+
+## Temporary Step 1 shim so the `2` key and seed card keep working until Step 2 deletes them.
 func select_seed(kind: GameRules.CropKind) -> GameRules.CommandCode:
     var active_failure := _active_day_failure()
     if active_failure != -1:
         return active_failure
-    _selected_seed = kind
+    var index := SeedSlots.index_of(_seed_slots, ItemRules.seed_item(kind))
+    if index == -1:
+        return GameRules.CommandCode.SLOT_UNCHANGED
+    if index == _picked_slot:
+        return GameRules.CommandCode.SEED_SELECTED
+    return pick_slot(index)
+
+func pick_slot(index: int) -> GameRules.CommandCode:
+    var active_failure := _active_day_failure()
+    if active_failure != -1:
+        return active_failure
+    if (
+        index < 0
+        or index >= SeedSlots.SLOT_COUNT
+        or index == _picked_slot
+        or not SeedSlots.can_pick(_seed_slots[index], _bag)
+    ):
+        return GameRules.CommandCode.SLOT_UNCHANGED
+    _picked_slot = index
     return GameRules.CommandCode.SEED_SELECTED
+
+func assign_slot(seed_id: StringName, index: int) -> GameRules.CommandCode:
+    var active_failure := _active_day_failure()
+    if active_failure != -1:
+        return active_failure
+    if (
+        index < 0
+        or index >= SeedSlots.SLOT_COUNT
+        or not SeedSlots.is_seed_item(seed_id)
+        or _bag_count(seed_id) <= 0
+    ):
+        return GameRules.CommandCode.SLOT_UNCHANGED
+    _seed_slots = SeedSlots.assign(_seed_slots, seed_id, index)
+    return GameRules.CommandCode.SLOT_ASSIGNED
 
 func apply_target_action(target_cell: Variant) -> GameRules.CommandCode:
     var active_failure := _active_day_failure()
@@ -350,7 +393,8 @@ func _failure_for(action: GameRules.FarmingAction, target_cell: Variant) -> int:
 func _preview_crop(target_cell: Variant, action: GameRules.FarmingAction) -> Variant:
     match action:
         GameRules.FarmingAction.SEEDS:
-            return _selected_seed
+            var picked := _picked_crop()
+            return null if picked < 0 else picked
         GameRules.FarmingAction.WATERING_CAN, \
         GameRules.FarmingAction.HANDS:
             var index := _farm_index(target_cell)
@@ -395,9 +439,10 @@ func _plant_failure(target_cell: Variant) -> int:
         return GameRules.CommandCode.SOIL_UNTILLED
     if tile["crop"] != null:
         return GameRules.CommandCode.CROP_PRESENT
-    if _bag_count(ItemRules.seed_item(_selected_seed)) == 0:
+    var picked := _picked_crop()
+    if picked < 0 or _bag_count(ItemRules.seed_item(picked)) == 0:
         return GameRules.CommandCode.NO_SELECTED_SEEDS
-    if not GameRules.grows_on(_selected_seed, _day):
+    if not GameRules.grows_on(picked, _day):
         return GameRules.CommandCode.OUT_OF_SEASON
     var budget := GameRules.evaluate_action_budget(
         _time_minutes,
@@ -489,8 +534,9 @@ func plant(target_cell: Variant) -> GameRules.CommandCode:
     if not bool(budget["ok"]):
         return budget["code"]
 
+    var picked := _picked_crop() as GameRules.CropKind
     tile["crop"] = {
-        "kind": _selected_seed,
+        "kind": picked,
         "growth": 0,
         "dry_nights": 0,
         "watered_today": false,
@@ -500,7 +546,7 @@ func plant(target_cell: Variant) -> GameRules.CommandCode:
         if _husks[husk_index]["cell"] == tile["cell"]:
             _husks.remove_at(husk_index)
             break
-    _bag = ItemRules.removed(_bag, ItemRules.seed_item(_selected_seed), 1)
+    _bag = ItemRules.removed(_bag, ItemRules.seed_item(picked), 1)
     _commit_budget(budget)
     return _commit(GameRules.CommandCode.CROP_PLANTED)
 
@@ -623,7 +669,7 @@ func buy_seeds(
         return GameRules.CommandCode.BAG_FULL
 
     _money -= total
-    _bag = ItemRules.added(_bag, seed_id, quantity)
+    _add_to_bag(seed_id, quantity)
     return _commit(GameRules.CommandCode.SEEDS_PURCHASED)
 
 ## Buys a one-time tool the town Seed Shop sells, at the shop counter.
@@ -732,8 +778,15 @@ func take_from_warehouse(item_id: StringName, quantity: int) -> GameRules.Comman
     if not _bag_fits(item_id, quantity):
         return GameRules.CommandCode.BAG_FULL
     _warehouse = ItemRules.removed(_warehouse, item_id, quantity)
-    _bag = ItemRules.added(_bag, item_id, quantity)
+    _add_to_bag(item_id, quantity)
     return _commit(GameRules.CommandCode.ITEMS_TAKEN)
+
+## The one step for seeds entering the Bag (buy, parcel, warehouse): adds to
+## the Bag and runs slot auto-fill for seed items only.
+func _add_to_bag(item_id: StringName, quantity: int) -> void:
+    _bag = ItemRules.added(_bag, item_id, quantity)
+    if SeedSlots.is_seed_item(item_id):
+        _seed_slots = SeedSlots.auto_fill(_seed_slots, item_id, _bag)
 
 func _transfer_failure(item_id: StringName, quantity: int, source: Dictionary) -> int:
     var active_failure := _active_day_failure()
@@ -1159,7 +1212,7 @@ func _deliver_parcel() -> Array[Dictionary]:
             var to_bag := mini(quantity, ItemRules.room_for(_bag, item_id, ItemRules.BAG_STACKS))
             warehoused = quantity - to_bag
             if to_bag > 0:
-                _bag = ItemRules.added(_bag, item_id, to_bag)
+                _add_to_bag(item_id, to_bag)
             if warehoused > 0:
                 _warehouse = ItemRules.added(_warehouse, item_id, warehoused)
         delivered.append({"item": item_id, "quantity": quantity, "warehoused": warehoused})

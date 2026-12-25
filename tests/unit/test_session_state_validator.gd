@@ -89,10 +89,29 @@ func test_state_error_rejects_invalid_current_rule_shapes() -> void:
     invalid["warehouse"][&"turnip"] = 0
     candidates.append(invalid)
 
-    for field in ["selected_seed", "weather"]:
-        invalid = valid.duplicate(true)
-        invalid[field] = &"unknown"
-        candidates.append(invalid)
+    invalid = valid.duplicate(true)
+    invalid["weather"] = &"unknown"
+    candidates.append(invalid)
+
+    var bad_slots := valid.duplicate(true)
+    bad_slots["seed_slots"].pop_back()
+    candidates.append(bad_slots)
+    bad_slots = valid.duplicate(true)
+    bad_slots["seed_slots"] = [42, &"", &"", &"", &"", &"", &"", &""]
+    candidates.append(bad_slots)
+    bad_slots = valid.duplicate(true)
+    bad_slots["seed_slots"][0] = &"unknown_seeds"
+    candidates.append(bad_slots)
+    bad_slots = valid.duplicate(true)
+    bad_slots["seed_slots"][0] = &"turnip"
+    candidates.append(bad_slots)
+    bad_slots = valid.duplicate(true)
+    bad_slots["seed_slots"][1] = &"turnip_seeds"
+    candidates.append(bad_slots)
+    for bad_picked in [-1, SeedSlots.SLOT_COUNT, 1.5, "0"]:
+        var bad_pick := valid.duplicate(true)
+        bad_pick["picked_slot"] = bad_picked
+        candidates.append(bad_pick)
 
     invalid = valid.duplicate(true)
     invalid["pending_shipment"].erase(&"turnip")

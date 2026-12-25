@@ -279,4 +279,4 @@ func test_spot_state_validates_and_old_saves_are_refused() -> void:
         (cases[name] as Callable).call(broken)
         assert_ne(SessionStateValidator.state_error(broken), "", name)
         assert_false(_session().restore_state(broken), name)
-    assert_eq(SaveFileCodec.SCHEMA_VERSION, 14)
+    assert_eq(SaveFileCodec.SCHEMA_VERSION, 15)

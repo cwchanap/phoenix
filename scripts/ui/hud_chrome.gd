@@ -210,9 +210,15 @@ func render(snapshot: Dictionary) -> void:
 	_layout_banner()
 
 	var kind := GameRules.CROP_KEYS.find(snapshot["selected_seed"])
-	_seed_packet.texture = UiStyle.seed_packet_texture(kind)
-	_seed_count.text = "×%d" % int(snapshot["seeds"].get(snapshot["selected_seed"], 0))
-	_seed_name.text = tr(GameRules.crop_display_name(kind))
+	if kind >= 0:
+		_seed_packet.texture = UiStyle.seed_packet_texture(kind)
+		_seed_packet.visible = true
+		_seed_count.text = "×%d" % int(snapshot["seeds"].get(snapshot["selected_seed"], 0))
+		_seed_name.text = tr(GameRules.crop_display_name(kind))
+	else:
+		_seed_packet.visible = false
+		_seed_count.text = "×0"
+		_seed_name.text = ""
 
 ## The unread circle on the Messages tile.
 func set_unread(count: int) -> void:

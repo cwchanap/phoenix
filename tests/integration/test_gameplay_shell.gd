@@ -222,8 +222,13 @@ func test_every_seed_cycle_press_advances_selected_seed() -> void:
 
 func _give_seeds(world: WorldShell, extra: Dictionary) -> void:
     var state := world._session.state()
+    var slots := SeedSlots.canonical_slots(state["seed_slots"])
     for key in extra:
-        state["bag"][StringName("%s_seeds" % key)] = extra[key]
+        var seed_id := StringName("%s_seeds" % key)
+        state["bag"][seed_id] = extra[key]
+        if int(extra[key]) > 0:
+            slots = SeedSlots.auto_fill(slots, seed_id, state["bag"])
+    state["seed_slots"] = slots
     assert_true(world._session.restore_state(state))
     world._refresh_from_session()
 
@@ -3789,7 +3794,8 @@ func test_out_of_season_seed_hints_and_toasts_its_seasons() -> void:
     assert_eq(session.hoe(cells[0]), GameRules.CommandCode.SOIL_TILLED)
     var state := session.state()
     state["bag"] = {&"melon_seeds": 2}
-    state["selected_seed"] = &"melon"
+    state["seed_slots"] = [&"melon_seeds", &"", &"", &"", &"", &"", &"", &""]
+    state["picked_slot"] = 0
     assert_true(session.restore_state(state))
     world._refresh_from_session()
     await _place_target(world, cells[0])
@@ -3806,8 +3812,14 @@ func test_out_of_season_seed_hints_and_toasts_its_seasons() -> void:
     # A refusal that is not about the selected seed keeps the plain line.
     state = session.state()
     state["bag"] = {&"turnip_seeds": 2}
-    state["selected_seed"] = &"turnip"
+    state["seed_slots"] = [&"turnip_seeds", &"", &"", &"", &"", &"", &"", &""]
+    state["picked_slot"] = 0
     assert_true(session.restore_state(state))
+    world._refresh_from_session()
+    hud.show_feedback(GameRules.CommandCode.OUT_OF_SEASON)
+    assert_eq(hud.toast_text(), "That seed is out of season.")
+    # Empty picked slot also keeps the plain line without indexing crop tables with -1.
+    assert_eq(session.assign_slot(&"turnip_seeds", 0), GameRules.CommandCode.SLOT_ASSIGNED)
     world._refresh_from_session()
     hud.show_feedback(GameRules.CommandCode.OUT_OF_SEASON)
     assert_eq(hud.toast_text(), "That seed is out of season.")
@@ -3833,7 +3845,7 @@ func test_target_hint_explains_empty_seed_rain_and_already_watered_blocks() -> v
 
     _restore_weather(world, &"sunny")
     assert_eq(session.hoe(cells[1]), GameRules.CommandCode.SOIL_TILLED)
-    assert_eq(session.select_seed(GameRules.CropKind.POTATO), GameRules.CommandCode.SEED_SELECTED)
+    assert_eq(session.assign_slot(&"turnip_seeds", 0), GameRules.CommandCode.SLOT_ASSIGNED)
     await _place_target(world, cells[1])
     world._process(0.0)
     assert_eq(world.player.target_highlight.default_color, PlayerController.TARGET_INVALID)
@@ -5627,8 +5639,12 @@ func test_hold_seed_selection_cancels_the_gesture() -> void:
     assert_false(world._action_hold_active)
     assert_null(world._action_hold_action)
     assert_eq(world._session.snapshot()["selected_seed"], &"turnip", "only Turnips are held")
-    # Potato with none held: the press below binds SEEDS without planting.
-    hud.select_seed_requested.emit(GameRules.CropKind.POTATO)
+    # Potato with none held (run-out slot picked): the press below binds SEEDS without planting.
+    var run_out_state := world._session.state()
+    run_out_state["seed_slots"][1] = &"potato_seeds"
+    run_out_state["picked_slot"] = 1
+    assert_true(world._session.restore_state(run_out_state))
+    world._refresh_from_session()
     assert_eq(world._session.snapshot()["selected_seed"], &"potato")
     _set_target(world, cells[1])
     var cells1_preview := _hold_preview(world, cells[1])
