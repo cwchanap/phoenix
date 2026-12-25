@@ -118,6 +118,7 @@ The picked slot adds a white tile, a thick pink ring and the seed's name above; 
 | Page | `#F6DFE6`; Kumo Mart `#DBE5F8`, set through `PhoneFrame` | behind white cards |
 | Small text | `#6A4F66` | captions and hints |
 | Count | `#412444`, white text | count pills |
+| Chip on a header | black at 30%, white text | the Bag's meter, the Almanac's page number and every other pill on a coloured header |
 | On | `#0A7F50` | a switch that is on |
 | Alert | `#C81E2E`, white text | unread circles, refusal toast, warnings |
 
@@ -130,11 +131,16 @@ The picked slot adds a white tile, a thick pink ring and the seed's name above; 
 - **Title screen:** the lit row is the selected item in a list, so it is pink, not yellow. The glow under Begin Day 1 takes the action button's edge colour.
 - `primary_action()` loses its colour argument and `ACCENT_GRADIENT`, `KUMO_ACTION_GRADIENT` and `PausePanel`'s `ACTION_GRADIENT` are deleted, so no screen can bring back a second action colour.
 
-**Contrast rule:** text on a coloured button, tab, header or bubble is at least 4.5 to 1. The values in the table pass (the lowest is white on `#D81F62`, at 4.9), but only with solid white: today's 85% white subtitles fail on the new headers, so they become full white. Gradients are checked at every stop. A unit test computes the ratio for each role, so a later colour change cannot break the rule silently. The rule covers real text on a fill, key caps included. The grey unusable button and the phone home's app tiles, which hold only an icon, are exempt.
+**Contrast rule:** text on a coloured button, tab, header or bubble is at least 4.5 to 1. The values in the table pass (the lowest is white on `#D81F62`, at 4.9), but only with solid white and no light layer between. Two things in today's code would break them, so both go:
+
+- **Faded white text,** such as header subtitles and the count on the Bag's selected tab, is 3.9 to 1 on the new pink. It becomes solid white.
+- **Light chips on a header,** such as a 22% white pill, drop white text to 3.5 to 1. They take the darkening chip from the table, which is the mockup's.
+
+Tests therefore measure the colour a player sees: the text over its fill with every layer in between, at each gradient stop, after the panel has refreshed. A role table alone would miss both cases. The rule covers real text on a fill, key caps included. The grey unusable button and the phone home's app tiles, which hold only an icon, are exempt.
 
 ## 4. Save
 
-`SaveFile.SCHEMA_VERSION` becomes 15. `state()` gains `seed_slots` and `picked_slot` and loses `selected_seed`. `SessionStateValidator` checks for eight entries, known seed ids, no seed twice and a picked slot in range. The slots ride the overnight save like everything else, so quitting before bed rolls back the day's arranging too.
+`SaveFile.SCHEMA_VERSION` becomes 15. `state()` gains `seed_slots` and `picked_slot` and loses `selected_seed`. `SessionStateValidator` checks for eight entries, known seed ids, no seed twice and a picked slot in range. Restoring a save never runs auto-fill. The slots ride the overnight save like everything else, so quitting before bed rolls back the day's arranging too.
 
 ## 5. Copy
 
