@@ -832,6 +832,25 @@ static func is_enter_key(event: InputEvent) -> bool:
 	var code := key.keycode if key.keycode != KEY_NONE else key.physical_keycode
 	return code == KEY_ENTER or code == KEY_KP_ENTER
 
+## Maps an unmodified number key press (1..count) to a 0-based index, or -1.
+static func number_key_index(event: InputEvent, count: int) -> int:
+	var key := event as InputEventKey
+	if (
+		key == null
+		or not key.pressed
+		or key.echo
+		or key.ctrl_pressed
+		or key.alt_pressed
+		or key.shift_pressed
+		or key.meta_pressed
+	):
+		return -1
+	var code := key.physical_keycode if key.physical_keycode != KEY_NONE else key.keycode
+	var index := int(code) - int(KEY_1)
+	if index < 0 or index >= count:
+		return -1
+	return index
+
 static func ghost_action_pill(key_text: String, caption: String) -> PanelContainer:
 	var pill := PanelContainer.new()
 	pill.name = "Pill"

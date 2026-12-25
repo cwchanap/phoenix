@@ -1247,7 +1247,7 @@ func test_hud_buttons_and_hud_state_log() -> void:
     assert_eq(reported["wallet"]["Bag"], {"text": "1 / 40", "visible": true})
     assert_eq(reported["wallet"]["Market"], {"text": "%dd" % days_to_market, "visible": true})
     assert_eq(reported["wallet"]["Bin"], {"text": "+¥0", "visible": false})
-    assert_eq(reported["seed"], {"name": "Turnip", "count": "×3"})
+    assert_eq(reported["seed"], {"name": "Turnip", "count": "3"})
     assert_eq(
         reported["panels"],
         {
@@ -1603,7 +1603,7 @@ func test_hud_locale_caption_reads_the_visible_seed_name() -> void:
         return
     var world: WorldShell = driver._world()
     var hud := world.hud
-    var seed_name := hud._chrome.get_node("SeedCard/Row/Info/Name") as Label
+    var seed_name := hud.seed_slot_row().picked_name_label()
     assert_true(seed_name.is_visible_in_tree(), "the seed name shows on the live HUD")
     var english := String(driver._surface_caption(world))
     assert_eq(english, seed_name.atr(seed_name.text), "the HUD caption is the rendered seed name")
@@ -1624,8 +1624,8 @@ func test_hud_locale_caption_reads_the_visible_seed_name() -> void:
             "%s HUD caption is the rendered seed name" % entry[2],
         )
         assert_true(
-            _visible_caption_texts(hud._chrome).has(caption),
-            "%s HUD caption is visible on the chrome" % entry[2],
+            _visible_caption_texts(hud.seed_slot_row()).has(caption),
+            "%s HUD caption is visible on SeedSlotRow" % entry[2],
         )
         assert_ne(caption, hud._chrome.bag_meter_text(), "%s caption is not the bag meter" % entry[2])
         if entry[2] != "en":

@@ -1098,7 +1098,6 @@ func _run() -> void:
         {"action": "move_left", "physical": 65},
         {"action": "move_down", "physical": 83},
         {"action": "move_right", "physical": 68},
-        {"action": "select_seeds", "physical": 50},
         {"action": "use_action", "physical": 32},
         {"action": "interact", "physical": 69},
     ]:
@@ -1110,7 +1109,7 @@ func _run() -> void:
                 has_key = true
         if not _expect(has_key, "%s physical key" % entry.action):
             return
-    for removed_action in ["select_hoe", "select_water", "select_hands"]:
+    for removed_action in ["select_hoe", "select_water", "select_hands", "select_seeds"]:
         if not _expect(not InputMap.has_action(removed_action), "%s is retired" % removed_action):
             return
 

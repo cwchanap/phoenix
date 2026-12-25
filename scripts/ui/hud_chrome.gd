@@ -2,11 +2,10 @@ class_name HudChrome
 extends Control
 ## The always-visible City Pop HUD (HPA-681, HPA-1113), drawn natively at
 ## 1920x1080: the night clock card, the leaf stamina pill, the cream wallet
-## strip, the seed card, the shortcut tiles, the new-message banner and the
-## floating context prompt. Code-built like DialoguePanel; it renders snapshots
-## and owns no gameplay state.
+## strip, the shortcut tiles, the new-message banner and the floating context
+## prompt. Code-built like DialoguePanel; it renders snapshots and owns no
+## gameplay state.
 
-signal seed_card_pressed
 ## A HUD shortcut tile was pressed: the id is its AppShortcuts entry id.
 signal app_requested(id: StringName)
 
@@ -26,7 +25,6 @@ const WALLET_HEIGHT := 68.0
 const WALLET_PADDING := 20.0
 const WALLET_GAP := 12.0
 const WALLET_DIVIDER_SIZE := Vector2(2, 32)
-const SEED_CARD_HEIGHT := 96.0
 const SHORTCUT_SIZE := 96
 const SHORTCUT_GAP := 16
 const SHORTCUT_MARGIN := Vector2(38, 33)
@@ -44,7 +42,6 @@ const COIN_ICON := preload("res://assets/ui/icons/coin.png")
 const SHIPPING_ICON := preload("res://assets/ui/icons/shipping.png")
 const BAG_ICON := preload("res://assets/ui/icons/bag.png")
 const MARKET_ICON := preload("res://assets/ui/icons/market.png")
-const CYCLE_ICON := preload("res://assets/ui/icons/cycle.svg")
 
 ## A rounded track with a fill pill; `ratio` is the filled share.
 class Bar extends Panel:
@@ -121,9 +118,6 @@ var _messages_tile: Button
 var _banner: Panel
 var _banner_preview: Label
 var _banner_tween: Tween
-var _seed_packet: TextureRect
-var _seed_count: Label
-var _seed_name: Label
 var _prompt: Control
 var _prompt_bubble: PanelContainer
 var _prompt_key: Control
@@ -139,7 +133,6 @@ func _init() -> void:
 	_build_clock_card()
 	_build_stamina()
 	_build_wallet()
-	_build_seed_card()
 	_build_shortcuts()
 	_build_banner()
 	_build_prompt()
@@ -208,17 +201,6 @@ func render(snapshot: Dictionary) -> void:
 	_bin.tooltip_text = "%s · %s" % [tr("Bin"), tr("tomorrow")]
 	_layout_wallet()
 	_layout_banner()
-
-	var kind := GameRules.CROP_KEYS.find(snapshot["selected_seed"])
-	if kind >= 0:
-		_seed_packet.texture = UiStyle.seed_packet_texture(kind)
-		_seed_packet.visible = true
-		_seed_count.text = "×%d" % int(snapshot["seeds"].get(snapshot["selected_seed"], 0))
-		_seed_name.text = tr(GameRules.crop_display_name(kind))
-	else:
-		_seed_packet.visible = false
-		_seed_count.text = "×0"
-		_seed_name.text = ""
 
 ## The unread circle on the Messages tile.
 func set_unread(count: int) -> void:
@@ -489,78 +471,6 @@ func _layout_wallet() -> void:
 		_wallet_dividers[index].visible = false
 	_market_segment.queue_redraw()
 	_wallet.custom_minimum_size = Vector2(x + WALLET_PADDING, WALLET_HEIGHT)
-
-func _build_seed_card() -> void:
-	# The wrapped Row paints its own cream panel so hit_button()'s press dim
-	# visibly dims the card, while SeedCard/Row/... paths stay unchanged.
-	var row := ChipRow.new()
-	row.name = "Row"
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_theme_constant_override("separation", 14)
-	row.set_chip(UiStyle.card(UiStyle.CREAM, 22), Vector2.ZERO)
-	row.resized.connect(row.queue_redraw)
-	var pad_left := Control.new()
-	pad_left.name = "PadLeft"
-	pad_left.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(pad_left)
-	_seed_packet = UiStyle.icon(
-		UiStyle.seed_packet_texture(GameRules.CropKind.TURNIP), 80
-	)
-	_seed_packet.name = "Packet"
-	_seed_packet.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(_seed_packet)
-
-	var info := UiStyle.vbox(0)
-	info.name = "Info"
-	info.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_child(info)
-	_seed_name = UiStyle.label("", 25, UiStyle.INK, 900)
-	_seed_name.name = "Name"
-	info.add_child(_seed_name)
-	_seed_count = UiStyle.label("×0", 19, UiStyle.CARD, 900)
-	_seed_count.name = "Count"
-	_seed_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_seed_count.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	var count_box := StyleBoxTexture.new()
-	count_box.texture = UiStyle.rounded_gradient_texture(
-		UiStyle.ACCENT_GRADIENT, Vector2i(96, 32), 16
-	)
-	count_box.texture_margin_left = 16
-	count_box.texture_margin_right = 16
-	count_box.texture_margin_top = 16
-	count_box.texture_margin_bottom = 16
-	count_box.content_margin_left = 10
-	count_box.content_margin_top = 2
-	count_box.content_margin_right = 10
-	count_box.content_margin_bottom = 2
-	_seed_count.add_theme_stylebox_override("normal", count_box)
-	info.add_child(_seed_count)
-
-	var divider := ColorRect.new()
-	divider.name = "Divider"
-	divider.color = UiStyle.LINE
-	divider.custom_minimum_size = Vector2(2, 36)
-	divider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	divider.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(divider)
-	var keycap := UiStyle.keycap("2", true)
-	keycap.name = "Keycap"
-	keycap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(keycap)
-	var cycle := UiStyle.icon(CYCLE_ICON, 26)
-	cycle.name = "Cycle"
-	cycle.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(cycle)
-	var pad_right := Control.new()
-	pad_right.name = "PadRight"
-	pad_right.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(pad_right)
-
-	var card := UiStyle.hit_button(row, Vector2(0, SEED_CARD_HEIGHT))
-	card.name = "SeedCard"
-	UiStyle.pin(card, CORNER_BOTTOM_LEFT, Vector2(MARGIN, TOP))
-	card.pressed.connect(func() -> void: seed_card_pressed.emit())
-	add_child(card)
 
 func _build_shortcuts() -> void:
 	var shortcuts := UiStyle.hbox(SHORTCUT_GAP)

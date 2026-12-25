@@ -254,21 +254,6 @@ func _picked_crop() -> int:
     var seed_id := _seed_slots[_picked_slot]
     return -1 if seed_id == &"" else ItemRules.crop_for(seed_id)
 
-func selected_seed() -> int:
-    return _picked_crop()
-
-## Temporary Step 1 shim so the `2` key and seed card keep working until Step 2 deletes them.
-func select_seed(kind: GameRules.CropKind) -> GameRules.CommandCode:
-    var active_failure := _active_day_failure()
-    if active_failure != -1:
-        return active_failure
-    var index := SeedSlots.index_of(_seed_slots, ItemRules.seed_item(kind))
-    if index == -1:
-        return GameRules.CommandCode.SLOT_UNCHANGED
-    if index == _picked_slot:
-        return GameRules.CommandCode.SEED_SELECTED
-    return pick_slot(index)
-
 func pick_slot(index: int) -> GameRules.CommandCode:
     var active_failure := _active_day_failure()
     if active_failure != -1:

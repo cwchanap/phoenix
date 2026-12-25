@@ -263,7 +263,7 @@ func _on_button(action_name: String) -> void:
 		"Down":
 			_tap(&"move_down")
 		"Seed":
-			_tap(&"select_seeds")
+			_tap_key(KEY_2)
 		"Bag":
 			_tap(&"toggle_bag")
 		# HPA-1274: A/D step an amount, M takes the most, E turns the Bag
@@ -883,7 +883,7 @@ func _surface_caption(world: WorldShell) -> String:
 		and not hud.has_blocking_modal()
 	):
 		return _first_label_caption([
-			hud._chrome.get_node_or_null("SeedCard/Row/Info/Name") as Label,
+			hud.seed_slot_row().picked_name_label() if hud.seed_slot_row() != null else null,
 			hud._chrome.get_node_or_null("ClockCard/Row/Date/Day") as Label,
 			hud._chrome.get_node_or_null("ClockCard/Row/Date/Season") as Label,
 		])
@@ -1759,8 +1759,8 @@ func _hud_state(world: WorldShell) -> Dictionary:
 		"clock": _label_text(chrome.get_node_or_null("ClockCard/Row/Clock") as Label),
 		"wallet": wallet,
 		"seed": {
-			"name": _label_text(chrome.get_node_or_null("SeedCard/Row/Info/Name") as Label),
-			"count": _label_text(chrome.get_node_or_null("SeedCard/Row/Info/Count") as Label),
+			"name": hud.seed_slot_row().picked_name_text() if hud.seed_slot_row() != null else "",
+			"count": hud.seed_slot_row().slot_count_text(hud.seed_slot_row().picked_slot()) if hud.seed_slot_row() != null else "",
 		},
 		"panels": {
 			"bag": hud._bag_panel.is_visible_in_tree(),

@@ -155,37 +155,34 @@ func test_no_specialty_crop_beats_every_town_crop_on_profit_per_night() -> void:
                 ],
             )
 
-func test_next_held_seed_skips_seeds_the_player_does_not_hold() -> void:
-    var seeds := {
-        &"turnip": 2, &"potato": 0, &"pumpkin": 0,
-        &"komatsuna": 4, &"eggplant": 0, &"melon": 1,
-    }
+func test_next_growing_season_wraps_to_next_valid_season() -> void:
+    # Turnip grows in Spring only.
     assert_eq(
-        GameRules.next_held_seed(GameRules.CropKind.TURNIP, seeds),
-        GameRules.CropKind.KOMATSUNA,
+        GameRules.next_growing_season(GameRules.CropKind.TURNIP, 1),
+        CalendarRules.Season.SPRING,
     )
     assert_eq(
-        GameRules.next_held_seed(GameRules.CropKind.KOMATSUNA, seeds),
-        GameRules.CropKind.MELON,
+        GameRules.next_growing_season(GameRules.CropKind.TURNIP, SeasonFixture.AUTUMN_START),
+        CalendarRules.Season.SPRING,
+    )
+    # Tomato grows in Summer only.
+    assert_eq(
+        GameRules.next_growing_season(GameRules.CropKind.TOMATO, 1),
+        CalendarRules.Season.SUMMER,
     )
     assert_eq(
-        GameRules.next_held_seed(GameRules.CropKind.MELON, seeds),
-        GameRules.CropKind.TURNIP,
-        "the cycle wraps back to the first held seed",
+        GameRules.next_growing_season(GameRules.CropKind.TOMATO, SeasonFixture.SUMMER_START),
+        CalendarRules.Season.SUMMER,
+        "when queried in its only growing season it wraps back to that season",
     )
-    seeds[&"turnip"] = 0
-    seeds[&"komatsuna"] = 0
-    seeds[&"melon"] = 0
+    # Komatsuna grows in Spring, Autumn, and Winter.
     assert_eq(
-        GameRules.next_held_seed(GameRules.CropKind.POTATO, seeds),
-        GameRules.CropKind.POTATO,
-        "an empty Bag keeps the current seed",
+        GameRules.next_growing_season(GameRules.CropKind.KOMATSUNA, SeasonFixture.SUMMER_START),
+        CalendarRules.Season.AUTUMN,
     )
-    seeds[&"melon"] = 1
     assert_eq(
-        GameRules.next_held_seed(GameRules.CropKind.MELON, seeds),
-        GameRules.CropKind.MELON,
-        "the only held seed stays selected",
+        GameRules.next_growing_season(GameRules.CropKind.KOMATSUNA, SeasonFixture.WINTER_START),
+        CalendarRules.Season.SPRING,
     )
 
 func test_crop_niches_have_distinct_leaders() -> void:

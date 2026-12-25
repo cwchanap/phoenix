@@ -489,7 +489,7 @@ func test_tutorials_complete_only_on_authoritative_successes() -> void:
         GameRules.FarmingAction.WATERING_CAN,
     )
     assert_eq(
-        session.select_seed(GameRules.CropKind.POTATO),
+        session.pick_slot(SeedSlots.index_of(session.snapshot()["seed_slots"], &"potato_seeds")),
         GameRules.CommandCode.SEED_SELECTED,
     )
     assert_eq(session.state()["tutorial"], tutorial_before_selection)
@@ -1457,7 +1457,9 @@ func test_a_new_season_withers_the_crops_that_do_not_grow_in_it() -> void:
         GameRules.CropKind.KOMATSUNA: DEEP_FARM_CELL,
     }
     for kind in cells:
-        assert_eq(session.select_seed(kind), GameRules.CommandCode.SEED_SELECTED)
+        var slot := SeedSlots.index_of(session.snapshot()["seed_slots"], ItemRules.seed_item(kind))
+        if slot != int(session.snapshot()["picked_slot"]):
+            assert_eq(session.pick_slot(slot), GameRules.CommandCode.SEED_SELECTED)
         assert_eq(session.hoe(cells[kind]), GameRules.CommandCode.SOIL_TILLED)
         assert_eq(session.plant(cells[kind]), GameRules.CommandCode.CROP_PLANTED)
     for night in 6:
@@ -1950,7 +1952,7 @@ func test_the_month_report_then_the_morning_summary_gate_the_next_day() -> void:
     )
     var pending := session.snapshot()
     assert_eq(
-        session.select_seed(GameRules.CropKind.TURNIP),
+        session.pick_slot(0),
         GameRules.CommandCode.DAY_SUMMARY_PENDING,
     )
     for command in [session.hoe, session.plant, session.water, session.harvest]:
@@ -2052,7 +2054,9 @@ func test_public_all_crop_lifecycles_are_successful() -> void:
             )
             assert_eq(session.acknowledge_morning_summary(), GameRules.CommandCode.DAY_STARTED)
         assert_eq(session.snapshot()["seeds"][crop_key], held + 1, crop_key)
-        assert_eq(session.select_seed(kind), GameRules.CommandCode.SEED_SELECTED)
+        var slot := SeedSlots.index_of(session.snapshot()["seed_slots"], seed_id)
+        if slot != int(session.snapshot()["picked_slot"]):
+            assert_eq(session.pick_slot(slot), GameRules.CommandCode.SEED_SELECTED)
         assert_eq(session.hoe(FARM_CELL), GameRules.CommandCode.SOIL_TILLED)
         assert_eq(session.plant(FARM_CELL), GameRules.CommandCode.CROP_PLANTED, crop_key)
         for _night in GameRules.growth_nights(kind):
@@ -2092,7 +2096,7 @@ func test_public_potato_loop_reinvests_shipping_income() -> void:
     )
     _drive_home(session)
     assert_eq(
-        session.select_seed(GameRules.CropKind.POTATO),
+        session.pick_slot(SeedSlots.index_of(session.snapshot()["seed_slots"], &"potato_seeds")),
         GameRules.CommandCode.SEED_SELECTED,
     )
     assert_eq(session.hoe(FARM_CELL), GameRules.CommandCode.SOIL_TILLED)
@@ -2220,7 +2224,7 @@ func test_representative_reinvestment_route_reaches_promising() -> void:
         GameRules.CommandCode.SEEDS_PURCHASED,
     )
     _drive_home(session)
-    assert_eq(session.select_seed(GameRules.CropKind.POTATO), GameRules.CommandCode.SEED_SELECTED)
+    assert_eq(session.pick_slot(SeedSlots.index_of(session.snapshot()["seed_slots"], &"potato_seeds")), GameRules.CommandCode.SEED_SELECTED)
     assert_eq(session.plant(april_cell), GameRules.CommandCode.CROP_PLANTED)
     for _night in GameRules.growth_nights(GameRules.CropKind.POTATO):
         assert_eq(session.water(april_cell), GameRules.CommandCode.CROP_WATERED)
@@ -2405,13 +2409,13 @@ func test_real_command_route_reaches_heart_of_the_harvest() -> void:
     _sleep_and_ack(session)
 
     assert_eq(
-        session.select_seed(GameRules.CropKind.POTATO),
+        session.pick_slot(1),
         GameRules.CommandCode.SEED_SELECTED,
     )
     for cell in potato_cells:
         assert_eq(session.plant(cell), GameRules.CommandCode.CROP_PLANTED)
     assert_eq(
-        session.select_seed(GameRules.CropKind.TURNIP),
+        session.pick_slot(0),
         GameRules.CommandCode.SEED_SELECTED,
     )
     assert_eq(session.plant(turnip_cells[2]), GameRules.CommandCode.CROP_PLANTED)

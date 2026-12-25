@@ -208,16 +208,6 @@ static func visual_stage(kind: CropKind, progress: int) -> int:
 static func max_growth_nights() -> int:
     return GROWTH_NIGHTS.max()
 
-## The seed the `2` key moves to: the next crop after `current`, in CropKind
-## order and wrapping, that `seeds` (crop key -> count, as in snapshots) holds.
-## Stays on `current` when no other seed is held.
-static func next_held_seed(current: CropKind, seeds: Dictionary) -> CropKind:
-    for step in range(1, CropKind.size()):
-        var kind := ((int(current) + step) % CropKind.size()) as CropKind
-        if int(seeds.get(crop_key(kind), 0)) > 0:
-            return kind
-    return current
-
 ## The seasons `kind` grows in, in CalendarRules.Season order.
 static func crop_seasons(kind: CropKind) -> Array:
     return CROP_SEASONS[kind].duplicate()

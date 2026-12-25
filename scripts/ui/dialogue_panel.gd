@@ -696,21 +696,8 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			_on_action_pressed()
 		return
-	var key_event := event as InputEventKey
-	if key_event == null:
-		return
-	var code := key_event.physical_keycode
-	if code == KEY_NONE:
-		code = key_event.keycode
-	var position := int(code) - int(KEY_1)
-	if position < 0 or position >= GIFT_NUMBER_KEYS:
-		return
-	if (
-		key_event.ctrl_pressed
-		or key_event.alt_pressed
-		or key_event.shift_pressed
-		or key_event.meta_pressed
-	):
+	var position := UiStyle.number_key_index(event, GIFT_NUMBER_KEYS)
+	if position < 0:
 		return
 	# The number counts the listed chips, not the crop kinds.
 	var listed := _listed_gift_kinds()

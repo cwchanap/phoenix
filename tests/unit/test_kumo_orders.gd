@@ -220,7 +220,7 @@ func test_komatsuna_ordered_today_is_planted_tomorrow_and_ships_for_its_sale_val
     assert_eq(session.acknowledge_morning_summary(), GameRules.CommandCode.DAY_STARTED)
 
     var cell := WorldContract.farm_cells()[0]
-    assert_eq(session.select_seed(GameRules.CropKind.KOMATSUNA), GameRules.CommandCode.SEED_SELECTED)
+    assert_eq(session.pick_slot(SeedSlots.index_of(session.snapshot()["seed_slots"], &"komatsuna_seeds")), GameRules.CommandCode.SEED_SELECTED)
     assert_eq(session.hoe(cell), GameRules.CommandCode.SOIL_TILLED)
     assert_eq(session.plant(cell), GameRules.CommandCode.CROP_PLANTED)
     assert_eq(session.water(cell), GameRules.CommandCode.CROP_WATERED)
@@ -248,7 +248,7 @@ func test_a_late_month_strawberry_grows_through_the_market_into_the_next_month()
     assert_eq(session.order_online(&"strawberry_seeds", 1), GameRules.CommandCode.ORDER_PLACED)
     _sleep_and_wake(session)  # 26 March, the seed is in the Bag
     var cell := WorldContract.farm_cells()[0]
-    assert_eq(session.select_seed(GameRules.CropKind.STRAWBERRY), GameRules.CommandCode.SEED_SELECTED)
+    assert_eq(session.pick_slot(SeedSlots.index_of(session.snapshot()["seed_slots"], &"strawberry_seeds")), GameRules.CommandCode.SEED_SELECTED)
     assert_eq(session.hoe(cell), GameRules.CommandCode.SOIL_TILLED)
     assert_eq(session.plant(cell), GameRules.CommandCode.CROP_PLANTED)
     while int(session.snapshot()["day"]) < 26 + GameRules.growth_nights(GameRules.CropKind.STRAWBERRY):
@@ -281,7 +281,7 @@ func test_kumo_mart_sells_only_the_seasons_seeds_and_late_seeds_still_sell() -> 
     var june := last_day.snapshot()
     assert_eq(june["seeds"][&"strawberry"], 2, "the seeds arrive and wait for next spring")
     var cell := WorldContract.farm_cells()[0]
-    assert_eq(last_day.select_seed(GameRules.CropKind.STRAWBERRY), GameRules.CommandCode.SEED_SELECTED)
+    assert_eq(last_day.pick_slot(SeedSlots.index_of(june["seed_slots"], &"strawberry_seeds")), GameRules.CommandCode.SEED_SELECTED)
     assert_eq(last_day.hoe(cell), GameRules.CommandCode.SOIL_TILLED)
     assert_eq(last_day.plant(cell), GameRules.CommandCode.OUT_OF_SEASON)
     assert_eq(last_day.order_online(&"eggplant_seeds", 1), GameRules.CommandCode.ORDER_PLACED)

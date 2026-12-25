@@ -130,9 +130,9 @@ func _fire_beat_probes() -> void:
 	for code: Key in [KEY_E, KEY_SPACE, KEY_2, KEY_I, KEY_ESCAPE]:
 		_push_key_event(code, true)
 		_push_key_event(code, false)
-	var seed_card := _world.hud.find_child("SeedCard", true, false) as Control
-	if seed_card != null:
-		_push_click(seed_card.get_global_rect().get_center())
+	var seed_slot := _world.hud.seed_slot_row().slot_button(1)
+	if seed_slot != null:
+		_push_click(seed_slot.get_global_rect().get_center())
 	var dismiss := _world.hud.find_child("Dismiss", true, false) as Control
 	if dismiss != null and dismiss.is_visible_in_tree():
 		_push_click(dismiss.get_global_rect().get_center())
@@ -218,7 +218,7 @@ func _run_beat(
 	var onboarding := _world.hud._onboarding_overlay
 	var dismiss := _world.hud.find_child("Dismiss", true, false) as Button
 	var minutes_before := int(_world._session.snapshot()["time_minutes"])
-	var seed_before := _world._session.selected_seed()
+	var seed_before: StringName = _world._session.snapshot()["selected_seed"]
 	var dismissed_before := onboarding._dismissed.size()
 	var watch := {
 		"frames": 0,
@@ -233,8 +233,8 @@ func _run_beat(
 		"dismiss_presses": 0,
 		"beat_minutes": -1,
 	}
-	_world.hud.select_seed_requested.connect(
-		func(_kind: int) -> void: watch["seed_requests"] = int(watch["seed_requests"]) + 1
+	_world.hud.pick_slot_requested.connect(
+		func(_index: int) -> void: watch["seed_requests"] = int(watch["seed_requests"]) + 1
 	)
 	if dismiss != null:
 		dismiss.pressed.connect(
@@ -323,7 +323,7 @@ func _run_beat(
 		)
 	if int(watch["seed_requests"]) != 0:
 		_failures.append(
-			"travel: SeedCard saw %d mid-beat clicks" % int(watch["seed_requests"])
+			"travel: SeedSlotRow saw %d mid-beat clicks" % int(watch["seed_requests"])
 		)
 	if int(watch["dismiss_presses"]) != 0:
 		_failures.append(
@@ -332,7 +332,7 @@ func _run_beat(
 		)
 	if onboarding._dismissed.size() != dismissed_before:
 		_failures.append("travel: tutorial dismissals changed during the beat")
-	if _world._session.selected_seed() != seed_before:
+	if _world._session.snapshot()["selected_seed"] != seed_before:
 		_failures.append("travel: selected seed changed during the beat")
 	if pause.visible:
 		_failures.append("travel: Esc opened Pause during the beat")
