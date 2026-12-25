@@ -6,48 +6,60 @@
 **Branch:** `phx-83-seed-slots-and-contrast`
 **Scope:** one PR. It adds two scripts (`SeedSlots`, `SeedSlotRow`) and changes the session, the save schema, the HUD, the Bag and the shared colours. No new art or sound, and nothing waits on another ticket.
 
-Work test-first, in this order, with one commit per step. Rules, sizes and colours are in the spec and are not repeated here. Run Godot tests with a temporary `HOME`, as in CLAUDE.md "Headless workflow".
+Work test-first, in this order, with one commit per step. Rules, sizes and colours are in the spec and are not repeated here.
+
+**Every step ends green:** before each commit, run GUT and the headless smokes with a temporary `HOME`, as in CLAUDE.md "Headless workflow".
 
 ## 1. Slot rules and session state
 
-- [ ] Add `scripts/game/seed_slots.gd` with its unit test: auto-fill order, no seed twice, assign, swap, move to an empty slot, take out, and each slot state.
-- [ ] `GameRules`: add the "next season it grows in" helper. Delete `next_held_seed()` and its tests.
-- [ ] `GameSession`: replace `_selected_seed` with `seed_slots` and `picked_slot`, and `select_seed()` with `pick_slot()` and `assign_slot()`. Derive `selected_seed` in `snapshot()`. Handle an empty picked slot in planting, its preview and the out-of-season toast.
-- [ ] Route buying, the overnight parcel and taking from the warehouse through one "add to Bag" step that runs auto-fill.
+- [ ] Add `scripts/game/seed_slots.gd` with its unit test: auto-fill order, no seed twice, assign, swap, move to an empty slot, take out, and the closed `State` with the picked flag apart from it.
+- [ ] `GameRules`: add the "next season it grows in" helper, and the `SLOT_ASSIGNED` and `SLOT_UNCHANGED` codes. Map both in `GameHud`'s feedback and sound tables, or the first press trips the unmapped-code assert.
+- [ ] `GameSession`: replace `_selected_seed` with `seed_slots` and `picked_slot`, and add `pick_slot()` and `assign_slot()` with the spec's return codes. Derive `selected_seed` as a crop key in `snapshot()`. Handle an empty picked slot in planting, its preview and the out-of-season toast.
+- [ ] Keep `select_seed()` only as a two-line stand-in that picks the slot holding that seed, so the `2` key and the seed card still work after this commit. Step 2 deletes it.
+- [ ] Route buying, the overnight parcel and taking from the warehouse through one "add to Bag" step that runs auto-fill for seed items only.
 - [ ] Session tests:
   - a new run has Turnip in slot 1, picked;
   - each of the three sources fills an empty slot, then a run-out one, and leaves a seed waiting when all eight are held;
   - in autumn, with eight used-up spring and summer seeds, an autumn seed with no slot takes the first one, from each source;
   - a parcel that lands wholly in the warehouse fills nothing;
   - a seed taken out by hand stays out until more of it enters the Bag;
+  - each command's return code, including the pending morning summary, the slot already picked and an item that is not a held seed;
+  - with an empty picked slot, `selected_seed` is `&""`, the preview's crop is `null`, and an out-of-season purchase still gives its plain toast;
+  - taking a crop or furniture out of the warehouse fills nothing;
   - picking an empty or run-out slot changes nothing; planting from a run-out or out-of-season pick is refused as before.
 - [ ] Validator and `SaveFile`: schema 15, with the checks from the spec. Update the tests that pin 14.
 - [ ] Do not edit the values in the two balance routes (Promising and Heart of the Harvest). Only their seed selection call may change.
 
-## 2. The slot row in the world
+## 2. The slot row and its input
 
-- [ ] Add `scripts/ui/seed_slot_row.gd` and mount one instance in `GameHud`, above the panels and below the toast.
-- [ ] `WorldShell`: number keys and clicks pick a slot, gated like farming input, and a change cancels a held action.
-- [ ] Move the "number key to index" code out of `DialoguePanel` into one shared helper that both use.
-- [ ] Delete the `select_seeds` input action, the seed card, `cycle.svg` with its import file, and the old signal and handlers.
-- [ ] Tests: every slot state draws as in the spec; keys and clicks do the same thing; the row hides under every panel except the Bag, and during the prologue and the truck ride. Replace the old seed-cycle and seed-card tests.
+- [ ] Move the "number key to index" code out of `DialoguePanel` into a `UiStyle` helper beside `is_enter_key()`.
+- [ ] Add `scripts/ui/seed_slot_row.gd` and mount one instance in `GameHud`, above the panels and below the prologue. Show it when no panel is open, or when the Bag is.
+- [ ] `GameHud`: one handler takes number keys and slot clicks and asks for a pick. `WorldShell` gates it like farming input, and a change cancels a held action.
+- [ ] Delete `select_seed()`, `GameRules.next_held_seed()`, the `select_seeds` input action, the seed card, `cycle.svg` with its import file, and the old signal and handlers.
+- [ ] `tests/headless/world_shell_smoke.gd`: move `select_seeds` from the required actions to the retired ones.
+- [ ] Tests: every slot state draws as in the spec; keys and clicks do the same thing; the row hides under every panel except the Bag, and during the truck ride; the prologue covers it and blocks its keys and clicks, and it is usable as soon as Day 1 starts; number keys in a dialogue still pick gifts and never a slot. Replace the old seed-cycle and seed-card tests.
 
 ## 3. Arranging in the Bag
 
-- [ ] `GameHud` keeps the row visible while the Bag is open and turns a press into an assign request for the selected seed. `BagPanel` says whether an assign is allowed now.
+- [ ] `BagPanel` says which seed can be assigned now, or none. The slot handler from step 2 turns a press into an assign request for it while the Bag is open.
 - [ ] `BagPanel`: slot number on each seed tile, and the slot hint in the footer.
 - [ ] Tests: assign, swap, replace and take out, each by key and by click; nothing happens on the Warehouse tab, with the sheet open, or with a crop selected; the row and the tile numbers update at once; the Bag's selection does not move.
 
 ## 4. HUD layout
 
-- [ ] `AppShortcuts.tile()`: anchor the key badge by its centre, bottom middle on the HUD and top right on the phone home. Move the HUD's unread count to the top right.
-- [ ] `GameHud`: one notice column under the wallet that holds the tip card and then the banner. Keep the current rules for when each shows.
+- [ ] `AppShortcuts.tile()`: anchor the key badge by its centre, bottom middle on the HUD and top right on the phone home. `set_unread()` puts the count top right on the HUD and top left on the phone home. Update `test_app_shortcuts.gd`, which pins both corners.
+- [ ] `GameHud`: add the `Notices` column in the layer the spec gives, and mount the tip card and the banner in it. Hide the banner while any panel is open, with its timer running on.
+- [ ] Update the `OnboardingOverlay/TutorialCard` path in the integration tests, the e2e specs and the MCP driver.
+- [ ] Tests: a tip stays over the phone menus while the banner hides under them; a banner that is still inside its 5 s comes back when the panel closes.
 - [ ] Tests on real rectangles, in the three languages: each badge is centred on its own tile and touches no other tile; with a tip, a banner, a ¥99,999,999 wallet with a pending payout, and the Decorate tile, no two HUD elements overlap.
 
 ## 5. Colours
 
-- [ ] `UiStyle`: add the role colours. Remove the colour argument from `primary_action()`, and delete `ACCENT_GRADIENT`, `KUMO_ACTION_GRADIENT` and `PausePanel`'s `ACTION_GRADIENT`.
-- [ ] Add a unit test that computes the contrast of each role's text on its fill, at every gradient stop, and fails under 4.5. Include season chips, app tiles, name tags and Messages bubbles. If the Bag tile hue lands on the limit, darken it slightly.
+- [ ] `UiStyle`: replace the failing colours in place and add the missing roles. Remove the colour argument from `primary_action()`, and delete `ACCENT_GRADIENT`, `KUMO_ACTION_GRADIENT`, `PausePanel`'s `ACTION_GRADIENT` and the unused `action_button()`.
+- [ ] Replace `translucent_keycap()` with the dark cap in the action buttons, Pause and the title, and draw the play icon on Resume in dark ink.
+- [ ] Build the shop, shipping bin and workbench footer's button with `primary_action()`, and disable it with `set_primary_action()` instead of the 45% fade.
+- [ ] `PhoneFrame`: a page colour, with the shared page as the default, that Kumo Mart sets. Clearing a backplate returns to it.
+- [ ] Add a unit test that computes the contrast of every real text-on-fill pair, at every gradient stop, and fails under 4.5. Include key caps on buttons, season chips, name tags and Messages bubbles. Leave out the icon-only app tiles and the grey unusable button.
 - [ ] Move the phone screens to the roles: home and Controls, Settings, Bag, Almanac, Calendar, Kumo Mart, Messages, Sleep and the morning summary.
 - [ ] Move the cards outside the phone: shop, shipping bin, dialogue, truck, workbench, market, month report, story scene, prologue, decorate tray and title. Layouts stay as they are.
 - [ ] Move yellow marks that are not actions to the alert colour or soft amber, except the wallet's market chip. The unread ring on the phone home is the one new yellow mark.
@@ -70,7 +82,7 @@ Work test-first, in this order, with one commit per step. Rules, sizes and colou
   | `autumn` | 1 September. All eight spring and summer seeds in the slots, used up (Komatsuna is one of them, and it grows in autumn too). Sweet potato seeds in the warehouse, money for the shop. |
   | `crowded` | Day 1, 18:00, ¥99,999,999 and a payout in the bin. One watered crop and the earlier tips done, so the sleep tip shows indoors too. Kenta's first chat waits at the door. |
 
-- [ ] Update the GdUnit4 e2e specs that click the seed card, and add one that arranges, sleeps and Continues.
+- [ ] Update the e2e specs that click or read the seed card, `app_launch_test.gd` included, and add one that arranges, sleeps and Continues.
 
 ## 8. Gates
 

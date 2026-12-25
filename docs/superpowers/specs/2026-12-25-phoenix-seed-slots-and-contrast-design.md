@@ -1,6 +1,6 @@
 # PHX-83: Seed slots and clearer phone and HUD colours (design)
 
-**Status:** ready for review
+**Status:** owner review of 2026-12-25 folded in
 **Plane:** [PHX-83: Add seed slots to the HUD and give the phone and HUD clearer colours](https://app.plane.so/cwchanap/browse/PHX-83/)
 **Mockup:** [HTML](https://drive.google.com/file/d/1rFIOpSpZ-HRjZoDKvFIwi8D1QnNSTUU6/view), plus four images attached to the ticket: `hud-before-after`, `phone-before-after`, `seed-slots-assign`, `seed-slots-states`
 **Baseline:** main `13f5c20177666be395447b65f98369eb682c3480`
@@ -48,62 +48,74 @@ A new stateless module, `scripts/game/seed_slots.gd` (`SeedSlots`), holds the ru
 | `seed_slots` | eight entries, each a seed item id or empty; no seed twice |
 | `picked_slot` | 0 to 7 |
 
-`_selected_seed` goes away. `snapshot()["selected_seed"]` stays as a value derived from the picked slot, so the planting preview and the prompts keep one source. It is empty when the picked slot is empty. Planting then answers `NO_SELECTED_SEEDS`, as it does for a seed that has run out.
+`_selected_seed` goes away. `snapshot()["selected_seed"]` stays, derived from the picked slot, and stays a **crop key** (`&"turnip"`), not the item id the slots hold. When the picked slot is empty:
+
+- `snapshot()["selected_seed"]` is `&""` and the planting preview's crop is `null`, never `-1`, which would index the last crop in the tables;
+- planting answers `NO_SELECTED_SEEDS`, as it does for a seed that has run out;
+- an out-of-season refusal from a shop keeps its plain line, because there is no seed to name.
 
 Two commands replace `select_seed()`. Neither costs time or stamina.
 
-| Command | Rule |
-| --- | --- |
-| `pick_slot(index)` | Picks a slot whose seed is in the Bag. An empty or run-out slot changes nothing, with no toast and no sound. An out-of-season seed can be picked. |
-| `assign_slot(seed, index)` | Works on a seed the Bag holds. Same slot: takes the seed out. Seed already in another slot: the two slots swap, also when the target is empty. Seed with no slot: takes the target's place. |
+| Command | Rule | Returns |
+| --- | --- | --- |
+| `pick_slot(index)` | Picks a slot whose seed is in the Bag. An out-of-season seed can be picked. | `SEED_SELECTED` when the pick moves; `SLOT_UNCHANGED` for an empty, run-out or already picked slot |
+| `assign_slot(seed, index)` | Works on a seed the Bag holds. Same slot: takes the seed out. Seed already in another slot: the two slots swap, also when the target is empty. Seed with no slot: takes the target's place. | `SLOT_ASSIGNED`; `SLOT_UNCHANGED` when the item is not a seed in the Bag |
+
+Both refuse with `DAY_SUMMARY_PENDING` like every other daytime command. `SLOT_ASSIGNED` plays the same sound as `SEED_SELECTED`. `SLOT_UNCHANGED` is silent: no toast and no sound, mapped like `NO_SCENE`.
 
 **The pick belongs to the slot number, not to the seed.** Swapping, taking out or refilling the picked slot can change the selected seed, but the lit number never moves by itself.
 
-**Auto-fill** runs only when seeds enter the Bag: buying, the overnight parcel and taking from the warehouse. All three go through one "add to Bag" step in `GameSession`, so a new source cannot forget it. A seed that already has a slot keeps it. Otherwise it takes the first empty slot, then the first run-out one, and waits in the Bag when all eight slots hold seeds. A parcel fills slots in delivery order, and seeds that land only in the warehouse fill none. Auto-fill never runs on other changes, or a seed taken out by hand would jump straight back.
+**Auto-fill** runs only when seeds enter the Bag: buying, the overnight parcel and taking from the warehouse. All three go through one "add to Bag" step in `GameSession`, so a new source cannot forget it. The step fills slots for seed items only, since the warehouse also hands back crops, materials and furniture. A seed that already has a slot keeps it. Otherwise it takes the first empty slot, then the first run-out one, and waits in the Bag when all eight slots hold seeds. A parcel fills slots in delivery order, and seeds that land only in the warehouse fill none. Auto-fill never runs on other changes, or a seed taken out by hand would jump straight back.
 
 A new run has Turnip in slot 1, picked.
 
 ### What a slot shows
 
-| State | Look | Pick |
-| --- | --- | --- |
-| Ready | seed packet, dark count pill | yes |
-| Picked | white tile, thick pink ring, pink count pill, seed name above | already picked |
-| Run out | grey packet, grey pill with 0; stays picked if it was | no |
-| Out of season | faded packet, tag with the next season it grows in | yes |
-| Empty | dark translucent tile with an outline | no |
+A slot is in exactly one state, a closed `SeedSlots.State`. Being picked is a separate flag, because a slot in any state can be the picked one.
 
-Run out wins over out of season. The next season comes from a small `GameRules` helper over `CROP_SEASONS`. Counts are the Bag's only.
+| State | Look | Can be picked |
+| --- | --- | --- |
+| `READY` | seed packet, dark count pill | yes |
+| `OUT_OF_SEASON` | faded packet, tag with the next season it grows in | yes |
+| `RUN_OUT` | grey packet, grey pill with 0 | no, but stays picked if it was |
+| `EMPTY` | dark translucent tile with an outline | no, but stays picked if it was |
+
+The picked slot adds a white tile, a thick pink ring and the seed's name above; its count pill is pink unless the seed has run out. Run out wins over out of season. The next season comes from a small `GameRules` helper over `CROP_SEASONS`. Counts are the Bag's only.
 
 ### One row, two uses
 
-`scripts/ui/seed_slot_row.gd` (`SeedSlotRow`) draws the eight tiles from a snapshot and emits `slot_pressed(index)`. There is one instance, owned by `GameHud`. It sits above the panels and below the toast, so it can be clicked while the Bag is open.
+`scripts/ui/seed_slot_row.gd` (`SeedSlotRow`) draws the eight tiles from a snapshot and emits `slot_pressed(index)`. There is one instance, owned by `GameHud`. It sits above the panels, so it can be clicked while the Bag is open, and below the prologue, which covers it as it covers the rest of the HUD today.
 
-- **In the world,** a number key or a click picks. It is gated like farming input, and a change cancels a held action, as today.
-- **With the Bag open,** the row stays lit beside the phone and a number key or a click assigns the selected seed. This works only on the Bag tab, with the send sheet closed and a seed selected. On the Warehouse tab the row is shown but does nothing.
-- **With any other panel, the prologue, a story scene or the truck ride on screen,** the row is hidden.
+`GameHud` handles both number keys and clicks in one slot handler, so they cannot behave differently. The handler asks for a pick or an assign, and `WorldShell` runs the session command.
 
-`BagPanel` reads the same slot list to put a slot number on each seed tile, and its footer names the 1 to 8 keys. Number keys go through one small helper shared with the dialogue's gift keys, so no new input actions are needed. The `select_seeds` action, `next_held_seed()`, the seed card and `cycle.svg` are deleted.
+- **In the world,** a number key or a click picks. `WorldShell` gates it like farming input, and a change cancels a held action, as today.
+- **With the Bag open,** the row stays lit beside the phone and a number key or a click assigns the selected seed. `BagPanel` answers which seed can be assigned now, or none. This works only on the Bag tab, with the send sheet closed and a seed selected. On the Warehouse tab the row is shown but does nothing.
+- **With any other panel, a story scene or the truck ride on screen,** the row is hidden. The prologue covers it and blocks its keys and clicks.
+
+`BagPanel` reads the same slot list to put a slot number on each seed tile, and its footer names the 1 to 8 keys. Reading a number key is one small `UiStyle` helper beside `is_enter_key()`, shared with the dialogue's gift keys, so no new input actions are needed. The dialogue still takes its number keys first. The `select_seeds` action, `next_held_seed()`, the seed card and `cycle.svg` are deleted.
 
 ## 2. HUD layout
 
 - **App keys:** `AppShortcuts.tile()` anchors the badge by its centre, so its size cannot move it. The HUD puts it on the middle of the tile's bottom edge. The phone home keeps it in the top right corner. The unread count moves to the top right on the HUD and stays top left on the phone home.
-- **Notices:** `GameHud` owns one column under the wallet, 480 px wide on the right edge, with the tip first and the banner below it. `OnboardingOverlay` and `HudChrome` keep their own rules for when each shows. When the tip goes, the banner moves up. A tip still shows over the phone menus and a banner still hides under any panel. The banner fades in inside its place in the column instead of dropping from the top. The tip card loses its "TIP / now" line, as in the mockup.
+- **Notices:** `GameHud` owns one `Notices` column under the wallet, 480 px wide on the right edge, with the tip first and the banner below it. When the tip goes, the banner moves up. `OnboardingOverlay` and `HudChrome` still build their card, decide when it shows and run its timer; they only mount it in the column.
+- **Layers:** from back to front, the HUD, the panels, the slot row and `Notices`, the prologue, the truck ride, the toast. The tip needs this to show over the phone menus. The banner used to hide with the HUD behind it, so `GameHud` now hides it itself while any panel is open. Its 5 s timer runs on, as today.
+- **Banner look:** it fills the 480 px column instead of its own 496 px. It fades in inside its place instead of dropping from the top. The tip card loses its "TIP / now" line, as in the mockup.
 - **Nothing else moves.** At 1920x1080 the slot row covers x 32 to 664, the phone 680 to 1240, and the seven HUD tiles (with Decorate) start at x 1120, so the row meets neither.
 
 ## 3. One colour per job
 
-`UiStyle` gets named roles, and screens use a role instead of a gradient or a local colour.
+`UiStyle` gets named roles, and screens use a role instead of a gradient or a local colour. Colours that fail today are **replaced in place**: `ACCENT`, `BAD` and `INK_MUTED` take the new values below. No old value stays beside a new one, so PHX-80 cannot pick a failing colour.
 
 | Role | Colour | Used for |
 | --- | --- | --- |
 | Action | `#FFBF1A`, text `#23142B`, darker bottom edge | the one main button on a screen, and Space in the world prompt |
-| Action, unusable | today's grey | a button that cannot be used now |
+| Key on an action or selected button | `#23142B` cap, white text | the Enter and Esc caps inside them |
+| Action, unusable | today's flat grey | a button that cannot be used now |
 | Selected | `#D81F62`, white text | rows, tabs, chips, segments, today in the Calendar |
 | Selected, Kumo Mart | `#1D5FE0`, white text | the same in Kumo Mart |
 | Selected picture tile | thick ring in the selected colour | Bag and Kumo Mart tiles |
 | Header | `#C4165A` to `#D81F62` to `#CF3A16`; Kumo `#1D5FE0` to `#4A35D0` | phone headers and card headers |
-| Page | `#F6DFE6`; Kumo Mart `#DBE5F8` | behind white cards |
+| Page | `#F6DFE6`; Kumo Mart `#DBE5F8`, set through `PhoneFrame` | behind white cards |
 | Small text | `#6A4F66` | captions and hints |
 | Count | `#412444`, white text | count pills |
 | On | `#0A7F50` | a switch that is on |
@@ -111,11 +123,14 @@ Run out wins over out of season. The next season comes from a small `GameRules` 
 
 - **Phone home** tiles take the deep hues from the mockup, and an unread Messages tile gets a yellow ring. That ring is the one yellow mark that is not a button, and the ticket asks for it.
 - **Other yellow marks** (market day, late flags, warning borders, kicker tags) move to the alert colour or a soft amber, so bright yellow only means "press this". The wallet's market chip stays, because the wallet does not change.
-- **Messages** keeps its green, darkened until white passes. Season chips, name tags and app tiles with white text are darkened the same way.
+- **Messages** keeps its green, darkened until white passes. Season chips and name tags with white text are darkened the same way.
 - **Truck and workbench** drop their own yellow headers and use the shared one.
+- **One action button.** The shop, shipping bin and workbench footer builds its own button today and fades it to 45% when it cannot be used. It moves to the shared `primary_action()` and its flat grey. The unused `action_button()` is deleted.
+- **Marks on yellow.** White vanishes on yellow, so the translucent white keycap is replaced by the dark one everywhere, and the play icon on Resume is drawn in dark ink.
+- **Title screen:** the lit row is the selected item in a list, so it is pink, not yellow. The glow under Begin Day 1 takes the action button's edge colour.
 - `primary_action()` loses its colour argument and `ACCENT_GRADIENT`, `KUMO_ACTION_GRADIENT` and `PausePanel`'s `ACTION_GRADIENT` are deleted, so no screen can bring back a second action colour.
 
-**Contrast rule:** text on a coloured button, tab, header or bubble is at least 4.5 to 1. The values in the table pass (the lowest is white on `#D81F62`, at 4.9), but only with solid white: today's 85% white subtitles fail on the new headers, so they become full white. Gradients are checked at every stop. A unit test computes the ratio for each role, so a later colour change cannot break the rule silently. The grey unusable button is exempt.
+**Contrast rule:** text on a coloured button, tab, header or bubble is at least 4.5 to 1. The values in the table pass (the lowest is white on `#D81F62`, at 4.9), but only with solid white: today's 85% white subtitles fail on the new headers, so they become full white. Gradients are checked at every stop. A unit test computes the ratio for each role, so a later colour change cannot break the rule silently. The rule covers real text on a fill, key caps included. The grey unusable button and the phone home's app tiles, which hold only an icon, are exempt.
 
 ## 4. Save
 
@@ -134,9 +149,9 @@ New or changed text goes into `strings.csv` with zh_TW and ja in the same commit
 | One row that `GameHud` shows in both places | a second row inside the Bag | The ticket asks for one drawing, and two would drift apart. |
 | Role names in `UiStyle` | a theme resource or new colours per screen | Every screen already builds from `UiStyle`. |
 
-## Points for the owner
+## Owner decisions
 
-These are my readings where the ticket leaves room. Each is easy to change in review.
+The ticket left these open. The owner kept all four in the review of 2026-12-25.
 
 1. The pick stays on the slot number when seeds move. Taking out the picked seed leaves nothing selected until another slot is picked.
 2. A new seed may take over a run-out slot that is still picked. It is then the selected seed.
