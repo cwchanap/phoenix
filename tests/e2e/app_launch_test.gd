@@ -134,8 +134,8 @@ func test_new_game_enter_advances_a_typed_page_and_escape_skips_to_day_one() -> 
 		await game.get_property(chrome + "/Wallet/Money/Value", "text")
 	).is_equal("¥15,000")
 	assert_str(
-		await game.get_property(chrome + "/SeedCard/Row/Info/Count", "text")
-	).is_equal("×3")
+		await game.get_property(hud + "/SeedSlotRow/Slot1/CountPill/Label", "text")
+	).is_equal("3")
 
 	# The shell's single input gate is open again, with no timed wait to flake on
 	# a loaded host; real movement is covered by gameplay_day_one_test.
