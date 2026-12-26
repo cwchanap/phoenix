@@ -23,6 +23,8 @@ const VISIBLE_ROWS := 3
 const SLOT_SIZE := Vector2(68, 68)
 const SLOT_GAP := 8
 const SLOT_ICON := 48
+## How far a tile's slot number badge rises above the tile.
+const SLOT_NUM_OVERHANG := 7
 const SHIPPING_ICON := preload("res://assets/ui/icons/shipping.png")
 const BAG_ICON := preload("res://assets/ui/icons/bag.png")
 const COIN_ICON := preload("res://assets/ui/icons/coin.png")
@@ -555,14 +557,14 @@ func _build_grid_card() -> PanelContainer:
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	_scroll.custom_minimum_size = Vector2(
-		0, VISIBLE_ROWS * SLOT_SIZE.y + (VISIBLE_ROWS - 1) * SLOT_GAP + 7
+		0, VISIBLE_ROWS * SLOT_SIZE.y + (VISIBLE_ROWS - 1) * SLOT_GAP + SLOT_NUM_OVERHANG
 	)
 	rows.add_child(_scroll)
 	var grid_margin := MarginContainer.new()
 	grid_margin.name = "GridMargin"
 	grid_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	grid_margin.add_theme_constant_override("margin_left", 6)
-	grid_margin.add_theme_constant_override("margin_top", 7)
+	grid_margin.add_theme_constant_override("margin_top", SLOT_NUM_OVERHANG)
 	grid_margin.add_theme_constant_override("margin_right", 0)
 	grid_margin.add_theme_constant_override("margin_bottom", 0)
 	_scroll.add_child(grid_margin)
@@ -622,7 +624,7 @@ func _tile(index: int) -> Dictionary:
 		var slot_num := PanelContainer.new()
 		slot_num.name = "SlotNum"
 		slot_num.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		slot_num.position = Vector2(-6.0, -7.0)
+		slot_num.position = Vector2(-6.0, -SLOT_NUM_OVERHANG)
 		slot_num.custom_minimum_size = Vector2(24.0, 24.0)
 		slot_num.size = Vector2(24.0, 24.0)
 		slot_num.add_theme_stylebox_override(
@@ -1133,8 +1135,8 @@ func _scroll_to_cursor() -> void:
 	var view := int(_scroll.custom_minimum_size.y)
 	if top < _scroll.scroll_vertical:
 		_scroll.scroll_vertical = top
-	elif top + 7 + int(SLOT_SIZE.y) > _scroll.scroll_vertical + view:
-		_scroll.scroll_vertical = top + 7 + int(SLOT_SIZE.y) - view
+	elif top + SLOT_NUM_OVERHANG + int(SLOT_SIZE.y) > _scroll.scroll_vertical + view:
+		_scroll.scroll_vertical = top + SLOT_NUM_OVERHANG + int(SLOT_SIZE.y) - view
 
 func _update_info() -> void:
 	_info_card.visible = _tab == Tab.BAG

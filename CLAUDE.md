@@ -66,7 +66,7 @@ There is no JavaScript or Tauri runtime in the current checkout.
   the farmer's feet.
 - `scripts/game/seed_slots.gd` (`SeedSlots`, PHX-83) owns the pure eight-slot
   quick-bar rules (`SLOT_COUNT = 8`, `State` enum, `auto_fill()`, `assign()`,
-  `pick_allowed()`, `canonical_slots()`); `scripts/ui/seed_slot_row.gd`
+  `can_pick()`, `canonical_slots()`); `scripts/ui/seed_slot_row.gd`
   (`SeedSlotRow`) draws the shared bottom-left row used both in the world and
   beside the Bag app (the retired `SeedCard`, `2` key, `select_seeds` action,
   `GameRules.next_held_seed()`, and `cycle.svg` are removed). `GameHud` mounts
