@@ -192,12 +192,6 @@ func _build_tutorial_card() -> void:
     var text := UiStyle.vbox(2)
     text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     row.add_child(text)
-    var top := UiStyle.hbox(0)
-    text.add_child(top)
-    var tip := UiStyle.label("TIP", 14, UiStyle.INK_MUTED, 800)
-    tip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    top.add_child(tip)
-    top.add_child(UiStyle.label("now", 14, UiStyle.INK_MUTED, 800))
     _tutorial_title = UiStyle.label("", 20, UiStyle.INK, 700)
     _tutorial_title.name = "Title"
     text.add_child(_tutorial_title)
@@ -237,6 +231,24 @@ func _build_tutorial_card() -> void:
     dismiss.pressed.connect(_dismiss_current_prompt)
     _tutorial_card = card
     _tutorial_card.visible = false
+
+## Moves the tip card into GameHud's shared Notices column.
+func mount_tutorial_card(parent: Control) -> void:
+    if _tutorial_card.get_parent() != null:
+        _tutorial_card.get_parent().remove_child(_tutorial_card)
+    _tutorial_card.anchor_left = 0.0
+    _tutorial_card.anchor_right = 0.0
+    _tutorial_card.anchor_top = 0.0
+    _tutorial_card.anchor_bottom = 0.0
+    _tutorial_card.offset_left = 0.0
+    _tutorial_card.offset_right = 0.0
+    _tutorial_card.offset_top = 0.0
+    _tutorial_card.offset_bottom = 0.0
+    _tutorial_card.grow_horizontal = Control.GROW_DIRECTION_END
+    _tutorial_card.grow_vertical = Control.GROW_DIRECTION_END
+    _tutorial_card.custom_minimum_size = Vector2(480, 0)
+    _tutorial_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    parent.add_child(_tutorial_card)
 
 func render(snapshot: Dictionary) -> void:
     _last_snapshot = snapshot.duplicate(true)

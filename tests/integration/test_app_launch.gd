@@ -147,7 +147,7 @@ func test_new_game_propagates_settings_and_tutorial_toggle_to_world_hud() -> voi
         assert_false(rain.stream_paused)
 
     var opening := hud.get_node("HudRoot/OnboardingOverlay/OpeningPanel") as Control
-    var card := hud.get_node("HudRoot/OnboardingOverlay/TutorialCard") as Control
+    var card := hud.get_node("HudRoot/Notices/TutorialCard") as Control
     assert_true(opening.visible)
     assert_false(card.visible)
     var tutorial_before: Dictionary = world._session.snapshot()["tutorial"].duplicate(true)
@@ -232,7 +232,7 @@ func test_settings_environment_path_is_loaded_without_using_save_override() -> v
         # River keeps its running playback paused; idle Rain simply never ran.
         assert_true(river.stream_paused)
         assert_false(rain.stream_paused)
-    assert_false((hud.get_node("HudRoot/OnboardingOverlay/TutorialCard") as Control).visible)
+    assert_false((hud.get_node("HudRoot/Notices/TutorialCard") as Control).visible)
 
 func test_continue_restores_state_and_uses_authored_spawn() -> void:
     var repository := SaveRepository.new(TEST_PATH)

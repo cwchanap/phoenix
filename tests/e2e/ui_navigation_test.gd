@@ -7,7 +7,7 @@ const GAME_HUD := WORLD + "/GameHud"
 const HUD := GAME_HUD + "/HudRoot"
 const ONBOARDING := HUD + "/OnboardingOverlay"
 const ONBOARDING_OPENING := ONBOARDING + "/OpeningPanel"
-const TUTORIAL := ONBOARDING + "/TutorialCard"
+const TUTORIAL := HUD + "/Notices/TutorialCard"
 const BAG := HUD + "/BagPanel"
 const PLAYER := WORLD + "/%Player"
 

@@ -158,7 +158,7 @@ func test_start_releases_gate_and_tutorial_card_guides_first_actions() -> void:
     if world == null:
         return
     var overlay := world.hud.get_node("HudRoot/OnboardingOverlay") as OnboardingOverlay
-    var card := overlay.get_node("TutorialCard") as Control
+    var card := overlay.get_parent().get_node("Notices/TutorialCard") as Control
     assert_false(overlay.is_opening_visible())
     assert_true(card.visible)
     assert_eq(_card_title(card).text, "Prepare the field")
@@ -253,7 +253,7 @@ func test_tip_follows_allowed_phone_menus_and_tab_dismisses_inside_settings() ->
     if hud == null:
         return
     var overlay := hud.get_node("HudRoot/OnboardingOverlay") as OnboardingOverlay
-    var card := overlay.get_node("TutorialCard") as Control
+    var card := overlay.get_parent().get_node("Notices/TutorialCard") as Control
     assert_true(card.visible, "the undismissed tip is visible in the world")
 
     for entry in [
@@ -339,7 +339,7 @@ func test_tutorial_cards_preference_off_hides_the_tip_and_on_recomputes_it() -> 
     if world == null:
         return
     var overlay := world.hud.get_node("HudRoot/OnboardingOverlay") as OnboardingOverlay
-    var card := overlay.get_node("TutorialCard") as Control
+    var card := overlay.get_parent().get_node("Notices/TutorialCard") as Control
     assert_true(card.visible)
     settings.tutorial_cards = false
     world.hud.apply_settings()
@@ -375,7 +375,7 @@ func test_tab_ignores_the_prologue_and_masked_modals() -> void:
     if hud == null:
         return
     var overlay := hud.get_node("HudRoot/OnboardingOverlay") as OnboardingOverlay
-    var card := overlay.get_node("TutorialCard") as Control
+    var card := overlay.get_parent().get_node("Notices/TutorialCard") as Control
     assert_true(card.visible)
     for entry in [
         {
@@ -437,7 +437,7 @@ func test_tab_requires_a_fresh_unmodified_press_on_a_visible_prompt() -> void:
     if world == null:
         return
     var overlay := world.hud.get_node("HudRoot/OnboardingOverlay") as OnboardingOverlay
-    var card := overlay.get_node("TutorialCard") as Control
+    var card := overlay.get_parent().get_node("Notices/TutorialCard") as Control
     assert_true(card.visible)
 
     await _press_physical_key(KEY_TAB, false, false, true)
@@ -482,7 +482,7 @@ func test_tab_takes_focus_only_while_a_tip_is_visible() -> void:
     if world == null:
         return
     var overlay := world.hud.get_node("HudRoot/OnboardingOverlay") as OnboardingOverlay
-    var card := overlay.get_node("TutorialCard") as Control
+    var card := overlay.get_parent().get_node("Notices/TutorialCard") as Control
     assert_true(card.visible)
 
     # Known focus order while the tip is up: the tip must take Tab for itself
@@ -526,7 +526,7 @@ func test_dismiss_hitbox_covers_the_translated_caption_after_a_language_switch()
         TranslationServer.set_locale("en")
         return
     var overlay := world.hud.get_node("HudRoot/OnboardingOverlay") as OnboardingOverlay
-    var card := overlay.get_node("TutorialCard") as Control
+    var card := overlay.get_parent().get_node("Notices/TutorialCard") as Control
     var dismiss := card.find_child("Dismiss", true, false) as Button
     assert_not_null(dismiss)
     if dismiss == null:
@@ -569,7 +569,7 @@ func test_mouse_dismisses_the_tip_over_an_allowed_menu_without_blocking_it() -> 
         return
     var hud_root := hud.get_node("HudRoot") as Control
     var overlay := hud_root.get_node("OnboardingOverlay") as OnboardingOverlay
-    var card := overlay.get_node("TutorialCard") as Control
+    var card := overlay.get_parent().get_node("Notices/TutorialCard") as Control
     var dismiss := card.find_child("Dismiss", true, false) as Button
     assert_not_null(dismiss)
     if dismiss == null:
@@ -596,7 +596,7 @@ func test_mouse_dismisses_the_tip_over_an_allowed_menu_without_blocking_it() -> 
     var probe_clicks := [0]
     probe.pressed.connect(func() -> void: probe_clicks[0] += 1)
     hud_root.add_child(probe)
-    hud_root.move_child(probe, overlay.get_index())
+    hud_root.move_child(probe, hud_root.get_node("Notices").get_index())
     var runner_gui := _hide_runner_gui()
     assert_false(
         dismiss.get_global_rect().has_point(card_rect.get_center()),
@@ -637,12 +637,14 @@ func test_tip_layer_sits_above_phone_menus_below_travel_and_toast() -> void:
     if hud == null:
         return
     var root := hud.get_node("HudRoot") as Control
+    var notices := root.get_node("Notices") as Control
     var overlay := root.get_node("OnboardingOverlay") as Control
     var travel := root.get_node("TravelOverlay") as Control
     var toast := root.get_node("Toast") as Control
-    assert_lt(overlay.get_index(), travel.get_index(), "the tip sits below travel")
+    assert_lt(notices.get_index(), overlay.get_index(), "notices sit below prologue")
+    assert_lt(overlay.get_index(), travel.get_index(), "the prologue sits below travel")
     assert_lt(travel.get_index(), toast.get_index(), "travel sits below the toast")
-    var card := overlay.get_node("TutorialCard") as Control
+    var card := notices.get_node("TutorialCard") as Control
     var menus := [
         {
             "name": "PausePanel",
@@ -672,14 +674,14 @@ func test_tip_layer_sits_above_phone_menus_below_travel_and_toast() -> void:
     ]
     for entry in menus:
         assert_gt(
-            overlay.get_index(),
+            notices.get_index(),
             _panel(hud, entry["name"]).get_index(),
-            "%s draws below the tip overlay" % entry["name"],
+            "%s draws below the notices layer" % entry["name"],
         )
     assert_gt(
-        overlay.get_index(),
+        notices.get_index(),
         _panel(hud, "SettingsPanel").get_index(),
-        "SettingsPanel draws below the tip overlay",
+        "SettingsPanel draws below the notices layer",
     )
     for locale in UiSettings.LANGUAGES:
         TranslationServer.set_locale(locale)
@@ -728,7 +730,7 @@ func test_morning_summary_close_recomputes_the_tip_without_another_render() -> v
     if hud == null:
         return
     var overlay := hud.get_node("HudRoot/OnboardingOverlay") as OnboardingOverlay
-    var card := overlay.get_node("TutorialCard") as Control
+    var card := overlay.get_parent().get_node("Notices/TutorialCard") as Control
     assert_true(card.visible)
     var snapshot := world._session.snapshot()
     snapshot["pending_morning_summary"] = {"completed_day": 1, "next_day": 2}
@@ -3112,7 +3114,7 @@ func test_primary_shop_modal_covers_tutorial_card_and_restores_it() -> void:
     var hud := _hud(world)
     if hud == null:
         return
-    var tutorial := hud.get_node("HudRoot/OnboardingOverlay/TutorialCard") as Control
+    var tutorial := hud.get_node("HudRoot/Notices/TutorialCard") as Control
     assert_true(tutorial.visible)
 
     hud.open_shop()
@@ -3146,7 +3148,7 @@ func test_successful_shop_refresh_preserves_modal_mask_until_close() -> void:
     var hud := _hud(world)
     if hud == null:
         return
-    var tutorial := hud.get_node("HudRoot/OnboardingOverlay/TutorialCard") as Control
+    var tutorial := hud.get_node("HudRoot/Notices/TutorialCard") as Control
     var chrome := _chrome(hud)
 
     # Day 2 makes the town-scoped talk card the one the shop modal masks.
@@ -3962,6 +3964,192 @@ func test_bag_slot_assignment_is_inert_on_warehouse_sheet_and_non_seeds() -> voi
     trigger.call(1)
     assert_eq(world._session.snapshot()["seed_slots"], slots_before, "Warehouse tab is inert")
     hud.close_bag()
+
+func test_app_badges_are_centered_on_own_tiles_and_touch_no_other_tile_in_all_locales() -> void:
+    var world := _world()
+    var hud := _hud(world)
+    var state := world._session.state()
+    state["story"] = {&"s1_chat": 1}
+    state["messages_read"] = 0
+    assert_true(world._session.restore_state(state))
+    world._session._location = GameRules.MapId.HOUSE
+    world._refresh_from_session()
+    var shortcuts := _chrome(hud).get_node("Shortcuts") as Control
+    for locale in ["en", "zh_TW", "ja"]:
+        TranslationServer.set_locale(locale)
+        world._refresh_from_session()
+        await get_tree().process_frame
+        await get_tree().process_frame
+        var tiles: Array[Control] = []
+        for child in shortcuts.get_children():
+            var tile := child as Control
+            if tile != null and tile.visible:
+                tiles.append(tile)
+        assert_eq(tiles.size(), 7, "%s shows all 7 HUD tiles inside the house" % locale)
+        for tile in tiles:
+            var badge := tile.find_child("KeyBadge", true, false) as Control
+            var tile_rect := tile.get_global_rect()
+            var badge_rect := badge.get_global_rect()
+            assert_almost_eq(
+                badge_rect.get_center().x, tile_rect.get_center().x, 1.5,
+                "%s HUD %s badge centered horizontally" % [locale, tile.name],
+            )
+            assert_almost_eq(
+                badge_rect.get_center().y, tile_rect.end.y, 1.5,
+                "%s HUD %s badge centered on bottom edge" % [locale, tile.name],
+            )
+            for other in tiles:
+                if other != tile:
+                    assert_false(
+                        badge_rect.intersects(other.get_global_rect()),
+                        "%s HUD %s badge clears %s" % [locale, tile.name, other.name],
+                    )
+            var unread := tile.get_node_or_null("Unread") as Control
+            if unread != null and unread.visible:
+                var unread_rect := unread.get_global_rect()
+                assert_false(
+                    unread_rect.intersects(badge_rect),
+                    "%s HUD %s unread clears its badge" % [locale, tile.name],
+                )
+                for other in tiles:
+                    if other != tile:
+                        assert_false(
+                            unread_rect.intersects(other.get_global_rect()),
+                            "%s HUD %s unread clears %s" % [locale, tile.name, other.name],
+                        )
+
+        hud.open_pause()
+        await get_tree().process_frame
+        await get_tree().process_frame
+        var pause := _panel(hud, "PausePanel") as PausePanel
+        var screen_rect := (pause.find_child("Screen", true, false) as Control).get_global_rect()
+        var home_tiles: Array[Control] = []
+        for node in pause.find_children("*Shortcut", "Button", true, false):
+            var tile := node as Control
+            if tile != null and tile.is_visible_in_tree():
+                home_tiles.append(tile)
+        assert_gte(home_tiles.size(), 6)
+        for tile in home_tiles:
+            var badge := tile.find_child("KeyBadge", true, false) as Control
+            var tile_rect := tile.get_global_rect()
+            var badge_rect := badge.get_global_rect()
+            assert_almost_eq(
+                badge_rect.get_center().x, tile_rect.end.x, 1.5,
+                "%s phone %s badge centered on right edge" % [locale, tile.name],
+            )
+            assert_almost_eq(
+                badge_rect.get_center().y, tile_rect.position.y, 1.5,
+                "%s phone %s badge centered on top edge" % [locale, tile.name],
+            )
+            assert_true(
+                screen_rect.encloses(badge_rect),
+                "%s phone %s badge stays inside phone screen" % [locale, tile.name],
+            )
+            for other in home_tiles:
+                if other != tile:
+                    assert_false(
+                        badge_rect.intersects(other.get_global_rect()),
+                        "%s phone %s badge clears %s" % [locale, tile.name, other.name],
+                    )
+            var unread := tile.get_node_or_null("Unread") as Control
+            if unread != null and unread.visible:
+                assert_false(
+                    unread.get_global_rect().intersects(badge_rect),
+                    "%s phone %s unread clears its badge" % [locale, tile.name],
+                )
+        hud.close_pause()
+    TranslationServer.set_locale("en")
+
+func test_crowded_hud_has_no_overlapping_rects_in_all_locales() -> void:
+    var world := _world()
+    var hud := _hud(world)
+    var chrome := _chrome(hud)
+    var state := world._session.state()
+    state["money"] = 99999999
+    state["pending_shipment"][&"turnip"] = 3
+    state["bag"] = {
+        &"turnip_seeds": 99, &"potato_seeds": 12, &"pumpkin_seeds": 5, &"komatsuna_seeds": 7,
+        &"eggplant_seeds": 4, &"melon_seeds": 2, &"strawberry_seeds": 9, &"sweet_potato_seeds": 8,
+    }
+    state["seed_slots"] = [
+        &"turnip_seeds", &"potato_seeds", &"pumpkin_seeds", &"komatsuna_seeds",
+        &"eggplant_seeds", &"melon_seeds", &"strawberry_seeds", &"sweet_potato_seeds",
+    ]
+    state["picked_slot"] = 7
+    state["story"] = {&"s1_chat": 1}
+    state["messages_read"] = 0
+    state["tutorial"]["farm_basics"] = true
+    state["tutorial"]["plant"] = true
+    state["tutorial"]["water"] = true
+    state["farm"][0]["tilled"] = true
+    state["farm"][0]["crop"] = {
+        "kind": &"turnip",
+        "growth": 0,
+        "dry_nights": 0,
+        "watered_today": true,
+    }
+    assert_true(world._session.restore_state(state))
+    world._session._location = GameRules.MapId.HOUSE
+    world._refresh_from_session()
+    var clock := chrome.get_node("ClockCard") as Control
+    var stamina := chrome.get_node("Stamina") as Control
+    var wallet := chrome.get_node("Wallet") as Control
+    var shortcuts := chrome.get_node("Shortcuts") as Control
+    var slot_row := hud.seed_slot_row()
+    var picked_pill := slot_row.get_node("PickedLabel") as Control
+    var tutorial := hud.get_node("HudRoot/Notices/TutorialCard") as Control
+    var banner := hud.get_node("HudRoot/Notices/Banner") as Control
+    for locale in ["en", "zh_TW", "ja"]:
+        TranslationServer.set_locale(locale)
+        world._refresh_from_session()
+        chrome.show_banner("Hey. I saw you quit the work chat yesterday.")
+        chrome._banner_tween.custom_step(0.5)
+        await get_tree().process_frame
+        await get_tree().process_frame
+        assert_true(tutorial.visible, "%s tutorial visible" % locale)
+        assert_true(banner.visible, "%s banner visible" % locale)
+        var boxes := {
+            "ClockCard": clock.get_global_rect(),
+            "Stamina": stamina.get_global_rect(),
+            "Wallet": wallet.get_global_rect(),
+            "TutorialCard": tutorial.get_global_rect(),
+            "Banner": banner.get_global_rect(),
+            "SeedSlotRow": slot_row.get_global_rect(),
+            "PickedLabel": picked_pill.get_global_rect(),
+            "Shortcuts": shortcuts.get_global_rect(),
+        }
+        var names := boxes.keys()
+        for i in names.size():
+            for j in range(i + 1, names.size()):
+                assert_false(
+                    (boxes[names[i]] as Rect2).intersects(boxes[names[j]] as Rect2),
+                    "%s: %s overlaps %s (%s vs %s)" % [
+                        locale, names[i], names[j], boxes[names[i]], boxes[names[j]],
+                    ],
+                )
+        assert_gte(
+            tutorial.get_global_rect().position.y - wallet.get_global_rect().end.y,
+            12.0,
+            "%s tip sits below wallet" % locale,
+        )
+        assert_gte(
+            banner.get_global_rect().position.y - tutorial.get_global_rect().end.y,
+            8.0,
+            "%s banner sits below tip" % locale,
+        )
+    # Dismissing the tip moves the banner up directly under the wallet.
+    var dismiss := tutorial.find_child("Dismiss", true, false) as Button
+    dismiss.pressed.emit()
+    await get_tree().process_frame
+    await get_tree().process_frame
+    assert_false(tutorial.visible)
+    assert_almost_eq(
+        banner.get_global_rect().position.y,
+        wallet.get_global_rect().end.y + 16.0,
+        2.0,
+        "banner moves up under wallet once tip is dismissed",
+    )
+    TranslationServer.set_locale("en")
 
 func test_market_day_copy_is_explicit_about_shipped_only() -> void:
     var world := _world()
@@ -6584,7 +6772,7 @@ func test_passive_clock_ticks_pauses_and_keeps_late_day_interactive() -> void:
     var session := world._session
     var time_label := _chrome(hud).get_node("ClockCard/Row/Clock") as Label
     var overlay := hud.get_node("HudRoot/OnboardingOverlay") as OnboardingOverlay
-    var card := overlay.get_node("TutorialCard") as Control
+    var card := overlay.get_parent().get_node("Notices/TutorialCard") as Control
 
     # The fixture switch stays off: the world opens unblocked behind the
     # non-blocking tutorial card, at 06:00, with an empty accumulator. The
@@ -7558,7 +7746,7 @@ func test_travel_overlay_hides_chrome_and_tutorial_and_blocks_other_modals() -> 
     var hud := world.hud
     var overlay := _travel_overlay(hud)
     var chrome := _chrome(hud)
-    var tutorial := hud.get_node("HudRoot/OnboardingOverlay/TutorialCard") as Control
+    var tutorial := hud.get_node("HudRoot/Notices/TutorialCard") as Control
     assert_true(chrome.visible)
     assert_true(tutorial.visible)
 

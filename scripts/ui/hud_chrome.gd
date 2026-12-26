@@ -28,11 +28,9 @@ const WALLET_DIVIDER_SIZE := Vector2(2, 32)
 const SHORTCUT_SIZE := 96
 const SHORTCUT_GAP := 16
 const SHORTCUT_MARGIN := Vector2(38, 33)
-const BANNER_SIZE := Vector2(496, 80)
-## The banner stays this clear of the wallet and the clock card.
-const BANNER_GAP := 16.0
+const BANNER_SIZE := Vector2(480, 80)
 const BANNER_SECONDS := 5.0
-const BANNER_SLIDE_SECONDS := 0.3
+const BANNER_FADE_SECONDS := 0.25
 const KENTA_AVATAR := preload("res://assets/ui/portraits/kenta-avatar.png")
 
 const SUN_ICON := preload("res://assets/ui/icons/sun.png")
@@ -118,6 +116,8 @@ var _messages_tile: Button
 var _banner: Panel
 var _banner_preview: Label
 var _banner_tween: Tween
+var _banner_active := false
+var _banner_suppressed := false
 var _prompt: Control
 var _prompt_bubble: PanelContainer
 var _prompt_key: Control
@@ -200,28 +200,42 @@ func render(snapshot: Dictionary) -> void:
 	# The bin pays out the next morning, market day included.
 	_bin.tooltip_text = "%s · %s" % [tr("Bin"), tr("tomorrow")]
 	_layout_wallet()
-	_layout_banner()
 
 ## The unread circle on the Messages tile.
 func set_unread(count: int) -> void:
 	AppShortcuts.set_unread(_messages_tile, count)
 
-## Slides the newest chat's preview down, holds it, and slides it back up. Its
+## Moves the arrival banner into GameHud's shared Notices column.
+func mount_banner(parent: Control) -> void:
+	if _banner.get_parent() != null:
+		_banner.get_parent().remove_child(_banner)
+	_banner.custom_minimum_size = BANNER_SIZE
+	_banner.size = BANNER_SIZE
+	_banner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(_banner)
+
+## Hides the banner while any modal is open without stopping its 5 s timer.
+func set_banner_suppressed(suppressed: bool) -> void:
+	_banner_suppressed = suppressed
+	_banner.visible = _banner_active and not _banner_suppressed
+
+## Fades the newest chat's preview in, holds it, and fades it back out. Its
 ## time runs on under a modal; the unread badge is what lasts.
 func show_banner(preview: String) -> void:
 	dismiss_banner()
 	_banner_preview.text = preview
-	_banner.position.y = -BANNER_SIZE.y
-	_banner.visible = true
-	_layout_banner()
+	_banner_active = true
+	_banner.visible = not _banner_suppressed
 	# A detached HUD has no tree to tween in.
 	if not is_inside_tree():
+		_banner.modulate.a = 1.0
 		return
+	_banner.modulate.a = 0.0
 	_banner_tween = create_tween()
-	_banner_tween.tween_property(_banner, "position:y", TOP, BANNER_SLIDE_SECONDS) \
+	_banner_tween.tween_property(_banner, "modulate:a", 1.0, BANNER_FADE_SECONDS) \
 		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_banner_tween.tween_interval(BANNER_SECONDS)
-	_banner_tween.tween_property(_banner, "position:y", -BANNER_SIZE.y, BANNER_SLIDE_SECONDS) \
+	_banner_tween.tween_property(_banner, "modulate:a", 0.0, BANNER_FADE_SECONDS) \
 		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	_banner_tween.tween_callback(dismiss_banner)
 
@@ -229,7 +243,9 @@ func dismiss_banner() -> void:
 	if _banner_tween != null:
 		_banner_tween.kill()
 		_banner_tween = null
+	_banner_active = false
 	_banner.visible = false
+	_banner.modulate.a = 1.0
 
 ## The banner's preview line, or "" when no banner is up; a test and e2e seam.
 func banner_text() -> String:
@@ -521,12 +537,6 @@ func _build_banner() -> void:
 	_banner_preview.name = "Preview"
 	_banner_preview.text_overrun_behavior = TextServer.OVERRUN_TRIM_WORD_ELLIPSIS
 	lines.add_child(_banner_preview)
-
-## Top centre; a wide wallet pushes it left, never into the clock card.
-func _layout_banner() -> void:
-	var wallet_left := size.x - MARGIN - _wallet.custom_minimum_size.x
-	var x := minf((size.x - BANNER_SIZE.x) / 2.0, wallet_left - BANNER_GAP - BANNER_SIZE.x)
-	_banner.position.x = maxf(x, MARGIN + CLOCK_CARD_SIZE.x + BANNER_GAP)
 
 func _build_prompt() -> void:
 	_prompt = Control.new()

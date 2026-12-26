@@ -144,8 +144,8 @@ static func global_toggle_entries() -> Array[Dictionary]:
 	return entries
 
 ## One shortcut tile: a focusless button (UiStyle.hit_button) holding a rounded
-## fill, the app icon at two thirds of `size`, and a plum key badge anchored to
-## the top or bottom right corner.
+## fill, the app icon at two thirds of `size`, and a plum key badge centred on
+## the tile's bottom edge (HUD) or top-right corner (phone home).
 static func tile(row: Dictionary, size: int, hue: Color, badge_top: bool) -> Button:
 	var surface := Panel.new()
 	surface.name = "Surface"
@@ -160,26 +160,59 @@ static func tile(row: Dictionary, size: int, hue: Color, badge_top: bool) -> But
 	var badge := UiStyle.badge_keycap(row["key"] as String)
 	badge.name = "KeyBadge"
 	surface.add_child(badge)
-	badge.set_anchors_and_offsets_preset(
-		Control.PRESET_TOP_RIGHT if badge_top else Control.PRESET_BOTTOM_RIGHT,
-		Control.PRESET_MODE_MINSIZE,
-	)
+	var badge_ref: WeakRef = weakref(badge)
+	var sync_badge := func() -> void:
+		var node := badge_ref.get_ref() as Control
+		if node == null:
+			return
+		var half := node.get_combined_minimum_size() * 0.5
+		node.anchor_left = 1.0 if badge_top else 0.5
+		node.anchor_right = node.anchor_left
+		node.anchor_top = 0.0 if badge_top else 1.0
+		node.anchor_bottom = node.anchor_top
+		node.offset_left = -half.x
+		node.offset_right = half.x
+		node.offset_top = -half.y
+		node.offset_bottom = half.y
+	badge.minimum_size_changed.connect(sync_badge)
+	sync_badge.call()
+	sync_badge.call_deferred()
 	var button := UiStyle.hit_button(surface, Vector2(size, size))
 	button.name = "%sShortcut" % String(row["caption"]).replace(" ", "")
 	button.tooltip_text = row["caption"] as String
+	button.set_meta(&"badge_top", badge_top)
 	return button
 
 ## The red unread circle on a tile made by tile(), showing `count`; zero hides
-## it. Built on the first count above zero.
+## it. Built on the first count above zero: top-left on phone home, top-right
+## on the HUD.
 static func set_unread(button: Button, count: int) -> void:
 	var circle := button.get_node_or_null("Unread") as Panel
 	if circle == null:
 		if count <= 0:
 			return
+		var badge_top := bool(button.get_meta(&"badge_top", false))
 		circle = Panel.new()
 		circle.name = "Unread"
 		circle.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		circle.position = Vector2(-UNREAD_OUTSET, -UNREAD_OUTSET)
+		if badge_top:
+			circle.anchor_left = 0.0
+			circle.anchor_right = 0.0
+			circle.anchor_top = 0.0
+			circle.anchor_bottom = 0.0
+			circle.offset_left = -UNREAD_OUTSET
+			circle.offset_right = UNREAD_SIZE - UNREAD_OUTSET
+			circle.offset_top = -UNREAD_OUTSET
+			circle.offset_bottom = UNREAD_SIZE - UNREAD_OUTSET
+		else:
+			circle.anchor_left = 1.0
+			circle.anchor_right = 1.0
+			circle.anchor_top = 0.0
+			circle.anchor_bottom = 0.0
+			circle.offset_left = UNREAD_OUTSET - UNREAD_SIZE
+			circle.offset_right = UNREAD_OUTSET
+			circle.offset_top = -UNREAD_OUTSET
+			circle.offset_bottom = UNREAD_SIZE - UNREAD_OUTSET
 		circle.size = Vector2(UNREAD_SIZE, UNREAD_SIZE)
 		var box := UiStyle.card(UNREAD_RED, int(UNREAD_SIZE / 2.0), [0, 0, 0, 0], false)
 		box.border_color = UiStyle.CARD

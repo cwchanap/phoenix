@@ -1728,7 +1728,7 @@ func _hud_state(world: WorldShell) -> Dictionary:
 	var clock_card := chrome.get_node_or_null("ClockCard") as Control
 	var market_segment := chrome.get_node_or_null("Wallet/Market") as Control
 	var bin_segment := chrome.get_node_or_null("Wallet/Bin") as Control
-	var tutorial := hud._onboarding_overlay.get_node_or_null("TutorialCard") as Control
+	var tutorial := hud._root.get_node_or_null("Notices/TutorialCard") as Control
 	var wallet := {}
 	for segment_name in ["Money", "Bag", "Market", "Bin"]:
 		var segment := chrome.get_node_or_null("Wallet/%s" % segment_name) as Control

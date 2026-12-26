@@ -44,7 +44,7 @@ func _chrome(world: WorldShell) -> HudChrome:
 	return world.hud.get_node("HudRoot/Chrome") as HudChrome
 
 func _banner(world: WorldShell) -> Control:
-	return _chrome(world).get_node("Banner") as Control
+	return world.hud.get_node("HudRoot/Notices/Banner") as Control
 
 func _ping(world: WorldShell) -> AudioStreamPlayer:
 	return world.hud.get_node("PingPlayer") as AudioStreamPlayer
@@ -173,22 +173,24 @@ func test_the_banner_is_no_modal_clock_and_farmer_go_on() -> void:
 	assert_ne(world.player.global_position, from, "the farmer walks under the banner")
 	assert_true(_banner(world).visible)
 
-func test_the_banner_is_496_by_80_at_the_top_centre_stays_5_seconds_and_leaves() -> void:
+func test_the_banner_is_480_by_80_in_notices_fades_stays_5_seconds_and_leaves() -> void:
 	var world := _world({"time_minutes": 18 * 60})
 	await _walk_inside(world)
 	var chrome := _chrome(world)
 	var banner := _banner(world)
+	var notices := world.hud.get_node("HudRoot/Notices") as Control
+	assert_same(banner.get_parent(), notices)
 	# Shown again with no frame in between, so only custom_step moves its clock.
 	chrome.show_banner(S1_PREVIEW)
-	assert_lt(banner.position.y, 0.0, "it slides in from above")
-	chrome._banner_tween.custom_step(0.5)
-	assert_eq(banner.size, Vector2(496, 80))
-	assert_eq(banner.position, Vector2((chrome.size.x - 496.0) / 2.0, 28.0))
-	chrome._banner_tween.custom_step(4.3)
+	assert_almost_eq(banner.modulate.a, 0.0, 0.01, "it fades in from transparent")
+	chrome._banner_tween.custom_step(0.3)
+	assert_eq(banner.size, Vector2(480, 80))
+	assert_almost_eq(banner.modulate.a, 1.0, 0.01, "faded in")
+	chrome._banner_tween.custom_step(4.5)
 	assert_true(banner.visible, "still up just before its 5 seconds end")
-	assert_eq(banner.position.y, 28.0)
-	chrome._banner_tween.custom_step(1.5)
-	assert_false(banner.visible, "then it slides away")
+	assert_almost_eq(banner.modulate.a, 1.0, 0.01)
+	chrome._banner_tween.custom_step(1.0)
+	assert_false(banner.visible, "then it fades away")
 	_assert_badges(world, "1", "the chat is still unread")
 
 func test_each_banner_pings_once_over_the_door_sound() -> void:
@@ -209,13 +211,37 @@ func test_each_banner_pings_once_over_the_door_sound() -> void:
 	world._refresh_from_session()
 	assert_false(ping.playing, "the same chat never pings twice")
 
-func test_the_banner_hides_with_the_hud_under_a_modal() -> void:
-	var world := _world({"time_minutes": 18 * 60})
+func test_the_banner_hides_under_a_modal_keeps_timer_and_returns_while_tip_stays() -> void:
+	var state := GameSession.new(func() -> float: return 0.9).state()
+	state["tutorial"]["farm_basics"] = true
+	state["tutorial"]["plant"] = true
+	state["tutorial"]["water"] = true
+	state["farm"][0]["tilled"] = true
+	state["farm"][0]["crop"] = {
+		"kind": &"turnip", "growth": 0, "dry_nights": 0, "watered_today": true,
+	}
+	var world := _world({
+		"time_minutes": 18 * 60,
+		"tutorial": state["tutorial"],
+		"farm": state["farm"],
+	})
 	await _walk_inside(world)
-	world.hud.open_pause()
-	assert_false(_banner(world).is_visible_in_tree())
-	world.hud.close_pause()
+	var chrome := _chrome(world)
+	var tutorial := world.hud.get_node("HudRoot/Notices/TutorialCard") as Control
+	assert_true(tutorial.visible, "tip is visible before opening Pause")
+	chrome.show_banner(S1_PREVIEW)
+	chrome._banner_tween.custom_step(0.5)
 	assert_true(_banner(world).is_visible_in_tree())
+	world.hud.open_pause()
+	assert_true(tutorial.is_visible_in_tree(), "tip stays visible over Pause")
+	assert_false(_banner(world).is_visible_in_tree(), "banner hides under Pause")
+	chrome._banner_tween.custom_step(2.0)
+	world.hud.close_pause()
+	assert_true(_banner(world).is_visible_in_tree(), "banner returns while still inside 5 s")
+	world.hud.open_pause()
+	chrome._banner_tween.custom_step(4.0)
+	world.hud.close_pause()
+	assert_false(_banner(world).is_visible_in_tree(), "banner stays gone once its 5 s elapsed")
 
 func test_after_an_early_night_there_is_no_banner_and_one_unread_in_the_morning() -> void:
 	var world := _world({"time_minutes": 12 * 60})
@@ -267,10 +293,9 @@ func test_the_banner_stays_clear_of_a_wide_wallet_and_the_clock_card() -> void:
 		await _settle()
 		chrome._banner_tween.custom_step(0.5)
 		var rect := banner.get_global_rect()
-		assert_eq(rect.size, Vector2(496, 80), locale)
-		assert_gte(wallet.get_global_rect().position.x - rect.end.x, 16.0, "%s: wallet" % locale)
-		assert_gte(rect.position.x - clock.get_global_rect().end.x, 16.0, "%s: clock" % locale)
-		assert_lt(rect.position.x, (chrome.size.x - 496.0) / 2.0, "%s: it moved left" % locale)
+		assert_eq(rect.size, Vector2(480, 80), locale)
+		assert_gte(rect.position.y - wallet.get_global_rect().end.y, 12.0, "%s: below wallet" % locale)
+		assert_false(rect.intersects(clock.get_global_rect()), "%s: clear of clock" % locale)
 
 func test_the_banner_preview_is_one_line_cut_at_a_word() -> void:
 	var world := _world({"time_minutes": 18 * 60})

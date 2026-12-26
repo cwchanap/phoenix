@@ -1106,7 +1106,7 @@ func _run_travel_beat(
 ) -> void:
 	var clock_path := CHROME + "/ClockCard/Row/Clock"
 	var overlay_path := HUD + "/TravelOverlay"
-	var tutorial_path := HUD + "/OnboardingOverlay/TutorialCard"
+	var tutorial_path := HUD + "/Notices/TutorialCard"
 	var seed_name_path := CHROME + "/SeedCard/Row/Info/Name"
 	await _stand_at_target(game, target, facing)
 	if is_failure():

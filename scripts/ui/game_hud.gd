@@ -140,6 +140,7 @@ var _season_tint: ColorRect
 var _night_tint: ColorRect
 var _chrome: HudChrome
 var _seed_slot_row: SeedSlotRow
+var _notices: VBoxContainer
 var _toast: Control
 var _toast_label: Label
 var _toast_timer: Timer
@@ -1256,7 +1257,18 @@ func _build_modals() -> void:
     _seed_slot_row = SeedSlotRow.new()
     _seed_slot_row.slot_pressed.connect(_handle_slot_press)
     _root.add_child(_seed_slot_row)
-    # Overlay above the phone menus and slot row, then travel and the later toast above it.
+    _notices = UiStyle.vbox(12)
+    _notices.name = "Notices"
+    _notices.custom_minimum_size = Vector2(480, 0)
+    UiStyle.pin(
+        _notices,
+        CORNER_TOP_RIGHT,
+        Vector2(HudChrome.MARGIN, HudChrome.TOP + HudChrome.WALLET_HEIGHT + 16.0),
+    )
+    _root.add_child(_notices)
+    _onboarding_overlay.mount_tutorial_card(_notices)
+    _chrome.mount_banner(_notices)
+    # Overlay above the phone menus, slot row and notices, then travel and the later toast above it.
     _root.move_child(_onboarding_overlay, _root.get_child_count() - 1)
     _travel_overlay = TRAVEL_OVERLAY_SCENE.instantiate() as TravelOverlay
     _root.add_child(_travel_overlay)
@@ -1319,6 +1331,7 @@ func _reconcile_modal_presentation() -> void:
             tips_masked = true
             break
     _onboarding_overlay.set_suppressed(tips_masked)
+    _chrome.set_banner_suppressed(any_visible)
     _set_hud_chrome_visible(not any_visible)
     _seed_slot_row.visible = not any_visible or _bag_panel.visible
     var toast_bottom := TOAST_BOTTOM_DECORATING if _decorate_panel.visible else TOAST_BOTTOM
