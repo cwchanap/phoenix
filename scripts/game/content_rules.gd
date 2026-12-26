@@ -471,7 +471,7 @@ const TUTORIALS: Array[Dictionary] = [
     {
         "id": &"plant",
         "title": "Plant a seed",
-        "body": "Face tilled soil and press Space to plant the selected seed. Press 2 to change seeds.",
+        "body": "Face tilled soil and press Space to plant the picked seed. Keys 1–8 pick a slot; arrange them in Bag.",
         "completed_by": GameRules.CommandCode.CROP_PLANTED,
     },
     {

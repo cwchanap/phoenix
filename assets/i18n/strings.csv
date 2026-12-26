@@ -20,7 +20,7 @@ FRIEND,朋友,友だち
 Prepare the field,整理田地,畑を耕そう
 Face a farm diamond. Green means ready; red means blocked. Press Space to till.,面向一格田地。綠色代表可以動工，紅色代表無法動工。按空白鍵翻土。,畑のマスの方を向こう。緑は作業できる、赤はできないという意味。スペースキーで耕す。
 Plant a seed,播下種子,種をまこう
-Face tilled soil and press Space to plant the selected seed. Press 2 to change seeds.,面向翻好的土，按空白鍵播下選好的種子。按 2 切換種子。,耕した土の方を向いてスペースキーで選んだ種をまく。2 キーで種を切り替える。
+Face tilled soil and press Space to plant the picked seed. Keys 1–8 pick a slot; arrange them in Bag.,面向翻好的土，按空白鍵播下選取的種子。按 1–8 選擇欄位，並可在背包裡調整順序。,耕した土の方を向いてスペースキーで選んだ種をまく。1〜8 キーでスロットを選び、かばんで並べ替える。
 Water the crop,幫作物澆水,作物に水をやろう
 "On sunny days, press Space on a growing crop to water it. Two dry nights in a row and it withers.",晴天時，對著生長中的作物按空白鍵澆水。連續兩晚沒澆水，作物就會枯萎。,晴れの日は、育っている作物の前でスペースキーを押して水をやる。2晩続けて乾くと枯れてしまう。
 End the day,結束這一天,一日を終えよう
@@ -244,7 +244,7 @@ I used to count releases. Now I count what grew.,以前我數發版次數。現�
 BEGIN DAY 1,開始第 1 天,1日目を始める
 Walk; you face the tile you'll work,走路；你面向的格子就是要施作的格子,歩く。向いているマスが作業対象
 "Till, plant, water, harvest or gather. Hold to keep going.",翻土、種植、澆水、收成或採集。長按可以連續工作。,耕す・植える・水やり・収穫・採集。長押しで続けて作業。
-Switch seed,切換種子,種を切り替え
+Pick seed,選擇種子,種を選ぶ
 "Talk, shop, bin, door, bed, truck, workbench",對話、商店、出貨箱、門、床、貨車、工作台,話す・店・出荷箱・ドア・ベッド・トラック・作業台
 Settings,設定,設定
 Items shipped in %s,%s出貨的品項,%sに出荷した品物
@@ -312,8 +312,6 @@ Bag,背包,かばん
 Almanac,圖鑑,図鑑
 Calendar,行事曆,カレンダー
 Phone,手機,スマホ
-TIP,提示,ヒント
-now,現在,今
 dismiss,關閉,閉じる
 quantity,數量,数量
 max,最多,最大
@@ -634,7 +632,7 @@ Work (hold),工作（長按）,作業（長押し）
 Interact,互動,調べる
 Resume,繼續,再開
 Back,返回,戻る
-Cycle through seeds in your bag.,依序切換背包裡的種子。,かばんの種を順に切り替える。
+Pick a seed slot (arrange them in Bag).,選擇種子欄位（可在背包裡調整）。,種スロットを選ぶ（かばんで並べ替え）。
 %dd,%d天,%d日
 "Hey. I saw you quit the work chat yesterday, just like that. I nearly hit the button myself.",喂喂，昨天看到你直接把公司群組退掉，我手差點也跟著按下去。,おいおい、昨日いきなり会社のグループ抜けただろ。俺までつられて押しそうになったぞ。
 "At standup this morning, the PM tried to @ you about the old system's config file. Your name didn't even come up.",今天早上九點 Standup，PM 想 @ 你問舊系統設定檔，結果名字根本跳不出來。,今朝9時のスタンドアップで、PMが旧システムの設定ファイルのことでお前に@しようとしたら、名前すら出てこなかった。

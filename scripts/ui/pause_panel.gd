@@ -278,8 +278,8 @@ func _build_controls_card() -> PanelContainer:
 		"Till, plant, water, harvest or gather. Hold to keep going.", "WorkRow",
 	))
 	column.add_child(_controls_row(
-		SEEDS_ICON, "Switch seed", ["2"],
-		"Cycle through seeds in your bag.", "SwitchRow",
+		SEEDS_ICON, "Pick seed", ["1-8"],
+		"Pick a seed slot (arrange them in Bag).", "SwitchRow",
 	))
 	column.add_child(_controls_row(
 		DIALOGUE_ICON, "Interact", ["E"],

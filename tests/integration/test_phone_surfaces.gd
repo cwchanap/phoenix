@@ -700,9 +700,9 @@ func test_pause_controls_card_hidden_on_open_then_lists_four_rows() -> void:
 			"hint": "Till, plant, water, harvest or gather. Hold to keep going.",
 		},
 		{
-			"name": "SwitchRow", "caption": "Switch seed", "keys": ["2"],
+			"name": "SwitchRow", "caption": "Pick seed", "keys": ["1-8"],
 			"icon": "res://assets/ui/icons/seeds.png",
-			"hint": "Cycle through seeds in your bag.",
+			"hint": "Pick a seed slot (arrange them in Bag).",
 		},
 		{
 			"name": "InteractRow", "caption": "Interact", "keys": ["E"],
