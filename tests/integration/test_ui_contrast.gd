@@ -82,6 +82,37 @@ func _rich_session() -> GameSession:
 	assert_true(session.restore_state(state))
 	return session
 
+## The checker itself: a label on a Button is measured against the Button's own
+## fill, and one over a painting against the painting's pixels.
+func test_checker_sees_button_fills_and_textures() -> void:
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", UiStyle.card(UiStyle.CARD))
+	add_child_autoqfree(card)
+	var button := Button.new()
+	button.custom_minimum_size = Vector2(200, 60)
+	button.add_theme_stylebox_override("normal", UiStyle.card(UiStyle.INK))
+	button.add_child(UiStyle.label("On a button", 20, UiStyle.INK))
+	card.add_child(button)
+	await _settle()
+	assert_eq(ContrastCheck.audit(card).size(), 1, "ink text on an ink button fails")
+	button.disabled = true
+	assert_eq(ContrastCheck.audit(card).size(), 0, "a disabled button is exempt")
+
+	var screen := Control.new()
+	add_child_autoqfree(screen)
+	var image := Image.create(4, 4, false, Image.FORMAT_RGBA8)
+	image.fill(UiStyle.CARD)
+	var painting := TextureRect.new()
+	painting.texture = ImageTexture.create_from_image(image)
+	painting.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	painting.size = Vector2(400, 200)
+	screen.add_child(painting)
+	screen.add_child(UiStyle.label("On a painting", 20, UiStyle.CARD))
+	await _settle()
+	assert_eq(
+		ContrastCheck.audit(screen, UiStyle.INK).size(), 1, "white text on a white painting fails"
+	)
+
 func test_pause_home_and_controls_contrast() -> void:
 	var panel := _spawn("res://scenes/ui/pause_panel.tscn") as PausePanel
 	panel.set_status_time("18:00")
@@ -212,10 +243,12 @@ func test_dialogue_story_report_prologue_travel_title_contrast() -> void:
 	var dialogue := _spawn("res://scenes/ui/dialogue_panel.tscn") as DialoguePanel
 	dialogue.present(
 		VillagerRules.VillagerId.FARMER,
-		{"kind": &"gift", "points_delta": 1, "line": "Fresh from the soil."},
+		{"lines": ["Fresh from the soil."], "points_gained": 1},
 		snap,
 	)
 	await _settle()
+	assert_string_contains(dialogue.current_line_text(), "Fresh from the soil.")
+	assert_ne(dialogue.feedback_text(), "")
 	_assert_contrast(dialogue, "DialoguePanel", WORLD_BACKDROP)
 
 	var report_snap := snap.duplicate(true)

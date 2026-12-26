@@ -704,6 +704,9 @@ func _parcel_slot(item_id: StringName) -> PanelContainer:
 	slot.add_theme_stylebox_override("panel", UiStyle.card(UiStyle.SOFT, 10, [0, 0, 0, 0], false))
 	slot.add_child(UiStyle.icon(load(CatalogRules.icon_path(item_id)) as Texture2D, 30))
 	var count := UiStyle.label("", 14, UiStyle.INK, 900)
+	# The count sits on the packet art, so a white rim keeps it readable.
+	count.add_theme_color_override("font_outline_color", UiStyle.CARD)
+	count.add_theme_constant_override("outline_size", 6)
 	count.name = "Count"
 	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	count.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM

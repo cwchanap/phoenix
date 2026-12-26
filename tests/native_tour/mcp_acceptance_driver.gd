@@ -1770,7 +1770,7 @@ func _hud_state(world: WorldShell) -> Dictionary:
 			var tile_name := String(tile.name)
 			shortcuts[tile_name] = tr(tile.tooltip_text)
 			app_tiles[tile_name] = _rect_state(tile)
-			app_badges[tile_name] = _rect_state(tile.get_node_or_null("KeyBadge") as Control)
+			app_badges[tile_name] = _rect_state(tile.get_node_or_null("Surface/KeyBadge") as Control)
 	var snapshot: Dictionary = world._session.snapshot()
 	return {
 		"clock": _label_text(chrome.get_node_or_null("ClockCard/Row/Clock") as Label),

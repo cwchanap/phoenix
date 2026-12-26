@@ -1777,12 +1777,10 @@ func test_driver_slot_buttons_walks_and_hud_rects_on_states_fixture() -> void:
     assert_eq(initial["selected_seed"], "turnip")
     var rects: Dictionary = initial["rects"]
     for key in ["slot_row", "tutorial", "wallet", "clock", "stamina"]:
-        assert_true(rects[key]["visible"], "%s rect is visible" % key)
-        assert_gt(float(rects[key]["rect"][2]), 0.0, "%s width > 0" % key)
-        assert_gt(float(rects[key]["rect"][3]), 0.0, "%s height > 0" % key)
+        _assert_rect_drawn(rects, key)
     assert_false(rects["banner"]["visible"])
-    assert_true(rects["app_tiles"].has("BagShortcut"))
-    assert_true(rects["app_badges"].has("BagShortcut"))
+    _assert_rect_drawn(rects["app_tiles"], "BagShortcut")
+    _assert_rect_drawn(rects["app_badges"], "BagShortcut")
     assert_false(rects["unread_badges"]["hud"]["visible"])
 
     # Slot2 is run-out and Slot4 is empty: neither moves the pick nor toasts.
@@ -1824,9 +1822,19 @@ func test_driver_slot_buttons_walks_and_hud_rects_on_states_fixture() -> void:
     await _wait_frames(3)
     driver._on_button("HudState")
     var paused_rects: Dictionary = _log_events("hud_state").back()["rects"]
-    assert_true(paused_rects["app_tiles"].has("ControlsShortcut"))
-    assert_true(paused_rects["app_badges"].has("ControlsShortcut"))
+    _assert_rect_drawn(paused_rects["app_tiles"], "ControlsShortcut")
+    _assert_rect_drawn(paused_rects["app_badges"], "ControlsShortcut")
     assert_false(paused_rects["app_tiles"].has("PhoneShortcut"))
+
+
+## A logged HUD rect that is on screen with a real size.
+func _assert_rect_drawn(rects: Dictionary, key: String) -> void:
+    assert_true(rects.has(key), "%s is logged" % key)
+    if not rects.has(key):
+        return
+    assert_true(rects[key]["visible"], "%s rect is visible" % key)
+    assert_gt(float(rects[key]["rect"][2]), 0.0, "%s width > 0" % key)
+    assert_gt(float(rects[key]["rect"][3]), 0.0, "%s height > 0" % key)
 
 
 ## Every displayed text of a surface's visible labels, as atr() renders them.

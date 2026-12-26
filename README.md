@@ -108,7 +108,6 @@ on 1 June the field has withered overnight.
 
 The HUD shortcut icons can be clicked.
 
-Every `2` press advances the selected seed, including the first press.
 In the Bag app, Q and E switch between the Bag (40 stacks) and the
 Warehouse (100 stacks), R changes the sort (Type, Count, Value, Name, kept
 between sessions), and Enter opens the send sheet: A/D set the amount, M

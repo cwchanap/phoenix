@@ -104,8 +104,8 @@ func _initialize() -> void:
 		state["weather_history"] = rainy_history
 		state["money"] = 1000000
 		state["stamina"] = 3
-		# One full stack of Turnips plus 39 stacks of Potatoes: 40 stacks, and
-		# `2` cycles between the only two seed kinds held.
+		# One full stack of Turnips plus 39 stacks of Potatoes: 40 stacks, with
+		# the only two seed kinds held in slots 1 and 2.
 		state["bag"] = {
 			&"turnip_seeds": ItemRules.STACK_SIZE,
 			&"potato_seeds": ItemRules.STACK_SIZE * (ItemRules.BAG_STACKS - 1),

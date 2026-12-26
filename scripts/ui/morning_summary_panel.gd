@@ -449,7 +449,7 @@ func _build() -> void:
 				int(PhoneFrame.PHONE_SIZE.y) - 28,
 			),
 			PhoneFrame.SCREEN_RADIUS,
-			Color(10.0 / 255.0, 10.0 / 255.0, 30.0 / 255.0, 0.3),
+			Color(10.0 / 255.0, 10.0 / 255.0, 30.0 / 255.0, 0.55),
 			Color(10.0 / 255.0, 10.0 / 255.0, 30.0 / 255.0, 0.72),
 		)
 	)
