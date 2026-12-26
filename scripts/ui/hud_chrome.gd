@@ -2,11 +2,10 @@ class_name HudChrome
 extends Control
 ## The always-visible City Pop HUD (HPA-681, HPA-1113), drawn natively at
 ## 1920x1080: the night clock card, the leaf stamina pill, the cream wallet
-## strip, the seed card, the shortcut tiles, the new-message banner and the
-## floating context prompt. Code-built like DialoguePanel; it renders snapshots
-## and owns no gameplay state.
+## strip, the shortcut tiles, the new-message banner and the floating context
+## prompt. Code-built like DialoguePanel; it renders snapshots and owns no
+## gameplay state.
 
-signal seed_card_pressed
 ## A HUD shortcut tile was pressed: the id is its AppShortcuts entry id.
 signal app_requested(id: StringName)
 
@@ -26,15 +25,12 @@ const WALLET_HEIGHT := 68.0
 const WALLET_PADDING := 20.0
 const WALLET_GAP := 12.0
 const WALLET_DIVIDER_SIZE := Vector2(2, 32)
-const SEED_CARD_HEIGHT := 96.0
 const SHORTCUT_SIZE := 96
 const SHORTCUT_GAP := 16
 const SHORTCUT_MARGIN := Vector2(38, 33)
-const BANNER_SIZE := Vector2(496, 80)
-## The banner stays this clear of the wallet and the clock card.
-const BANNER_GAP := 16.0
+const BANNER_SIZE := Vector2(480, 80)
 const BANNER_SECONDS := 5.0
-const BANNER_SLIDE_SECONDS := 0.3
+const BANNER_FADE_SECONDS := 0.25
 const KENTA_AVATAR := preload("res://assets/ui/portraits/kenta-avatar.png")
 
 const SUN_ICON := preload("res://assets/ui/icons/sun.png")
@@ -44,7 +40,6 @@ const COIN_ICON := preload("res://assets/ui/icons/coin.png")
 const SHIPPING_ICON := preload("res://assets/ui/icons/shipping.png")
 const BAG_ICON := preload("res://assets/ui/icons/bag.png")
 const MARKET_ICON := preload("res://assets/ui/icons/market.png")
-const CYCLE_ICON := preload("res://assets/ui/icons/cycle.svg")
 
 ## A rounded track with a fill pill; `ratio` is the filled share.
 class Bar extends Panel:
@@ -57,7 +52,7 @@ class Bar extends Panel:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		track = UiStyle.card(track_color, height, [0, 0, 0, 0], false)
 		add_theme_stylebox_override("panel", track)
-		fill = UiStyle.gradient_surface(UiStyle.ACCENT_GRADIENT, height)
+		fill = UiStyle.gradient_surface([UiStyle.ACCENT, UiStyle.ACCENT], height)
 		fill.name = "Fill"
 		add_child(fill)
 		resized.connect(_layout)
@@ -121,9 +116,8 @@ var _messages_tile: Button
 var _banner: Panel
 var _banner_preview: Label
 var _banner_tween: Tween
-var _seed_packet: TextureRect
-var _seed_count: Label
-var _seed_name: Label
+var _banner_active := false
+var _banner_suppressed := false
 var _prompt: Control
 var _prompt_bubble: PanelContainer
 var _prompt_key: Control
@@ -139,7 +133,6 @@ func _init() -> void:
 	_build_clock_card()
 	_build_stamina()
 	_build_wallet()
-	_build_seed_card()
 	_build_shortcuts()
 	_build_banner()
 	_build_prompt()
@@ -207,33 +200,42 @@ func render(snapshot: Dictionary) -> void:
 	# The bin pays out the next morning, market day included.
 	_bin.tooltip_text = "%s · %s" % [tr("Bin"), tr("tomorrow")]
 	_layout_wallet()
-	_layout_banner()
-
-	var kind := GameRules.CROP_KEYS.find(snapshot["selected_seed"])
-	_seed_packet.texture = UiStyle.seed_packet_texture(kind)
-	_seed_count.text = "×%d" % int(snapshot["seeds"].get(snapshot["selected_seed"], 0))
-	_seed_name.text = tr(GameRules.crop_display_name(kind))
 
 ## The unread circle on the Messages tile.
 func set_unread(count: int) -> void:
 	AppShortcuts.set_unread(_messages_tile, count)
 
-## Slides the newest chat's preview down, holds it, and slides it back up. Its
+## Moves the arrival banner into GameHud's shared Notices column.
+func mount_banner(parent: Control) -> void:
+	if _banner.get_parent() != null:
+		_banner.get_parent().remove_child(_banner)
+	_banner.custom_minimum_size = BANNER_SIZE
+	_banner.size = BANNER_SIZE
+	_banner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(_banner)
+
+## Hides the banner while any modal is open without stopping its 5 s timer.
+func set_banner_suppressed(suppressed: bool) -> void:
+	_banner_suppressed = suppressed
+	_banner.visible = _banner_active and not _banner_suppressed
+
+## Fades the newest chat's preview in, holds it, and fades it back out. Its
 ## time runs on under a modal; the unread badge is what lasts.
 func show_banner(preview: String) -> void:
 	dismiss_banner()
 	_banner_preview.text = preview
-	_banner.position.y = -BANNER_SIZE.y
-	_banner.visible = true
-	_layout_banner()
+	_banner_active = true
+	_banner.visible = not _banner_suppressed
 	# A detached HUD has no tree to tween in.
 	if not is_inside_tree():
+		_banner.modulate.a = 1.0
 		return
+	_banner.modulate.a = 0.0
 	_banner_tween = create_tween()
-	_banner_tween.tween_property(_banner, "position:y", TOP, BANNER_SLIDE_SECONDS) \
+	_banner_tween.tween_property(_banner, "modulate:a", 1.0, BANNER_FADE_SECONDS) \
 		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_banner_tween.tween_interval(BANNER_SECONDS)
-	_banner_tween.tween_property(_banner, "position:y", -BANNER_SIZE.y, BANNER_SLIDE_SECONDS) \
+	_banner_tween.tween_property(_banner, "modulate:a", 0.0, BANNER_FADE_SECONDS) \
 		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	_banner_tween.tween_callback(dismiss_banner)
 
@@ -241,7 +243,9 @@ func dismiss_banner() -> void:
 	if _banner_tween != null:
 		_banner_tween.kill()
 		_banner_tween = null
+	_banner_active = false
 	_banner.visible = false
+	_banner.modulate.a = 1.0
 
 ## The banner's preview line, or "" when no banner is up; a test and e2e seam.
 func banner_text() -> String:
@@ -484,78 +488,6 @@ func _layout_wallet() -> void:
 	_market_segment.queue_redraw()
 	_wallet.custom_minimum_size = Vector2(x + WALLET_PADDING, WALLET_HEIGHT)
 
-func _build_seed_card() -> void:
-	# The wrapped Row paints its own cream panel so hit_button()'s press dim
-	# visibly dims the card, while SeedCard/Row/... paths stay unchanged.
-	var row := ChipRow.new()
-	row.name = "Row"
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_theme_constant_override("separation", 14)
-	row.set_chip(UiStyle.card(UiStyle.CREAM, 22), Vector2.ZERO)
-	row.resized.connect(row.queue_redraw)
-	var pad_left := Control.new()
-	pad_left.name = "PadLeft"
-	pad_left.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(pad_left)
-	_seed_packet = UiStyle.icon(
-		UiStyle.seed_packet_texture(GameRules.CropKind.TURNIP), 80
-	)
-	_seed_packet.name = "Packet"
-	_seed_packet.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(_seed_packet)
-
-	var info := UiStyle.vbox(0)
-	info.name = "Info"
-	info.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_child(info)
-	_seed_name = UiStyle.label("", 25, UiStyle.INK, 900)
-	_seed_name.name = "Name"
-	info.add_child(_seed_name)
-	_seed_count = UiStyle.label("×0", 19, UiStyle.CARD, 900)
-	_seed_count.name = "Count"
-	_seed_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_seed_count.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	var count_box := StyleBoxTexture.new()
-	count_box.texture = UiStyle.rounded_gradient_texture(
-		UiStyle.ACCENT_GRADIENT, Vector2i(96, 32), 16
-	)
-	count_box.texture_margin_left = 16
-	count_box.texture_margin_right = 16
-	count_box.texture_margin_top = 16
-	count_box.texture_margin_bottom = 16
-	count_box.content_margin_left = 10
-	count_box.content_margin_top = 2
-	count_box.content_margin_right = 10
-	count_box.content_margin_bottom = 2
-	_seed_count.add_theme_stylebox_override("normal", count_box)
-	info.add_child(_seed_count)
-
-	var divider := ColorRect.new()
-	divider.name = "Divider"
-	divider.color = UiStyle.LINE
-	divider.custom_minimum_size = Vector2(2, 36)
-	divider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	divider.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(divider)
-	var keycap := UiStyle.keycap("2", true)
-	keycap.name = "Keycap"
-	keycap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(keycap)
-	var cycle := UiStyle.icon(CYCLE_ICON, 26)
-	cycle.name = "Cycle"
-	cycle.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(cycle)
-	var pad_right := Control.new()
-	pad_right.name = "PadRight"
-	pad_right.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(pad_right)
-
-	var card := UiStyle.hit_button(row, Vector2(0, SEED_CARD_HEIGHT))
-	card.name = "SeedCard"
-	UiStyle.pin(card, CORNER_BOTTOM_LEFT, Vector2(MARGIN, TOP))
-	card.pressed.connect(func() -> void: seed_card_pressed.emit())
-	add_child(card)
-
 func _build_shortcuts() -> void:
 	var shortcuts := UiStyle.hbox(SHORTCUT_GAP)
 	shortcuts.name = "Shortcuts"
@@ -605,12 +537,6 @@ func _build_banner() -> void:
 	_banner_preview.name = "Preview"
 	_banner_preview.text_overrun_behavior = TextServer.OVERRUN_TRIM_WORD_ELLIPSIS
 	lines.add_child(_banner_preview)
-
-## Top centre; a wide wallet pushes it left, never into the clock card.
-func _layout_banner() -> void:
-	var wallet_left := size.x - MARGIN - _wallet.custom_minimum_size.x
-	var x := minf((size.x - BANNER_SIZE.x) / 2.0, wallet_left - BANNER_GAP - BANNER_SIZE.x)
-	_banner.position.x = maxf(x, MARGIN + CLOCK_CARD_SIZE.x + BANNER_GAP)
 
 func _build_prompt() -> void:
 	_prompt = Control.new()

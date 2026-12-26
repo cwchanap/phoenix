@@ -46,14 +46,15 @@ godot --path .
 ## Player contract
 
 Phoenix opens on a title screen. New Game starts a fresh run without deleting
-the current slot. Continue is enabled only for a schema-14 save accepted by
+the current slot. Continue is enabled only for a schema-15 save accepted by
 current GameSession rules at user://phoenix-save.json. Successful sleep
 advances gameplay first, then synchronously writes the completed next-morning
 state and pending morning summary. Continue restores gameplay at the authored
 farm spawn `(23.5,11.5)`. Invalid/incompatible loads and save failures never
 block New Game or roll back an already completed day.
 
-Farm saves use schema 14 (HPA-958: the withered field's husks, the count the
+Farm saves use schema 15 (PHX-83: the eight `seed_slots` and `picked_slot`,
+replacing `selected_seed`; HPA-958: the withered field's husks, the count the
 last season change cleared and last month's weather; HPA-957: the story beats
 played and the chats read; HPA-955: yen values; HPA-1275: the farmhouse's furniture layout;
 HPA-1274: the warehouse size and shipped counts
@@ -93,7 +94,7 @@ on 1 June the field has withered overnight.
 | Input | Action |
 | --- | --- |
 | WASD | Move; facing selects the adjacent target cell |
-| `2` | Cycle to the next seed the Bag holds (in crop order, wrapping) |
+| `1`–`8` | Pick a seed slot on the HUD quick-bar; with the Bag tab open, assign, swap, replace, or take out the selected seed |
 | Space | Automatically till, plant, water, or harvest the faced farm cell; in the hills, chop, mine, cut or dig the faced spot |
 | E | Interact from near contact with the faced door, bed, shipping, truck, shop, market, villager, or (from April) the brush by the field |
 | Esc | Close the open modal; skip a story scene |
@@ -107,7 +108,6 @@ on 1 June the field has withered overnight.
 
 The HUD shortcut icons can be clicked.
 
-Every `2` press advances the selected seed, including the first press.
 In the Bag app, Q and E switch between the Bag (40 stacks) and the
 Warehouse (100 stacks), R changes the sort (Type, Count, Value, Name, kept
 between sessions), and Enter opens the send sheet: A/D set the amount, M

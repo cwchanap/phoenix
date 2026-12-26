@@ -49,7 +49,7 @@ const STORY_DOCK_MARGIN := 40.0
 const STORY_BOX_MIN_HEIGHT := 300.0
 ## Kenji's thoughts read violet to blue — tag, pill and top line alike;
 ## every other line keeps the pink-to-orange accent.
-const THOUGHT_GRADIENT: Array[Color] = [UiStyle.VIOLET, UiStyle.BLUE]
+const THOUGHT_GRADIENT: Array[Color] = [UiStyle.VIOLET_DEEP, UiStyle.KUMO_INK]
 
 ## Plays the HPA-1250 motion. Fixtures set it false for instant, still pages.
 var animate := true
@@ -172,7 +172,7 @@ func _ready() -> void:
     _name_row.name = "NameRow"
     _dock_overlay.add_child(_name_row)
     UiStyle.pin(_name_row, CORNER_TOP_LEFT, Vector2(40, -28))
-    _name_tag = SlantTag.new("", UiStyle.ACCENT_GRADIENT, UiStyle.CARD, 34)
+    _name_tag = SlantTag.new("", [UiStyle.ACCENT], UiStyle.CARD, 34)
     _name_tag.name = "NameTag"
     _name_tag.pad(30, 6)
     _name_row.add_child(_name_tag)
@@ -478,10 +478,10 @@ func _render_dock(line: Dictionary, kind: int, speaker: int) -> void:
 ## The pink tag of whoever speaks aloud: a resident, or else Kenji.
 func _tag_speaker(speaker: int) -> void:
     if speaker >= 0:
-        _name_tag.set_tag(VillagerRules.display_name(speaker), UiStyle.ACCENT_GRADIENT)
+        _name_tag.set_tag(VillagerRules.display_name(speaker), [UiStyle.ACCENT])
         _set_role(VillagerRules.role_label(speaker), UiStyle.INK_MUTED)
     else:
-        _name_tag.set_tag(ContentRules.OPENING_SPEAKER, UiStyle.ACCENT_GRADIENT)
+        _name_tag.set_tag(ContentRules.OPENING_SPEAKER, [UiStyle.ACCENT])
         _set_role(ContentRules.OPENING_ROLE, UiStyle.INK_MUTED)
 
 func _set_role(text_value: String, color: Color) -> void:
@@ -499,7 +499,7 @@ func _render_story_dock(line: Dictionary, kind: int, speaker: int) -> void:
         return
     var thought := kind == ContentRules.LineKind.INNER_VOICE
     _name_row.visible = kind != ContentRules.LineKind.NARRATION
-    UiStyle.set_band_colors(_band, THOUGHT_GRADIENT if thought else UiStyle.ACCENT_GRADIENT)
+    UiStyle.set_band_colors(_band, THOUGHT_GRADIENT if thought else UiStyle.HEADER_GRADIENT)
     if kind == ContentRules.LineKind.NARRATION:
         _body.text = String(line["text"])
         UiStyle.text(_body, 34, UiStyle.INK, 500)

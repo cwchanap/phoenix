@@ -158,7 +158,7 @@ func test_start_releases_gate_and_tutorial_card_guides_first_actions() -> void:
     if world == null:
         return
     var overlay := world.hud.get_node("HudRoot/OnboardingOverlay") as OnboardingOverlay
-    var card := overlay.get_node("TutorialCard") as Control
+    var card := overlay.get_parent().get_node("Notices/TutorialCard") as Control
     assert_false(overlay.is_opening_visible())
     assert_true(card.visible)
     assert_eq(_card_title(card).text, "Prepare the field")
@@ -195,35 +195,53 @@ func test_start_releases_gate_and_tutorial_card_guides_first_actions() -> void:
         "the dismiss row records the same prompt the key did",
     )
 
-func test_every_seed_cycle_press_advances_selected_seed() -> void:
+func test_seed_slot_keys_and_clicks_pick_the_same_slots() -> void:
     var world := _world()
-    var badge := _chrome(world.hud).get_node("SeedCard/Row/Info/Count") as Label
-    var seed_name := _chrome(world.hud).get_node("SeedCard/Row/Info/Name") as Label
-    # Starting seeds are Turnips only, so `2` has nowhere else to go.
-    assert_eq(seed_name.text, "Turnip")
-    world.cycle_seed()
-    assert_eq(world._session.snapshot()["selected_seed"], &"turnip")
-    assert_eq(badge.text, "×3")
-
-    # HPA-1339: `2` skips every seed the Bag does not hold, and the badge
-    # tracks the selected seed's own count.
+    var hud := _hud(world)
+    var row := hud.seed_slot_row()
+    assert_eq(row.picked_name_text(), "Turnip")
+    assert_eq(row.slot_count_text(0), "3")
     _give_seeds(world, {&"pumpkin": 1, &"melon": 2})
-    world.cycle_seed()
+
+    # Pressing key 2 picks Pumpkin (slot 1); pressing empty key 4 does nothing.
+    var key2 := InputEventKey.new()
+    key2.physical_keycode = KEY_2
+    key2.pressed = true
+    hud._unhandled_input(key2)
     assert_eq(world._session.snapshot()["selected_seed"], &"pumpkin")
-    assert_eq(badge.text, "×1")
-    assert_eq(seed_name.text, "Pumpkin")
-    world.cycle_seed()
+    assert_eq(world._session.snapshot()["picked_slot"], 1)
+    assert_eq(row.picked_name_text(), "Pumpkin")
+    assert_eq(row.slot_count_text(1), "1")
+
+    var key4 := InputEventKey.new()
+    key4.physical_keycode = KEY_4
+    key4.pressed = true
+    hud._unhandled_input(key4)
+    assert_eq(world._session.snapshot()["picked_slot"], 1, "empty slot ignores key press")
+    assert_eq(hud.toast_text(), "")
+
+    # Clicking slot 3 picks Melon (slot 2), matching the key path.
+    row.slot_button(2).pressed.emit()
     assert_eq(world._session.snapshot()["selected_seed"], &"melon")
-    assert_eq(badge.text, "×2")
-    assert_eq(seed_name.text, "Melon")
-    world.cycle_seed()
+    assert_eq(world._session.snapshot()["picked_slot"], 2)
+    assert_eq(row.picked_name_text(), "Melon")
+    assert_eq(row.slot_count_text(2), "2")
+
+    # Clicking slot 1 picks Turnip again.
+    row.slot_button(0).pressed.emit()
     assert_eq(world._session.snapshot()["selected_seed"], &"turnip")
-    assert_eq(badge.text, "×3")
+    assert_eq(world._session.snapshot()["picked_slot"], 0)
+    assert_eq(row.slot_count_text(0), "3")
 
 func _give_seeds(world: WorldShell, extra: Dictionary) -> void:
     var state := world._session.state()
+    var slots := SeedSlots.canonical_slots(state["seed_slots"])
     for key in extra:
-        state["bag"][StringName("%s_seeds" % key)] = extra[key]
+        var seed_id := StringName("%s_seeds" % key)
+        state["bag"][seed_id] = extra[key]
+        if int(extra[key]) > 0:
+            slots = SeedSlots.auto_fill(slots, seed_id, state["bag"])
+    state["seed_slots"] = slots
     assert_true(world._session.restore_state(state))
     world._refresh_from_session()
 
@@ -235,7 +253,7 @@ func test_tip_follows_allowed_phone_menus_and_tab_dismisses_inside_settings() ->
     if hud == null:
         return
     var overlay := hud.get_node("HudRoot/OnboardingOverlay") as OnboardingOverlay
-    var card := overlay.get_node("TutorialCard") as Control
+    var card := overlay.get_parent().get_node("Notices/TutorialCard") as Control
     assert_true(card.visible, "the undismissed tip is visible in the world")
 
     for entry in [
@@ -321,7 +339,7 @@ func test_tutorial_cards_preference_off_hides_the_tip_and_on_recomputes_it() -> 
     if world == null:
         return
     var overlay := world.hud.get_node("HudRoot/OnboardingOverlay") as OnboardingOverlay
-    var card := overlay.get_node("TutorialCard") as Control
+    var card := overlay.get_parent().get_node("Notices/TutorialCard") as Control
     assert_true(card.visible)
     settings.tutorial_cards = false
     world.hud.apply_settings()
@@ -357,7 +375,7 @@ func test_tab_ignores_the_prologue_and_masked_modals() -> void:
     if hud == null:
         return
     var overlay := hud.get_node("HudRoot/OnboardingOverlay") as OnboardingOverlay
-    var card := overlay.get_node("TutorialCard") as Control
+    var card := overlay.get_parent().get_node("Notices/TutorialCard") as Control
     assert_true(card.visible)
     for entry in [
         {
@@ -419,7 +437,7 @@ func test_tab_requires_a_fresh_unmodified_press_on_a_visible_prompt() -> void:
     if world == null:
         return
     var overlay := world.hud.get_node("HudRoot/OnboardingOverlay") as OnboardingOverlay
-    var card := overlay.get_node("TutorialCard") as Control
+    var card := overlay.get_parent().get_node("Notices/TutorialCard") as Control
     assert_true(card.visible)
 
     await _press_physical_key(KEY_TAB, false, false, true)
@@ -464,7 +482,7 @@ func test_tab_takes_focus_only_while_a_tip_is_visible() -> void:
     if world == null:
         return
     var overlay := world.hud.get_node("HudRoot/OnboardingOverlay") as OnboardingOverlay
-    var card := overlay.get_node("TutorialCard") as Control
+    var card := overlay.get_parent().get_node("Notices/TutorialCard") as Control
     assert_true(card.visible)
 
     # Known focus order while the tip is up: the tip must take Tab for itself
@@ -508,7 +526,7 @@ func test_dismiss_hitbox_covers_the_translated_caption_after_a_language_switch()
         TranslationServer.set_locale("en")
         return
     var overlay := world.hud.get_node("HudRoot/OnboardingOverlay") as OnboardingOverlay
-    var card := overlay.get_node("TutorialCard") as Control
+    var card := overlay.get_parent().get_node("Notices/TutorialCard") as Control
     var dismiss := card.find_child("Dismiss", true, false) as Button
     assert_not_null(dismiss)
     if dismiss == null:
@@ -551,7 +569,7 @@ func test_mouse_dismisses_the_tip_over_an_allowed_menu_without_blocking_it() -> 
         return
     var hud_root := hud.get_node("HudRoot") as Control
     var overlay := hud_root.get_node("OnboardingOverlay") as OnboardingOverlay
-    var card := overlay.get_node("TutorialCard") as Control
+    var card := overlay.get_parent().get_node("Notices/TutorialCard") as Control
     var dismiss := card.find_child("Dismiss", true, false) as Button
     assert_not_null(dismiss)
     if dismiss == null:
@@ -578,7 +596,7 @@ func test_mouse_dismisses_the_tip_over_an_allowed_menu_without_blocking_it() -> 
     var probe_clicks := [0]
     probe.pressed.connect(func() -> void: probe_clicks[0] += 1)
     hud_root.add_child(probe)
-    hud_root.move_child(probe, overlay.get_index())
+    hud_root.move_child(probe, hud_root.get_node("Notices").get_index())
     var runner_gui := _hide_runner_gui()
     assert_false(
         dismiss.get_global_rect().has_point(card_rect.get_center()),
@@ -619,12 +637,14 @@ func test_tip_layer_sits_above_phone_menus_below_travel_and_toast() -> void:
     if hud == null:
         return
     var root := hud.get_node("HudRoot") as Control
+    var notices := root.get_node("Notices") as Control
     var overlay := root.get_node("OnboardingOverlay") as Control
     var travel := root.get_node("TravelOverlay") as Control
     var toast := root.get_node("Toast") as Control
-    assert_lt(overlay.get_index(), travel.get_index(), "the tip sits below travel")
+    assert_lt(notices.get_index(), overlay.get_index(), "notices sit below prologue")
+    assert_lt(overlay.get_index(), travel.get_index(), "the prologue sits below travel")
     assert_lt(travel.get_index(), toast.get_index(), "travel sits below the toast")
-    var card := overlay.get_node("TutorialCard") as Control
+    var card := notices.get_node("TutorialCard") as Control
     var menus := [
         {
             "name": "PausePanel",
@@ -654,14 +674,14 @@ func test_tip_layer_sits_above_phone_menus_below_travel_and_toast() -> void:
     ]
     for entry in menus:
         assert_gt(
-            overlay.get_index(),
+            notices.get_index(),
             _panel(hud, entry["name"]).get_index(),
-            "%s draws below the tip overlay" % entry["name"],
+            "%s draws below the notices layer" % entry["name"],
         )
     assert_gt(
-        overlay.get_index(),
+        notices.get_index(),
         _panel(hud, "SettingsPanel").get_index(),
-        "SettingsPanel draws below the tip overlay",
+        "SettingsPanel draws below the notices layer",
     )
     for locale in UiSettings.LANGUAGES:
         TranslationServer.set_locale(locale)
@@ -710,7 +730,7 @@ func test_morning_summary_close_recomputes_the_tip_without_another_render() -> v
     if hud == null:
         return
     var overlay := hud.get_node("HudRoot/OnboardingOverlay") as OnboardingOverlay
-    var card := overlay.get_node("TutorialCard") as Control
+    var card := overlay.get_parent().get_node("Notices/TutorialCard") as Control
     assert_true(card.visible)
     var snapshot := world._session.snapshot()
     snapshot["pending_morning_summary"] = {"completed_day": 1, "next_day": 2}
@@ -1087,7 +1107,7 @@ func test_hud_geometry_matches_the_design() -> void:
     var clock_card := chrome.get_node("ClockCard") as Control
     var stamina := chrome.get_node("Stamina") as Control
     var wallet := chrome.get_node("Wallet") as Control
-    var seed_card := chrome.get_node("SeedCard") as Control
+    var slot_row := _hud(world).seed_slot_row()
     var shortcuts := chrome.get_node("Shortcuts") as Control
     _assert_rect_near(clock_card.get_global_rect(), Rect2(32, 28, 453, 104), "ClockCard")
     _assert_rect_near(stamina.get_global_rect(), Rect2(32, 148, 384, 52), "Stamina")
@@ -1095,10 +1115,11 @@ func test_hud_geometry_matches_the_design() -> void:
     assert_almost_eq(wallet_rect.position.y, 28.0, 2.0, "Wallet top")
     assert_almost_eq(wallet_rect.end.x, screen.x - 32.0, 2.0, "Wallet right edge")
     assert_almost_eq(wallet_rect.size.y, 68.0, 2.0, "Wallet height")
-    var seed_rect := seed_card.get_global_rect()
-    assert_almost_eq(seed_rect.position.x, 32.0, 2.0, "SeedCard left edge")
-    assert_almost_eq(seed_rect.end.y, screen.y - 28.0, 2.0, "SeedCard bottom edge")
-    assert_almost_eq(seed_rect.size.y, 96.0, 2.0, "SeedCard height")
+    var slot_rect := slot_row.get_global_rect()
+    assert_almost_eq(slot_rect.position.x, 32.0, 2.0, "SeedSlotRow left edge")
+    assert_almost_eq(slot_rect.end.x, 664.0, 2.0, "SeedSlotRow right edge")
+    assert_almost_eq(slot_rect.end.y, screen.y - 46.0, 2.0, "SeedSlotRow bottom edge")
+    assert_almost_eq(slot_rect.size.y, 72.0, 2.0, "SeedSlotRow height")
     var shortcuts_rect := shortcuts.get_global_rect()
     assert_almost_eq(shortcuts_rect.end.x, screen.x - 38.0, 2.0, "Shortcuts right edge")
     assert_almost_eq(shortcuts_rect.end.y, screen.y - 33.0, 2.0, "Shortcuts bottom edge")
@@ -3093,7 +3114,7 @@ func test_primary_shop_modal_covers_tutorial_card_and_restores_it() -> void:
     var hud := _hud(world)
     if hud == null:
         return
-    var tutorial := hud.get_node("HudRoot/OnboardingOverlay/TutorialCard") as Control
+    var tutorial := hud.get_node("HudRoot/Notices/TutorialCard") as Control
     assert_true(tutorial.visible)
 
     hud.open_shop()
@@ -3127,7 +3148,7 @@ func test_successful_shop_refresh_preserves_modal_mask_until_close() -> void:
     var hud := _hud(world)
     if hud == null:
         return
-    var tutorial := hud.get_node("HudRoot/OnboardingOverlay/TutorialCard") as Control
+    var tutorial := hud.get_node("HudRoot/Notices/TutorialCard") as Control
     var chrome := _chrome(hud)
 
     # Day 2 makes the town-scoped talk card the one the shop modal masks.
@@ -3619,62 +3640,516 @@ func test_blocked_routing_leaves_session_snapshot_unchanged() -> void:
     var world := _world()
     if world == null:
         return
+    _give_seeds(world, {&"potato": 2})
     await _place_target(world, WorldContract.SHIPPING_CELL, WorldMath.Facing.UP)
     world.interact()
     var before := world._session.snapshot()
-    world.cycle_seed()
-    world.hud.select_seed_requested.emit(GameRules.CropKind.POTATO)
+    var key2 := InputEventKey.new()
+    key2.physical_keycode = KEY_2
+    key2.pressed = true
+    world.hud._unhandled_input(key2)
+    world.hud.pick_slot_requested.emit(1)
     world.use_target_action()
     world.interact()
     assert_eq(world._session.snapshot(), before)
     world.hud.close_shipping()
 
-func test_seed_card_click_advances_seed_and_is_gated_under_modals() -> void:
+func test_seed_slot_row_click_picks_slot_and_is_gated_under_modals() -> void:
     var world := _world()
     if world == null:
         return
     var hud := _hud(world)
     if hud == null:
         return
-    var chrome := _chrome(hud)
-    var card := chrome.get_node("SeedCard") as Button
-    assert_not_null(card, "the seed card is a Button")
-    assert_eq(card.focus_mode, Control.FOCUS_NONE, "the card never keeps focus")
-    assert_eq((chrome.get_node("SeedCard/Row/Info/Name") as Label).text, "Turnip")
-    assert_eq((chrome.get_node("SeedCard/Row/Info/Count") as Label).text, "×3")
-    var keycap := card.find_child("Key", true, false) as Label
-    assert_not_null(keycap, "the card carries its 2 keycap")
-    if keycap != null:
-        assert_eq(keycap.text, "2")
-    var cycle := card.find_child("Cycle", true, false) as TextureRect
-    assert_not_null(cycle, "the card carries the cycle icon")
-    if cycle != null:
-        assert_eq(cycle.texture, HudChrome.CYCLE_ICON)
-    var row := card.get_node("Row") as HudChrome.ChipRow
-    assert_not_null(row, "the card's wrapped Row paints its cream panel")
-    if row != null:
-        assert_not_null(row.box, "the Row draws the cream card itself")
-        assert_eq(row.box.bg_color, UiStyle.CREAM)
-        card.button_down.emit()
-        assert_eq(
-            row.self_modulate,
-            Color(0.88, 0.88, 0.88),
-            "pressing the card dims its cream panel like every click target",
-        )
-        card.button_up.emit()
-        assert_eq(row.self_modulate, Color.WHITE, "releasing restores the cream panel")
+    var row := hud.seed_slot_row()
+    assert_true(row.visible, "the slot row shows in the live world")
+    assert_eq(row.picked_name_text(), "Turnip")
+    assert_eq(row.slot_count_text(0), "3")
+    var slot0 := row.slot_button(0)
+    assert_eq(slot0.focus_mode, Control.FOCUS_NONE, "slot buttons never keep focus")
+    var key_label := slot0.get_node("KeyBadge/Key") as Label
+    assert_eq(key_label.text, "1")
+    assert_eq(key_label.auto_translate_mode, Node.AUTO_TRANSLATE_MODE_DISABLED)
+
     _give_seeds(world, {&"potato": 1, &"pumpkin": 1})
-    card.pressed.emit()
-    assert_eq(world._session.snapshot()["selected_seed"], &"potato", "one press advances one held seed")
+    row.slot_button(1).pressed.emit()
+    assert_eq(world._session.snapshot()["selected_seed"], &"potato")
+    assert_eq(row.picked_slot(), 1)
 
     hud.open_shop()
     assert_false(_chrome(hud).visible)
+    assert_false(row.visible, "the slot row hides under Shop")
     var before := world._session.snapshot()
-    _chrome(hud).seed_card_pressed.emit()
-    assert_eq(world._session.snapshot(), before, "a modal gates the seed card request")
+    row.slot_pressed.emit(2)
+    assert_eq(world._session.snapshot(), before, "a modal gates the slot row")
     hud.close_shop()
-    _chrome(hud).seed_card_pressed.emit()
+    assert_true(row.visible)
+    row.slot_pressed.emit(2)
     assert_eq(world._session.snapshot()["selected_seed"], &"pumpkin")
+
+func test_seed_slot_row_renders_every_state_and_independent_picked_flag() -> void:
+    var world := _world()
+    var hud := _hud(world)
+    var row := hud.seed_slot_row()
+    var state := world._session.state()
+    state["day"] = 1  # Spring
+    state["bag"] = {&"turnip_seeds": 4, &"tomato_seeds": 2}  # potato_seeds absent -> RUN_OUT
+    state["seed_slots"] = [
+        &"turnip_seeds", &"potato_seeds", &"tomato_seeds", &"", &"", &"", &"", &"",
+    ]
+    state["picked_slot"] = 0
+    assert_true(world._session.restore_state(state))
+    world._refresh_from_session()
+    await get_tree().process_frame
+
+    assert_eq(row.slot_state(0), SeedSlots.State.READY)
+    assert_eq(row.slot_state(1), SeedSlots.State.RUN_OUT)
+    assert_eq(row.slot_state(2), SeedSlots.State.OUT_OF_SEASON)
+    assert_eq(row.slot_state(3), SeedSlots.State.EMPTY)
+
+    assert_eq(row.slot_count_text(0), "4")
+    assert_eq(row.slot_count_text(1), "0")
+    assert_eq(row.slot_count_text(2), "2")
+    assert_eq(row.slot_count_text(3), "")
+    assert_eq(row.slot_season_text(2), CalendarRules.season_name(CalendarRules.Season.SUMMER))
+    assert_eq(row.picked_name_text(), "Turnip")
+    assert_true(row.slot_button(0).get_node("PickedRing").visible)
+    assert_true(row.slot_button(0).get_node("OuterRing").visible)
+    assert_eq(
+        (row.slot_button(0).get_node("CountPill").get_theme_stylebox("panel") as StyleBoxFlat).bg_color,
+        UiStyle.ACCENT,
+        "picked READY count pill is pink",
+    )
+
+    # Picked RUN_OUT keeps the ring and name pill, but its count pill stays grey.
+    state["picked_slot"] = 1
+    assert_true(world._session.restore_state(state))
+    world._refresh_from_session()
+    await get_tree().process_frame
+    assert_eq(row.slot_state(1), SeedSlots.State.RUN_OUT)
+    assert_eq(row.picked_name_text(), "Potato")
+    assert_true(row.slot_button(1).get_node("PickedRing").visible)
+    assert_eq(
+        (row.slot_button(1).get_node("CountPill").get_theme_stylebox("panel") as StyleBoxFlat).bg_color,
+        SeedSlotRow.GREY_BADGE_FILL,
+        "picked RUN_OUT count pill stays grey",
+    )
+
+    # Picked EMPTY keeps the ring while hiding packet, count, season, and name pill.
+    state["picked_slot"] = 3
+    assert_true(world._session.restore_state(state))
+    world._refresh_from_session()
+    await get_tree().process_frame
+    assert_eq(row.slot_state(3), SeedSlots.State.EMPTY)
+    assert_eq(row.picked_name_text(), "")
+    assert_true(row.slot_button(3).get_node("PickedRing").visible)
+    assert_false(row.slot_button(3).get_node("Packet").visible)
+
+    # Slot 1 and slot 8 picked pills stay inside the 632 px row bounds (never overlap phone at x 680).
+    state["bag"][&"sweet_potato_seeds"] = 5
+    state["seed_slots"][7] = &"sweet_potato_seeds"
+    state["picked_slot"] = 7
+    assert_true(world._session.restore_state(state))
+    world._refresh_from_session()
+    await get_tree().process_frame
+    var pill := row.get_node("PickedLabel") as Control
+    assert_lte(pill.get_global_rect().end.x, row.get_global_rect().end.x + 1.0, "slot 8 pill stays inside row")
+    assert_gte(pill.get_global_rect().position.x, row.get_global_rect().position.x - 1.0, "slot 8 pill stays inside row")
+
+func test_seed_slot_row_hides_under_every_panel_except_bag_and_respects_prologue() -> void:
+    var world := _world()
+    var hud := _hud(world)
+    var row := hud.seed_slot_row()
+    # Prologue covers the slot row and blocks both keys and clicks.
+    var intro_state := world._session.state()
+    intro_state["intro_acknowledged"] = false
+    intro_state["bag"][&"potato_seeds"] = 2
+    intro_state["seed_slots"][1] = &"potato_seeds"
+    assert_true(world._session.restore_state(intro_state))
+    world._refresh_from_session()
+    assert_true(hud._onboarding_overlay.is_opening_visible())
+    assert_gt(
+        hud._onboarding_overlay.get_index(),
+        row.get_index(),
+        "OnboardingOverlay draws over SeedSlotRow",
+    )
+    var key2 := InputEventKey.new()
+    key2.physical_keycode = KEY_2
+    key2.pressed = true
+    hud._unhandled_input(key2)
+    row.slot_pressed.emit(1)
+    assert_eq(world._session.snapshot()["picked_slot"], 0, "prologue blocks keys and clicks")
+
+    # Once Day 1 starts, the row is usable immediately.
+    world._on_intro_acknowledged()
+    assert_false(hud._onboarding_overlay.is_opening_visible())
+    assert_true(row.visible)
+    hud._unhandled_input(key2)
+    assert_eq(world._session.snapshot()["picked_slot"], 1, "Day 1 immediately unlocks slots")
+
+    # Bag keeps the slot row visible above the phone menus.
+    hud.open_bag()
+    assert_true(hud._bag_panel.visible)
+    assert_true(row.visible, "Bag keeps SeedSlotRow visible")
+    assert_gt(row.get_index(), hud._bag_panel.get_index(), "SeedSlotRow draws above Bag")
+    hud.close_bag()
+
+    # Every other primary modal hides SeedSlotRow.
+    for panel in hud._primary_modals:
+        if panel == hud._bag_panel:
+            continue
+        hud._open_modal(panel)
+        assert_false(row.visible, "SeedSlotRow hides under %s" % panel.name)
+        hud.close_modals()
+        panel.visible = false
+        hud._reconcile_modal_presentation()
+    assert_true(row.visible, "SeedSlotRow returns once modals close")
+
+func test_bag_arranges_seed_slots_by_key_and_click_and_keeps_cursor() -> void:
+    var world := _world()
+    var hud := _hud(world)
+    var bag := hud._bag_panel
+    var row := hud.seed_slot_row()
+    # Start with Turnip (slot 1), Tomato (slot 3), Corn unslotted in the Bag.
+    var state := world._session.state()
+    state["bag"] = {&"turnip_seeds": 2, &"tomato_seeds": 2, &"corn_seeds": 3}
+    state["seed_slots"] = [
+        &"turnip_seeds", &"", &"tomato_seeds", &"", &"", &"", &"", &"",
+    ]
+    state["picked_slot"] = 0
+    assert_true(world._session.restore_state(state))
+    world._refresh_from_session()
+    hud.open_bag()
+    await get_tree().process_frame
+
+    var find_tile := func(item_id: StringName) -> int:
+        var list := bag.stacks()
+        for i in list.size():
+            if list[i]["item"] == item_id:
+                return i
+        return -1
+
+    # Select Corn (unslotted) and assign to empty slot 4 by key, then by click.
+    for via_click in [false, true]:
+        if via_click:
+            state["bag"] = {&"turnip_seeds": 2, &"tomato_seeds": 2, &"corn_seeds": 3}
+            state["seed_slots"] = [
+                &"turnip_seeds", &"", &"tomato_seeds", &"", &"", &"", &"", &"",
+            ]
+            state["picked_slot"] = 0
+            assert_true(world._session.restore_state(state))
+            world._refresh_from_session()
+            await get_tree().process_frame
+
+        var corn_idx: int = find_tile.call(&"corn_seeds")
+        var turnip_idx: int = find_tile.call(&"turnip_seeds")
+        var tomato_idx: int = find_tile.call(&"tomato_seeds")
+        assert_eq(bag.tile_slot_number(turnip_idx), 1)
+        assert_eq(bag.tile_slot_number(tomato_idx), 3)
+        assert_eq(bag.tile_slot_number(corn_idx), 0)
+
+        var trigger := func(slot_index: int) -> void:
+            if via_click:
+                row.slot_button(slot_index).pressed.emit()
+            else:
+                var ev := InputEventKey.new()
+                ev.physical_keycode = KEY_1 + slot_index
+                ev.pressed = true
+                hud._unhandled_input(ev)
+
+        bag._cursor = corn_idx
+        bag._update_view()
+        var cursor_before := bag.selected_stack()
+        trigger.call(3)  # Corn -> empty slot 4
+        assert_eq(bag.selected_stack(), cursor_before, "cursor never moves on assign")
+        assert_eq(world._session.snapshot()["seed_slots"][3], &"corn_seeds")
+        assert_eq(bag.tile_slot_number(corn_idx), 4)
+        assert_eq(row.slot_count_text(3), "3")
+
+        # Swap Turnip (slot 1) with Tomato (slot 3).
+        bag._cursor = turnip_idx
+        bag._update_view()
+        trigger.call(2)
+        assert_eq(world._session.snapshot()["seed_slots"][0], &"tomato_seeds")
+        assert_eq(world._session.snapshot()["seed_slots"][2], &"turnip_seeds")
+        assert_eq(bag.tile_slot_number(tomato_idx), 1)
+        assert_eq(bag.tile_slot_number(turnip_idx), 3)
+        assert_eq(world._session.snapshot()["picked_slot"], 0, "pick stays on slot 1")
+        assert_eq(row.picked_name_text(), "Tomato")
+
+        # Move Turnip (slot 3) to empty slot 2 (swap with empty).
+        trigger.call(1)
+        assert_eq(world._session.snapshot()["seed_slots"][1], &"turnip_seeds")
+        assert_eq(world._session.snapshot()["seed_slots"][2], &"")
+        assert_eq(bag.tile_slot_number(turnip_idx), 2)
+
+        # Take Corn (slot 4) out with its own slot number.
+        bag._cursor = corn_idx
+        bag._update_view()
+        trigger.call(3)
+        assert_eq(world._session.snapshot()["seed_slots"][3], &"")
+        assert_eq(bag.tile_slot_number(corn_idx), 0)
+
+        # Replace Tomato (slot 1) with unslotted Corn.
+        trigger.call(0)
+        assert_eq(world._session.snapshot()["seed_slots"][0], &"corn_seeds")
+        assert_eq(bag.tile_slot_number(corn_idx), 1)
+        assert_eq(bag.tile_slot_number(tomato_idx), 0)
+        assert_eq(row.picked_name_text(), "Corn")
+
+    # Bag footer stays inside the phone footer across all 3 locales.
+    var footer_row := bag.phone_frame().footer_mount()
+    for locale in ["en", "zh_TW", "ja"]:
+        TranslationServer.set_locale(locale)
+        bag.present(world._session.snapshot())
+        await get_tree().process_frame
+        await get_tree().process_frame
+        assert_lte(
+            footer_row.get_combined_minimum_size().x,
+            480.0,
+            "%s Bag footer fits within 480 px" % locale,
+        )
+    TranslationServer.set_locale("en")
+    hud.close_bag()
+
+func test_bag_slot_assignment_is_inert_on_warehouse_sheet_and_non_seeds() -> void:
+    var world := _world()
+    var hud := _hud(world)
+    var bag := hud._bag_panel
+    var row := hud.seed_slot_row()
+    var state := world._session.state()
+    state["bag"] = {&"turnip_seeds": 2, &"turnip": 1, &"wood": 2, &"tatami_mat": 1}
+    state["warehouse"] = {&"potato_seeds": 2}
+    state["seed_slots"] = [&"turnip_seeds", &"", &"", &"", &"", &"", &"", &""]
+    assert_true(world._session.restore_state(state))
+    world._refresh_from_session()
+    hud.open_bag()
+    await get_tree().process_frame
+
+    var slots_before: Array = world._session.snapshot()["seed_slots"].duplicate()
+    var trigger := func(slot_index: int) -> void:
+        row.slot_button(slot_index).pressed.emit()
+        var ev := InputEventKey.new()
+        ev.physical_keycode = KEY_1 + slot_index
+        ev.pressed = true
+        hud._unhandled_input(ev)
+
+    # Non-seeds in Bag tab (crop, material, furniture).
+    for non_seed in [&"turnip", &"wood", &"tatami_mat"]:
+        for i in bag.stacks().size():
+            if bag.stacks()[i]["item"] == non_seed:
+                bag._cursor = i
+                bag._update_view()
+                assert_eq(bag.assignable_seed(), &"")
+                trigger.call(1)
+                assert_eq(world._session.snapshot()["seed_slots"], slots_before, "%s is inert" % non_seed)
+
+    # Seed selected with send sheet open.
+    for i in bag.stacks().size():
+        if bag.stacks()[i]["item"] == &"turnip_seeds":
+            bag._cursor = i
+            bag._update_view()
+    assert_eq(bag.assignable_seed(), &"turnip_seeds")
+    bag.open_sheet()
+    assert_true(bag.is_sheet_open())
+    assert_eq(bag.assignable_seed(), &"")
+    trigger.call(1)
+    assert_eq(world._session.snapshot()["seed_slots"], slots_before, "open send sheet is inert")
+    bag.close_sheet()
+
+    # Warehouse tab with a seed selected.
+    bag.select_tab(BagPanel.Tab.WAREHOUSE)
+    assert_eq(bag.assignable_seed(), &"")
+    assert_eq(bag.tile_slot_number(0), 0, "Warehouse tab hides slot numbers")
+    trigger.call(1)
+    assert_eq(world._session.snapshot()["seed_slots"], slots_before, "Warehouse tab is inert")
+    hud.close_bag()
+
+func test_app_badges_are_centered_on_own_tiles_and_touch_no_other_tile_in_all_locales() -> void:
+    var world := _world()
+    var hud := _hud(world)
+    var state := world._session.state()
+    state["story"] = {&"s1_chat": 1}
+    state["messages_read"] = 0
+    assert_true(world._session.restore_state(state))
+    world._session._location = GameRules.MapId.HOUSE
+    world._refresh_from_session()
+    var shortcuts := _chrome(hud).get_node("Shortcuts") as Control
+    for locale in ["en", "zh_TW", "ja"]:
+        TranslationServer.set_locale(locale)
+        world._refresh_from_session()
+        await get_tree().process_frame
+        await get_tree().process_frame
+        var tiles: Array[Control] = []
+        for child in shortcuts.get_children():
+            var tile := child as Control
+            if tile != null and tile.visible:
+                tiles.append(tile)
+        assert_eq(tiles.size(), 7, "%s shows all 7 HUD tiles inside the house" % locale)
+        for tile in tiles:
+            var badge := tile.find_child("KeyBadge", true, false) as Control
+            var tile_rect := tile.get_global_rect()
+            var badge_rect := badge.get_global_rect()
+            assert_almost_eq(
+                badge_rect.get_center().x, tile_rect.get_center().x, 1.5,
+                "%s HUD %s badge centered horizontally" % [locale, tile.name],
+            )
+            assert_almost_eq(
+                badge_rect.get_center().y, tile_rect.end.y, 1.5,
+                "%s HUD %s badge centered on bottom edge" % [locale, tile.name],
+            )
+            for other in tiles:
+                if other != tile:
+                    assert_false(
+                        badge_rect.intersects(other.get_global_rect()),
+                        "%s HUD %s badge clears %s" % [locale, tile.name, other.name],
+                    )
+            var unread := tile.get_node_or_null("Unread") as Control
+            if unread != null and unread.visible:
+                var unread_rect := unread.get_global_rect()
+                assert_false(
+                    unread_rect.intersects(badge_rect),
+                    "%s HUD %s unread clears its badge" % [locale, tile.name],
+                )
+                for other in tiles:
+                    if other != tile:
+                        assert_false(
+                            unread_rect.intersects(other.get_global_rect()),
+                            "%s HUD %s unread clears %s" % [locale, tile.name, other.name],
+                        )
+
+        hud.open_pause()
+        await get_tree().process_frame
+        await get_tree().process_frame
+        var pause := _panel(hud, "PausePanel") as PausePanel
+        var screen_rect := (pause.find_child("Screen", true, false) as Control).get_global_rect()
+        var home_tiles: Array[Control] = []
+        for node in pause.find_children("*Shortcut", "Button", true, false):
+            var tile := node as Control
+            if tile != null and tile.is_visible_in_tree():
+                home_tiles.append(tile)
+        assert_gte(home_tiles.size(), 6)
+        for tile in home_tiles:
+            var badge := tile.find_child("KeyBadge", true, false) as Control
+            var tile_rect := tile.get_global_rect()
+            var badge_rect := badge.get_global_rect()
+            assert_almost_eq(
+                badge_rect.get_center().x, tile_rect.end.x, 1.5,
+                "%s phone %s badge centered on right edge" % [locale, tile.name],
+            )
+            assert_almost_eq(
+                badge_rect.get_center().y, tile_rect.position.y, 1.5,
+                "%s phone %s badge centered on top edge" % [locale, tile.name],
+            )
+            assert_true(
+                screen_rect.encloses(badge_rect),
+                "%s phone %s badge stays inside phone screen" % [locale, tile.name],
+            )
+            for other in home_tiles:
+                if other != tile:
+                    assert_false(
+                        badge_rect.intersects(other.get_global_rect()),
+                        "%s phone %s badge clears %s" % [locale, tile.name, other.name],
+                    )
+            var unread := tile.get_node_or_null("Unread") as Control
+            if unread != null and unread.visible:
+                assert_false(
+                    unread.get_global_rect().intersects(badge_rect),
+                    "%s phone %s unread clears its badge" % [locale, tile.name],
+                )
+        hud.close_pause()
+    TranslationServer.set_locale("en")
+
+func test_crowded_hud_has_no_overlapping_rects_in_all_locales() -> void:
+    var world := _world()
+    var hud := _hud(world)
+    var chrome := _chrome(hud)
+    var state := world._session.state()
+    state["money"] = 99999999
+    state["pending_shipment"][&"turnip"] = 3
+    state["bag"] = {
+        &"turnip_seeds": 99, &"potato_seeds": 12, &"pumpkin_seeds": 5, &"komatsuna_seeds": 7,
+        &"eggplant_seeds": 4, &"melon_seeds": 2, &"strawberry_seeds": 9, &"sweet_potato_seeds": 8,
+    }
+    state["seed_slots"] = [
+        &"turnip_seeds", &"potato_seeds", &"pumpkin_seeds", &"komatsuna_seeds",
+        &"eggplant_seeds", &"melon_seeds", &"strawberry_seeds", &"sweet_potato_seeds",
+    ]
+    state["picked_slot"] = 7
+    state["story"] = {&"s1_chat": 1}
+    state["messages_read"] = 0
+    state["tutorial"]["farm_basics"] = true
+    state["tutorial"]["plant"] = true
+    state["tutorial"]["water"] = true
+    state["farm"][0]["tilled"] = true
+    state["farm"][0]["crop"] = {
+        "kind": &"turnip",
+        "growth": 0,
+        "dry_nights": 0,
+        "watered_today": true,
+    }
+    assert_true(world._session.restore_state(state))
+    world._session._location = GameRules.MapId.HOUSE
+    world._refresh_from_session()
+    var clock := chrome.get_node("ClockCard") as Control
+    var stamina := chrome.get_node("Stamina") as Control
+    var wallet := chrome.get_node("Wallet") as Control
+    var shortcuts := chrome.get_node("Shortcuts") as Control
+    var slot_row := hud.seed_slot_row()
+    var picked_pill := slot_row.get_node("PickedLabel") as Control
+    var tutorial := hud.get_node("HudRoot/Notices/TutorialCard") as Control
+    var banner := hud.get_node("HudRoot/Notices/Banner") as Control
+    for locale in ["en", "zh_TW", "ja"]:
+        TranslationServer.set_locale(locale)
+        world._refresh_from_session()
+        chrome.show_banner("Hey. I saw you quit the work chat yesterday.")
+        chrome._banner_tween.custom_step(0.5)
+        await get_tree().process_frame
+        await get_tree().process_frame
+        assert_true(tutorial.visible, "%s tutorial visible" % locale)
+        assert_true(banner.visible, "%s banner visible" % locale)
+        var boxes := {
+            "ClockCard": clock.get_global_rect(),
+            "Stamina": stamina.get_global_rect(),
+            "Wallet": wallet.get_global_rect(),
+            "TutorialCard": tutorial.get_global_rect(),
+            "Banner": banner.get_global_rect(),
+            "SeedSlotRow": slot_row.get_global_rect(),
+            "PickedLabel": picked_pill.get_global_rect(),
+            "Shortcuts": shortcuts.get_global_rect(),
+        }
+        var names := boxes.keys()
+        for i in names.size():
+            for j in range(i + 1, names.size()):
+                assert_false(
+                    (boxes[names[i]] as Rect2).intersects(boxes[names[j]] as Rect2),
+                    "%s: %s overlaps %s (%s vs %s)" % [
+                        locale, names[i], names[j], boxes[names[i]], boxes[names[j]],
+                    ],
+                )
+        assert_gte(
+            tutorial.get_global_rect().position.y - wallet.get_global_rect().end.y,
+            12.0,
+            "%s tip sits below wallet" % locale,
+        )
+        assert_gte(
+            banner.get_global_rect().position.y - tutorial.get_global_rect().end.y,
+            8.0,
+            "%s banner sits below tip" % locale,
+        )
+    # Dismissing the tip moves the banner up directly under the wallet.
+    var dismiss := tutorial.find_child("Dismiss", true, false) as Button
+    dismiss.pressed.emit()
+    await get_tree().process_frame
+    await get_tree().process_frame
+    assert_false(tutorial.visible)
+    assert_almost_eq(
+        banner.get_global_rect().position.y,
+        wallet.get_global_rect().end.y + 16.0,
+        2.0,
+        "banner moves up under wallet once tip is dismissed",
+    )
+    TranslationServer.set_locale("en")
 
 func test_market_day_copy_is_explicit_about_shipped_only() -> void:
     var world := _world()
@@ -3789,7 +4264,8 @@ func test_out_of_season_seed_hints_and_toasts_its_seasons() -> void:
     assert_eq(session.hoe(cells[0]), GameRules.CommandCode.SOIL_TILLED)
     var state := session.state()
     state["bag"] = {&"melon_seeds": 2}
-    state["selected_seed"] = &"melon"
+    state["seed_slots"] = [&"melon_seeds", &"", &"", &"", &"", &"", &"", &""]
+    state["picked_slot"] = 0
     assert_true(session.restore_state(state))
     world._refresh_from_session()
     await _place_target(world, cells[0])
@@ -3806,8 +4282,14 @@ func test_out_of_season_seed_hints_and_toasts_its_seasons() -> void:
     # A refusal that is not about the selected seed keeps the plain line.
     state = session.state()
     state["bag"] = {&"turnip_seeds": 2}
-    state["selected_seed"] = &"turnip"
+    state["seed_slots"] = [&"turnip_seeds", &"", &"", &"", &"", &"", &"", &""]
+    state["picked_slot"] = 0
     assert_true(session.restore_state(state))
+    world._refresh_from_session()
+    hud.show_feedback(GameRules.CommandCode.OUT_OF_SEASON)
+    assert_eq(hud.toast_text(), "That seed is out of season.")
+    # Empty picked slot also keeps the plain line without indexing crop tables with -1.
+    assert_eq(session.assign_slot(&"turnip_seeds", 0), GameRules.CommandCode.SLOT_ASSIGNED)
     world._refresh_from_session()
     hud.show_feedback(GameRules.CommandCode.OUT_OF_SEASON)
     assert_eq(hud.toast_text(), "That seed is out of season.")
@@ -3833,7 +4315,7 @@ func test_target_hint_explains_empty_seed_rain_and_already_watered_blocks() -> v
 
     _restore_weather(world, &"sunny")
     assert_eq(session.hoe(cells[1]), GameRules.CommandCode.SOIL_TILLED)
-    assert_eq(session.select_seed(GameRules.CropKind.POTATO), GameRules.CommandCode.SEED_SELECTED)
+    assert_eq(session.assign_slot(&"turnip_seeds", 0), GameRules.CommandCode.SLOT_ASSIGNED)
     await _place_target(world, cells[1])
     world._process(0.0)
     assert_eq(world.player.target_highlight.default_color, PlayerController.TARGET_INVALID)
@@ -4118,7 +4600,11 @@ func test_villager_interaction_opens_dialogue_and_gates_world_input() -> void:
     assert_eq(String(panel.call("villager_name_text")), "Hana")
 
     var before := world._session.snapshot()
-    world.cycle_seed()
+    var key2 := InputEventKey.new()
+    key2.physical_keycode = KEY_2
+    key2.pressed = true
+    hud._unhandled_input(key2)
+    hud.pick_slot_requested.emit(1)
     world.use_target_action()
     world.interact()
     assert_eq(world._session.snapshot(), before)
@@ -4413,6 +4899,30 @@ func test_gift_number_key_ignores_modified_digit_chords() -> void:
     )
     assert_true(bool(snapshot["relationships"][&"resident"]["gifted_today"]))
     hud.close_dialogue()
+
+func test_dialogue_number_keys_pick_gifts_and_never_seed_slots() -> void:
+    var world := _world()
+    if world == null:
+        return
+    var hud := _hud(world)
+    if hud == null:
+        return
+    _give_seeds(world, {
+        &"potato": 1, &"pumpkin": 1, &"komatsuna": 1, &"eggplant": 1,
+        &"melon": 1, &"strawberry": 1, &"tomato": 1,
+    })
+    assert_eq(world._session.snapshot()["picked_slot"], 0)
+    var seeded: Array[int] = [1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    BagFixture.set_harvested(world._session, seeded)
+    var june := VillagerRules.VillagerId.RESIDENT
+    await _open_dialogue(world, june)
+    await _press_physical_key(KEY_8)
+    assert_eq(world._session.snapshot()["picked_slot"], 0, "out-of-range gift key never picks slot 8")
+    await _press_physical_key(KEY_2)
+    assert_eq(int(world._session.snapshot()["harvested"][&"potato"]), 0, "key 2 gifts the second crop")
+    assert_eq(world._session.snapshot()["picked_slot"], 0, "key 2 never picks slot 2 while Dialogue is open")
+    hud.close_dialogue()
+
 
 func _visible_gift_count(dialogue: DialoguePanel) -> int:
     var count := 0
@@ -5623,12 +6133,18 @@ func test_hold_seed_selection_cancels_the_gesture() -> void:
     _push_use_action(world, true)
     assert_true(world._action_hold_active)
     assert_eq(world._action_hold_action, GameRules.FarmingAction.HOE)
-    world.cycle_seed()
+    _give_seeds(world, {&"potato": 1})
+    hud.pick_slot_requested.emit(1)
     assert_false(world._action_hold_active)
     assert_null(world._action_hold_action)
-    assert_eq(world._session.snapshot()["selected_seed"], &"turnip", "only Turnips are held")
-    # Potato with none held: the press below binds SEEDS without planting.
-    hud.select_seed_requested.emit(GameRules.CropKind.POTATO)
+    assert_eq(world._session.snapshot()["selected_seed"], &"potato", "slot 2 picked Potato and cancelled hold")
+    # Potato with none held (run-out slot picked): the press below binds SEEDS without planting.
+    var run_out_state := world._session.state()
+    run_out_state["bag"].erase(&"potato_seeds")
+    run_out_state["seed_slots"][1] = &"potato_seeds"
+    run_out_state["picked_slot"] = 1
+    assert_true(world._session.restore_state(run_out_state))
+    world._refresh_from_session()
     assert_eq(world._session.snapshot()["selected_seed"], &"potato")
     _set_target(world, cells[1])
     var cells1_preview := _hold_preview(world, cells[1])
@@ -5644,7 +6160,7 @@ func test_hold_seed_selection_cancels_the_gesture() -> void:
     assert_true(world._action_hold_active)
     assert_eq(world._action_hold_action, GameRules.FarmingAction.SEEDS)
     assert_null(world._session.snapshot()["farm"][1]["crop"])
-    hud.select_seed_requested.emit(GameRules.CropKind.TURNIP)
+    hud.pick_slot_requested.emit(0)
     assert_false(world._action_hold_active)
     assert_null(world._action_hold_action)
     var cells1_plant := _hold_preview(world, cells[1])
@@ -6256,7 +6772,7 @@ func test_passive_clock_ticks_pauses_and_keeps_late_day_interactive() -> void:
     var session := world._session
     var time_label := _chrome(hud).get_node("ClockCard/Row/Clock") as Label
     var overlay := hud.get_node("HudRoot/OnboardingOverlay") as OnboardingOverlay
-    var card := overlay.get_node("TutorialCard") as Control
+    var card := overlay.get_parent().get_node("Notices/TutorialCard") as Control
 
     # The fixture switch stays off: the world opens unblocked behind the
     # non-blocking tutorial card, at 06:00, with an empty accumulator. The
@@ -7230,7 +7746,7 @@ func test_travel_overlay_hides_chrome_and_tutorial_and_blocks_other_modals() -> 
     var hud := world.hud
     var overlay := _travel_overlay(hud)
     var chrome := _chrome(hud)
-    var tutorial := hud.get_node("HudRoot/OnboardingOverlay/TutorialCard") as Control
+    var tutorial := hud.get_node("HudRoot/Notices/TutorialCard") as Control
     assert_true(chrome.visible)
     assert_true(tutorial.visible)
 
@@ -7377,6 +7893,7 @@ func test_travel_overlay_gates_input_clock_esc_and_mouse_until_the_beat_finishes
     assert_true(hud.has_blocking_modal(), "the beat blocks like a modal")
     assert_false(world._world_input_enabled, "world input locks without a frame gap")
     assert_false(_chrome(hud).visible, "HUD chrome hides during the drive")
+    assert_false(hud.seed_slot_row().visible, "SeedSlotRow hides during the drive")
     assert_same(world.get_child(0), farm_map, "the map swap defers to mid-beat")
     assert_null(world.get_node_or_null("TownMap"))
     assert_eq(overlay.mouse_filter, Control.MOUSE_FILTER_STOP)
@@ -7388,7 +7905,7 @@ func test_travel_overlay_gates_input_clock_esc_and_mouse_until_the_beat_finishes
 
     world.interact()
     world.use_target_action()
-    world.cycle_seed()
+    hud.pick_slot_requested.emit(1)
     assert_eq(session.snapshot(), snapshot_before_swap)
 
     hud.close_modals()
@@ -7396,13 +7913,13 @@ func test_travel_overlay_gates_input_clock_esc_and_mouse_until_the_beat_finishes
 
     var seed_requests := [0]
     var dismiss_presses := [0]
-    hud.select_seed_requested.connect(func(_kind: int) -> void: seed_requests[0] += 1)
+    hud.pick_slot_requested.connect(func(_index: int) -> void: seed_requests[0] += 1)
     var dismiss := hud.find_child("Dismiss", true, false) as Button
     if dismiss != null:
         dismiss.pressed.connect(func() -> void: dismiss_presses[0] += 1)
     var dismissed_before := hud._onboarding_overlay._dismissed.size()
-    var seed_before := session.selected_seed()
-    var seed_card := hud.find_child("SeedCard", true, false) as Control
+    var seed_before: StringName = session.snapshot()["selected_seed"]
+    var seed_slot := hud.seed_slot_row().slot_button(1)
 
     world.clock_running = true
     world._clock_window_focused = true
@@ -7414,7 +7931,7 @@ func test_travel_overlay_gates_input_clock_esc_and_mouse_until_the_beat_finishes
     esc_release.action = &"ui_cancel"
     esc_release.pressed = false
     _push_probe_keys(world)
-    _push_click(world, seed_card.get_global_rect().get_center())
+    _push_click(world, seed_slot.get_global_rect().get_center())
     if dismiss != null and dismiss.is_visible_in_tree():
         _push_click(world, dismiss.get_global_rect().get_center())
     world.get_viewport().push_input(esc_press)
@@ -7473,7 +7990,7 @@ func test_travel_overlay_gates_input_clock_esc_and_mouse_until_the_beat_finishes
             Input.action_release("move_right")
             Input.action_press("move_left")
             _push_probe_keys(world)
-            _push_click(world, seed_card.get_global_rect().get_center())
+            _push_click(world, seed_slot.get_global_rect().get_center())
             if dismiss != null and dismiss.is_visible_in_tree():
                 _push_click(world, dismiss.get_global_rect().get_center())
             world.get_viewport().push_input(esc_press)
@@ -7501,9 +8018,9 @@ func test_travel_overlay_gates_input_clock_esc_and_mouse_until_the_beat_finishes
     assert_eq(illegal_moves, 0, "no movement outside the swap teleport")
     assert_eq(pos_changes, 1, "exactly one position change: the teleport")
     assert_true(post_swap_probed, "the live tween reached the deferred swap")
-    assert_eq(seed_requests[0], 0, "the SeedCard never saw a mid-beat click")
+    assert_eq(seed_requests[0], 0, "SeedSlotRow never saw a mid-beat click")
     assert_eq(dismiss_presses[0], 0, "the tutorial Dismiss never saw a mid-beat click")
-    assert_eq(session.selected_seed(), seed_before)
+    assert_eq(session.snapshot()["selected_seed"], seed_before)
     assert_eq(hud._onboarding_overlay._dismissed.size(), dismissed_before)
     assert_eq(session.snapshot()["location"], GameRules.MapId.TOWN)
     assert_eq(

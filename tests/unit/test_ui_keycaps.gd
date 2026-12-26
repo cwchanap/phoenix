@@ -3,7 +3,7 @@ extends GutTest
 ## language, while the words beside it still translate.
 
 const LOCALES: Array[String] = ["en", "zh_TW", "ja"]
-const KEYS: Array[String] = ["Enter", "Esc", "Space", "Tab", "W", "M"]
+const KEYS: Array[String] = ["Enter", "Esc", "Space", "Tab", "W", "M", "1-8"]
 
 func after_each() -> void:
     TranslationServer.set_locale("en")
@@ -23,7 +23,7 @@ func _every_keycap() -> Array[Control]:
         caps.append(UiStyle.keycap(key, true))
         caps.append(UiStyle.keycap(key, false, true))
         caps.append(UiStyle.keycap(key, true, false, Color.ORANGE))
-        caps.append(UiStyle.translucent_keycap(key))
+        caps.append(UiStyle.action_keycap(key))
         caps.append(UiStyle.badge_keycap(key))
     for cap in caps:
         add_child_autoqfree(cap)
@@ -57,5 +57,5 @@ func test_no_key_name_keeps_a_dead_translation_row() -> void:
         var row := file.get_csv_line()
         if not row.is_empty():
             keys.append(row[0])
-    for key in ["Enter", "Esc", "Space", "Tab"]:
+    for key in ["Enter", "Esc", "Space", "Tab", "1-8"]:
         assert_false(keys.has(key), "%s is never translated, so it has no row" % key)

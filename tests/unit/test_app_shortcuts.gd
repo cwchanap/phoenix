@@ -22,37 +22,37 @@ func test_table_order_keys_actions_hues_and_flags_match_the_spec() -> void:
     var expected := [
         {
             "id": &"bag", "caption": "Bag", "key": "I", "action": &"toggle_bag",
-            "icon": "res://assets/ui/icons/bag.png", "hue": Color("ffbf52"),
+            "icon": "res://assets/ui/icons/bag.png", "hue": Color("c2570a"),
             "hud": true, "phone": true, "house_only": false,
         },
         {
             "id": &"almanac", "caption": "Almanac", "key": "B", "action": &"toggle_almanac",
-            "icon": "res://assets/ui/icons/almanac.png", "hue": Color("74e1b7"),
+            "icon": "res://assets/ui/icons/almanac.png", "hue": UiStyle.LEAF_DEEP,
             "hud": true, "phone": true, "house_only": false,
         },
         {
             "id": &"calendar", "caption": "Calendar", "key": "C", "action": &"toggle_calendar",
-            "icon": "res://assets/ui/icons/calendar.png", "hue": Color("ff9eb7"),
+            "icon": "res://assets/ui/icons/calendar.png", "hue": UiStyle.ACCENT,
             "hud": true, "phone": true, "house_only": false,
         },
         {
             "id": &"kumo_mart", "caption": "Kumo Mart", "key": "K", "action": &"toggle_kumo_mart",
-            "icon": "res://assets/ui/icons/kumo-mart.png", "hue": Color("70c9ff"),
+            "icon": "res://assets/ui/icons/kumo-mart.png", "hue": UiStyle.KUMO_INK,
             "hud": true, "phone": true, "house_only": false,
         },
         {
             "id": &"messages", "caption": "Messages", "key": "J", "action": &"toggle_messages",
-            "icon": "res://assets/ui/icons/dialogue.png", "hue": Color("91ddff"),
+            "icon": "res://assets/ui/icons/dialogue.png", "hue": UiStyle.VIOLET_DEEP,
             "hud": true, "phone": true, "house_only": false,
         },
         {
             "id": &"controls", "caption": "Controls", "key": "?", "action": &"toggle_controls",
-            "icon": "res://assets/ui/icons/controls.png", "hue": Color("c2b2ff"),
+            "icon": "res://assets/ui/icons/controls.png", "hue": Color("4a4566"),
             "hud": false, "phone": false, "house_only": false,
         },
         {
             "id": &"settings", "caption": "Settings", "key": "O", "action": &"open_settings",
-            "icon": "res://assets/ui/icons/settings.png", "hue": Color("d1d4e1"),
+            "icon": "res://assets/ui/icons/settings.png", "hue": Color("4a4566"),
             "hud": false, "phone": true, "house_only": false,
         },
         {
@@ -133,6 +133,7 @@ func test_tile_badge_is_a_badge_keycap_at_the_top_right_or_bottom_right() -> voi
         for badge_top in [true, false]:
             var tile: Button = AppShortcuts.tile(entry, 96, UiStyle.CREAM, badge_top)
             add_child_autoqfree(tile)
+            await get_tree().process_frame
             var badge := _find_one(tile, "KeyBadge") as PanelContainer
             assert_not_null(badge, "tile has a KeyBadge")
             if badge == null:
@@ -147,11 +148,17 @@ func test_tile_badge_is_a_badge_keycap_at_the_top_right_or_bottom_right() -> voi
                     "key name never translates",
                 )
                 assert_eq(label.get_theme_font_size("font_size"), 18)
-            assert_eq(badge.anchor_left, 1.0, "badge anchors to the right edge")
-            assert_eq(badge.anchor_right, 1.0, "badge anchors to the right edge")
+            var expected_left := 1.0 if badge_top else 0.5
             var expected_top := 0.0 if badge_top else 1.0
-            assert_eq(badge.anchor_top, expected_top, "badge top edge when badge_top=%s" % badge_top)
-            assert_eq(badge.anchor_bottom, expected_top, "badge top edge when badge_top=%s" % badge_top)
+            assert_eq(badge.anchor_left, expected_left, "badge left anchor when badge_top=%s" % badge_top)
+            assert_eq(badge.anchor_right, expected_left, "badge right anchor when badge_top=%s" % badge_top)
+            assert_eq(badge.anchor_top, expected_top, "badge top anchor when badge_top=%s" % badge_top)
+            assert_eq(badge.anchor_bottom, expected_top, "badge bottom anchor when badge_top=%s" % badge_top)
+            var half := badge.get_combined_minimum_size() * 0.5
+            assert_almost_eq(badge.offset_left, -half.x, 0.5, "badge centered horizontally")
+            assert_almost_eq(badge.offset_right, half.x, 0.5, "badge centered horizontally")
+            assert_almost_eq(badge.offset_top, -half.y, 0.5, "badge centered vertically")
+            assert_almost_eq(badge.offset_bottom, half.y, 0.5, "badge centered vertically")
             assert_eq(badge.custom_minimum_size.y, 36.0, "badge is 36 px tall")
             var box := badge.get_theme_stylebox("panel") as StyleBoxFlat
             assert_not_null(box, "badge has a styled panel")
@@ -215,11 +222,13 @@ func test_toggle_messages_is_bound_to_the_physical_j_key() -> void:
         assert_eq(binding.keycode, KEY_NONE, "no logical keycode")
 
 ## The unread circle on the two real surfaces: the HUD's 96 px tile (key badge
-## at the bottom right) and the phone's 128 px tile (key badge at the top right).
-func test_the_unread_circle_sits_outside_the_top_left_and_clear_of_the_key_badge() -> void:
+## bottom middle, unread top right) and the phone's 128 px tile (key badge top
+## right, unread top left).
+func test_the_unread_circle_sits_on_its_corner_and_clear_of_the_key_badge() -> void:
     for surface in [[96, false], [128, true]]:
+        var badge_top: bool = surface[1]
         var tile: Button = AppShortcuts.tile(
-            AppShortcuts.entry(&"messages"), surface[0], UiStyle.CREAM, surface[1]
+            AppShortcuts.entry(&"messages"), surface[0], UiStyle.CREAM, badge_top
         )
         add_child_autoqfree(tile)
         AppShortcuts.set_unread(tile, 2)
@@ -230,10 +239,16 @@ func test_the_unread_circle_sits_outside_the_top_left_and_clear_of_the_key_badge
             continue
         assert_true(circle.visible)
         assert_eq(circle.size, Vector2(34, 34), "34 px circle")
-        assert_eq(circle.position, Vector2(-6, -6), "6 px outside the corner")
+        if badge_top:
+            assert_eq(circle.anchor_left, 0.0, "phone unread sits top-left")
+            assert_eq(circle.offset_left, -AppShortcuts.UNREAD_OUTSET)
+        else:
+            assert_eq(circle.anchor_left, 1.0, "HUD unread sits top-right")
+            assert_eq(circle.offset_right, AppShortcuts.UNREAD_OUTSET)
+        assert_eq(circle.offset_top, -AppShortcuts.UNREAD_OUTSET)
         assert_eq(circle.mouse_filter, Control.MOUSE_FILTER_IGNORE, "clicks reach the tile")
         var box := circle.get_theme_stylebox("panel") as StyleBoxFlat
-        assert_eq(box.bg_color, Color("ea3155"))
+        assert_eq(box.bg_color, UiStyle.BAD)
         assert_eq(box.border_color, UiStyle.CARD)
         assert_eq(box.border_width_left, 3)
         assert_eq(box.corner_radius_top_left, 17, "a full circle")

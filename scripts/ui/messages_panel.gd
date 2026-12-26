@@ -7,13 +7,13 @@ extends Control
 
 signal close_requested
 
-const HEADER_GRADIENT: Array[Color] = [Color("12b673"), Color("17c3a0"), Color("17c3ff")]
+const HEADER_GRADIENT: Array[Color] = [Color("0a7f50"), Color("0b7a68"), Color("0e7290")]
 const AVATAR := preload("res://assets/ui/portraits/kenta-avatar.png")
 const KENTA_FILL := Color("eef3f8")
-const KENJI_FILL := Color("14bc89")
-const NEW_INK := Color("f04a4f")
+const KENJI_FILL := UiStyle.LEAF_DEEP
+const NEW_INK := UiStyle.BAD
 const NEW_RING := Color(NEW_INK, 0.25)
-const ROLE_INK := Color("8a7f9a")
+const ROLE_INK := UiStyle.INK_MUTED
 const BUBBLE_MAX_WIDTH := 340
 const BUBBLE_PADDING := 14
 const BUBBLE_RADIUS := 20
@@ -302,7 +302,7 @@ func _build() -> void:
     _new_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
     _new_pill.add_theme_stylebox_override(
         "panel",
-        UiStyle.card(Color(1.0, 1.0, 1.0, 0.26), UiStyle.PILL_RADIUS, [14, 5, 14, 5], false),
+        UiStyle.card(UiStyle.HEADER_CHIP, UiStyle.PILL_RADIUS, [14, 5, 14, 5], false),
     )
     _frame.app_header_accessory().add_child(_new_pill)
     _new_label = UiStyle.label("", 18, UiStyle.CARD, 900)

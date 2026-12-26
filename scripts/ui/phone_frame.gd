@@ -35,6 +35,9 @@ var _title_key := ""
 var _jp: Label
 var _accessory: HBoxContainer
 var _content: VBoxContainer
+var _page_color: Color = UiStyle.PAGE
+var _line_color: Color = UiStyle.LINE
+var _home_bar_color: Color = UiStyle.HOME_BAR
 var _footer: PanelContainer
 var _footer_row: HBoxContainer
 var _overlay: Control
@@ -60,7 +63,7 @@ func _init() -> void:
 	var screen := PanelContainer.new()
 	screen.name = "Screen"
 	screen.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_screen_box = UiStyle.card(UiStyle.SOFT, SCREEN_RADIUS, [0, 0, 0, 0], false)
+	_screen_box = UiStyle.card(_page_color, SCREEN_RADIUS, [0, 0, 0, 0], false)
 	screen.add_theme_stylebox_override("panel", _screen_box)
 	add_child(screen)
 
@@ -143,7 +146,7 @@ func _init() -> void:
 	var bar := Panel.new()
 	bar.name = "Bar"
 	bar.custom_minimum_size = Vector2(160, 6)
-	_home_box = UiStyle.card(UiStyle.LINE, 3, [0, 0, 0, 0], false)
+	_home_box = UiStyle.card(_home_bar_color, 3, [0, 0, 0, 0], false)
 	bar.add_theme_stylebox_override("panel", _home_box)
 	home_center.add_child(bar)
 
@@ -262,7 +265,7 @@ func _app_header_row() -> MarginContainer:
 	var titles := UiStyle.vbox(2)
 	titles.name = "Titles"
 	row.add_child(titles)
-	_jp = UiStyle.label("", 15, Color(1.0, 1.0, 1.0, 0.85), 700)
+	_jp = UiStyle.label("", 15, UiStyle.CARD, 700)
 	_jp.name = "JpSubtitle"
 	_jp.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	_jp.visible = false
@@ -315,9 +318,24 @@ func set_app_header(
 		SCREEN_RADIUS,
 		0,
 	)
+	_band_gradient.set_meta(&"gradient_colors", gradient.duplicate())
 	_band_gradient.visible = true
 	_app_bar.visible = true
 	set_status_tint(UiStyle.CARD)
+
+## Sets this app's page, hairline, and home-bar colours (defaults to shared page).
+func set_page_colors(
+	page: Color = UiStyle.PAGE,
+	line: Color = UiStyle.LINE,
+	home_bar: Color = UiStyle.HOME_BAR,
+) -> void:
+	_page_color = page
+	_line_color = line
+	_home_bar_color = home_bar
+	if not _backplate.visible:
+		_screen_box.bg_color = _page_color
+		_bottom_box.border_color = _line_color
+		_home_box.bg_color = _home_bar_color
 
 ## The kicker is deliberately untranslated, so it only belongs on English.
 func _refresh_jp_subtitle() -> void:
@@ -359,11 +377,11 @@ func set_screen_backplate(
 func clear_screen_backplate() -> void:
 	_backplate.texture = null
 	_backplate.visible = false
-	_screen_box.bg_color = UiStyle.SOFT
+	_screen_box.bg_color = _page_color
 	_bottom_box.bg_color = UiStyle.CARD
-	_bottom_box.border_color = UiStyle.LINE
+	_bottom_box.border_color = _line_color
 	_bottom_box.border_width_top = 1
-	_home_box.bg_color = UiStyle.LINE
+	_home_box.bg_color = _home_bar_color
 	set_status_tint(UiStyle.INK)
 
 func set_status_tint(color: Color) -> void:

@@ -340,12 +340,13 @@ func _purchase(item_id: StringName) -> Dictionary:
 func _build() -> void:
 	_frame = UiStyle.phone_mount(self)
 	_frame.set_app_header("Kumo Mart", "くもマート", UiStyle.KUMO_HEADER_GRADIENT)
+	_frame.set_page_colors(UiStyle.KUMO_PAGE, UiStyle.KUMO_LINE, UiStyle.KUMO_HOME_BAR)
 	var chip := PanelContainer.new()
 	chip.name = "Wallet"
 	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	chip.add_theme_stylebox_override(
 		"panel",
-		UiStyle.card(Color(1.0, 1.0, 1.0, 0.26), UiStyle.PILL_RADIUS, [8, 5, 14, 5], false),
+		UiStyle.card(UiStyle.HEADER_CHIP, UiStyle.PILL_RADIUS, [8, 5, 14, 5], false),
 	)
 	_frame.app_header_accessory().add_child(chip)
 	var wallet_row := UiStyle.hbox(6)
@@ -491,7 +492,7 @@ func _parcel_badge() -> PanelContainer:
 	badge.offset_top = 7.0
 	badge.offset_right = -7.0
 	badge.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	var box := UiStyle.card(UiStyle.BLUE, 13, [5, 5, 5, 5], false)
+	var box := UiStyle.card(UiStyle.KUMO_INK, 13, [5, 5, 5, 5], false)
 	box.shadow_color = Color(UiStyle.KUMO_INK, 0.3)
 	box.shadow_size = 4
 	box.shadow_offset = Vector2(0, 2)
@@ -517,7 +518,7 @@ func _late_flag() -> Panel:
 	flag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	flag.size = Vector2(32, 32)
 	flag.position = Vector2(6, 6)
-	var box := UiStyle.card(UiStyle.SUN, 16, [0, 0, 0, 0], false)
+	var box := UiStyle.card(UiStyle.WARN, 16, [0, 0, 0, 0], false)
 	box.shadow_color = Color(UiStyle.WARN_INK, 0.25)
 	box.shadow_size = 6
 	box.shadow_offset = Vector2(0, 2)
@@ -560,7 +561,7 @@ func _facts_row() -> PanelContainer:
 	selected.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	selected.add_theme_stylebox_override(
 		"panel",
-		UiStyle.outlined(UiStyle.card(UiStyle.KUMO_SOFT, 14, [0, 0, 0, 0], false), UiStyle.BLUE, 2),
+		UiStyle.outlined(UiStyle.card(UiStyle.KUMO_SOFT, 14, [0, 0, 0, 0], false), UiStyle.KUMO_INK, 2),
 	)
 	row.add_child(selected)
 	_facts_icon = UiStyle.icon(null, 32)
@@ -653,7 +654,7 @@ func _parcel_bar() -> PanelContainer:
 	tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tile.custom_minimum_size = Vector2(40, 40)
 	tile.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	tile.add_theme_stylebox_override("panel", UiStyle.card(UiStyle.SKY, 12, [0, 0, 0, 0], false))
+	tile.add_theme_stylebox_override("panel", UiStyle.card(UiStyle.KUMO_INK, 12, [0, 0, 0, 0], false))
 	row.add_child(tile)
 	var parcel_icon := UiStyle.icon(PARCEL_ICON, 30)
 	parcel_icon.name = "Icon"
@@ -703,6 +704,9 @@ func _parcel_slot(item_id: StringName) -> PanelContainer:
 	slot.add_theme_stylebox_override("panel", UiStyle.card(UiStyle.SOFT, 10, [0, 0, 0, 0], false))
 	slot.add_child(UiStyle.icon(load(CatalogRules.icon_path(item_id)) as Texture2D, 30))
 	var count := UiStyle.label("", 14, UiStyle.INK, 900)
+	# The count sits on the packet art, so a white rim keeps it readable.
+	count.add_theme_color_override("font_outline_color", UiStyle.CARD)
+	count.add_theme_constant_override("outline_size", 6)
 	count.name = "Count"
 	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	count.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
@@ -718,7 +722,7 @@ func _build_footer() -> void:
 	column.name = "Column"
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer.add_child(column)
-	_buy_button = UiStyle.primary_action("Enter", "Buy", UiStyle.KUMO_ACTION_GRADIENT)
+	_buy_button = UiStyle.primary_action("Enter", "Buy")
 	_buy_button.name = "BuyButton"
 	_buy_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_buy_button.pressed.connect(open_sheet)
@@ -859,7 +863,7 @@ func _build_sheet() -> void:
 	eta_text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	eta.add_child(eta_text)
 
-	_order_button = UiStyle.primary_action("Enter", "", UiStyle.KUMO_ACTION_GRADIENT)
+	_order_button = UiStyle.primary_action("Enter", "")
 	_order_button.name = "OrderButton"
 	_order_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_order_button.pressed.connect(_order)
@@ -906,7 +910,7 @@ func _build_stepper() -> HBoxContainer:
 	pill.custom_minimum_size = Vector2(120, 64)
 	pill.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	var box := UiStyle.card(UiStyle.CARD, 20, [10, 0, 10, 0], false)
-	box.border_color = UiStyle.BLUE
+	box.border_color = UiStyle.KUMO_INK
 	box.set_border_width_all(3)
 	pill.add_theme_stylebox_override("panel", box)
 	_stepper.add_child(pill)
@@ -966,8 +970,8 @@ func _update_view() -> void:
 		var short := not done and _money() < _total(item_id)
 		var box := tile["box"] as StyleBoxFlat
 		box.bg_color = UiStyle.KUMO_SOFT if selected else SHELF_FILL
-		box.border_color = UiStyle.BLUE if selected else Color(1.0, 1.0, 1.0, 0.0)
-		box.shadow_color = Color(UiStyle.BLUE, 0.16) if selected else Color(0, 0, 0, 0)
+		box.border_color = UiStyle.KUMO_INK if selected else Color(1.0, 1.0, 1.0, 0.0)
+		box.shadow_color = Color(UiStyle.KUMO_INK, 0.16) if selected else Color(0, 0, 0, 0)
 		box.shadow_size = 4 if selected else 0
 		(tile["name"] as Label).add_theme_color_override(
 			"font_color", UiStyle.KUMO_INK if selected else UiStyle.INK
@@ -1046,7 +1050,7 @@ func _update_sheet(parcel: Dictionary) -> void:
 	_set_action(_order_button, tr("Order · %s") % MoneyText.yen(total), bool(purchase["enabled"]))
 
 func _set_action(button: Button, text_value: String, enabled: bool) -> void:
-	UiStyle.set_primary_action(button, text_value, enabled, UiStyle.KUMO_ACTION_GRADIENT)
+	UiStyle.set_primary_action(button, text_value, enabled)
 
 func _action_text(button: Button) -> String:
 	return UiStyle.primary_action_text(button)

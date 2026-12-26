@@ -23,6 +23,8 @@ const VISIBLE_ROWS := 3
 const SLOT_SIZE := Vector2(68, 68)
 const SLOT_GAP := 8
 const SLOT_ICON := 48
+## How far a tile's slot number badge rises above the tile.
+const SLOT_NUM_OVERHANG := 7
 const SHIPPING_ICON := preload("res://assets/ui/icons/shipping.png")
 const BAG_ICON := preload("res://assets/ui/icons/bag.png")
 const COIN_ICON := preload("res://assets/ui/icons/coin.png")
@@ -154,6 +156,25 @@ func selected_stack() -> Dictionary:
 
 func is_sheet_open() -> bool:
 	return _sheet_open
+
+## The seed item id that keys 1-8 can assign right now, or empty when inert.
+func assignable_seed() -> StringName:
+	if not visible or _tab != Tab.BAG or _sheet_open:
+		return &""
+	var stack := selected_stack()
+	if stack.is_empty():
+		return &""
+	var item_id: StringName = stack["item"]
+	return item_id if SeedSlots.is_seed_item(item_id) else &""
+
+## The 1-based slot number drawn on tile `index`, or 0 when unslotted.
+func tile_slot_number(index: int) -> int:
+	if index < 0 or index >= _tiles.size():
+		return 0
+	var badge := _tiles[index]["slot_num"] as Control
+	if not badge.visible:
+		return 0
+	return int((badge.get_node("Label") as Label).text)
 
 ## Opens the send (or bring) sheet for the selected stack when it can move.
 func open_sheet() -> void:
@@ -436,7 +457,7 @@ func _build_meter_chip() -> void:
 	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	chip.add_theme_stylebox_override(
 		"panel",
-		UiStyle.card(Color(1.0, 1.0, 1.0, 0.22), UiStyle.PILL_RADIUS, [14, 5, 14, 5], false),
+		UiStyle.card(UiStyle.HEADER_CHIP, UiStyle.PILL_RADIUS, [14, 5, 14, 5], false),
 	)
 	_frame.app_header_accessory().add_child(chip)
 	var row := UiStyle.hbox(10)
@@ -473,7 +494,7 @@ func _build_tabs() -> PanelContainer:
 		var box := UiStyle.card(UiStyle.CARD, 18, [0, 0, 0, 0], false)
 		button.add_theme_stylebox_override("panel", box)
 		row.add_child(button)
-		var fill := UiStyle.gradient_surface(UiStyle.ACCENT_GRADIENT, 18)
+		var fill := UiStyle.gradient_surface([UiStyle.ACCENT, UiStyle.ACCENT], 18)
 		fill.name = "Fill"
 		button.add_child(fill)
 		var content := UiStyle.hbox(8)
@@ -536,16 +557,24 @@ func _build_grid_card() -> PanelContainer:
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	_scroll.custom_minimum_size = Vector2(
-		0, VISIBLE_ROWS * SLOT_SIZE.y + (VISIBLE_ROWS - 1) * SLOT_GAP
+		0, VISIBLE_ROWS * SLOT_SIZE.y + (VISIBLE_ROWS - 1) * SLOT_GAP + SLOT_NUM_OVERHANG
 	)
 	rows.add_child(_scroll)
+	var grid_margin := MarginContainer.new()
+	grid_margin.name = "GridMargin"
+	grid_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	grid_margin.add_theme_constant_override("margin_left", 6)
+	grid_margin.add_theme_constant_override("margin_top", SLOT_NUM_OVERHANG)
+	grid_margin.add_theme_constant_override("margin_right", 0)
+	grid_margin.add_theme_constant_override("margin_bottom", 0)
+	_scroll.add_child(grid_margin)
 	_grid = GridContainer.new()
 	_grid.name = "Grid"
 	_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_grid.columns = COLUMNS
 	_grid.add_theme_constant_override("h_separation", SLOT_GAP)
 	_grid.add_theme_constant_override("v_separation", SLOT_GAP)
-	_scroll.add_child(_grid)
+	grid_margin.add_child(_grid)
 	_grid_empty = UiStyle.label("", 16, UiStyle.INK_MUTED, 700)
 	_grid_empty.name = "Empty"
 	_grid_empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -592,8 +621,26 @@ func _tile(index: int) -> Dictionary:
 		count.position = Vector2(SLOT_SIZE.x - 34.0, SLOT_SIZE.y - 24.0)
 		count.size = Vector2(30.0, 22.0)
 		slot.add_child(count)
+		var slot_num := PanelContainer.new()
+		slot_num.name = "SlotNum"
+		slot_num.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot_num.position = Vector2(-6.0, -SLOT_NUM_OVERHANG)
+		slot_num.custom_minimum_size = Vector2(24.0, 24.0)
+		slot_num.size = Vector2(24.0, 24.0)
+		slot_num.add_theme_stylebox_override(
+			"panel",
+			UiStyle.outlined(UiStyle.card(UiStyle.BADGE, 8, [0, 0, 0, 0], false), UiStyle.CARD, 2),
+		)
+		var num_label := UiStyle.label("", 14, UiStyle.CARD, 800)
+		num_label.name = "Label"
+		num_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		num_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		num_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		slot_num.add_child(num_label)
+		slot_num.visible = false
+		slot.add_child(slot_num)
 		_grid.add_child(slot)
-		_tiles.append({"slot": slot, "icon": icon, "count": count})
+		_tiles.append({"slot": slot, "icon": icon, "count": count, "slot_num": slot_num, "slot_num_label": num_label})
 	return _tiles[index]
 
 ## The row under the grid: the shipping bin on the Bag tab, a reminder of
@@ -736,15 +783,20 @@ func _build_detail_card() -> PanelContainer:
 
 func _build_footer() -> void:
 	var footer := _frame.footer_mount()
+	footer.add_theme_constant_override("separation", 8)
+	var move_hint := UiStyle.hbox(4)
+	move_hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var caps := UiStyle.hbox(4)
 	caps.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	for key in ["W", "A", "S", "D"]:
 		caps.add_child(UiStyle.keycap(key, true))
-	footer.add_child(caps)
+	move_hint.add_child(caps)
 	var move := UiStyle.label("move", 15, UiStyle.INK_MUTED, 800)
 	move.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	footer.add_child(move)
+	move_hint.add_child(move)
+	footer.add_child(move_hint)
 	footer.add_child(UiStyle.key_hint("R", "sort"))
+	footer.add_child(UiStyle.key_hint("1-8", "slot"))
 	var spacer := Control.new()
 	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1026,7 +1078,7 @@ func _update_meters() -> void:
 		var count := entry["count"] as Label
 		count.text = "%d / %d" % [_used(tab), _limit(tab)]
 		count.add_theme_color_override(
-			"font_color", Color(UiStyle.CARD, 0.85) if active else UiStyle.INK_MUTED
+			"font_color", UiStyle.CARD if active else UiStyle.INK_MUTED
 		)
 
 func _update_sort_chips() -> void:
@@ -1046,6 +1098,7 @@ func _update_grid() -> void:
 	_legend.visible = not _stacks.is_empty()
 	if not _stacks.is_empty():
 		_tile(_stacks.size() - 1)
+	var seed_slots: Array[StringName] = SeedSlots.canonical_slots(_snapshot.get("seed_slots", []))
 	for index in _tiles.size():
 		var tile: Dictionary = _tiles[index]
 		var slot := tile["slot"] as Panel
@@ -1056,6 +1109,11 @@ func _update_grid() -> void:
 		var item_id: StringName = stack["item"]
 		(tile["icon"] as TextureRect).texture = load(ItemRules.icon_path(item_id)) as Texture2D
 		(tile["count"] as Label).text = "%d" % int(stack["count"])
+		var slot_idx := SeedSlots.index_of(seed_slots, item_id) if _tab == Tab.BAG else -1
+		var slot_num := tile["slot_num"] as Control
+		slot_num.visible = slot_idx >= 0
+		if slot_idx >= 0:
+			(tile["slot_num_label"] as Label).text = str(slot_idx + 1)
 		var selected := index == _cursor
 		var box := UiStyle.card(TYPE_FILLS[ItemRules.type_of(item_id)], 16, [0, 0, 0, 0], false)
 		box.border_color = UiStyle.ACCENT if selected else Color(1.0, 1.0, 1.0, 0.0)
@@ -1077,8 +1135,8 @@ func _scroll_to_cursor() -> void:
 	var view := int(_scroll.custom_minimum_size.y)
 	if top < _scroll.scroll_vertical:
 		_scroll.scroll_vertical = top
-	elif top + int(SLOT_SIZE.y) > _scroll.scroll_vertical + view:
-		_scroll.scroll_vertical = top + int(SLOT_SIZE.y) - view
+	elif top + SLOT_NUM_OVERHANG + int(SLOT_SIZE.y) > _scroll.scroll_vertical + view:
+		_scroll.scroll_vertical = top + SLOT_NUM_OVERHANG + int(SLOT_SIZE.y) - view
 
 func _update_info() -> void:
 	_info_card.visible = _tab == Tab.BAG
@@ -1185,7 +1243,7 @@ func _update_sheet() -> void:
 		var used_after := ItemRules.stacks_used(after[tab])
 		var limit := _limit(tab)
 		(meter["bar"] as HudChrome.Bar).set_value(
-			float(used_after) / float(limit), UiStyle.gradient_texture(UiStyle.ACCENT_GRADIENT)
+			float(used_after) / float(limit), UiStyle.gradient_texture([UiStyle.ACCENT, UiStyle.ACCENT])
 		)
 		(meter["value"] as Label).text = "%d → %d / %d" % [_used(tab), used_after, limit]
 	var caption := (

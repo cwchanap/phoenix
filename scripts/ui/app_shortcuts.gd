@@ -5,7 +5,7 @@ extends RefCounted
 ## HUD tiles draw on UiStyle.CREAM.
 
 const PHONE_ICON: Texture2D = preload("res://assets/ui/icons/phone.png")
-const UNREAD_RED := Color("ea3155")
+const UNREAD_RED := UiStyle.BAD
 const UNREAD_SIZE := 34.0
 ## The unread circle sits this far outside the tile's top-left corner.
 const UNREAD_OUTSET := 6.0
@@ -17,7 +17,7 @@ const APPS: Array[Dictionary] = [
 		"key": "I",
 		"action": &"toggle_bag",
 		"icon": preload("res://assets/ui/icons/bag.png"),
-		"hue": Color("ffbf52"),
+		"hue": Color("c2570a"),
 		"hud": true,
 		"phone": true,
 		"house_only": false,
@@ -28,7 +28,7 @@ const APPS: Array[Dictionary] = [
 		"key": "B",
 		"action": &"toggle_almanac",
 		"icon": preload("res://assets/ui/icons/almanac.png"),
-		"hue": Color("74e1b7"),
+		"hue": UiStyle.LEAF_DEEP,
 		"hud": true,
 		"phone": true,
 		"house_only": false,
@@ -39,7 +39,7 @@ const APPS: Array[Dictionary] = [
 		"key": "C",
 		"action": &"toggle_calendar",
 		"icon": preload("res://assets/ui/icons/calendar.png"),
-		"hue": Color("ff9eb7"),
+		"hue": UiStyle.ACCENT,
 		"hud": true,
 		"phone": true,
 		"house_only": false,
@@ -50,7 +50,7 @@ const APPS: Array[Dictionary] = [
 		"key": "K",
 		"action": &"toggle_kumo_mart",
 		"icon": preload("res://assets/ui/icons/kumo-mart.png"),
-		"hue": Color("70c9ff"),
+		"hue": UiStyle.KUMO_INK,
 		"hud": true,
 		"phone": true,
 		"house_only": false,
@@ -61,7 +61,7 @@ const APPS: Array[Dictionary] = [
 		"key": "J",
 		"action": &"toggle_messages",
 		"icon": preload("res://assets/ui/icons/dialogue.png"),
-		"hue": Color("91ddff"),
+		"hue": UiStyle.VIOLET_DEEP,
 		"hud": true,
 		"phone": true,
 		"house_only": false,
@@ -73,7 +73,7 @@ const APPS: Array[Dictionary] = [
 		"key": "?",
 		"action": &"toggle_controls",
 		"icon": preload("res://assets/ui/icons/controls.png"),
-		"hue": Color("c2b2ff"),
+		"hue": Color("4a4566"),
 		"hud": false,
 		"phone": false,
 		"house_only": false,
@@ -84,7 +84,7 @@ const APPS: Array[Dictionary] = [
 		"key": "O",
 		"action": &"open_settings",
 		"icon": preload("res://assets/ui/icons/settings.png"),
-		"hue": Color("d1d4e1"),
+		"hue": Color("4a4566"),
 		"hud": false,
 		"phone": true,
 		"house_only": false,
@@ -144,8 +144,8 @@ static func global_toggle_entries() -> Array[Dictionary]:
 	return entries
 
 ## One shortcut tile: a focusless button (UiStyle.hit_button) holding a rounded
-## fill, the app icon at two thirds of `size`, and a plum key badge anchored to
-## the top or bottom right corner.
+## fill, the app icon at two thirds of `size`, and a plum key badge centred on
+## the tile's bottom edge (HUD) or top-right corner (phone home).
 static func tile(row: Dictionary, size: int, hue: Color, badge_top: bool) -> Button:
 	var surface := Panel.new()
 	surface.name = "Surface"
@@ -160,26 +160,59 @@ static func tile(row: Dictionary, size: int, hue: Color, badge_top: bool) -> But
 	var badge := UiStyle.badge_keycap(row["key"] as String)
 	badge.name = "KeyBadge"
 	surface.add_child(badge)
-	badge.set_anchors_and_offsets_preset(
-		Control.PRESET_TOP_RIGHT if badge_top else Control.PRESET_BOTTOM_RIGHT,
-		Control.PRESET_MODE_MINSIZE,
-	)
+	var badge_ref: WeakRef = weakref(badge)
+	var sync_badge := func() -> void:
+		var node := badge_ref.get_ref() as Control
+		if node == null:
+			return
+		var half := node.get_combined_minimum_size() * 0.5
+		node.anchor_left = 1.0 if badge_top else 0.5
+		node.anchor_right = node.anchor_left
+		node.anchor_top = 0.0 if badge_top else 1.0
+		node.anchor_bottom = node.anchor_top
+		node.offset_left = -half.x
+		node.offset_right = half.x
+		node.offset_top = -half.y
+		node.offset_bottom = half.y
+	badge.minimum_size_changed.connect(sync_badge)
+	sync_badge.call()
+	sync_badge.call_deferred()
 	var button := UiStyle.hit_button(surface, Vector2(size, size))
 	button.name = "%sShortcut" % String(row["caption"]).replace(" ", "")
 	button.tooltip_text = row["caption"] as String
+	button.set_meta(&"badge_top", badge_top)
 	return button
 
 ## The red unread circle on a tile made by tile(), showing `count`; zero hides
-## it. Built on the first count above zero.
+## it. Built on the first count above zero: top-left on phone home, top-right
+## on the HUD.
 static func set_unread(button: Button, count: int) -> void:
 	var circle := button.get_node_or_null("Unread") as Panel
 	if circle == null:
 		if count <= 0:
 			return
+		var badge_top := bool(button.get_meta(&"badge_top", false))
 		circle = Panel.new()
 		circle.name = "Unread"
 		circle.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		circle.position = Vector2(-UNREAD_OUTSET, -UNREAD_OUTSET)
+		if badge_top:
+			circle.anchor_left = 0.0
+			circle.anchor_right = 0.0
+			circle.anchor_top = 0.0
+			circle.anchor_bottom = 0.0
+			circle.offset_left = -UNREAD_OUTSET
+			circle.offset_right = UNREAD_SIZE - UNREAD_OUTSET
+			circle.offset_top = -UNREAD_OUTSET
+			circle.offset_bottom = UNREAD_SIZE - UNREAD_OUTSET
+		else:
+			circle.anchor_left = 1.0
+			circle.anchor_right = 1.0
+			circle.anchor_top = 0.0
+			circle.anchor_bottom = 0.0
+			circle.offset_left = UNREAD_OUTSET - UNREAD_SIZE
+			circle.offset_right = UNREAD_OUTSET
+			circle.offset_top = -UNREAD_OUTSET
+			circle.offset_bottom = UNREAD_SIZE - UNREAD_OUTSET
 		circle.size = Vector2(UNREAD_SIZE, UNREAD_SIZE)
 		var box := UiStyle.card(UNREAD_RED, int(UNREAD_SIZE / 2.0), [0, 0, 0, 0], false)
 		box.border_color = UiStyle.CARD

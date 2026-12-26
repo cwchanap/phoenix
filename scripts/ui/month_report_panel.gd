@@ -50,7 +50,7 @@ func present(result: Dictionary) -> void:
     var month: int = CalendarRules.date(int(result["market_day"]))["month"]
     var month_name := tr(CalendarRules.month_name(month))
     _kicker.set_tag(
-        tr("Harvest Market · %s") % DateText.month_year(int(result["market_day"])), [UiStyle.SUN]
+        tr("Harvest Market · %s") % DateText.month_year(int(result["market_day"])), [UiStyle.WARN]
     )
     _featured_villager = String(result["villager"])
     _title.text = String(result["title"])
@@ -215,7 +215,7 @@ func _scrim_gradient() -> GradientTexture2D:
 func _header() -> VBoxContainer:
     var header := UiStyle.vbox(10)
     header.name = "Header"
-    _kicker = SlantTag.new("", [UiStyle.SUN], UiStyle.SUN_INK, 15)
+    _kicker = SlantTag.new("", [UiStyle.WARN], UiStyle.WARN_INK, 15)
     _kicker.name = "Kicker"
     _kicker.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
     (_kicker.get_node("Text") as Label).uppercase = true
@@ -224,7 +224,7 @@ func _header() -> VBoxContainer:
     _title.name = "Title"
     _title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     header.add_child(_title)
-    _tier_line = UiStyle.label("", 20, Color(1.0, 1.0, 1.0, 0.85), 600)
+    _tier_line = UiStyle.label("", 20, UiStyle.CARD, 600)
     _tier_line.name = "TierLine"
     _tier_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     _tier_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -240,7 +240,7 @@ func _stats_row() -> HBoxContainer:
         var card_node: PanelContainer
         if accent:
             card_node = UiStyle.gradient_surface(
-                UiStyle.ACCENT_GRADIENT, 24, [18, 18, 18, 18]
+                [UiStyle.ACCENT, UiStyle.ACCENT], 24, [18, 18, 18, 18]
             )
             var accent_box := card_node.get_theme_stylebox("panel") as StyleBoxFlat
             accent_box.shadow_size = 20
@@ -270,7 +270,7 @@ func _stats_row() -> HBoxContainer:
         var caption := UiStyle.label(
             "",
             15,
-            Color(1.0, 1.0, 1.0, 0.85) if accent else UiStyle.INK_MUTED,
+            UiStyle.CARD if accent else UiStyle.INK_MUTED,
             900,
         )
         caption.name = "Caption"

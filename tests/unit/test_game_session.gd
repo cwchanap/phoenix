@@ -127,7 +127,7 @@ func _water_target_session(stamina: int, upgraded: bool, weather: StringName = &
 func test_new_session_has_exact_starter_state() -> void:
     var session := GameSession.new(func() -> float: return 0.9)
     var snapshot := session.snapshot()
-    assert_eq(snapshot.size(), 32)
+    assert_eq(snapshot.size(), 34)
     assert_eq(snapshot.keys(), [
         "day",
         "time_minutes",
@@ -136,6 +136,8 @@ func test_new_session_has_exact_starter_state() -> void:
         "weather",
         "weather_history",
         "last_month_weather",
+        "seed_slots",
+        "picked_slot",
         "selected_seed",
         "money",
         "bag",
@@ -178,7 +180,10 @@ func test_new_session_has_exact_starter_state() -> void:
     assert_eq(snapshot["seeds"], {&"turnip": 3, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0})
     assert_eq(snapshot["harvested"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0})
     assert_eq(snapshot["pending_shipment"], {&"turnip": 0, &"potato": 0, &"pumpkin": 0, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0, &"bamboo_basket": 0, &"charcoal": 0, &"clay_pot": 0})
+    assert_eq(snapshot["seed_slots"], [&"turnip_seeds", &"", &"", &"", &"", &"", &"", &""])
+    assert_eq(snapshot["picked_slot"], 0)
     assert_eq(snapshot["selected_seed"], &"turnip")
+    assert_false(session.state().has("selected_seed"))
     assert_false(session.state().has("selected_action"))
     assert_eq(snapshot["farm"].size(), WorldContract.farm_cells().size())
     assert_null(snapshot["pending_morning_summary"])
@@ -484,7 +489,7 @@ func test_tutorials_complete_only_on_authoritative_successes() -> void:
         GameRules.FarmingAction.WATERING_CAN,
     )
     assert_eq(
-        session.select_seed(GameRules.CropKind.POTATO),
+        session.pick_slot(SeedSlots.index_of(session.snapshot()["seed_slots"], &"potato_seeds")),
         GameRules.CommandCode.SEED_SELECTED,
     )
     assert_eq(session.state()["tutorial"], tutorial_before_selection)
@@ -926,11 +931,16 @@ func test_target_preview_nonfarm_results_keep_their_error_codes_and_shape() -> v
 
 func test_select_seed_returns_direct_enum_and_changes_selected_seed() -> void:
     var session := GameSession.new()
+    var seeded := session.state()
+    seeded["bag"][&"potato_seeds"] = 2
+    seeded["seed_slots"][1] = &"potato_seeds"
+    assert_true(session.restore_state(seeded))
     assert_eq(
-        session.select_seed(GameRules.CropKind.POTATO),
+        session.pick_slot(1),
         GameRules.CommandCode.SEED_SELECTED,
     )
     assert_eq(session.snapshot()["selected_seed"], &"potato")
+    assert_eq(session.snapshot()["picked_slot"], 1)
 
 func test_target_validation_precedes_farm_state_and_is_atomic() -> void:
     var session := GameSession.new()
@@ -974,8 +984,8 @@ func test_plant_guards_soil_crop_and_selected_seed_in_order() -> void:
     var empty_tilled_cell := SECOND_FARM_CELL
     assert_eq(session.hoe(empty_tilled_cell), GameRules.CommandCode.SOIL_TILLED)
     assert_eq(
-        session.select_seed(GameRules.CropKind.POTATO),
-        GameRules.CommandCode.SEED_SELECTED,
+        session.assign_slot(&"turnip_seeds", 0),
+        GameRules.CommandCode.SLOT_ASSIGNED,
     )
     var before_no_seeds := session.snapshot()
     assert_eq(session.plant(empty_tilled_cell), GameRules.CommandCode.NO_SELECTED_SEEDS)
@@ -1083,15 +1093,15 @@ func test_preview_target_action_matches_hoe_and_plant_guards_without_mutation() 
     )
 
     assert_eq(
-        session.select_seed(GameRules.CropKind.POTATO),
-        GameRules.CommandCode.SEED_SELECTED,
+        session.assign_slot(&"turnip_seeds", 0),
+        GameRules.CommandCode.SLOT_ASSIGNED,
     )
     _assert_preview(
         session,
         FARM_CELL,
         GameRules.CommandCode.NO_SELECTED_SEEDS,
         GameRules.FarmingAction.SEEDS,
-        GameRules.CropKind.POTATO,
+        null,
     )
 
 func test_preview_target_action_matches_water_guards_without_mutation() -> void:
@@ -1436,6 +1446,9 @@ func test_a_new_season_withers_the_crops_that_do_not_grow_in_it() -> void:
     var session := SeasonFixture.session_on(SeasonFixture.WINTER_START - 6)
     var seeded := session.state()
     seeded["bag"] = {&"sweet_potato_seeds": 1, &"pumpkin_seeds": 1, &"komatsuna_seeds": 1}
+    seeded["seed_slots"] = [
+        &"sweet_potato_seeds", &"pumpkin_seeds", &"komatsuna_seeds", &"", &"", &"", &"", &"",
+    ]
     assert_eq(SessionStateValidator.state_error(seeded), "")
     assert_true(session.restore_state(seeded))
     var cells := {
@@ -1444,7 +1457,9 @@ func test_a_new_season_withers_the_crops_that_do_not_grow_in_it() -> void:
         GameRules.CropKind.KOMATSUNA: DEEP_FARM_CELL,
     }
     for kind in cells:
-        assert_eq(session.select_seed(kind), GameRules.CommandCode.SEED_SELECTED)
+        var slot := SeedSlots.index_of(session.snapshot()["seed_slots"], ItemRules.seed_item(kind))
+        if slot != int(session.snapshot()["picked_slot"]):
+            assert_eq(session.pick_slot(slot), GameRules.CommandCode.SEED_SELECTED)
         assert_eq(session.hoe(cells[kind]), GameRules.CommandCode.SOIL_TILLED)
         assert_eq(session.plant(cells[kind]), GameRules.CommandCode.CROP_PLANTED)
     for night in 6:
@@ -1661,7 +1676,12 @@ func test_pending_morning_summary_blocks_active_commands_without_mutation() -> v
     var before := session.snapshot()
 
     assert_eq(
-        session.select_seed(GameRules.CropKind.POTATO),
+        session.pick_slot(1),
+        GameRules.CommandCode.DAY_SUMMARY_PENDING,
+    )
+    _assert_unchanged(session, before)
+    assert_eq(
+        session.assign_slot(&"turnip_seeds", 1),
         GameRules.CommandCode.DAY_SUMMARY_PENDING,
     )
     _assert_unchanged(session, before)
@@ -1932,7 +1952,7 @@ func test_the_month_report_then_the_morning_summary_gate_the_next_day() -> void:
     )
     var pending := session.snapshot()
     assert_eq(
-        session.select_seed(GameRules.CropKind.TURNIP),
+        session.pick_slot(0),
         GameRules.CommandCode.DAY_SUMMARY_PENDING,
     )
     for command in [session.hoe, session.plant, session.water, session.harvest]:
@@ -2034,7 +2054,9 @@ func test_public_all_crop_lifecycles_are_successful() -> void:
             )
             assert_eq(session.acknowledge_morning_summary(), GameRules.CommandCode.DAY_STARTED)
         assert_eq(session.snapshot()["seeds"][crop_key], held + 1, crop_key)
-        assert_eq(session.select_seed(kind), GameRules.CommandCode.SEED_SELECTED)
+        var slot := SeedSlots.index_of(session.snapshot()["seed_slots"], seed_id)
+        if slot != int(session.snapshot()["picked_slot"]):
+            assert_eq(session.pick_slot(slot), GameRules.CommandCode.SEED_SELECTED)
         assert_eq(session.hoe(FARM_CELL), GameRules.CommandCode.SOIL_TILLED)
         assert_eq(session.plant(FARM_CELL), GameRules.CommandCode.CROP_PLANTED, crop_key)
         for _night in GameRules.growth_nights(kind):
@@ -2074,7 +2096,7 @@ func test_public_potato_loop_reinvests_shipping_income() -> void:
     )
     _drive_home(session)
     assert_eq(
-        session.select_seed(GameRules.CropKind.POTATO),
+        session.pick_slot(SeedSlots.index_of(session.snapshot()["seed_slots"], &"potato_seeds")),
         GameRules.CommandCode.SEED_SELECTED,
     )
     assert_eq(session.hoe(FARM_CELL), GameRules.CommandCode.SOIL_TILLED)
@@ -2202,7 +2224,7 @@ func test_representative_reinvestment_route_reaches_promising() -> void:
         GameRules.CommandCode.SEEDS_PURCHASED,
     )
     _drive_home(session)
-    assert_eq(session.select_seed(GameRules.CropKind.POTATO), GameRules.CommandCode.SEED_SELECTED)
+    assert_eq(session.pick_slot(SeedSlots.index_of(session.snapshot()["seed_slots"], &"potato_seeds")), GameRules.CommandCode.SEED_SELECTED)
     assert_eq(session.plant(april_cell), GameRules.CommandCode.CROP_PLANTED)
     for _night in GameRules.growth_nights(GameRules.CropKind.POTATO):
         assert_eq(session.water(april_cell), GameRules.CommandCode.CROP_WATERED)
@@ -2387,13 +2409,13 @@ func test_real_command_route_reaches_heart_of_the_harvest() -> void:
     _sleep_and_ack(session)
 
     assert_eq(
-        session.select_seed(GameRules.CropKind.POTATO),
+        session.pick_slot(1),
         GameRules.CommandCode.SEED_SELECTED,
     )
     for cell in potato_cells:
         assert_eq(session.plant(cell), GameRules.CommandCode.CROP_PLANTED)
     assert_eq(
-        session.select_seed(GameRules.CropKind.TURNIP),
+        session.pick_slot(0),
         GameRules.CommandCode.SEED_SELECTED,
     )
     assert_eq(session.plant(turnip_cells[2]), GameRules.CommandCode.CROP_PLANTED)
@@ -2531,7 +2553,8 @@ func _benchmark_session(upgraded: bool) -> GameSession:
     seeded["money"] = 0 if upgraded else CatalogRules.price(&"efficient_can")
     seeded["owned_tools"] = [&"efficient_can"] if upgraded else []
     BagFixture.seeds(seeded, {&"turnip": 0, &"potato": 0, &"pumpkin": 10, &"komatsuna": 0, &"eggplant": 0, &"melon": 0, &"strawberry": 0, &"tomato": 0, &"corn": 0, &"sweet_potato": 0, &"daikon": 0, &"napa_cabbage": 0})
-    seeded["selected_seed"] = &"pumpkin"
+    seeded["seed_slots"] = [&"pumpkin_seeds", &"", &"", &"", &"", &"", &"", &""]
+    seeded["picked_slot"] = 0
     for index in 10:
         seeded["farm"][index]["tilled"] = true
     assert_eq(SessionStateValidator.state_error(seeded), "")
@@ -2919,9 +2942,11 @@ func test_the_first_turnip_harvest_sets_the_scene_and_later_harvests_do_not() ->
     var potato := GameSession.new(func() -> float: return 0.9)
     var seeded := potato.state()
     BagFixture.seeds(seeded, {&"potato": 1})
+    seeded["seed_slots"] = [&"potato_seeds", &"", &"", &"", &"", &"", &"", &""]
+    seeded["picked_slot"] = 0
     assert_eq(SessionStateValidator.state_error(seeded), "")
     assert_true(potato.restore_state(seeded))
-    assert_eq(potato.select_seed(GameRules.CropKind.POTATO), GameRules.CommandCode.SEED_SELECTED)
+    assert_eq(potato.pick_slot(0), GameRules.CommandCode.SLOT_UNCHANGED)
     _plant_turnip(potato)
     for _night in GameRules.growth_nights(GameRules.CropKind.POTATO):
         assert_eq(potato.water(FARM_CELL), GameRules.CommandCode.CROP_WATERED)
@@ -3069,3 +3094,157 @@ func test_a_saved_story_comes_back_as_stringnames_with_the_scene_cleared() -> vo
     assert_true(story.values()[0] is int, "days come back as ints")
     assert_true(restored.state()["messages_read"] is int)
     assert_eq(restored.snapshot()["pending_scene"], &"", "pending_scene is never saved")
+
+func test_seed_slot_auto_fill_across_buy_parcel_and_warehouse() -> void:
+    # Fill 7 of 8 slots on spring day 1, then test empty -> waiting -> run-out across sources.
+    var session := GameSession.new(func() -> float: return 0.9)
+    var seeded := session.state()
+    seeded["money"] = 200000
+    seeded["bag"] = {
+        &"turnip_seeds": 1, &"potato_seeds": 1, &"strawberry_seeds": 1,
+        &"tomato_seeds": 1, &"corn_seeds": 1, &"eggplant_seeds": 1, &"melon_seeds": 1,
+    }
+    seeded["seed_slots"] = [
+        &"turnip_seeds", &"potato_seeds", &"strawberry_seeds", &"tomato_seeds",
+        &"corn_seeds", &"eggplant_seeds", &"melon_seeds", &"",
+    ]
+    seeded["warehouse"] = {&"sweet_potato_seeds": 1, &"daikon_seeds": 1}
+    assert_true(session.restore_state(seeded))
+    # Restoring fills nothing even with held seeds unslotted (none here; verify separately below).
+    assert_eq(session.snapshot()["seed_slots"][7], &"")
+
+    # Taking from warehouse fills the first empty slot (index 7).
+    assert_eq(session.take_from_warehouse(&"sweet_potato_seeds", 1), GameRules.CommandCode.ITEMS_TAKEN)
+    assert_eq(session.snapshot()["seed_slots"][7], &"sweet_potato_seeds")
+
+    # All 8 slots now hold seeds: buying or delivering waits in the Bag.
+    assert_eq(session.order_online(&"komatsuna_seeds", 1), GameRules.CommandCode.ORDER_PLACED)
+    _sleep_and_ack(session)
+    assert_eq(ItemRules.count_in(session.snapshot()["bag"], &"komatsuna_seeds"), 1)
+    assert_eq(SeedSlots.index_of(session.snapshot()["seed_slots"], &"komatsuna_seeds"), -1)
+
+    # Same for warehouse take when all 8 hold seeds.
+    assert_eq(session.take_from_warehouse(&"daikon_seeds", 1), GameRules.CommandCode.ITEMS_TAKEN)
+    assert_eq(SeedSlots.index_of(session.snapshot()["seed_slots"], &"daikon_seeds"), -1)
+
+    # Taking out a seed leaves it out until more enters the Bag.
+    assert_eq(session.assign_slot(&"turnip_seeds", 0), GameRules.CommandCode.SLOT_ASSIGNED)
+    assert_eq(session.snapshot()["seed_slots"][0], &"")
+    assert_eq(SeedSlots.index_of(session.snapshot()["seed_slots"], &"turnip_seeds"), -1)
+
+    # Buying Turnip seeds puts it back into the empty slot 0.
+    _drive_to_town(session)
+    assert_eq(session.buy_seeds(GameRules.CropKind.TURNIP, 1, TownContract.SHOP_CELL), GameRules.CommandCode.SEEDS_PURCHASED)
+    assert_eq(session.snapshot()["seed_slots"][0], &"turnip_seeds")
+
+func test_autumn_used_up_slots_refill_and_replace_in_order() -> void:
+    var session := SeasonFixture.session_on(SeasonFixture.AUTUMN_START)
+    var seeded := session.state()
+    seeded["money"] = 100000
+    seeded["bag"] = {}
+    seeded["warehouse"] = {&"sweet_potato_seeds": 2, &"turnip": 1, &"low_table": 1}
+    seeded["seed_slots"] = [
+        &"turnip_seeds", &"potato_seeds", &"strawberry_seeds", &"tomato_seeds",
+        &"corn_seeds", &"eggplant_seeds", &"melon_seeds", &"komatsuna_seeds",
+    ]
+    seeded["picked_slot"] = 7
+    assert_eq(SessionStateValidator.state_error(seeded), "")
+    assert_true(session.restore_state(seeded))
+
+    # Non-seeds from warehouse fill nothing.
+    assert_eq(session.take_from_warehouse(&"turnip", 1), GameRules.CommandCode.ITEMS_TAKEN)
+    assert_eq(session.take_from_warehouse(&"low_table", 1), GameRules.CommandCode.ITEMS_TAKEN)
+    assert_eq(session.snapshot()["seed_slots"], seeded["seed_slots"])
+
+    # Bought Pumpkin takes first run-out slot (index 0).
+    _drive_to_town(session)
+    assert_eq(session.buy_seeds(GameRules.CropKind.PUMPKIN, 1, TownContract.SHOP_CELL), GameRules.CommandCode.SEEDS_PURCHASED)
+    assert_eq(session.snapshot()["seed_slots"][0], &"pumpkin_seeds")
+    _drive_home(session)
+
+    # Sweet potato from warehouse takes next run-out slot (index 1).
+    assert_eq(session.take_from_warehouse(&"sweet_potato_seeds", 1), GameRules.CommandCode.ITEMS_TAKEN)
+    assert_eq(session.snapshot()["seed_slots"][1], &"sweet_potato_seeds")
+
+    # Komatsuna parcel refills slot 8 (index 7) which it already holds, and no other slot moves.
+    var before_parcel: Array = session.snapshot()["seed_slots"].duplicate()
+    assert_eq(session.order_online(&"komatsuna_seeds", 1), GameRules.CommandCode.ORDER_PLACED)
+    _sleep_and_ack(session)
+    assert_eq(session.snapshot()["seed_slots"], before_parcel)
+    assert_eq(session.snapshot()["selected_seed"], &"komatsuna")
+
+    # With Daikon in place of Komatsuna, a Komatsuna parcel takes first run-out slot (index 0).
+    var parcel_session := SeasonFixture.session_on(SeasonFixture.AUTUMN_START)
+    var alt := parcel_session.state()
+    alt["money"] = 100000
+    alt["bag"] = {}
+    alt["seed_slots"] = [
+        &"turnip_seeds", &"potato_seeds", &"strawberry_seeds", &"tomato_seeds",
+        &"corn_seeds", &"eggplant_seeds", &"melon_seeds", &"daikon_seeds",
+    ]
+    assert_true(parcel_session.restore_state(alt))
+    var expected_after: Array = alt["seed_slots"].duplicate()
+    expected_after[0] = &"komatsuna_seeds"
+    assert_eq(parcel_session.order_online(&"komatsuna_seeds", 1), GameRules.CommandCode.ORDER_PLACED)
+    _sleep_and_ack(parcel_session)
+    assert_eq(parcel_session.snapshot()["seed_slots"], expected_after)
+
+func test_restore_and_warehouse_only_parcel_do_not_auto_fill() -> void:
+    var session := GameSession.new(func() -> float: return 0.9)
+    var seeded := session.state()
+    # Full 40-stack bag of wood so the overnight parcel goes wholly to the warehouse.
+    seeded["bag"] = {&"wood": ItemRules.STACK_SIZE * ItemRules.BAG_STACKS}
+    seeded["seed_slots"] = [&"turnip_seeds", &"", &"", &"", &"", &"", &"", &""]
+    seeded["money"] = 100000
+    seeded["parcel"] = {&"komatsuna_seeds": 2}
+    # Verify restore itself fills nothing even if bag holds an unslotted seed.
+    var unslotted := GameSession.new(func() -> float: return 0.9)
+    var u_state := unslotted.state()
+    u_state["bag"][&"potato_seeds"] = 2
+    assert_true(unslotted.restore_state(u_state))
+    assert_eq(unslotted.snapshot()["seed_slots"][1], &"")
+
+    assert_true(session.restore_state(seeded))
+    assert_eq(HouseFixture.sleep(session), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(session.snapshot()["pending_morning_summary"]["delivered"], [
+        {"item": &"komatsuna_seeds", "quantity": 2, "warehoused": 2},
+    ])
+    assert_eq(session.snapshot()["seed_slots"][1], &"")
+
+func test_slot_commands_return_codes_and_empty_or_invalid_picks() -> void:
+    var session := GameSession.new(func() -> float: return 0.9)
+    var seeded := session.state()
+    seeded["bag"] = {&"turnip_seeds": 2, &"tomato_seeds": 1, &"turnip": 1}
+    seeded["seed_slots"] = [&"turnip_seeds", &"potato_seeds", &"tomato_seeds", &"", &"", &"", &"", &""]
+    seeded["picked_slot"] = 0
+    assert_true(session.restore_state(seeded))
+
+    var before := session.snapshot()
+    assert_eq(session.pick_slot(0), GameRules.CommandCode.SLOT_UNCHANGED, "already picked")
+    assert_eq(session.pick_slot(1), GameRules.CommandCode.SLOT_UNCHANGED, "run out")
+    assert_eq(session.pick_slot(3), GameRules.CommandCode.SLOT_UNCHANGED, "empty")
+    assert_eq(session.pick_slot(-1), GameRules.CommandCode.SLOT_UNCHANGED, "out of range")
+    assert_eq(session.pick_slot(8), GameRules.CommandCode.SLOT_UNCHANGED, "out of range")
+    assert_eq(session.assign_slot(&"turnip", 4), GameRules.CommandCode.SLOT_UNCHANGED, "crop, not seed")
+    assert_eq(session.assign_slot(&"potato_seeds", 4), GameRules.CommandCode.SLOT_UNCHANGED, "unheld seed")
+    assert_eq(session.assign_slot(&"turnip_seeds", 8), GameRules.CommandCode.SLOT_UNCHANGED, "bad slot")
+    _assert_unchanged(session, before)
+
+    # Out-of-season seed can be picked, and planting it refuses with OUT_OF_SEASON.
+    assert_eq(session.hoe(FARM_CELL), GameRules.CommandCode.SOIL_TILLED)
+    assert_eq(session.pick_slot(2), GameRules.CommandCode.SEED_SELECTED)
+    assert_eq(session.snapshot()["selected_seed"], &"tomato")
+    assert_eq(session.plant(FARM_CELL), GameRules.CommandCode.OUT_OF_SEASON)
+
+    # Taking out the picked slot keeps picked_slot at 2, selected_seed &"", preview crop null.
+    assert_eq(session.assign_slot(&"tomato_seeds", 2), GameRules.CommandCode.SLOT_ASSIGNED)
+    assert_eq(session.snapshot()["picked_slot"], 2)
+    assert_eq(session.snapshot()["selected_seed"], &"")
+    assert_null(session.preview_target_action(FARM_CELL)["crop"])
+    assert_eq(session.plant(FARM_CELL), GameRules.CommandCode.NO_SELECTED_SEEDS)
+
+    # Run-out picked slot refuses planting with NO_SELECTED_SEEDS.
+    var ro := session.state()
+    ro["picked_slot"] = 1
+    assert_true(session.restore_state(ro))
+    assert_eq(session.plant(FARM_CELL), GameRules.CommandCode.NO_SELECTED_SEEDS)

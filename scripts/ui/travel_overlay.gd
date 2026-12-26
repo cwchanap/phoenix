@@ -87,7 +87,7 @@ func _build() -> void:
 	_title.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	column.add_child(_title)
 	column.add_child(_time_pill())
-	_duration = UiStyle.label("+30 min", 20, Color(1.0, 1.0, 1.0, 0.85), 800)
+	_duration = UiStyle.label("+30 min", 20, UiStyle.CARD, 800)
 	_duration.name = "Duration"
 	_duration.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_duration.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -163,11 +163,11 @@ func _time_pill() -> PanelContainer:
 	_departure.name = "Departure"
 	_departure.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(_departure)
-	var arrow := UiStyle.label("→", 24, Color(1.0, 1.0, 1.0, 0.7), 800)
+	var arrow := UiStyle.label("→", 24, UiStyle.CARD, 800)
 	arrow.name = "Arrow"
 	arrow.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(arrow)
-	_arrival = UiStyle.label("00:00", 26, UiStyle.SUN, 800)
+	_arrival = UiStyle.label("00:00", 26, UiStyle.CARD, 800)
 	_arrival.name = "Arrival"
 	_arrival.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(_arrival)

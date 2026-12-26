@@ -17,7 +17,6 @@ const DIMMED := Color(1.0, 1.0, 1.0, 0.45)
 const HEADER_ICON := preload("res://assets/ui/icons/axe.png")
 const COIN_ICON := preload("res://assets/ui/icons/coin.png")
 const CLOCK_ICON := preload("res://assets/ui/icons/clock.png")
-const HEADER_GRADIENT: Array[Color] = [UiStyle.ORANGE, Color("ffa62b"), UiStyle.SUN]
 ## The kind chip's fill and ink per CraftRules.Kind: goods blue, tools gold,
 ## the upgrade pink, furniture lavender (green is the met-need chips').
 const KIND_FILLS: Array[Color] = [
@@ -214,7 +213,7 @@ func _build() -> void:
 	# Eight of the 14 recipes start below the fold, so the bar always shows
 	# that the list scrolls and how far down the selection is.
 	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
-	UiStyle.style_scroll_bar(_scroll.get_v_scroll_bar(), UiStyle.ORANGE)
+	UiStyle.style_scroll_bar(_scroll.get_v_scroll_bar(), UiStyle.ACCENT)
 	_scroll.custom_minimum_size = Vector2(
 		0, VISIBLE_ROWS * ROW_HEIGHT + (VISIBLE_ROWS - 1) * ROW_GAP
 	)
@@ -235,7 +234,7 @@ func _build() -> void:
 	column.add_child(_footer())
 
 func _header() -> PanelContainer:
-	var band := UiStyle.gradient_band(HEADER_GRADIENT, 30, [32, 24, 32, 22])
+	var band := UiStyle.gradient_band(UiStyle.HEADER_GRADIENT, 30, [32, 24, 32, 22])
 	band.name = "HeaderBand"
 	var row := UiStyle.hbox(16)
 	row.name = "Row"
@@ -245,7 +244,7 @@ func _header() -> PanelContainer:
 	icon_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	icon_chip.custom_minimum_size = Vector2(64, 64)
 	icon_chip.add_theme_stylebox_override(
-		"panel", UiStyle.card(Color(1.0, 1.0, 1.0, 0.3), 18, [0, 0, 0, 0], false)
+		"panel", UiStyle.card(UiStyle.HEADER_CHIP, 18, [0, 0, 0, 0], false)
 	)
 	icon_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(icon_chip)
@@ -258,7 +257,7 @@ func _header() -> PanelContainer:
 	title.name = "Title"
 	titles.add_child(title)
 	var sub := UiStyle.label(
-		"Uses materials from your bag and warehouse", 16, Color(1.0, 1.0, 1.0, 0.9), 700
+		"Uses materials from your bag and warehouse", 16, UiStyle.CARD, 700
 	)
 	sub.name = "Sub"
 	titles.add_child(sub)
@@ -271,7 +270,7 @@ func _header() -> PanelContainer:
 	money_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	money_chip.add_theme_stylebox_override(
 		"panel",
-		UiStyle.card(Color(1.0, 1.0, 1.0, 0.25), UiStyle.PILL_RADIUS, [8, 7, 18, 7], false)
+		UiStyle.card(UiStyle.HEADER_CHIP, UiStyle.PILL_RADIUS, [8, 7, 18, 7], false)
 	)
 	money_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(money_chip)
@@ -290,7 +289,7 @@ func _header() -> PanelContainer:
 	clock_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	clock_chip.add_theme_stylebox_override(
 		"panel",
-		UiStyle.card(Color(1.0, 1.0, 1.0, 0.25), UiStyle.PILL_RADIUS, [8, 7, 18, 7], false)
+		UiStyle.card(UiStyle.HEADER_CHIP, UiStyle.PILL_RADIUS, [8, 7, 18, 7], false)
 	)
 	clock_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(clock_chip)
@@ -497,9 +496,8 @@ func _update_rows() -> void:
 		)
 		_style_row(index, selected)
 	var recipe := selected_recipe()
-	_action.text = tr("Craft %d · %d min") % [_quantity, CraftRules.minutes(recipe) * _quantity]
-	_action_button.disabled = _max_quantity(recipe) < _quantity
-	_action_button.modulate = DIMMED if _action_button.disabled else Color.WHITE
+	var action_text := tr("Craft %d · %d min") % [_quantity, CraftRules.minutes(recipe) * _quantity]
+	UiStyle.set_primary_action(_action_button, action_text, _max_quantity(recipe) >= _quantity)
 	_scroll.ensure_control_visible.call_deferred(_rows[_selected_row]["panel"])
 
 ## The line beside the need chips: what the recipe is for, or the one

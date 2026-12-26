@@ -1247,7 +1247,7 @@ func test_hud_buttons_and_hud_state_log() -> void:
     assert_eq(reported["wallet"]["Bag"], {"text": "1 / 40", "visible": true})
     assert_eq(reported["wallet"]["Market"], {"text": "%dd" % days_to_market, "visible": true})
     assert_eq(reported["wallet"]["Bin"], {"text": "+¥0", "visible": false})
-    assert_eq(reported["seed"], {"name": "Turnip", "count": "×3"})
+    assert_eq(reported["seed"], {"name": "Turnip", "count": "3"})
     assert_eq(
         reported["panels"],
         {
@@ -1603,7 +1603,7 @@ func test_hud_locale_caption_reads_the_visible_seed_name() -> void:
         return
     var world: WorldShell = driver._world()
     var hud := world.hud
-    var seed_name := hud._chrome.get_node("SeedCard/Row/Info/Name") as Label
+    var seed_name := hud.seed_slot_row().picked_name_label()
     assert_true(seed_name.is_visible_in_tree(), "the seed name shows on the live HUD")
     var english := String(driver._surface_caption(world))
     assert_eq(english, seed_name.atr(seed_name.text), "the HUD caption is the rendered seed name")
@@ -1624,13 +1624,217 @@ func test_hud_locale_caption_reads_the_visible_seed_name() -> void:
             "%s HUD caption is the rendered seed name" % entry[2],
         )
         assert_true(
-            _visible_caption_texts(hud._chrome).has(caption),
-            "%s HUD caption is visible on the chrome" % entry[2],
+            _visible_caption_texts(hud.seed_slot_row()).has(caption),
+            "%s HUD caption is visible on SeedSlotRow" % entry[2],
         )
         assert_ne(caption, hud._chrome.bag_meter_text(), "%s caption is not the bag meter" % entry[2])
         if entry[2] != "en":
             assert_ne(caption, english, "%s HUD caption translates" % entry[2])
     TranslationServer.set_locale("en")
+
+
+## PHX-83: all four TOUR_SLOTS fixtures validate, restore, and satisfy their
+## setup contracts (including auto-fill and crowded indoor tip + banner).
+func test_slots_fixtures_match_their_contracts() -> void:
+    assert_ne(
+        SeedSaveScript._seed_slots(GameSession.new().state(), "unknown"), "",
+        "an unknown TOUR_SLOTS fixture is refused",
+    )
+
+    var states_raw := GameSession.new().state()
+    assert_eq(SeedSaveScript._seed_slots(states_raw, "states"), "")
+    states_raw["intro_acknowledged"] = true
+    assert_eq(SessionStateValidator.state_error(states_raw), "")
+    var states_session := GameSession.new()
+    assert_true(states_session.restore_state(states_raw))
+    var states_snap := states_session.snapshot()
+    assert_eq(states_snap["day"], 1)
+    assert_eq(states_snap["money"], 15000)
+    assert_eq(
+        states_snap["seed_slots"],
+        [&"turnip_seeds", &"potato_seeds", &"tomato_seeds", &"", &"", &"", &"", &""],
+    )
+    assert_eq(states_snap["picked_slot"], 0)
+    assert_eq(ItemRules.count_in(states_snap["bag"], &"turnip_seeds"), 1)
+    assert_eq(ItemRules.count_in(states_snap["bag"], &"potato_seeds"), 0)
+    assert_eq(ItemRules.count_in(states_snap["bag"], &"tomato_seeds"), 2)
+    assert_eq(ItemRules.count_in(states_snap["bag"], &"corn_seeds"), 2)
+    assert_eq(ContentRules.next_tutorial_prompt(states_snap).get("id"), &"plant")
+    assert_eq(
+        states_session.preview_target_action(SeedSaveScript.STATES_FIELD_CELL)["code"],
+        GameRules.CommandCode.CROP_PLANTED,
+    )
+    assert_eq(
+        states_session.preview_target_action(DriverScript.STORY_TURNIP_CELL)["code"],
+        GameRules.CommandCode.CROP_PLANTED,
+    )
+
+    for variant in ["autumn", "autumn_parcel"]:
+        var raw := GameSession.new().state()
+        assert_eq(SeedSaveScript._seed_slots(raw, variant), "")
+        raw["intro_acknowledged"] = true
+        assert_eq(SessionStateValidator.state_error(raw), "", variant)
+        var session := GameSession.new()
+        assert_true(session.restore_state(raw), variant)
+        var snap := session.snapshot()
+        assert_eq(snap["day"], SeasonFixture.AUTUMN_START, variant)
+        assert_eq(snap["bag"], {}, variant)
+        assert_eq(ItemRules.count_in(snap["warehouse"], &"sweet_potato_seeds"), 4, variant)
+        assert_eq(
+            snap["seed_slots"][7],
+            &"komatsuna_seeds" if variant == "autumn" else &"daikon_seeds",
+            variant,
+        )
+        for index in 7:
+            assert_eq(
+                ItemRules.count_in(snap["bag"], snap["seed_slots"][index]), 0,
+                "%s slot %d starts run out" % [variant, index],
+            )
+    var autumn_raw := GameSession.new().state()
+    SeedSaveScript._seed_slots(autumn_raw, "autumn")
+    autumn_raw["intro_acknowledged"] = true
+    var autumn := GameSession.new()
+    assert_true(autumn.restore_state(autumn_raw))
+    assert_eq(autumn.take_from_warehouse(&"sweet_potato_seeds", 1), GameRules.CommandCode.ITEMS_TAKEN)
+    assert_eq(autumn.snapshot()["seed_slots"][0], &"sweet_potato_seeds")
+    autumn.travel(WorldContract.TRUCK_CELL, GameRules.MapId.TOWN)
+    assert_eq(autumn.buy_seeds(GameRules.CropKind.PUMPKIN, 1, TownContract.SHOP_CELL), GameRules.CommandCode.SEEDS_PURCHASED)
+    assert_eq(autumn.snapshot()["seed_slots"][1], &"pumpkin_seeds")
+    assert_eq(autumn.order_online(&"komatsuna_seeds", 1), GameRules.CommandCode.ORDER_PLACED)
+    assert_eq(autumn.travel(TownContract.TRUCK_CELL, GameRules.MapId.FARM), GameRules.CommandCode.TRAVELLED)
+    assert_eq(HouseFixture.sleep(autumn), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(autumn.snapshot()["seed_slots"][7], &"komatsuna_seeds")
+
+    var parcel_raw := GameSession.new().state()
+    SeedSaveScript._seed_slots(parcel_raw, "autumn_parcel")
+    parcel_raw["intro_acknowledged"] = true
+    var parcel := GameSession.new()
+    assert_true(parcel.restore_state(parcel_raw))
+    assert_eq(parcel.order_online(&"komatsuna_seeds", 1), GameRules.CommandCode.ORDER_PLACED)
+    assert_eq(HouseFixture.sleep(parcel), GameRules.CommandCode.DAY_ADVANCED)
+    assert_eq(parcel.snapshot()["seed_slots"][0], &"komatsuna_seeds")
+    assert_eq(parcel.snapshot()["seed_slots"][7], &"daikon_seeds")
+
+    var crowded_raw := GameSession.new().state()
+    assert_eq(SeedSaveScript._seed_slots(crowded_raw, "crowded"), "")
+    crowded_raw["intro_acknowledged"] = true
+    assert_eq(SessionStateValidator.state_error(crowded_raw), "")
+    var crowded := GameSession.new()
+    assert_true(crowded.restore_state(crowded_raw))
+    var crowded_snap := crowded.snapshot()
+    assert_eq(crowded_snap["day"], 1)
+    assert_eq(crowded_snap["time_minutes"], 18 * 60)
+    assert_eq(crowded_snap["money"], 99999999)
+    assert_eq(ItemRules.count_in(crowded_snap["pending_shipment"], &"turnip"), 3)
+    assert_eq(ContentRules.next_tutorial_prompt(crowded_snap).get("id"), &"sleep")
+    assert_eq(crowded.use_door(WorldContract.HOUSE_DOOR_CELL), GameRules.CommandCode.DOOR_USED)
+    assert_eq(ContentRules.next_tutorial_prompt(crowded.snapshot()).get("id"), &"sleep")
+    assert_eq(StoryRules.unread_count(crowded.snapshot()), 1)
+
+
+## PHX-83: live driver buttons Slot1-Slot8 send real keys 1-8, WalkField and
+## WalkRipeTurnip face the two tilled empty cells of TOUR_SLOTS=states, and
+## HudState logs seed slots, picked slot, selected seed, and HUD rectangles.
+func test_driver_slot_buttons_walks_and_hud_rects_on_states_fixture() -> void:
+    TranslationServer.set_locale("en")
+    _clean_test_storage()
+    var seeded := GameSession.new().state()
+    assert_eq(SeedSaveScript._seed_slots(seeded, "states"), "")
+    seeded["intro_acknowledged"] = true
+    assert_eq(SessionStateValidator.state_error(seeded), "")
+    DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(TEST_STORAGE_DIR))
+    assert_eq(SaveRepository.new(TEST_SAVE_PATH).save(seeded), OK)
+    OS.set_environment("PHOENIX_MCP_LOG", TEST_LOG_PATH)
+    driver = DriverScene.instantiate()
+    driver.call("configure_storage_dir", TEST_STORAGE_DIR)
+    add_child_autoqfree(driver)
+    await _wait_frames(3)
+    var title := driver.app.get_node_or_null("TitleScreen") as TitleScreen
+    assert_not_null(title)
+    if title == null:
+        return
+    title.continue_requested.emit()
+    await _wait_frames(3)
+    var world: WorldShell = driver._world()
+    assert_not_null(world)
+    if world == null:
+        return
+    world.clock_running = false
+
+    for slot_number in range(1, 9):
+        assert_not_null(
+            driver.get_node_or_null("DriverLayer/DriverPanel/Rows/Slot%d" % slot_number),
+            "Slot%d is a driver button" % slot_number,
+        )
+
+    driver._on_button("HudState")
+    var initial: Dictionary = _log_events("hud_state").back()
+    assert_eq(
+        initial["seed_slots"],
+        ["turnip_seeds", "potato_seeds", "tomato_seeds", "", "", "", "", ""],
+    )
+    assert_eq(int(initial["picked_slot"]), 0)
+    assert_eq(initial["selected_seed"], "turnip")
+    var rects: Dictionary = initial["rects"]
+    for key in ["slot_row", "tutorial", "wallet", "clock", "stamina"]:
+        _assert_rect_drawn(rects, key)
+    assert_false(rects["banner"]["visible"])
+    _assert_rect_drawn(rects["app_tiles"], "BagShortcut")
+    _assert_rect_drawn(rects["app_badges"], "BagShortcut")
+    assert_false(rects["unread_badges"]["hud"]["visible"])
+
+    # Slot2 is run-out and Slot4 is empty: neither moves the pick nor toasts.
+    driver._on_button("Slot2")
+    await _wait_frames(3)
+    assert_eq(int(world._session.snapshot()["picked_slot"]), 0)
+    assert_eq(world.hud.toast_text(), "")
+    driver._on_button("Slot4")
+    await _wait_frames(3)
+    assert_eq(int(world._session.snapshot()["picked_slot"]), 0)
+    assert_eq(world.hud.toast_text(), "")
+    # Slot3 is out-of-season Tomato (still held), so picking succeeds.
+    driver._on_button("Slot3")
+    await _wait_frames(3)
+    assert_eq(int(world._session.snapshot()["picked_slot"]), 2)
+    assert_eq(world._session.snapshot()["selected_seed"], &"tomato")
+    # Slot1 returns to ready Turnip.
+    driver._on_button("Slot1")
+    await _wait_frames(3)
+    assert_eq(int(world._session.snapshot()["picked_slot"]), 0)
+    assert_eq(world._session.snapshot()["selected_seed"], &"turnip")
+
+    # Both walks must face the two seeded tilled empty cells and preview planting.
+    await _press_and_wait("WalkField", "At_field")
+    assert_eq(driver.player().current_target_cell(), SeedSaveScript.STATES_FIELD_CELL)
+    assert_eq(
+        world._session.preview_target_action(driver.player().current_target_cell())["code"],
+        GameRules.CommandCode.CROP_PLANTED,
+    )
+    await _press_and_wait("WalkRipeTurnip", "At_ripe_turnip")
+    assert_eq(driver.player().current_target_cell(), DriverScript.STORY_TURNIP_CELL)
+    assert_eq(
+        world._session.preview_target_action(driver.player().current_target_cell())["code"],
+        GameRules.CommandCode.CROP_PLANTED,
+    )
+
+    # Opening Pause swaps the reported app tile and badge rects to the phone grid.
+    driver._on_button("Cancel")
+    await _wait_frames(3)
+    driver._on_button("HudState")
+    var paused_rects: Dictionary = _log_events("hud_state").back()["rects"]
+    _assert_rect_drawn(paused_rects["app_tiles"], "ControlsShortcut")
+    _assert_rect_drawn(paused_rects["app_badges"], "ControlsShortcut")
+    assert_false(paused_rects["app_tiles"].has("PhoneShortcut"))
+
+
+## A logged HUD rect that is on screen with a real size.
+func _assert_rect_drawn(rects: Dictionary, key: String) -> void:
+    assert_true(rects.has(key), "%s is logged" % key)
+    if not rects.has(key):
+        return
+    assert_true(rects[key]["visible"], "%s rect is visible" % key)
+    assert_gt(float(rects[key]["rect"][2]), 0.0, "%s width > 0" % key)
+    assert_gt(float(rects[key]["rect"][3]), 0.0, "%s height > 0" % key)
 
 
 ## Every displayed text of a surface's visible labels, as atr() renders them.

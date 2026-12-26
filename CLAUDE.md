@@ -4,7 +4,8 @@
 
 Phoenix is a Godot 4.7.2 project using the standard non-.NET editor and
 statically typed GDScript. Open the repository in Godot and run
-`scenes/app/app.tscn`; WASD moves, `2` cycles the selected seed, Space
+`scenes/app/app.tscn`; WASD moves, `1`–`8` pick a seed slot (or assign, swap,
+replace, or take out the selected seed while the Bag tab is open), Space
 automatically tills, plants, waters, or harvests the faced farm cell (in the
 hills it chops, mines, cuts or digs the faced gathering spot), and E
 interacts — physical near-contact first, exact raw cell only as the
@@ -37,11 +38,12 @@ There is no JavaScript or Tauri runtime in the current checkout.
   the wallet affords.
 - The Bag app (HPA-1270) has two tabs, Bag and Warehouse: Q and E switch
   them, WASD moves over the stack grid, R cycles the sort (Type, Count,
-  Value, Name), and Enter (never Space) opens the send sheet for the
-  selected stack, where A/D step the amount, M takes all that fits, Enter
-  moves it and Esc backs out. Sending to the warehouse works on any map
-  with no clock cost; bringing items back works only at home (the farm or
-  the farmhouse).
+  Value, Name), `1`–`8` (or clicking the `SeedSlotRow` beside the phone)
+  assign, swap, replace, or take out the selected Bag seed stack, and Enter
+  (never Space) opens the send sheet for the selected stack, where A/D step
+  the amount, M takes all that fits, Enter moves it and Esc backs out.
+  Sending to the warehouse works on any map with no clock cost; bringing
+  items back works only at home (the farm or the farmhouse).
 - The Calendar app (HPA-1271) is one month page: a Mon-first 6x7 grid with
   today, the month-end Harvest Market, known weather and one readiness
   icon per day (plus "+N"), a twelve-month strip, and a Coming Up list.
@@ -62,9 +64,23 @@ There is no JavaScript or Tauri runtime in the current checkout.
   F or Esc leaves. Green means the piece fits; red means it overlaps,
   leaves the floor, or covers the bed, a door cell or (a standing piece)
   the farmer's feet.
-- Every `2` press (and a seed-card click) moves to the next seed the Bag
-  holds, via `GameRules.next_held_seed()`, and stays put when no other seed
-  is held; M chooses the maximum quantity in the Seed Shop, Shipping, the
+- `scripts/game/seed_slots.gd` (`SeedSlots`, PHX-83) owns the pure eight-slot
+  quick-bar rules (`SLOT_COUNT = 8`, `State` enum, `auto_fill()`, `assign()`,
+  `can_pick()`, `canonical_slots()`); `scripts/ui/seed_slot_row.gd`
+  (`SeedSlotRow`) draws the shared bottom-left row used both in the world and
+  beside the Bag app (the retired `SeedCard`, `2` key, `select_seeds` action,
+  `GameRules.next_held_seed()`, and `cycle.svg` are removed). `GameHud` mounts
+  both the tip card and message arrival banner inside one 480 px right-edge
+  `Notices` column under the wallet (layering: HUD, modals, `SeedSlotRow` and
+  `Notices`, prologue, travel, toast; the banner hides under modals with its
+  5 s timer still running). `UiStyle` replaces failing colours in place and
+  exposes named WCAG >=4.5:1 roles (`ACTION`/`ACTION_EDGE`, `ACCENT`/
+  `ACCENT_DEEP`, `PAGE`/`HOME_BAR`, `KUMO_PAGE`/`KUMO_LINE`/`KUMO_HOME_BAR`,
+  `INK_MUTED`, `HEADER_CHIP`, `TAG_BLUE`, `VIOLET_DEEP`, `LEAF_DEEP`, `BAD`)
+  plus `action_keycap()` and shared `primary_action()`/`set_primary_action()`,
+  enforced across every built screen by `tests/support/contrast_check.gd` and
+  `tests/integration/test_ui_contrast.gd`.
+- M chooses the maximum quantity in the Seed Shop, Shipping, the
   Workbench, a Kumo Mart seed sheet, or the Bag send sheet; O opens Settings
   from Pause only; Tab dismisses the visible contextual tip (it stays visible
   over Pause/Settings/Bag/Almanac/Calendar/Kumo Mart/Messages and is masked
@@ -881,9 +897,10 @@ There is no JavaScript or Tauri runtime in the current checkout.
 - scripts/app/app_root.gd owns title/load/launch lifecycle and one concrete SaveRepository.
 - There is no result screen or completed run (HPA-1271): Continue always
   enters the world, and a report morning reopens the month report in game.
-- scripts/persistence/save_file.gd owns schema-v14 JSON transport only; older
+- scripts/persistence/save_file.gd owns schema-v15 JSON transport only; older
   schema versions are intentionally incompatible and there is no migration.
-  HPA-958 moved to schema 14 for `husks`, `last_season_withered` and
+  PHX-83 moved to schema 15 for the eight `seed_slots` and `picked_slot`
+  (replacing `selected_seed`). HPA-958 earlier moved to schema 14 for `husks`, `last_season_withered` and
   `last_month_weather`. HPA-957 earlier moved to schema 13 for `story` (beat id -> day played) and
   `messages_read`. HPA-955 earlier moved to schema 12 for the yen values
   (every amount times 100).

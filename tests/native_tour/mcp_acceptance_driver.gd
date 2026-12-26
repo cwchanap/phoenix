@@ -7,7 +7,8 @@
 # three villager walks and WalkTownArrival, and every walk logs its measured
 # `walk_seconds` of physics time; HPA-1113 added Almanac, Controls, Settings,
 # ClockOn and the read-only HudState log; HPA-957 added Messages and
-# WalkRipeTurnip; HPA-958 added WalkStone):
+# WalkRipeTurnip; HPA-958 added WalkStone; PHX-83 added Slot1-Slot8 plus slot
+# and HUD rect logging):
 # every movement and interaction below still travels through Input actions and
 # the live WorldShell/collision path — nothing teleports or edits the session.
 # Remaining fixture controls are presentation-only: `ClockOff` pauses and
@@ -17,7 +18,8 @@
 # surface), `SmallWindow` toggles the window between 1920x1080 and 960x540,
 # `KumoMart`, `Almanac`, `Controls`, `Settings` and `Messages` tap their real
 # Input actions, `HudState` logs the HUD and phone state (clock, wallet
-# segments, seed, visible app panels, Controls flag, TutorialCard visibility,
+# segments, seed, seed slots, picked slot, selected seed, HUD rectangles,
+# visible app panels, Controls flag, TutorialCard visibility,
 # translated hover text, session time and player position, the unread count,
 # both Messages badges, the banner, the story scene's line and the Messages
 # app's dates, NEW pill and scroll), `DismissTutorial` presses the
@@ -98,6 +100,9 @@ const HOLD_WALK_STAND := Vector2i(17, 23)
 ## HPA-957: the ripe Turnip of seed_save.gd's `s2` fixture, which
 ## WalkRipeTurnip walks to face.
 const STORY_TURNIP_CELL := Vector2i(18, 21)
+const SLOT_KEYS: Array[Key] = [
+	KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8,
+]
 
 var app: Node
 var log_file: FileAccess
@@ -175,7 +180,8 @@ func _build_ui() -> void:
 		"EnglishUI", "ChineseUI", "JapaneseUI", "SmallWindow", "KumoMart",
 		"Almanac", "Controls", "Settings", "Messages",
 		"SkipIntro", "DismissTutorial", "ClockOff", "ClockOn", "HudState", "ToggleUI", "Cancel", "Enter", "Calendar", "Interact", "Action", "CaptureAction",
-		"Up", "Down", "Seed", "HoldAction", "HoldFarmWalk", "Bag",
+		"Up", "Down", "Seed", "Slot1", "Slot2", "Slot3", "Slot4", "Slot5", "Slot6", "Slot7", "Slot8",
+		"HoldAction", "HoldFarmWalk", "Bag",
 		"Left", "Right", "Max", "SpaceKey", "TabLeft", "TabRight", "Decorate", "Flip", "PickUp", "WalkWorkbench",
 		"WalkHillsTruck", "WalkCedar", "WalkBoulder", "WalkOreVein", "WalkBambooSpot",
 		"WalkReed", "WalkClay", "WalkQuarryWall", "WalkWestCorner", "PushRight", "PushDown",
@@ -257,13 +263,15 @@ func _on_button(action_name: String) -> void:
 			_tap(&"use_action")
 		"CaptureAction":
 			_capture_action()
-		# W/S move a shop or shipping row; 2 cycles the held seed (HPA-1272).
+		# W/S move a shop or shipping row; Slot1-Slot8 tap keys 1-8 (PHX-83).
 		"Up":
 			_tap(&"move_up")
 		"Down":
 			_tap(&"move_down")
 		"Seed":
-			_tap(&"select_seeds")
+			_tap_key(KEY_2)
+		"Slot1", "Slot2", "Slot3", "Slot4", "Slot5", "Slot6", "Slot7", "Slot8":
+			_tap_key(SLOT_KEYS[action_name.trim_prefix("Slot").to_int() - 1])
 		"Bag":
 			_tap(&"toggle_bag")
 		# HPA-1274: A/D step an amount, M takes the most, E turns the Bag
@@ -883,7 +891,7 @@ func _surface_caption(world: WorldShell) -> String:
 		and not hud.has_blocking_modal()
 	):
 		return _first_label_caption([
-			hud._chrome.get_node_or_null("SeedCard/Row/Info/Name") as Label,
+			hud.seed_slot_row().picked_name_label() if hud.seed_slot_row() != null else null,
 			hud._chrome.get_node_or_null("ClockCard/Row/Date/Day") as Label,
 			hud._chrome.get_node_or_null("ClockCard/Row/Date/Season") as Label,
 		])
@@ -1668,6 +1676,9 @@ func _log(event_name: String, data: Dictionary) -> Error:
 			"warehouse_level": snapshot["warehouse_level"],
 			"owned_tools": snapshot["owned_tools"],
 			"pending_shipment": snapshot["pending_shipment"],
+			"seed_slots": _slot_names(snapshot["seed_slots"]),
+			"picked_slot": int(snapshot["picked_slot"]),
+			"selected_seed": String(snapshot["selected_seed"]),
 		}
 	var line := JSON.stringify(entry)
 	var start_position := int(log_file.get_position())
@@ -1713,7 +1724,8 @@ func _decorate_state(world: WorldShell) -> Variant:
 	}
 
 ## HPA-1113 read-only HUD and phone state for the MCP action log: clock text,
-## each Wallet segment's value and visibility, the active seed, open app
+## each Wallet segment's value and visibility, the active seed, the eight seed
+## slots, picked slot and selected seed, HUD element rectangles, open app
 ## panels, PausePanel.is_showing_controls(), the TutorialCard's visibility,
 ## the translated hover text of the
 ## clock card, Market and Bin segments and every visible shortcut tile (the
@@ -1728,7 +1740,7 @@ func _hud_state(world: WorldShell) -> Dictionary:
 	var clock_card := chrome.get_node_or_null("ClockCard") as Control
 	var market_segment := chrome.get_node_or_null("Wallet/Market") as Control
 	var bin_segment := chrome.get_node_or_null("Wallet/Bin") as Control
-	var tutorial := hud._onboarding_overlay.get_node_or_null("TutorialCard") as Control
+	var tutorial := hud._root.get_node_or_null("Notices/TutorialCard") as Control
 	var wallet := {}
 	for segment_name in ["Money", "Bag", "Market", "Bin"]:
 		var segment := chrome.get_node_or_null("Wallet/%s" % segment_name) as Control
@@ -1742,6 +1754,8 @@ func _hud_state(world: WorldShell) -> Dictionary:
 	# phone's grid and Controls tile hide while Pause is closed or its
 	# Controls view is up.
 	var shortcuts := {}
+	var app_tiles := {}
+	var app_badges := {}
 	for bar in [
 		chrome.get_node_or_null("Shortcuts") as Control,
 		hud._pause_panel.find_child("AppGrid", true, false) as Control,
@@ -1753,14 +1767,34 @@ func _hud_state(world: WorldShell) -> Dictionary:
 			var tile := node as Control
 			if tile == null or not tile.is_visible_in_tree() or tile.tooltip_text == "":
 				continue
-			shortcuts[String(tile.name)] = tr(tile.tooltip_text)
+			var tile_name := String(tile.name)
+			shortcuts[tile_name] = tr(tile.tooltip_text)
+			app_tiles[tile_name] = _rect_state(tile)
+			app_badges[tile_name] = _rect_state(tile.get_node_or_null("Surface/KeyBadge") as Control)
 	var snapshot: Dictionary = world._session.snapshot()
 	return {
 		"clock": _label_text(chrome.get_node_or_null("ClockCard/Row/Clock") as Label),
 		"wallet": wallet,
 		"seed": {
-			"name": _label_text(chrome.get_node_or_null("SeedCard/Row/Info/Name") as Label),
-			"count": _label_text(chrome.get_node_or_null("SeedCard/Row/Info/Count") as Label),
+			"name": hud.seed_slot_row().picked_name_text() if hud.seed_slot_row() != null else "",
+			"count": hud.seed_slot_row().slot_count_text(hud.seed_slot_row().picked_slot()) if hud.seed_slot_row() != null else "",
+		},
+		"seed_slots": _slot_names(snapshot["seed_slots"]),
+		"picked_slot": int(snapshot["picked_slot"]),
+		"selected_seed": String(snapshot["selected_seed"]),
+		"rects": {
+			"slot_row": _rect_state(hud.seed_slot_row()),
+			"app_tiles": app_tiles,
+			"app_badges": app_badges,
+			"unread_badges": {
+				"hud": _rect_state(chrome._messages_tile.get_node_or_null("Unread") as Control),
+				"phone": _rect_state(hud._pause_panel._messages_tile.get_node_or_null("Unread") as Control),
+			},
+			"tutorial": _rect_state(tutorial),
+			"banner": _rect_state(chrome._banner),
+			"wallet": _rect_state(chrome._wallet),
+			"clock": _rect_state(clock_card),
+			"stamina": _rect_state(chrome.get_node_or_null("Stamina") as Control),
 		},
 		"panels": {
 			"bag": hud._bag_panel.is_visible_in_tree(),
@@ -1792,6 +1826,21 @@ func _hud_state(world: WorldShell) -> Dictionary:
 		},
 		"story_scene": _story_scene_state(hud._story_scene_panel),
 		"messages": _messages_state(hud._messages_panel),
+	}
+
+func _slot_names(raw: Array) -> Array[String]:
+	var names: Array[String] = []
+	for entry in raw:
+		names.append(String(entry))
+	return names
+
+func _rect_state(node: Control) -> Dictionary:
+	if node == null:
+		return {"visible": false, "rect": [0.0, 0.0, 0.0, 0.0]}
+	var r := node.get_global_rect()
+	return {
+		"visible": node.is_visible_in_tree(),
+		"rect": [r.position.x, r.position.y, r.size.x, r.size.y],
 	}
 
 ## A Messages tile's unread circle: the count it holds, "" for none, and

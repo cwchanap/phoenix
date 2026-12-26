@@ -1639,8 +1639,8 @@ func test_calendar_today_cell_uses_the_gradient_and_past_days_dim() -> void:
 				int(fill_texture.get_width() * 0.9),
 				int(fill_texture.get_height() * 0.5),
 			)
-			assert_true(mid.r != end.r or mid.g != end.g or mid.b != end.b,
-				"today fill is a real gradient")
+			assert_eq(mid, UiStyle.ACCENT, "today fill uses solid ACCENT")
+			assert_eq(end, UiStyle.ACCENT, "today fill stays flat across its width")
 	var other_fill := (grid.get_child(5) as PanelContainer).find_child(
 		"TodayFill", true, false
 	) as TextureRect
@@ -1648,13 +1648,18 @@ func test_calendar_today_cell_uses_the_gradient_and_past_days_dim() -> void:
 	if other_fill != null:
 		assert_false(other_fill.visible, "only today paints the gradient")
 	var past := grid.get_child(0) as PanelContainer
-	assert_true(past.modulate.a < 0.99, "past days dim like the reference")
+	assert_eq(past.modulate.a, 1.0, "past days stay opaque for contrast")
+	assert_eq(
+		(past.find_child("Day", true, false) as Label).get_theme_color("font_color"),
+		UiStyle.INK_MUTED,
+		"past day numbers use muted ink",
+	)
 	# 1 March is a Monday, so March's day N sits in grid slot N - 1.
 	var market := grid.get_child(30) as PanelContainer
 	var market_box := market.get_theme_stylebox("panel") as StyleBoxFlat
 	assert_not_null(market_box)
 	if market_box != null:
-		assert_eq(market_box.bg_color, UiStyle.SUN, "market day uses the sun fill")
+		assert_eq(market_box.bg_color, UiStyle.WARN, "market day uses the soft amber fill")
 
 func test_calendar_coming_up_lists_real_readiness_and_events() -> void:
 	var calendar := _spawn_panel("res://scenes/ui/calendar_panel.tscn") as CalendarPanel

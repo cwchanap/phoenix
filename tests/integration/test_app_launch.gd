@@ -147,7 +147,7 @@ func test_new_game_propagates_settings_and_tutorial_toggle_to_world_hud() -> voi
         assert_false(rain.stream_paused)
 
     var opening := hud.get_node("HudRoot/OnboardingOverlay/OpeningPanel") as Control
-    var card := hud.get_node("HudRoot/OnboardingOverlay/TutorialCard") as Control
+    var card := hud.get_node("HudRoot/Notices/TutorialCard") as Control
     assert_true(opening.visible)
     assert_false(card.visible)
     var tutorial_before: Dictionary = world._session.snapshot()["tutorial"].duplicate(true)
@@ -232,7 +232,7 @@ func test_settings_environment_path_is_loaded_without_using_save_override() -> v
         # River keeps its running playback paused; idle Rain simply never ran.
         assert_true(river.stream_paused)
         assert_false(rain.stream_paused)
-    assert_false((hud.get_node("HudRoot/OnboardingOverlay/TutorialCard") as Control).visible)
+    assert_false((hud.get_node("HudRoot/Notices/TutorialCard") as Control).visible)
 
 func test_continue_restores_state_and_uses_authored_spawn() -> void:
     var repository := SaveRepository.new(TEST_PATH)
@@ -338,7 +338,7 @@ func test_continue_restores_one_dry_night_and_wither_summary() -> void:
     assert_null(saved_state["farm"][0]["crop"])
     assert_eq(saved_state["farm"][1]["crop"]["dry_nights"], 1)
     assert_eq(saved_state["pending_morning_summary"]["crops_withered"], 1)
-    assert_eq(SaveFileCodec.SCHEMA_VERSION, 14)
+    assert_eq(SaveFileCodec.SCHEMA_VERSION, 15)
     assert_eq(repository.save(saved_state), OK)
     var save_file := FileAccess.open(TEST_PATH, FileAccess.READ)
     assert_not_null(save_file)
@@ -346,7 +346,7 @@ func test_continue_restores_one_dry_night_and_wither_summary() -> void:
         return
     var encoded_save := JSON.parse_string(save_file.get_as_text()) as Dictionary
     save_file.close()
-    assert_eq(encoded_save["schema_version"], 14.0)
+    assert_eq(encoded_save["schema_version"], 15.0)
     var loaded := repository.load()
     assert_eq(loaded["status"], &"loaded")
     assert_eq(loaded["state"]["pending_morning_summary"]["crops_withered"], 1)

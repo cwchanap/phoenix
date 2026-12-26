@@ -329,7 +329,7 @@ func _slider_row(slider_name: String, target: Dictionary, index: int) -> HBoxCon
 	fill.name = "Fill"
 	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	fill.texture = UiStyle.rounded_gradient_texture(
-		UiStyle.ACCENT_GRADIENT, Vector2i(190, 8), 4
+		[UiStyle.ACCENT, UiStyle.ACCENT], Vector2i(190, 8), 4
 	)
 	fill.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	fill.stretch_mode = TextureRect.STRETCH_SCALE
@@ -391,13 +391,14 @@ func _seg(
 		on.name = "On"
 		on.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		on.texture = UiStyle.rounded_gradient_texture(
-			UiStyle.ACCENT_GRADIENT, Vector2i(80, 28), 9
+			[UiStyle.ACCENT, UiStyle.ACCENT], Vector2i(80, 28), 9
 		)
+		on.set_meta(&"gradient_colors", [UiStyle.ACCENT, UiStyle.ACCENT])
 		on.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		on.stretch_mode = TextureRect.STRETCH_SCALE
 		on.visible = false
 		chip.add_child(on)
-		# Zero-inset chip lets the On gradient fill it; only the label is padded.
+		# Zero-inset chip lets the On fill cover it; only the label is padded.
 		var pad := MarginContainer.new()
 		pad.name = "Padding"
 		pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -435,7 +436,7 @@ func _tips_switch() -> Control:
 	_tips_on.name = "On"
 	_tips_on.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tips_on.texture = UiStyle.rounded_gradient_texture(
-		UiStyle.ACCENT_GRADIENT, Vector2i(56, 32), 16
+		[UiStyle.LEAF_DEEP, UiStyle.LEAF_DEEP], Vector2i(56, 32), 16
 	)
 	_tips_on.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_tips_on.stretch_mode = TextureRect.STRETCH_SCALE

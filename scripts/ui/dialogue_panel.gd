@@ -159,7 +159,7 @@ func _build() -> void:
 	name_row.name = "NameRow"
 	overlay.add_child(name_row)
 	UiStyle.pin(name_row, CORNER_TOP_LEFT, Vector2(40, -28))
-	var name_tag := SlantTag.new("", UiStyle.ACCENT_GRADIENT, UiStyle.CARD, 30)
+	var name_tag := SlantTag.new("", [UiStyle.ACCENT], UiStyle.CARD, 30)
 	name_tag.name = "NameTag"
 	name_tag.pad(26, 6)
 	name_row.add_child(name_tag)
@@ -206,13 +206,13 @@ func _build() -> void:
 	_feedback_badge.add_theme_stylebox_override(
 		"panel",
 		UiStyle.card(
-			Color(UiStyle.LEAF, 0.15), UiStyle.PILL_RADIUS, [12, 4, 12, 4], false
+			UiStyle.MINT, UiStyle.PILL_RADIUS, [12, 4, 12, 4], false
 		),
 	)
 	_feedback_badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_feedback_badge.visible = false
 	rel_row.add_child(_feedback_badge)
-	_feedback_value = UiStyle.label("+1", 15, UiStyle.LEAF, 800)
+	_feedback_value = UiStyle.label("+1", 15, UiStyle.LEAF_DEEP, 800)
 	_feedback_value.name = "Value"
 	_feedback_badge.add_child(_feedback_value)
 
@@ -696,21 +696,8 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			_on_action_pressed()
 		return
-	var key_event := event as InputEventKey
-	if key_event == null:
-		return
-	var code := key_event.physical_keycode
-	if code == KEY_NONE:
-		code = key_event.keycode
-	var position := int(code) - int(KEY_1)
-	if position < 0 or position >= GIFT_NUMBER_KEYS:
-		return
-	if (
-		key_event.ctrl_pressed
-		or key_event.alt_pressed
-		or key_event.shift_pressed
-		or key_event.meta_pressed
-	):
+	var position := UiStyle.number_key_index(event, GIFT_NUMBER_KEYS)
+	if position < 0:
 		return
 	# The number counts the listed chips, not the crop kinds.
 	var listed := _listed_gift_kinds()

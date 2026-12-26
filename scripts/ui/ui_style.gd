@@ -3,13 +3,15 @@ extends RefCounted
 
 # City Pop design system (HPA-681). Tokens copy the approved 1080p mockup's
 # style kit; HPA-682 builds the phone apps and world cards from the same set.
-const ACCENT := Color("ff3d7f")
-const ACCENT_DEEP := Color("d81f62")
+const ACCENT := Color("d81f62")
+const ACCENT_DEEP := Color("a61347")
 const ACCENT_SOFT := Color("ffe3ee")
 const ACCENT_2 := Color("17c3ff")
 const INK := Color("23142b")
-const INK_MUTED := Color("8b6f86")
-const LINE := Color("f4dbe4")
+const INK_MUTED := Color("6a4f66")
+const LINE := Color("e6c3d0")
+const PAGE := Color("f6dfe6")
+const HOME_BAR := Color("cba6b7")
 const SOFT := Color("fff3f1")
 const CARD := Color("ffffff")
 const HUD_CARD := Color(1.0, 1.0, 1.0, 0.95)
@@ -17,12 +19,17 @@ const HUD_CARD := Color(1.0, 1.0, 1.0, 0.95)
 const CREAM := Color("fff2df")
 const BADGE := Color("412444")
 const SUN := Color("ffbf1a")
+const ACTION := SUN
+const ACTION_EDGE := Color("e39a00")
 const SUN_INK := Color("2a1a00")
 const LEAF := Color("12b673")
 const LEAF_LIGHT := Color("5be37f")
 const WARN := Color("fff1cf")
 const WARN_INK := Color("7a4d00")
-const BAD := Color("ff4b4b")
+const BAD := Color("c81e2e")
+const HEADER_CHIP := Color(0.0, 0.0, 0.0, 0.30)
+const TAG_BLUE := Color("0d6cb8")
+const VIOLET_DEEP := Color("6b46e5")
 const SHADOW := Color(10.0 / 255.0, 10.0 / 255.0, 30.0 / 255.0, 0.25)
 # Widget hues: each HUD piece owns one so the HUD reads as many colours,
 # not white cards with pink dots.
@@ -37,27 +44,26 @@ const BAD_SOFT := Color("ffe9e9")
 const BAD_INK := Color("9b1238")
 const BAD_TRACK := Color("ffcfcf")
 # Kumo Mart's hue (HPA-1337): a deeper sky blue so white text reads on the
-# header and the main button; Almanac and the MARKET pill already own BLUE.
+# header and selected controls; Almanac and the MARKET pill already own BLUE.
 const SKY := Color("1a9bff")
 const KUMO_INK := Color("1d5fe0")
 const KUMO_SOFT := Color("e8f1ff")
+const KUMO_PAGE := Color("dbe5f8")
+const KUMO_LINE := Color("b9cdf3")
+const KUMO_HOME_BAR := Color("a9bce0")
 # Furniture's hue (HPA-1275): the Bag type chip and the workbench kind chip.
 const LAVENDER_SOFT := Color("efe9ff")
 const LAVENDER_INK := Color("5a3fd0")
 # One hue per season (HPA-1271), in CalendarRules.Season order.
 const SEASON_COLORS: Array[Color] = [
-	Color("ff6fa0"), Color("12b673"), Color("ff8a2a"), Color("5aa9ff"),
+	Color("c82564"), LEAF_DEEP, Color("b84a00"), KUMO_INK,
 ]
 const OFF := Color("efe6ea")
 const OFF_INK := Color("a48f9f")
-# "Selected" or "do it": one gradient pill per screen.
-const ACCENT_GRADIENT: Array[Color] = [ACCENT, Color("ff8a2a")]
-const HEADER_GRADIENT: Array[Color] = [ACCENT, Color("ff7a3a"), Color("ffb02e")]
+const HEADER_GRADIENT: Array[Color] = [Color("c4165a"), ACCENT, Color("cf3a16")]
 const STAMINA_GRADIENT: Array[Color] = [LEAF_LIGHT, LEAF]
 const FIELDWORK_GRADIENT: Array[Color] = [ACCENT_2, VIOLET]
-const KUMO_HEADER_GRADIENT: Array[Color] = [SKY, BLUE, Color("5a4bff")]
-const KUMO_ACTION_GRADIENT: Array[Color] = [SKY, Color("2f6bff")]
-const OFF_GRADIENT: Array[Color] = [OFF, OFF]
+const KUMO_HEADER_GRADIENT: Array[Color] = [KUMO_INK, Color("4a35d0")]
 const PILL_RADIUS := 999
 
 # One UI face: M PLUS 1 covers Latin, kana, and common kanji. Its import
@@ -165,6 +171,7 @@ static func gradient_texture(colors: Array[Color]) -> GradientTexture2D:
 static func gradient_rect(colors: Array[Color], min_size: Vector2 = Vector2.ZERO) -> TextureRect:
 	var result := TextureRect.new()
 	result.texture = gradient_texture(colors)
+	result.set_meta(&"gradient_colors", colors.duplicate())
 	result.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	result.stretch_mode = TextureRect.STRETCH_SCALE
 	result.custom_minimum_size = min_size
@@ -259,7 +266,7 @@ static func state_pip(size: Vector2, radius: int = 4) -> Control:
 	on.name = "On"
 	on.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	on.texture = rounded_gradient_texture(
-		ACCENT_GRADIENT, Vector2i(int(size.x), int(size.y)), radius
+		[ACCENT, ACCENT], Vector2i(int(size.x), int(size.y)), radius
 	)
 	on.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	on.stretch_mode = TextureRect.STRETCH_SCALE
@@ -275,6 +282,7 @@ static func gradient_surface(colors: Array[Color], radius: int = PILL_RADIUS, pa
 	result.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	result.add_theme_stylebox_override("panel", card(CARD, radius, padding, false))
 	result.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
+	result.set_meta(&"gradient_colors", colors.duplicate())
 	var fill := gradient_rect(colors)
 	fill.name = "Gradient"
 	result.add_child(fill)
@@ -286,27 +294,24 @@ static func gradient_surface(colors: Array[Color], radius: int = PILL_RADIUS, pa
 	)
 	return result
 
-## A keycap: white with a heavier bottom edge, the accent gradient, or a
+## A keycap: white with a heavier bottom edge, the action yellow, or a
 ## solid `tint` with a darker bottom edge. Its key name never translates.
 static func keycap(key_text: String, small: bool = false, accent: bool = false, tint := Color.TRANSPARENT) -> PanelContainer:
 	var height := 30 if small else 38
 	var side := 7 if small else 10
 	var radius := 8 if small else 10
-	var result: PanelContainer
-	if accent:
-		result = gradient_surface(ACCENT_GRADIENT, radius, [side, 0, side, 0])
-	else:
-		var tinted := tint.a > 0.0
-		result = PanelContainer.new()
-		var box := card(tint if tinted else CARD, radius, [side, 0, side, 0], false)
-		box.border_color = tint.darkened(0.25) if tinted else LINE
-		box.set_border_width_all(0 if tinted else 2)
-		box.border_width_bottom = 4
-		result.add_theme_stylebox_override("panel", box)
+	var result := PanelContainer.new()
+	var tinted := tint.a > 0.0
+	var fill := ACTION if accent else (tint if tinted else CARD)
+	var box := card(fill, radius, [side, 0, side, 0], false)
+	box.border_color = ACTION_EDGE if accent else (tint.darkened(0.25) if tinted else LINE)
+	box.set_border_width_all(0 if (accent or tinted) else 2)
+	box.border_width_bottom = 4
+	result.add_theme_stylebox_override("panel", box)
 	result.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	result.custom_minimum_size = Vector2(height, height)
-	var light := accent or tint.a > 0.0
-	var caption := label(key_text, 14 if small else 17, CARD if light else INK, 800)
+	var ink := INK if accent else (CARD if tinted else INK)
+	var caption := label(key_text, 14 if small else 17, ink, 800)
 	caption.name = "Key"
 	# A key is named as printed on the keyboard in every language (HPA-992).
 	caption.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
@@ -452,25 +457,6 @@ static func vbox(separation: int) -> VBoxContainer:
 	result.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return result
 
-static func action_button(text_value: String) -> Button:
-	var result := Button.new()
-	result.text = text_value
-	result.custom_minimum_size = Vector2(220, 54)
-	result.focus_mode = Control.FOCUS_NONE
-	text(result, 20, CARD, 900)
-	var normal := card(ACCENT, 16, [0, 0, 0, 0])
-	normal.border_color = ACCENT_DEEP
-	normal.border_width_bottom = 4
-	var hover := card(ACCENT.lightened(0.08), 16, [0, 0, 0, 0])
-	hover.border_color = ACCENT_DEEP
-	hover.border_width_bottom = 4
-	result.add_theme_stylebox_override("normal", normal)
-	result.add_theme_stylebox_override("hover", hover)
-	result.add_theme_stylebox_override("pressed", card(ACCENT_DEEP, 16, [0, 0, 0, 0]))
-	result.add_theme_stylebox_override("focus", normal)
-	result.add_theme_stylebox_override("disabled", card(INK_MUTED, 16, [0, 0, 0, 0]))
-	return result
-
 static func stepper_button(text_value: String) -> Button:
 	var result := Button.new()
 	result.text = text_value
@@ -551,6 +537,7 @@ static func gradient_band(
 	fill.stretch_mode = TextureRect.STRETCH_SCALE
 	band.add_child(fill)
 	band.set_meta(&"colors", colors)
+	band.set_meta(&"gradient_colors", colors.duplicate())
 	band.sort_children.connect(func() -> void:
 		fill.position = Vector2.ZERO
 		fill.size = band.size
@@ -567,6 +554,7 @@ static func set_band_colors(band: PanelContainer, colors: Array[Color]) -> void:
 	if band.get_meta(&"colors") == colors:
 		return
 	band.set_meta(&"colors", colors)
+	band.set_meta(&"gradient_colors", colors.duplicate())
 	(band.get_node("Gradient") as TextureRect).texture = null
 	band.queue_sort()
 
@@ -606,22 +594,7 @@ static func commerce_footer(
 	leave.name = "CloseButton"
 	leave.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	footer.add_child(leave)
-	var pill := gradient_surface(ACCENT_GRADIENT, PILL_RADIUS, [8, 7, 24, 7])
-	pill.name = "Pill"
-	pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var pill_row := hbox(12)
-	pill_row.name = "Row"
-	pill_row.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	pill.add_child(pill_row)
-	var enter := keycap("Enter", true)
-	enter.name = "Enter"
-	enter.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	pill_row.add_child(enter)
-	var action := label("", 20, CARD, 900)
-	action.name = "Text"
-	action.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	pill_row.add_child(action)
-	var action_button := hit_button(pill)
+	var action_button := primary_action("Enter", "")
 	action_button.name = "Action"
 	action_button.focus_mode = Control.FOCUS_CLICK
 	action_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -668,14 +641,13 @@ static func wallpaper_texture(
 	apply_rounded_mask(composed, corner_radius)
 	return ImageTexture.create_from_image(composed)
 
-static func translucent_keycap(key_text: String) -> PanelContainer:
+## The dark keycap inside a yellow action button or solid button.
+static func action_keycap(key_text: String) -> PanelContainer:
 	var cap := PanelContainer.new()
 	cap.name = "Key"
 	cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cap.custom_minimum_size = Vector2(38, 38)
-	var cap_box := card(Color(1.0, 1.0, 1.0, 0.22), 10, [10, 0, 10, 0], false)
-	cap_box.border_color = Color(1.0, 1.0, 1.0, 0.45)
-	cap_box.set_border_width_all(1)
+	var cap_box := card(INK, 10, [10, 0, 10, 0], false)
 	cap.add_theme_stylebox_override("panel", cap_box)
 	var cap_label := label(key_text, 15, CARD, 800)
 	cap_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
@@ -702,17 +674,20 @@ static func badge_keycap(key_text: String) -> PanelContainer:
 	cap.add_child(cap_label)
 	return cap
 
-static func primary_action_pill(
-	key_text: String, caption: String, colors: Array[Color] = ACCENT_GRADIENT
-) -> PanelContainer:
-	var pill := gradient_surface(colors, PILL_RADIUS, [8, 7, 24, 7])
+static func primary_action_pill(key_text: String, caption: String) -> PanelContainer:
+	var pill := PanelContainer.new()
 	pill.name = "Pill"
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var pill_box := card(ACTION, PILL_RADIUS, [8, 7, 24, 7], false)
+	pill_box.border_color = ACTION_EDGE
+	pill_box.border_width_bottom = 4
+	pill.add_theme_stylebox_override("panel", pill_box)
 	var row := hbox(12)
 	row.name = "Row"
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	pill.add_child(row)
-	row.add_child(translucent_keycap(key_text))
-	var text := label(caption, 22, CARD, 900)
+	row.add_child(action_keycap(key_text))
+	var text := label(caption, 22, INK, 900)
 	text.name = "Text"
 	text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(text)
@@ -790,26 +765,23 @@ static func _pill_button(pill: Control, floor_size: Vector2 = Vector2(200, 52)) 
 	button.button_up.connect(func() -> void: pill.self_modulate = Color.WHITE)
 	return button
 
-static func primary_action(
-	key_text: String, caption: String, colors: Array[Color] = ACCENT_GRADIENT
-) -> Button:
-	return _pill_button(primary_action_pill(key_text, caption, colors))
+static func primary_action(key_text: String, caption: String) -> Button:
+	return _pill_button(primary_action_pill(key_text, caption))
 
 ## Paints a primary_action() on or off: off is the flat grey of the mockups.
-static func set_primary_action(
-	button: Button, text_value: String, enabled: bool, colors: Array[Color] = ACCENT_GRADIENT
-) -> void:
+static func set_primary_action(button: Button, text_value: String, enabled: bool) -> void:
 	button.disabled = not enabled
-	var pill := button.get_node("Pill") as Control
-	(pill.get_node("Gradient") as TextureRect).texture = gradient_texture(
-		colors if enabled else OFF_GRADIENT
-	)
+	var pill := button.get_node("Pill") as PanelContainer
+	var pill_box := pill.get_theme_stylebox("panel") as StyleBoxFlat
+	pill_box.bg_color = ACTION if enabled else OFF
+	pill_box.border_color = ACTION_EDGE
+	pill_box.border_width_bottom = 4 if enabled else 0
 	var caption := pill.find_child("Text", true, false) as Label
 	caption.text = text_value
-	caption.add_theme_color_override("font_color", CARD if enabled else OFF_INK)
+	caption.add_theme_color_override("font_color", INK if enabled else OFF_INK)
 	var key := pill.find_child("Key", true, false) as PanelContainer
 	var key_box := key.get_theme_stylebox("panel") as StyleBoxFlat
-	key_box.bg_color = Color(1.0, 1.0, 1.0, 0.22) if enabled else CARD
+	key_box.bg_color = INK if enabled else CARD
 	(key.get_child(0) as Label).add_theme_color_override(
 		"font_color", CARD if enabled else OFF_INK
 	)
@@ -831,6 +803,25 @@ static func is_enter_key(event: InputEvent) -> bool:
 		return false
 	var code := key.keycode if key.keycode != KEY_NONE else key.physical_keycode
 	return code == KEY_ENTER or code == KEY_KP_ENTER
+
+## Maps an unmodified number key press (1..count) to a 0-based index, or -1.
+static func number_key_index(event: InputEvent, count: int) -> int:
+	var key := event as InputEventKey
+	if (
+		key == null
+		or not key.pressed
+		or key.echo
+		or key.ctrl_pressed
+		or key.alt_pressed
+		or key.shift_pressed
+		or key.meta_pressed
+	):
+		return -1
+	var code := key.physical_keycode if key.physical_keycode != KEY_NONE else key.keycode
+	var index := int(code) - int(KEY_1)
+	if index < 0 or index >= count:
+		return -1
+	return index
 
 static func ghost_action_pill(key_text: String, caption: String) -> PanelContainer:
 	var pill := PanelContainer.new()

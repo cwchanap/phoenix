@@ -120,7 +120,7 @@ func _build_opening() -> void:
     _header.name = "Header"
     _opening_panel.add_child(_header)
     UiStyle.pin(_header, CORNER_TOP_LEFT, SCENE_TAG_POSITION)
-    _scene_tag = SlantTag.new("", [UiStyle.ACCENT_2], UiStyle.CARD, 22)
+    _scene_tag = SlantTag.new("", [UiStyle.TAG_BLUE], UiStyle.CARD, 22)
     _scene_tag.name = "SceneTag"
     _scene_tag.pad(24, 7)
     _header.add_child(_scene_tag)
@@ -149,8 +149,8 @@ func _build_opening() -> void:
     glow.name = "Glow"
     glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
     glow.set_anchors_preset(Control.PRESET_FULL_RECT)
-    _accept_glow = UiStyle.card(UiStyle.ACCENT_DEEP, UiStyle.PILL_RADIUS, [0, 0, 0, 0], false)
-    _accept_glow.shadow_color = Color(UiStyle.ACCENT_DEEP, 0.0)
+    _accept_glow = UiStyle.card(UiStyle.ACTION_EDGE, UiStyle.PILL_RADIUS, [0, 0, 0, 0], false)
+    _accept_glow.shadow_color = Color(UiStyle.ACTION_EDGE, 0.0)
     _accept_glow.shadow_offset = Vector2(0, 8)
     glow.add_theme_stylebox_override("panel", _accept_glow)
     _accept.add_child(glow)
@@ -180,7 +180,7 @@ func _build_tutorial_card() -> void:
     add_child(card)
     var row := UiStyle.hbox(12)
     card.add_child(row)
-    var app := UiStyle.gradient_surface(UiStyle.ACCENT_GRADIENT, 14)
+    var app := UiStyle.gradient_surface([UiStyle.ACCENT, UiStyle.ACCENT], 14)
     app.name = "App"
     app.custom_minimum_size = Vector2(52, 52)
     app.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
@@ -192,12 +192,6 @@ func _build_tutorial_card() -> void:
     var text := UiStyle.vbox(2)
     text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     row.add_child(text)
-    var top := UiStyle.hbox(0)
-    text.add_child(top)
-    var tip := UiStyle.label("TIP", 14, UiStyle.INK_MUTED, 800)
-    tip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    top.add_child(tip)
-    top.add_child(UiStyle.label("now", 14, UiStyle.INK_MUTED, 800))
     _tutorial_title = UiStyle.label("", 20, UiStyle.INK, 700)
     _tutorial_title.name = "Title"
     text.add_child(_tutorial_title)
@@ -237,6 +231,24 @@ func _build_tutorial_card() -> void:
     dismiss.pressed.connect(_dismiss_current_prompt)
     _tutorial_card = card
     _tutorial_card.visible = false
+
+## Moves the tip card into GameHud's shared Notices column.
+func mount_tutorial_card(parent: Control) -> void:
+    if _tutorial_card.get_parent() != null:
+        _tutorial_card.get_parent().remove_child(_tutorial_card)
+    _tutorial_card.anchor_left = 0.0
+    _tutorial_card.anchor_right = 0.0
+    _tutorial_card.anchor_top = 0.0
+    _tutorial_card.anchor_bottom = 0.0
+    _tutorial_card.offset_left = 0.0
+    _tutorial_card.offset_right = 0.0
+    _tutorial_card.offset_top = 0.0
+    _tutorial_card.offset_bottom = 0.0
+    _tutorial_card.grow_horizontal = Control.GROW_DIRECTION_END
+    _tutorial_card.grow_vertical = Control.GROW_DIRECTION_END
+    _tutorial_card.custom_minimum_size = Vector2(480, 0)
+    _tutorial_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    parent.add_child(_tutorial_card)
 
 func render(snapshot: Dictionary) -> void:
     _last_snapshot = snapshot.duplicate(true)
@@ -304,7 +316,7 @@ func _on_line_shown(index: int, first: bool) -> void:
         for earlier in index:
             _stage.show_line(lines[earlier])
         _stage.animate = animate
-        _scene_tag.set_tag(String(scene["tag"]), [UiStyle.ACCENT_2])
+        _scene_tag.set_tag(String(scene["tag"]), [UiStyle.TAG_BLUE])
         _render_dots()
         _play_scene_entrance()
     _stage.show_line(lines[index])
@@ -392,7 +404,7 @@ func _process(delta: float) -> void:
     _accept.modulate.a = move_toward(_accept.modulate.a, shown, delta * 6.0)
     var pulse := 0.5 + 0.5 * sin(t * 3.2)
     _accept_glow.shadow_size = int(8.0 + 16.0 * pulse)
-    _accept_glow.shadow_color = Color(UiStyle.ACCENT_DEEP, 0.3 + 0.3 * pulse)
+    _accept_glow.shadow_color = Color(UiStyle.ACTION_EDGE, 0.3 + 0.3 * pulse)
 
 ## Stops every tween and puts the animated UI back at rest; the prologue is closing.
 func _stop_motion() -> void:

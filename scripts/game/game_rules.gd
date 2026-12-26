@@ -86,6 +86,8 @@ enum CommandCode {
     NO_SCENE,
     MESSAGES_READ,
     STONE_FOUND,
+    SLOT_ASSIGNED,
+    SLOT_UNCHANGED,
 }
 
 const DAY_START_MINUTES := 360
@@ -206,16 +208,6 @@ static func visual_stage(kind: CropKind, progress: int) -> int:
 static func max_growth_nights() -> int:
     return GROWTH_NIGHTS.max()
 
-## The seed the `2` key moves to: the next crop after `current`, in CropKind
-## order and wrapping, that `seeds` (crop key -> count, as in snapshots) holds.
-## Stays on `current` when no other seed is held.
-static func next_held_seed(current: CropKind, seeds: Dictionary) -> CropKind:
-    for step in range(1, CropKind.size()):
-        var kind := ((int(current) + step) % CropKind.size()) as CropKind
-        if int(seeds.get(crop_key(kind), 0)) > 0:
-            return kind
-    return current
-
 ## The seasons `kind` grows in, in CalendarRules.Season order.
 static func crop_seasons(kind: CropKind) -> Array:
     return CROP_SEASONS[kind].duplicate()
@@ -225,6 +217,16 @@ static func grows_in(kind: CropKind, season: CalendarRules.Season) -> bool:
 
 static func grows_on(kind: CropKind, day: int) -> bool:
     return grows_in(kind, CalendarRules.season_of_day(day))
+
+## The next season after `day`'s season in which `kind` grows (wrapping).
+static func next_growing_season(kind: CropKind, day: int) -> CalendarRules.Season:
+    var current := int(CalendarRules.season_of_day(day))
+    var count := CalendarRules.Season.size()
+    for step in range(1, count + 1):
+        var candidate := ((current + step) % count) as CalendarRules.Season
+        if grows_in(kind, candidate):
+            return candidate
+    return CalendarRules.season_of_day(day)
 
 ## The last day of the unbroken run of seasons `kind` grows in that holds
 ## `day` (Komatsuna's runs from 1 September to 31 May), or -1 when it does not

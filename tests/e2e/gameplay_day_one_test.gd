@@ -15,8 +15,8 @@ const RIGHT := WorldMath.Facing.RIGHT
 const LEFT := WorldMath.Facing.LEFT
 const DOWN := WorldMath.Facing.DOWN
 const MONEY := CHROME + "/Wallet/Money/Value"
-const SEED_NAME := CHROME + "/SeedCard/Row/Info/Name"
-const SEED_COUNT := CHROME + "/SeedCard/Row/Info/Count"
+const SEED_SLOTS := HUD + "/SeedSlotRow"
+const SEED_NAME := SEED_SLOTS + "/PickedLabel/Name"
 const KUMO := HUD + "/KumoMartPanel"
 const BAG := HUD + "/BagPanel"
 const BAG_SCROLL := BAG + "/Center/PhoneFrame/Screen/Column/Content/Layout/Column/Stacks/Rows/Scroll"
@@ -122,6 +122,10 @@ func _soil_path(cell: Vector2i) -> String:
 
 func _crop_path(cell: Vector2i) -> String:
 	return WORLD + "/FarmMap/Entities/FarmCrop_%d_%d" % [cell.x, cell.y]
+
+
+func _slot_count(slot_number: int) -> String:
+	return SEED_SLOTS + "/Slot%d/CountPill/Label" % slot_number
 
 
 func _tap_key(game, keycode: Key, physical := true) -> void:
@@ -316,8 +320,8 @@ func test_day_one_town_trip_farming_loop_and_sleep() -> void:
 		return
 	assert_int(int(await game.get_property(bought_soil, "frame"))).is_equal(1)
 	assert_str(
-		await game.get_property(CHROME + "/SeedCard/Row/Info/Count", "text")
-	).is_equal("×2")
+		await game.get_property(_slot_count(1), "text")
+	).is_equal("2")
 	await _assert_stamina(game, 8)
 	assert_bool(
 		await game.wait_for_property(clock_path, "text", expected_clock, 5.0)
@@ -444,8 +448,8 @@ func test_day_one_held_row_works_three_cells() -> void:
 			await game.get_property(_crop_path(cell) + "/Sprite2D", "visible")
 		).is_true()
 	assert_str(
-		await game.get_property(CHROME + "/SeedCard/Row/Info/Count", "text")
-	).is_equal("×0")
+		await game.get_property(_slot_count(1), "text")
+	).is_equal("0")
 	await _assert_stamina(game, 2)
 
 
@@ -557,8 +561,12 @@ func _seed_upgrade_save(
 	var session := GameSession.new(func() -> float: return 0.9)
 	var seeded := session.state()
 	seeded["money"] = 25500
+	var slots: Array[StringName] = SeedSlots.canonical_slots(seeded["seed_slots"])
 	for key in extra_seeds:
-		seeded["bag"][StringName("%s_seeds" % key)] = extra_seeds[key]
+		var seed_id := StringName("%s_seeds" % key)
+		seeded["bag"][seed_id] = extra_seeds[key]
+		slots = SeedSlots.auto_fill(slots, seed_id, seeded["bag"])
+	seeded["seed_slots"] = slots
 	for item in bag_items:
 		seeded["bag"][StringName(item)] = bag_items[item]
 	seeded["intro_acknowledged"] = true
@@ -803,11 +811,11 @@ func test_kumo_komatsuna_order_survives_continue_and_ships_for_2600_yen() -> voi
 	assert_array(morning.get("delivered", [])).is_equal(["komatsuna_seeds ×16"])
 	await _start_the_day(game)
 
-	# 2 skips to the next held seed: Turnip -> Komatsuna.
+	# 2 picks slot 2, which auto-filled with the delivered Komatsuna.
 	assert_str(await game.get_property(SEED_NAME, "text")).is_equal("Turnip")
 	await _tap_key(game, KEY_2)
 	assert_bool(await game.wait_for_property(SEED_NAME, "text", "Komatsuna", 5.0)).is_true()
-	assert_str(await game.get_property(SEED_COUNT, "text")).is_equal("×16")
+	assert_str(await game.get_property(_slot_count(2), "text")).is_equal("16")
 
 	var cells: Array[Vector2i] = [
 		WorldContract.FARM_PATCH.position + Vector2i(4, 3),
@@ -826,7 +834,7 @@ func test_kumo_komatsuna_order_survives_continue_and_ships_for_2600_yen() -> voi
 		await _water_unless_raining(game, cell)
 		if is_failure():
 			return
-	assert_str(await game.get_property(SEED_COUNT, "text")).is_equal("×14")
+	assert_str(await game.get_property(_slot_count(2), "text")).is_equal("14")
 	await _capture(game, "04-day2-komatsuna-planted")
 
 	# Komatsuna grows in two watered nights: Day 2 -> 3 -> ready on Day 4.
@@ -942,10 +950,13 @@ func test_full_bag_send_and_parcel_overflow_survive_continue() -> void:
 	)
 	var scroll_top := int(await game.get_property(BAG_SCROLL, "scroll_vertical"))
 	var view: Vector2 = await game.get_property(BAG_SCROLL, "size")
-	var slot: Vector2 = await game.get_property(BAG_SCROLL + "/Grid/Slot_%d" % last, "position")
-	var slot_size: Vector2 = await game.get_property(BAG_SCROLL + "/Grid/Slot_%d" % last, "size")
+	var grid_path := BAG_SCROLL + "/GridMargin/Grid"
+	var grid_pos: Vector2 = await game.get_property(grid_path, "position")
+	var slot: Vector2 = await game.get_property(grid_path + "/Slot_%d" % last, "position")
+	var slot_size: Vector2 = await game.get_property(grid_path + "/Slot_%d" % last, "size")
+	var slot_top := grid_pos.y + slot.y
 	assert_int(scroll_top).is_greater(0)
-	assert_bool(slot.y >= scroll_top and slot.y + slot_size.y <= scroll_top + view.y).is_true()
+	assert_bool(slot_top >= scroll_top and slot_top + slot_size.y <= scroll_top + view.y).is_true()
 	await _capture(game, "02-bag-last-stack-in-view")
 
 	# Send 59 of the 60 Pumpkins: Enter opens the sheet on the whole stack,
@@ -1106,8 +1117,8 @@ func _run_travel_beat(
 ) -> void:
 	var clock_path := CHROME + "/ClockCard/Row/Clock"
 	var overlay_path := HUD + "/TravelOverlay"
-	var tutorial_path := HUD + "/OnboardingOverlay/TutorialCard"
-	var seed_name_path := CHROME + "/SeedCard/Row/Info/Name"
+	var tutorial_path := HUD + "/Notices/TutorialCard"
+	var seed_name_path := SEED_NAME
 	await _stand_at_target(game, target, facing)
 	if is_failure():
 		return
@@ -1128,7 +1139,7 @@ func _run_travel_beat(
 		await game.get_property(tutorial_path, "visible") == true
 	)
 	var dismiss_btn := await _find_node_path(
-		game, HUD + "/OnboardingOverlay", "Dismiss"
+		game, tutorial_path, "Dismiss"
 	)
 	await _send_specs(game, _phys_tap(KEY_I))
 	await game.wait_seconds(0.5)
@@ -1181,7 +1192,7 @@ func _run_travel_beat(
 	await game.wait_seconds(0.5)
 	var after_two := str(await game.get_property(seed_name_path, "text"))
 	assert_str(after_two).is_not_equal(control_seed)
-	await _send_specs(game, [{"type": "click", "path": CHROME + "/SeedCard"}])
+	await _send_specs(game, [{"type": "click", "path": SEED_SLOTS + "/Slot1"}])
 	await game.wait_seconds(0.5)
 	assert_str(
 		await game.get_property(seed_name_path, "text")
@@ -1191,7 +1202,7 @@ func _run_travel_beat(
 		await game.get_property(tutorial_path, "visible") == true
 	)
 	var dismiss_path := await _find_node_path(
-		game, HUD + "/OnboardingOverlay", "Dismiss"
+		game, tutorial_path, "Dismiss"
 	)
 	var dismissed_before_list: Variant = await game.get_property(
 		HUD + "/OnboardingOverlay", "_dismissed"
@@ -1246,7 +1257,7 @@ func _run_travel_beat(
 	probe_specs.append_array(_phys_tap(KEY_SPACE))
 	probe_specs.append_array(_phys_tap(KEY_2))
 	probe_specs.append_array(_phys_tap(KEY_I))
-	probe_specs.append({"type": "click", "path": CHROME + "/SeedCard"})
+	probe_specs.append({"type": "click", "path": SEED_SLOTS + "/Slot2"})
 	if tutorial_visible and dismiss_path != "":
 		probe_specs.append({"type": "click", "path": dismiss_path})
 	await _send_specs(game, probe_specs)
@@ -1372,8 +1383,8 @@ func _run_travel_beat(
 
 
 func test_travel_overlay_blocks_input_and_resumes_the_clock() -> void:
-	# HPA-1339: `2` and the seed card only cycle through held seeds, so hold
-	# a second kind to prove both stay live before the drive.
+	# PHX-83: slots 1 and 2 hold Turnip and Potato so KEY_2 and Slot1 both stay
+	# live before the drive.
 	var game = await _continue_seeded_game({&"potato": 2})
 	if game == null or is_failure():
 		return
@@ -1389,6 +1400,65 @@ func test_travel_overlay_blocks_input_and_resumes_the_clock() -> void:
 		game, TownContract.TRUCK_CELL, LEFT, "FarmMap", WorldContract.TRUCK_ARRIVAL
 	)
 	assert_bool(await game.node_exists(WORLD + "/TownMap")).is_false()
+
+
+# PHX-83: arrange slots in the Bag with real keys, pick a non-default slot,
+# sleep through the one save, relaunch without reseeding, and Continue.
+func test_seed_slot_arrangement_survives_sleep_and_continue() -> void:
+	var game = await _continue_seeded_game({&"potato": 2, &"tomato": 2})
+	if game == null or is_failure():
+		return
+	assert_bool(await game.set_property(WORLD, "clock_running", false)).is_true()
+
+	await _tap_key(game, KEY_I)
+	assert_bool(await game.wait_for_property(BAG, "visible", true, 5.0)).is_true()
+	var stacks := await _bag_stacks(game)
+	var turnip_index := stacks.find("turnip_seeds ×3")
+	var potato_index := stacks.find("potato_seeds ×2")
+	assert_int(turnip_index).is_greater_equal(0)
+	assert_int(potato_index).is_greater_equal(0)
+	if is_failure():
+		return
+
+	await _bag_cursor_to(game, 0, turnip_index)
+	await _tap_key(game, KEY_4)
+	await _bag_cursor_to(game, turnip_index, potato_index)
+	await _tap_key(game, KEY_3)
+	await _tap_key(game, KEY_I)
+	assert_bool(await game.wait_for_property(BAG, "visible", false, 5.0)).is_true()
+
+	await _tap_key(game, KEY_4)
+	assert_bool(
+		await _wait_for_call_value(game, SEED_SLOTS, "picked_slot", 3) == 3
+	).is_true()
+	assert_str(await game.get_property(SEED_NAME, "text")).is_equal("Turnip")
+
+	await _sleep_to_morning(game, 2)
+	await close_game(game)
+
+	var expected_slots := [
+		"", "tomato_seeds", "potato_seeds", "turnip_seeds", "", "", "", "",
+	]
+	var loaded := SaveRepository.new(_save_path).load()
+	assert_str(str(loaded.get("status", ""))).is_equal("loaded")
+	var saved: Dictionary = loaded.get("state", {})
+	var saved_slots: Array[String] = []
+	for entry in saved.get("seed_slots", []):
+		saved_slots.append(String(entry))
+	assert_array(saved_slots).is_equal(expected_slots)
+	assert_int(int(saved.get("picked_slot", -1))).is_equal(3)
+
+	game = await _continue_save(2)
+	if game == null or is_failure():
+		return
+	assert_bool(await game.set_property(WORLD, "clock_running", false)).is_true()
+	await _start_the_day(game)
+	assert_int(int(await game.call_method(SEED_SLOTS, "picked_slot"))).is_equal(3)
+	assert_str(await game.get_property(SEED_NAME, "text")).is_equal("Turnip")
+	assert_bool(await game.get_property(SEED_SLOTS + "/Slot1/CountPill", "visible")).is_false()
+	assert_str(await game.get_property(_slot_count(2), "text")).is_equal("2")
+	assert_str(await game.get_property(_slot_count(3), "text")).is_equal("2")
+	assert_str(await game.get_property(_slot_count(4), "text")).is_equal("3")
 
 
 # HPA-1275 with real keys: F does nothing on the farm and opens decorate mode

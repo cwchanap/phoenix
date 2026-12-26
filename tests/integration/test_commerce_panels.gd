@@ -905,7 +905,7 @@ func _assert_footer_matches_reference(panel: Control, max_hint: String) -> void:
 	assert_true(keys.has("M"), "an M keycap sits in the footer")
 	var smallest_hint := 999
 	for hint in _footer_hint_labels(footer):
-		if hint.name == "Key":
+		if hint.name == "Key" or (hint.get_parent() != null and hint.get_parent().name == "Key"):
 			continue
 		smallest_hint = mini(smallest_hint, _font_size(hint))
 	assert_gte(smallest_hint, 16, "footer hints are a readable 16px+")
@@ -1113,7 +1113,7 @@ func test_shop_action_pill_is_a_native_button_over_the_painted_pill() -> void:
 	assert_not_null(pill, "the gradient pill paints inside the button")
 	var text := action.find_child("Text", true, false) as Label
 	assert_not_null(text, "the quantity/total label still renders")
-	var enter := action.find_child("Enter", true, false) as Control
+	var enter := action.find_child("Key", true, false) as Control
 	assert_not_null(enter, "the Enter keycap still renders")
 	if pill == null or text == null:
 		return

@@ -1,7 +1,8 @@
 class_name GameHud
 extends CanvasLayer
 
-signal select_seed_requested(kind: int)
+signal pick_slot_requested(index: int)
+signal assign_slot_requested(seed_id: StringName, index: int)
 signal buy_requested(kind: int, quantity: int)
 signal tool_requested(item_id: StringName)
 signal order_requested(item_id: StringName, quantity: int)
@@ -138,6 +139,8 @@ var _weather_tint: ColorRect
 var _season_tint: ColorRect
 var _night_tint: ColorRect
 var _chrome: HudChrome
+var _seed_slot_row: SeedSlotRow
+var _notices: VBoxContainer
 var _toast: Control
 var _toast_label: Label
 var _toast_timer: Timer
@@ -193,7 +196,6 @@ func _ready() -> void:
     _night_tint = $HudRoot/NightTint as ColorRect
     _chrome = HudChrome.new()
     _root.add_child(_chrome)
-    _chrome.seed_card_pressed.connect(_on_seed_card_pressed)
     _chrome.app_requested.connect(_toggle_app)
     _build_modals()
     _build_toast()
@@ -348,6 +350,7 @@ func render(snapshot: Dictionary) -> void:
     _update_music(snapshot)
     _update_river_and_wind()
     _chrome.render(snapshot)
+    _seed_slot_row.render(snapshot)
     var day := int(snapshot["day"])
     var status_time := GameRules.format_time(int(snapshot["time_minutes"]))
     _pause_panel.set_status_time(status_time)
@@ -746,7 +749,9 @@ func feedback_text(code: GameRules.CommandCode) -> String:
         GameRules.CommandCode.SCENE_ACKNOWLEDGED, \
         GameRules.CommandCode.NO_SCENE, \
         GameRules.CommandCode.MESSAGES_READ, \
-        GameRules.CommandCode.STONE_FOUND:
+        GameRules.CommandCode.STONE_FOUND, \
+        GameRules.CommandCode.SLOT_ASSIGNED, \
+        GameRules.CommandCode.SLOT_UNCHANGED:
             return ""
         GameRules.CommandCode.BAG_FULL:
             return "Bag full. Send items home with I."
@@ -857,7 +862,7 @@ func show_feedback(code: GameRules.CommandCode) -> void:
     # out-of-season refusal keeps the plain line.
     if code == GameRules.CommandCode.OUT_OF_SEASON and not _last_snapshot.is_empty():
         var seed := GameRules.CROP_KEYS.find(_last_snapshot["selected_seed"])
-        if not GameRules.grows_on(seed, int(_last_snapshot["day"])):
+        if seed >= 0 and not GameRules.grows_on(seed, int(_last_snapshot["day"])):
             text = DateText.grows_in(seed)
     if text != "":
         _toast_label.text = text
@@ -876,6 +881,7 @@ func show_feedback(code: GameRules.CommandCode) -> void:
 func _sfx_for_code(code: GameRules.CommandCode) -> AudioStream:
     match code:
         GameRules.CommandCode.SEED_SELECTED, \
+        GameRules.CommandCode.SLOT_ASSIGNED, \
         GameRules.CommandCode.TRAVELLED:
             return ACTION_SFX
         GameRules.CommandCode.SOIL_TILLED:
@@ -925,7 +931,8 @@ func _sfx_for_code(code: GameRules.CommandCode) -> AudioStream:
         GameRules.CommandCode.SCENE_ACKNOWLEDGED, \
         GameRules.CommandCode.NO_SCENE, \
         GameRules.CommandCode.MESSAGES_READ, \
-        GameRules.CommandCode.STONE_FOUND:
+        GameRules.CommandCode.STONE_FOUND, \
+        GameRules.CommandCode.SLOT_UNCHANGED:
             return null
         _:
             return CANCEL_SFX
@@ -1247,7 +1254,21 @@ func _build_modals() -> void:
     _story_scene_panel.visible = false
     _pause_panel.visible = false
     _settings_panel.visible = false
-    # Overlay above the phone menus, then travel and the later toast above it.
+    _seed_slot_row = SeedSlotRow.new()
+    _seed_slot_row.slot_pressed.connect(_handle_slot_press)
+    _root.add_child(_seed_slot_row)
+    _notices = UiStyle.vbox(12)
+    _notices.name = "Notices"
+    _notices.custom_minimum_size = Vector2(480, 0)
+    UiStyle.pin(
+        _notices,
+        CORNER_TOP_RIGHT,
+        Vector2(HudChrome.MARGIN, HudChrome.TOP + HudChrome.WALLET_HEIGHT + 16.0),
+    )
+    _root.add_child(_notices)
+    _onboarding_overlay.mount_tutorial_card(_notices)
+    _chrome.mount_banner(_notices)
+    # Overlay above the phone menus, slot row and notices, then travel and the later toast above it.
     _root.move_child(_onboarding_overlay, _root.get_child_count() - 1)
     _travel_overlay = TRAVEL_OVERLAY_SCENE.instantiate() as TravelOverlay
     _root.add_child(_travel_overlay)
@@ -1267,12 +1288,23 @@ func _on_settings_changed(_error: int) -> void:
         render(_last_snapshot)
     _reconcile_modal_presentation()
 
-## Clicking the seed card advances to the next held seed like the `2` key does.
-func _on_seed_card_pressed() -> void:
-    if _last_snapshot.is_empty():
-        return
-    var kind := GameRules.CROP_KEYS.find(_last_snapshot["selected_seed"])
-    select_seed_requested.emit(GameRules.next_held_seed(kind, _last_snapshot["seeds"]))
+func seed_slot_row() -> SeedSlotRow:
+    return _seed_slot_row
+
+## One handler for slot clicks and number keys 1..8 so they cannot diverge.
+func _handle_slot_press(index: int) -> bool:
+    if _onboarding_overlay.is_opening_visible():
+        return false
+    if _bag_panel.visible:
+        var seed_id := _bag_panel.assignable_seed()
+        if seed_id == &"":
+            return false
+        assign_slot_requested.emit(seed_id, index)
+        return true
+    if has_blocking_modal():
+        return false
+    pick_slot_requested.emit(index)
+    return true
 
 ## Shows or hides a session-driven modal (the month report, the morning
 ## summary or the story scene): the snapshot, not the player, opens and
@@ -1299,7 +1331,9 @@ func _reconcile_modal_presentation() -> void:
             tips_masked = true
             break
     _onboarding_overlay.set_suppressed(tips_masked)
+    _chrome.set_banner_suppressed(any_visible)
     _set_hud_chrome_visible(not any_visible)
+    _seed_slot_row.visible = not any_visible or _bag_panel.visible
     var toast_bottom := TOAST_BOTTOM_DECORATING if _decorate_panel.visible else TOAST_BOTTOM
     _toast.offset_top = -toast_bottom
     _toast.offset_bottom = -toast_bottom
@@ -1353,6 +1387,11 @@ func _unhandled_input(event: InputEvent) -> void:
             _toggle_app(entry["id"])
             get_viewport().set_input_as_handled()
             return
+    var slot := UiStyle.number_key_index(event, SeedSlots.SLOT_COUNT)
+    if slot >= 0:
+        if _handle_slot_press(slot):
+            get_viewport().set_input_as_handled()
+        return
     if not event.is_action_pressed("ui_cancel"):
         return
     for entry in _esc_close_order:

@@ -100,7 +100,8 @@ func _ready() -> void:
 
     player.target_highlight = $TargetHighlight as Line2D
 
-    hud.select_seed_requested.connect(_on_select_seed_requested)
+    hud.pick_slot_requested.connect(_on_pick_slot_requested)
+    hud.assign_slot_requested.connect(_on_assign_slot_requested)
     hud.buy_requested.connect(_on_buy_requested)
     hud.tool_requested.connect(_on_tool_requested)
     hud.order_requested.connect(_on_order_requested)
@@ -474,14 +475,6 @@ func _refresh_world_input_gate() -> void:
         _interact_target = null
     player.set_input_enabled(_world_input_enabled)
 
-func cycle_seed() -> void:
-    if not _world_input_enabled:
-        return
-    _cancel_action_hold()
-    _finish_command(_session.select_seed(
-        GameRules.next_held_seed(_session.selected_seed(), _session.snapshot()["seeds"])
-    ))
-
 func _attempt_target_action(target_cell: Variant, preview: Dictionary) -> void:
     # One pose lock covers the fresh press, the held repeat and the one-shot
     # path alike: while the farmer is mid-pose no new work dispatches.
@@ -678,9 +671,7 @@ func _on_decorate_closed() -> void:
         house.hide_decorate_cursor()
 
 func _unhandled_input(event: InputEvent) -> void:
-    if event.is_action_pressed("select_seeds"):
-        cycle_seed()
-    elif event.is_action_pressed("toggle_decorate"):
+    if event.is_action_pressed("toggle_decorate"):
         open_decorate()
     elif event.is_action_pressed("use_action"):
         # Hold-to-work start: return before touching hold state while gated;
@@ -699,11 +690,18 @@ func _unhandled_input(event: InputEvent) -> void:
     elif event.is_action_pressed("interact"):
         interact()
 
-func _on_select_seed_requested(kind: int) -> void:
+func _on_pick_slot_requested(index: int) -> void:
     if not _world_input_enabled:
         return
-    _cancel_action_hold()
-    _finish_command(_session.select_seed(kind))
+    var code := _session.pick_slot(index)
+    if code == GameRules.CommandCode.SLOT_UNCHANGED:
+        return
+    if code == GameRules.CommandCode.SEED_SELECTED:
+        _cancel_action_hold()
+    _finish_command(code)
+
+func _on_assign_slot_requested(seed_id: StringName, index: int) -> void:
+    _finish_command(_session.assign_slot(seed_id, index))
 
 func _on_buy_requested(kind: int, quantity: int) -> void:
     _finish_command(_session.buy_seeds(kind, quantity, _submit_target_cell()))

@@ -69,7 +69,7 @@ func _build_player() -> void:
     _player.skipped.connect(_acknowledge)
 
 func _build_chrome() -> void:
-    _scene_tag = SlantTag.new("", [UiStyle.ACCENT_2], UiStyle.CARD, 22)
+    _scene_tag = SlantTag.new("", [UiStyle.TAG_BLUE], UiStyle.CARD, 22)
     _scene_tag.name = "SceneTag"
     _scene_tag.pad(24, 7)
     add_child(_scene_tag)
@@ -126,7 +126,7 @@ func present(beat: Dictionary, day: int, time_minutes: int, map: int) -> void:
     _lines = beat["lines"]
     _scene_tag.set_tag(
         "%s · %s" % [tr(GameRules.MAP_NAMES[map]), GameRules.format_time(time_minutes)],
-        [UiStyle.ACCENT_2],
+        [UiStyle.TAG_BLUE],
     )
     var season := CalendarRules.season_of_day(day)
     _pill_text = tr("CHAPTER %d · %s") % [

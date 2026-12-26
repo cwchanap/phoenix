@@ -150,7 +150,7 @@ func _alarm_switch() -> Control:
 	track.name = "Track"
 	track.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	track.texture = UiStyle.rounded_gradient_texture(
-		UiStyle.ACCENT_GRADIENT, Vector2i(56, 32), 16
+		[UiStyle.LEAF_DEEP, UiStyle.LEAF_DEEP], Vector2i(56, 32), 16
 	)
 	track.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	track.stretch_mode = TextureRect.STRETCH_SCALE
