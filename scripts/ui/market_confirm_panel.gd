@@ -120,7 +120,7 @@ func _header() -> PanelContainer:
 	icon_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	icon_chip.custom_minimum_size = Vector2(72, 72)
 	icon_chip.add_theme_stylebox_override(
-		"panel", UiStyle.card(Color(1.0, 1.0, 1.0, 0.22), 18, [0, 0, 0, 0], false)
+		"panel", UiStyle.card(UiStyle.HEADER_CHIP, 18, [0, 0, 0, 0], false)
 	)
 	icon_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(icon_chip)
@@ -129,7 +129,7 @@ func _header() -> PanelContainer:
 	titles.name = "Titles"
 	titles.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(titles)
-	_day = UiStyle.label("", 16, Color(1.0, 1.0, 1.0, 0.9), 800)
+	_day = UiStyle.label("", 16, UiStyle.CARD, 800)
 	_day.name = "Day"
 	_day.uppercase = true
 	titles.add_child(_day)

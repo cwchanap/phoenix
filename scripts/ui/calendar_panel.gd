@@ -122,7 +122,7 @@ func day_state(day_of_month: int) -> Dictionary:
 	return {
 		"today": (cell["today_fill"] as TextureRect).visible,
 		"market": (cell["market"] as TextureRect).visible,
-		"past": (cell["cell"] as Control).modulate.a < 1.0,
+		"past": bool(cell.get("past", false)),
 		"weather_known": weather_icon.visible and weather_icon.texture != null,
 		"readiness_kinds": (cell["kinds"] as Array).duplicate(),
 		"readiness_icon_path": (
@@ -178,11 +178,11 @@ func _slot_for(day_of_month: int) -> int:
 func _build() -> void:
 	_frame = UiStyle.phone_mount(self)
 	_frame.set_app_header("Calendar", "カレンダー")
-	_season_tag = SlantTag.new("", [UiStyle.SUN], UiStyle.CARD, 15)
+	_season_tag = SlantTag.new("", [UiStyle.SEASON_COLORS[0]], UiStyle.CARD, 15)
 	_season_tag.name = "SeasonTag"
 	_frame.app_header_accessory().add_child(_season_tag)
 	_today_texture = UiStyle.rounded_gradient_texture(
-		UiStyle.ACCENT_GRADIENT, Vector2i(64, CELL_HEIGHT), 12
+		[UiStyle.ACCENT, UiStyle.ACCENT], Vector2i(64, CELL_HEIGHT), 12
 	)
 
 	var layout := MarginContainer.new()
@@ -284,6 +284,7 @@ func _day_cell(slot: int) -> Dictionary:
 	var today_fill := TextureRect.new()
 	today_fill.name = "TodayFill"
 	today_fill.texture = _today_texture
+	today_fill.set_meta(&"gradient_colors", [UiStyle.ACCENT, UiStyle.ACCENT])
 	today_fill.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	today_fill.stretch_mode = TextureRect.STRETCH_SCALE
 	today_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -456,19 +457,21 @@ func _update_calendar() -> void:
 		var is_today := in_month and day == current_day
 		var is_market := in_month and day == market_day
 		box.bg_color = (
-			UiStyle.SUN if is_market
+			UiStyle.WARN if is_market
 			else UiStyle.SOFT if in_month
 			else Color(1.0, 1.0, 1.0, 0.0)
 		)
-		cell_control.modulate = (
-			Color(1.0, 1.0, 1.0, 0.6) if in_month and day < current_day else Color.WHITE
-		)
+		cell["past"] = in_month and day < current_day
+		cell_control.modulate = Color.WHITE
 		(cell["today_fill"] as TextureRect).visible = is_today
 		var day_label := cell["day"] as Label
 		day_label.text = "%d" % day_of_month if in_month else ""
 		day_label.add_theme_color_override(
 			"font_color",
-			UiStyle.SUN_INK if is_market else UiStyle.CARD if is_today else UiStyle.INK,
+			UiStyle.CARD if is_today
+			else UiStyle.WARN_INK if is_market
+			else UiStyle.INK_MUTED if in_month and day < current_day
+			else UiStyle.INK,
 		)
 		(cell["market"] as TextureRect).visible = is_market
 		var weather := cell["weather"] as TextureRect
@@ -491,6 +494,9 @@ func _update_calendar() -> void:
 		var more := cell["more"] as Label
 		more.visible = kinds.size() > 1
 		more.text = "+%d" % (kinds.size() - 1)
+		more.add_theme_color_override(
+			"font_color", UiStyle.CARD if is_today else UiStyle.LEAF_DEEP
+		)
 	_update_coming_up(current_day, readiness)
 
 ## Colours each month chip by its season and spells out the shown one.

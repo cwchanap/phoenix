@@ -7,8 +7,9 @@ const LEAN := 0.2126 # tan(12 degrees)
 
 var _colors: Array[Color] = []
 
-func _init(text_value: String = "", fill: Array[Color] = [UiStyle.ACCENT_2], ink: Color = UiStyle.CARD, font_size: int = 15) -> void:
-	_colors = fill
+func _init(text_value: String = "", fill: Array[Color] = [UiStyle.TAG_BLUE], ink: Color = UiStyle.CARD, font_size: int = 15) -> void:
+	_colors = fill.duplicate()
+	set_meta(&"gradient_colors", _colors.duplicate())
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pad(14, 3)
 	var caption := UiStyle.label(text_value, font_size, ink, 900)
@@ -29,6 +30,7 @@ func pad(horizontal: int, vertical: int) -> void:
 func set_tag(text_value: String, fill: Array[Color]) -> void:
 	(get_node("Text") as Label).text = text_value
 	_colors = fill.duplicate()
+	set_meta(&"gradient_colors", _colors.duplicate())
 	queue_redraw()
 
 func _draw() -> void:

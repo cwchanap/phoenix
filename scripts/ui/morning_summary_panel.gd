@@ -74,7 +74,7 @@ var _badge_ok := UiStyle.card(
 	UiStyle.MINT, UiStyle.PILL_RADIUS, [12, 4, 12, 4], false
 )
 var _badge_error := UiStyle.card(
-	Color(UiStyle.BAD, 0.14), UiStyle.PILL_RADIUS, [12, 4, 12, 4], false
+	UiStyle.BAD_SOFT, UiStyle.PILL_RADIUS, [12, 4, 12, 4], false
 )
 
 func _ready() -> void:
@@ -501,7 +501,7 @@ func _build() -> void:
 	farm["lines"].add_child(_withered)
 	column.add_child(farm["card"])
 
-	var bank := _notification_card("Bank", UiStyle.SUN, COIN_STACK_ICON)
+	var bank := _notification_card("Bank", UiStyle.WARN, COIN_STACK_ICON)
 	_card_values.append(bank["headline"])
 	_card_captions.append(bank["header"])
 	var shipments := UiStyle.vbox(5)
@@ -541,13 +541,13 @@ func _build() -> void:
 	balance_caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	balance_caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	balance.add_child(balance_caption)
-	_money = UiStyle.label("", 20, UiStyle.ORANGE, 900)
+	_money = UiStyle.label("", 20, UiStyle.WARN_INK, 900)
 	_money.name = "Amount"
 	_money.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	balance.add_child(_money)
 	column.add_child(bank["card"])
 
-	var delivery := _notification_card("Delivery", UiStyle.SKY, PARCEL_ICON)
+	var delivery := _notification_card("Delivery", UiStyle.KUMO_INK, PARCEL_ICON)
 	_delivery_card = delivery["card"]
 	_delivery_card.name = "KumoMartCard"
 	_delivery_card.visible = false

@@ -108,7 +108,7 @@ func _build() -> void:
 	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	chip.add_theme_stylebox_override(
 		"panel",
-		UiStyle.card(Color(1.0, 1.0, 1.0, 0.22), UiStyle.PILL_RADIUS, [12, 5, 12, 5], false),
+		UiStyle.card(UiStyle.HEADER_CHIP, UiStyle.PILL_RADIUS, [12, 5, 12, 5], false),
 	)
 	_frame.app_header_accessory().add_child(chip)
 	_page = UiStyle.label("", 15, UiStyle.CARD, 800)
@@ -312,7 +312,7 @@ func _dots_row() -> HBoxContainer:
 		on.name = "On"
 		on.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		on.texture = UiStyle.rounded_gradient_texture(
-			UiStyle.ACCENT_GRADIENT, Vector2i(26, 10), 5
+			[UiStyle.ACCENT, UiStyle.ACCENT], Vector2i(26, 10), 5
 		)
 		on.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		on.stretch_mode = TextureRect.STRETCH_SCALE

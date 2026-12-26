@@ -120,7 +120,7 @@ func _build_opening() -> void:
     _header.name = "Header"
     _opening_panel.add_child(_header)
     UiStyle.pin(_header, CORNER_TOP_LEFT, SCENE_TAG_POSITION)
-    _scene_tag = SlantTag.new("", [UiStyle.ACCENT_2], UiStyle.CARD, 22)
+    _scene_tag = SlantTag.new("", [UiStyle.TAG_BLUE], UiStyle.CARD, 22)
     _scene_tag.name = "SceneTag"
     _scene_tag.pad(24, 7)
     _header.add_child(_scene_tag)
@@ -149,8 +149,8 @@ func _build_opening() -> void:
     glow.name = "Glow"
     glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
     glow.set_anchors_preset(Control.PRESET_FULL_RECT)
-    _accept_glow = UiStyle.card(UiStyle.ACCENT_DEEP, UiStyle.PILL_RADIUS, [0, 0, 0, 0], false)
-    _accept_glow.shadow_color = Color(UiStyle.ACCENT_DEEP, 0.0)
+    _accept_glow = UiStyle.card(UiStyle.ACTION_EDGE, UiStyle.PILL_RADIUS, [0, 0, 0, 0], false)
+    _accept_glow.shadow_color = Color(UiStyle.ACTION_EDGE, 0.0)
     _accept_glow.shadow_offset = Vector2(0, 8)
     glow.add_theme_stylebox_override("panel", _accept_glow)
     _accept.add_child(glow)
@@ -180,7 +180,7 @@ func _build_tutorial_card() -> void:
     add_child(card)
     var row := UiStyle.hbox(12)
     card.add_child(row)
-    var app := UiStyle.gradient_surface(UiStyle.ACCENT_GRADIENT, 14)
+    var app := UiStyle.gradient_surface([UiStyle.ACCENT, UiStyle.ACCENT], 14)
     app.name = "App"
     app.custom_minimum_size = Vector2(52, 52)
     app.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
@@ -316,7 +316,7 @@ func _on_line_shown(index: int, first: bool) -> void:
         for earlier in index:
             _stage.show_line(lines[earlier])
         _stage.animate = animate
-        _scene_tag.set_tag(String(scene["tag"]), [UiStyle.ACCENT_2])
+        _scene_tag.set_tag(String(scene["tag"]), [UiStyle.TAG_BLUE])
         _render_dots()
         _play_scene_entrance()
     _stage.show_line(lines[index])
@@ -404,7 +404,7 @@ func _process(delta: float) -> void:
     _accept.modulate.a = move_toward(_accept.modulate.a, shown, delta * 6.0)
     var pulse := 0.5 + 0.5 * sin(t * 3.2)
     _accept_glow.shadow_size = int(8.0 + 16.0 * pulse)
-    _accept_glow.shadow_color = Color(UiStyle.ACCENT_DEEP, 0.3 + 0.3 * pulse)
+    _accept_glow.shadow_color = Color(UiStyle.ACTION_EDGE, 0.3 + 0.3 * pulse)
 
 ## Stops every tween and puts the animated UI back at rest; the prologue is closing.
 func _stop_motion() -> void:

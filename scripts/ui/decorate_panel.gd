@@ -31,7 +31,7 @@ const DOCK_GAP := 6
 ## world rises by this much (over the camera zoom) and the refusal toast sits
 ## above it, so neither reads layout numbers of their own.
 const COVERED_HEIGHT := DOCK_BOTTOM_MARGIN + TRAY_HEIGHT + DOCK_GAP + HINTS_HEIGHT
-const TAG_GRADIENT: Array[Color] = [UiStyle.VIOLET, UiStyle.ACCENT]
+const TAG_GRADIENT: Array[Color] = [UiStyle.VIOLET_DEEP, UiStyle.ACCENT]
 const TILE_FILL := Color("f6f0fb")
 const TILE_FILL_SELECTED := Color("ffe9f0")
 ## A cursor step per move action: along the floor grid's axes, so every cell

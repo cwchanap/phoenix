@@ -208,7 +208,7 @@ func _header() -> PanelContainer:
 	icon_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	icon_chip.custom_minimum_size = Vector2(64, 64)
 	icon_chip.add_theme_stylebox_override(
-		"panel", UiStyle.card(Color(1.0, 1.0, 1.0, 0.22), 18, [0, 0, 0, 0], false)
+		"panel", UiStyle.card(UiStyle.HEADER_CHIP, 18, [0, 0, 0, 0], false)
 	)
 	icon_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(icon_chip)
@@ -220,7 +220,7 @@ func _header() -> PanelContainer:
 	var title := UiStyle.label("Shipping bin", 34, UiStyle.CARD, 900)
 	title.name = "Title"
 	titles.add_child(title)
-	_sub = UiStyle.label("Pays out tomorrow morning", 16, Color(1.0, 1.0, 1.0, 0.85), 700)
+	_sub = UiStyle.label("Pays out tomorrow morning", 16, UiStyle.CARD, 700)
 	_sub.name = "Sub"
 	titles.add_child(_sub)
 	var spacer := Control.new()
@@ -233,7 +233,7 @@ func _header() -> PanelContainer:
 	pending_chip.add_theme_stylebox_override(
 		"panel",
 		UiStyle.card(
-			Color(1.0, 1.0, 1.0, 0.2), UiStyle.PILL_RADIUS, [8, 7, 18, 7], false
+			UiStyle.HEADER_CHIP, UiStyle.PILL_RADIUS, [8, 7, 18, 7], false
 		)
 	)
 	pending_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -246,7 +246,7 @@ func _header() -> PanelContainer:
 	var pending_text := UiStyle.vbox(0)
 	pending_text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	pending_row.add_child(pending_text)
-	var caption := UiStyle.label("PENDING", 14, Color(1.0, 1.0, 1.0, 0.85), 800)
+	var caption := UiStyle.label("PENDING", 14, UiStyle.CARD, 800)
 	caption.name = "Caption"
 	pending_text.add_child(caption)
 	_pending = UiStyle.label(MoneyText.yen(0), 28, UiStyle.CARD, 900)
@@ -260,7 +260,7 @@ func _warning_card() -> PanelContainer:
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.visible = false
 	var box := UiStyle.card(UiStyle.WARN, 16, [16, 12, 16, 12], false)
-	box.border_color = UiStyle.SUN
+	box.border_color = UiStyle.WARN_INK
 	box.set_border_width_all(2)
 	card.add_theme_stylebox_override("panel", box)
 	var row := UiStyle.hbox(10)
@@ -405,11 +405,10 @@ func _update_rows() -> void:
 	)
 	_sub.text = tr("Pays out tomorrow morning")
 	_pending.text = MoneyText.yen(_pending_value())
-	_action.text = tr("Ship %d · %s") % [
+	var action_text := tr("Ship %d · %s") % [
 		_quantity, MoneyText.yen(ItemRules.sale_value(_selected_item) * _quantity),
 	]
-	_action_button.disabled = _quantity <= 0
-	_action_button.modulate = DIMMED if _action_button.disabled else Color.WHITE
+	UiStyle.set_primary_action(_action_button, action_text, _quantity > 0)
 	var shown := shown_items()
 	_empty.visible = shown.is_empty()
 	_scroll.visible = not shown.is_empty()
@@ -453,5 +452,5 @@ func _style_row(index: int, selected: bool) -> void:
 		"font_color", UiStyle.ACCENT_DEEP if selected else UiStyle.INK
 	)
 	(row["meta_value"] as Label).add_theme_color_override(
-		"font_color", UiStyle.LEAF_DEEP if selected else UiStyle.INK_MUTED
+		"font_color", UiStyle.ACCENT_DEEP if selected else UiStyle.INK_MUTED
 	)

@@ -32,7 +32,6 @@ const ICONS: Array[Texture2D] = [
 	preload("res://assets/ui/icons/market.png"),
 	preload("res://assets/ui/icons/pickaxe.png"),
 ]
-const HEADER_GRADIENT: Array[Color] = [UiStyle.ORANGE, Color("ffb02e"), Color("ffd23a")]
 
 var _destinations: Array[GameRules.MapId] = []
 var _selected := 0
@@ -169,7 +168,7 @@ func _build() -> void:
 	column.add_child(_footer())
 
 func _header() -> PanelContainer:
-	var band := UiStyle.gradient_band(HEADER_GRADIENT, 30, [32, 24, 32, 24])
+	var band := UiStyle.gradient_band(UiStyle.HEADER_GRADIENT, 30, [32, 24, 32, 24])
 	band.name = "HeaderBand"
 	var row := UiStyle.hbox(18)
 	row.name = "Row"
@@ -201,7 +200,7 @@ func _header() -> PanelContainer:
 	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	pill.add_theme_stylebox_override(
-		"panel", UiStyle.card(Color(1.0, 1.0, 1.0, 0.35), UiStyle.PILL_RADIUS, [14, 8, 22, 8], false)
+		"panel", UiStyle.card(UiStyle.HEADER_CHIP, UiStyle.PILL_RADIUS, [14, 8, 22, 8], false)
 	)
 	row.add_child(pill)
 	var pill_row := UiStyle.hbox(10)

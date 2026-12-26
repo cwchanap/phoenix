@@ -1576,10 +1576,8 @@ func test_title_selected_row_keycap_is_the_translucent_cap() -> void:
 	var box := _stylebox(keycap)
 	assert_not_null(box)
 	if box != null:
-		assert_true(
-			box.bg_color.a > 0.1 and box.bg_color.a < 0.5,
-			"selected keycap is a translucent glass cap",
-		)
+		assert_eq(box.bg_color, UiStyle.INK, "selected keycap is the dark action keycap")
+		assert_eq((keycap.get_child(0) as Label).get_theme_color("font_color"), UiStyle.CARD)
 
 func test_title_footer_sits_at_the_screen_bottom_left() -> void:
 	var title := _title()

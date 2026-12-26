@@ -52,7 +52,7 @@ class Bar extends Panel:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		track = UiStyle.card(track_color, height, [0, 0, 0, 0], false)
 		add_theme_stylebox_override("panel", track)
-		fill = UiStyle.gradient_surface(UiStyle.ACCENT_GRADIENT, height)
+		fill = UiStyle.gradient_surface([UiStyle.ACCENT, UiStyle.ACCENT], height)
 		fill.name = "Fill"
 		add_child(fill)
 		resized.connect(_layout)

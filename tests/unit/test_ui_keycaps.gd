@@ -23,7 +23,7 @@ func _every_keycap() -> Array[Control]:
         caps.append(UiStyle.keycap(key, true))
         caps.append(UiStyle.keycap(key, false, true))
         caps.append(UiStyle.keycap(key, true, false, Color.ORANGE))
-        caps.append(UiStyle.translucent_keycap(key))
+        caps.append(UiStyle.action_keycap(key))
         caps.append(UiStyle.badge_keycap(key))
     for cap in caps:
         add_child_autoqfree(cap)

@@ -31,21 +31,10 @@ func _settle() -> void:
 	await get_tree().process_frame
 
 func _relative_luminance(color: Color) -> float:
-	var linear: Array[float] = []
-	for channel in [color.r, color.g, color.b]:
-		linear.append(
-			channel / 12.92 if channel <= 0.04045
-			else pow((channel + 0.055) / 1.055, 2.4)
-		)
-	return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+	return ContrastCheck.relative_luminance(color)
 
 func _contrast_ratio(first: Color, second: Color) -> float:
-	var first_luminance := _relative_luminance(first)
-	var second_luminance := _relative_luminance(second)
-	return (
-		(maxf(first_luminance, second_luminance) + 0.05)
-		/ (minf(first_luminance, second_luminance) + 0.05)
-	)
+	return ContrastCheck.contrast_ratio(first, second)
 
 func _frame(panel: Control) -> PhoneFrame:
 	if panel is PhoneFrame:
@@ -321,13 +310,13 @@ func test_phone_frame_clear_backplate_restores_light_chrome() -> void:
 	frame.call("clear_screen_backplate")
 	await _settle()
 	var screen := frame.get_node("Screen") as Control
-	assert_eq(_stylebox(screen).bg_color, UiStyle.SOFT, "screen returns to light surface")
+	assert_eq(_stylebox(screen).bg_color, UiStyle.PAGE, "screen returns to light page surface")
 	var bottom := frame.find_child("BottomBar", true, false) as PanelContainer
 	var bottom_box := _stylebox(bottom)
 	assert_eq(bottom_box.bg_color, UiStyle.CARD, "bottom bar restores the card fill")
 	assert_eq(bottom_box.get_border_width(SIDE_TOP), 1, "hairline returns")
 	var home_bar := frame.find_child("Bar", true, false) as Panel
-	assert_eq(_stylebox(home_bar).bg_color, UiStyle.LINE, "home bar restores light")
+	assert_eq(_stylebox(home_bar).bg_color, UiStyle.HOME_BAR, "home bar restores page bar")
 	var time := _status_time_label(frame)
 	assert_eq(time.get_theme_color("font_color"), UiStyle.INK)
 
@@ -936,19 +925,17 @@ func test_pause_resume_pill_sits_inside_the_phone_and_emits() -> void:
 		assert_eq(icon.texture, PausePanel.PLAY_ICON)
 		assert_eq(icon.custom_minimum_size, Vector2(36, 36), "play icon is 36 px")
 		assert_false(icon.flip_h, "the grid play icon points forward")
-	var pill := resume.find_child("Pill", true, false) as Control
+	var pill := resume.find_child("Pill", true, false) as PanelContainer
+	assert_not_null(pill, "resume pill exists")
 	if pill != null:
-		var gradient_rect := pill.find_child("Gradient", true, false) as TextureRect
-		assert_not_null(gradient_rect, "resume pill carries its gradient fill")
-		if gradient_rect != null:
-			var gradient_tex := gradient_rect.texture as GradientTexture2D
-			assert_not_null(gradient_tex)
-			if gradient_tex != null:
-				assert_eq(
-					gradient_tex.gradient.colors,
-					PackedColorArray([Color("ff4888"), Color("ff9262")]),
-					"resume uses the spec's pink-to-orange gradient",
-				)
+		var pill_box := _stylebox(pill)
+		assert_eq(pill_box.bg_color, UiStyle.ACTION, "resume uses the yellow action fill")
+		assert_eq(pill_box.border_color, UiStyle.ACTION_EDGE, "resume uses the action edge")
+		assert_eq(pill_box.border_width_bottom, 4, "resume keeps its bottom edge")
+	if caption != null:
+		assert_eq(caption.get_theme_color("font_color"), UiStyle.INK, "resume caption uses dark ink")
+	if icon != null:
+		assert_eq(icon.self_modulate, UiStyle.INK, "play icon is tinted dark ink")
 	var esc_key := resume.find_child("Key", true, false) as Control
 	assert_not_null(esc_key, "resume keeps its Esc badge")
 	if esc_key != null:

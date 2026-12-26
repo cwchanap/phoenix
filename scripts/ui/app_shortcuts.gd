@@ -5,7 +5,7 @@ extends RefCounted
 ## HUD tiles draw on UiStyle.CREAM.
 
 const PHONE_ICON: Texture2D = preload("res://assets/ui/icons/phone.png")
-const UNREAD_RED := Color("ea3155")
+const UNREAD_RED := UiStyle.BAD
 const UNREAD_SIZE := 34.0
 ## The unread circle sits this far outside the tile's top-left corner.
 const UNREAD_OUTSET := 6.0
@@ -17,7 +17,7 @@ const APPS: Array[Dictionary] = [
 		"key": "I",
 		"action": &"toggle_bag",
 		"icon": preload("res://assets/ui/icons/bag.png"),
-		"hue": Color("ffbf52"),
+		"hue": Color("c2570a"),
 		"hud": true,
 		"phone": true,
 		"house_only": false,
@@ -28,7 +28,7 @@ const APPS: Array[Dictionary] = [
 		"key": "B",
 		"action": &"toggle_almanac",
 		"icon": preload("res://assets/ui/icons/almanac.png"),
-		"hue": Color("74e1b7"),
+		"hue": UiStyle.LEAF_DEEP,
 		"hud": true,
 		"phone": true,
 		"house_only": false,
@@ -39,7 +39,7 @@ const APPS: Array[Dictionary] = [
 		"key": "C",
 		"action": &"toggle_calendar",
 		"icon": preload("res://assets/ui/icons/calendar.png"),
-		"hue": Color("ff9eb7"),
+		"hue": UiStyle.ACCENT,
 		"hud": true,
 		"phone": true,
 		"house_only": false,
@@ -50,7 +50,7 @@ const APPS: Array[Dictionary] = [
 		"key": "K",
 		"action": &"toggle_kumo_mart",
 		"icon": preload("res://assets/ui/icons/kumo-mart.png"),
-		"hue": Color("70c9ff"),
+		"hue": UiStyle.KUMO_INK,
 		"hud": true,
 		"phone": true,
 		"house_only": false,
@@ -61,7 +61,7 @@ const APPS: Array[Dictionary] = [
 		"key": "J",
 		"action": &"toggle_messages",
 		"icon": preload("res://assets/ui/icons/dialogue.png"),
-		"hue": Color("91ddff"),
+		"hue": UiStyle.VIOLET_DEEP,
 		"hud": true,
 		"phone": true,
 		"house_only": false,
@@ -73,7 +73,7 @@ const APPS: Array[Dictionary] = [
 		"key": "?",
 		"action": &"toggle_controls",
 		"icon": preload("res://assets/ui/icons/controls.png"),
-		"hue": Color("c2b2ff"),
+		"hue": Color("4a4566"),
 		"hud": false,
 		"phone": false,
 		"house_only": false,
@@ -84,7 +84,7 @@ const APPS: Array[Dictionary] = [
 		"key": "O",
 		"action": &"open_settings",
 		"icon": preload("res://assets/ui/icons/settings.png"),
-		"hue": Color("d1d4e1"),
+		"hue": Color("4a4566"),
 		"hud": false,
 		"phone": true,
 		"house_only": false,

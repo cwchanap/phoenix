@@ -220,7 +220,7 @@ func _header() -> PanelContainer:
 	icon_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	icon_chip.custom_minimum_size = Vector2(64, 64)
 	icon_chip.add_theme_stylebox_override(
-		"panel", UiStyle.card(Color(1.0, 1.0, 1.0, 0.22), 18, [0, 0, 0, 0], false)
+		"panel", UiStyle.card(UiStyle.HEADER_CHIP, 18, [0, 0, 0, 0], false)
 	)
 	icon_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(icon_chip)
@@ -232,7 +232,7 @@ func _header() -> PanelContainer:
 	var title := UiStyle.label("Seed shop", 34, UiStyle.CARD, 900)
 	title.name = "Title"
 	titles.add_child(title)
-	_sub = UiStyle.label("Seeds and tools", 16, Color(1.0, 1.0, 1.0, 0.85), 700)
+	_sub = UiStyle.label("Seeds and tools", 16, UiStyle.CARD, 700)
 	_sub.name = "Sub"
 	titles.add_child(_sub)
 	var season_chip := PanelContainer.new()
@@ -256,7 +256,7 @@ func _header() -> PanelContainer:
 	money_chip.add_theme_stylebox_override(
 		"panel",
 		UiStyle.card(
-			Color(1.0, 1.0, 1.0, 0.2), UiStyle.PILL_RADIUS, [8, 7, 18, 7], false
+			UiStyle.HEADER_CHIP, UiStyle.PILL_RADIUS, [8, 7, 18, 7], false
 		)
 	)
 	money_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -444,11 +444,11 @@ func _update_rows() -> void:
 			Color.WHITE if max_qty > 0 else DIMMED
 		)
 		_style_row(index, selected)
-	_action_button.disabled = (
+	var action_enabled := not (
 		(not _is_tool_row(_selected_row) and _quantity <= 0)
 		or (_is_tool_row(_selected_row) and _owned(_selected_row))
 	)
-	_action_button.modulate = DIMMED if _action_button.disabled else Color.WHITE
+	UiStyle.set_primary_action(_action_button, _action.text, action_enabled)
 
 func _style_row(index: int, selected: bool) -> void:
 	var row_box := _row_boxes[index]

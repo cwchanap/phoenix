@@ -159,7 +159,7 @@ func _build() -> void:
 	name_row.name = "NameRow"
 	overlay.add_child(name_row)
 	UiStyle.pin(name_row, CORNER_TOP_LEFT, Vector2(40, -28))
-	var name_tag := SlantTag.new("", UiStyle.ACCENT_GRADIENT, UiStyle.CARD, 30)
+	var name_tag := SlantTag.new("", [UiStyle.ACCENT], UiStyle.CARD, 30)
 	name_tag.name = "NameTag"
 	name_tag.pad(26, 6)
 	name_row.add_child(name_tag)
@@ -206,13 +206,13 @@ func _build() -> void:
 	_feedback_badge.add_theme_stylebox_override(
 		"panel",
 		UiStyle.card(
-			Color(UiStyle.LEAF, 0.15), UiStyle.PILL_RADIUS, [12, 4, 12, 4], false
+			UiStyle.MINT, UiStyle.PILL_RADIUS, [12, 4, 12, 4], false
 		),
 	)
 	_feedback_badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_feedback_badge.visible = false
 	rel_row.add_child(_feedback_badge)
-	_feedback_value = UiStyle.label("+1", 15, UiStyle.LEAF, 800)
+	_feedback_value = UiStyle.label("+1", 15, UiStyle.LEAF_DEEP, 800)
 	_feedback_value.name = "Value"
 	_feedback_badge.add_child(_feedback_value)
 

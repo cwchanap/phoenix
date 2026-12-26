@@ -29,7 +29,6 @@ const CONTROLS_WIDTH := 456
 const ACTION_SIZE := Vector2(348, 78)
 const ACTION_ROW_GAP := 20
 const CONTROLS_TILE_SIZE := 80
-const ACTION_GRADIENT: Array[Color] = [Color("ff4888"), Color("ff9262")]
 
 var _frame: PhoneFrame
 var _day: Label
@@ -88,9 +87,18 @@ func set_day_weather(day: int, weather_key: StringName) -> void:
 func day_weather_text() -> String:
 	return "%s · %s" % [_day.text, _weather_word]
 
-## The unread circle on the Messages tile.
+## The unread circle and yellow ring on the Messages tile.
 func set_unread(count: int) -> void:
 	AppShortcuts.set_unread(_messages_tile, count)
+	var surface := _messages_tile.get_node_or_null("Surface") as Panel
+	if surface != null:
+		var box := surface.get_theme_stylebox("panel") as StyleBoxFlat
+		if box != null:
+			if count > 0:
+				box.border_color = UiStyle.ACTION
+				box.set_border_width_all(5)
+			else:
+				box.set_border_width_all(0)
 
 func show_controls() -> void:
 	_showing_controls = true
@@ -309,21 +317,27 @@ func _controls_row(
 	return row
 
 func _build_action() -> Button:
-	var pill := UiStyle.gradient_surface(ACTION_GRADIENT, UiStyle.PILL_RADIUS, [24, 7, 8, 7])
+	var pill := PanelContainer.new()
 	pill.name = "Pill"
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var pill_box := UiStyle.card(UiStyle.ACTION, UiStyle.PILL_RADIUS, [24, 7, 8, 7], false)
+	pill_box.border_color = UiStyle.ACTION_EDGE
+	pill_box.border_width_bottom = 4
+	pill.add_theme_stylebox_override("panel", pill_box)
 	var row := UiStyle.hbox(12)
 	row.name = "Row"
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	pill.add_child(row)
 	_action_icon = UiStyle.icon(PLAY_ICON, 36)
 	_action_icon.name = "Icon"
+	_action_icon.self_modulate = UiStyle.INK
 	_action_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(_action_icon)
-	_action_label = UiStyle.label("Resume", 32, UiStyle.CARD, 900)
+	_action_label = UiStyle.label("Resume", 32, UiStyle.INK, 900)
 	_action_label.name = "Text"
 	_action_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(_action_label)
-	var key := UiStyle.translucent_keycap("Esc")
+	var key := UiStyle.action_keycap("Esc")
 	key.name = "Key"
 	key.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(key)

@@ -455,7 +455,7 @@ func _build_meter_chip() -> void:
 	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	chip.add_theme_stylebox_override(
 		"panel",
-		UiStyle.card(Color(1.0, 1.0, 1.0, 0.22), UiStyle.PILL_RADIUS, [14, 5, 14, 5], false),
+		UiStyle.card(UiStyle.HEADER_CHIP, UiStyle.PILL_RADIUS, [14, 5, 14, 5], false),
 	)
 	_frame.app_header_accessory().add_child(chip)
 	var row := UiStyle.hbox(10)
@@ -492,7 +492,7 @@ func _build_tabs() -> PanelContainer:
 		var box := UiStyle.card(UiStyle.CARD, 18, [0, 0, 0, 0], false)
 		button.add_theme_stylebox_override("panel", box)
 		row.add_child(button)
-		var fill := UiStyle.gradient_surface(UiStyle.ACCENT_GRADIENT, 18)
+		var fill := UiStyle.gradient_surface([UiStyle.ACCENT, UiStyle.ACCENT], 18)
 		fill.name = "Fill"
 		button.add_child(fill)
 		var content := UiStyle.hbox(8)
@@ -1076,7 +1076,7 @@ func _update_meters() -> void:
 		var count := entry["count"] as Label
 		count.text = "%d / %d" % [_used(tab), _limit(tab)]
 		count.add_theme_color_override(
-			"font_color", Color(UiStyle.CARD, 0.85) if active else UiStyle.INK_MUTED
+			"font_color", UiStyle.CARD if active else UiStyle.INK_MUTED
 		)
 
 func _update_sort_chips() -> void:
@@ -1241,7 +1241,7 @@ func _update_sheet() -> void:
 		var used_after := ItemRules.stacks_used(after[tab])
 		var limit := _limit(tab)
 		(meter["bar"] as HudChrome.Bar).set_value(
-			float(used_after) / float(limit), UiStyle.gradient_texture(UiStyle.ACCENT_GRADIENT)
+			float(used_after) / float(limit), UiStyle.gradient_texture([UiStyle.ACCENT, UiStyle.ACCENT])
 		)
 		(meter["value"] as Label).text = "%d → %d / %d" % [_used(tab), used_after, limit]
 	var caption := (

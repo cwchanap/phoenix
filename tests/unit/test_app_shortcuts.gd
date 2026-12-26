@@ -22,37 +22,37 @@ func test_table_order_keys_actions_hues_and_flags_match_the_spec() -> void:
     var expected := [
         {
             "id": &"bag", "caption": "Bag", "key": "I", "action": &"toggle_bag",
-            "icon": "res://assets/ui/icons/bag.png", "hue": Color("ffbf52"),
+            "icon": "res://assets/ui/icons/bag.png", "hue": Color("c2570a"),
             "hud": true, "phone": true, "house_only": false,
         },
         {
             "id": &"almanac", "caption": "Almanac", "key": "B", "action": &"toggle_almanac",
-            "icon": "res://assets/ui/icons/almanac.png", "hue": Color("74e1b7"),
+            "icon": "res://assets/ui/icons/almanac.png", "hue": UiStyle.LEAF_DEEP,
             "hud": true, "phone": true, "house_only": false,
         },
         {
             "id": &"calendar", "caption": "Calendar", "key": "C", "action": &"toggle_calendar",
-            "icon": "res://assets/ui/icons/calendar.png", "hue": Color("ff9eb7"),
+            "icon": "res://assets/ui/icons/calendar.png", "hue": UiStyle.ACCENT,
             "hud": true, "phone": true, "house_only": false,
         },
         {
             "id": &"kumo_mart", "caption": "Kumo Mart", "key": "K", "action": &"toggle_kumo_mart",
-            "icon": "res://assets/ui/icons/kumo-mart.png", "hue": Color("70c9ff"),
+            "icon": "res://assets/ui/icons/kumo-mart.png", "hue": UiStyle.KUMO_INK,
             "hud": true, "phone": true, "house_only": false,
         },
         {
             "id": &"messages", "caption": "Messages", "key": "J", "action": &"toggle_messages",
-            "icon": "res://assets/ui/icons/dialogue.png", "hue": Color("91ddff"),
+            "icon": "res://assets/ui/icons/dialogue.png", "hue": UiStyle.VIOLET_DEEP,
             "hud": true, "phone": true, "house_only": false,
         },
         {
             "id": &"controls", "caption": "Controls", "key": "?", "action": &"toggle_controls",
-            "icon": "res://assets/ui/icons/controls.png", "hue": Color("c2b2ff"),
+            "icon": "res://assets/ui/icons/controls.png", "hue": Color("4a4566"),
             "hud": false, "phone": false, "house_only": false,
         },
         {
             "id": &"settings", "caption": "Settings", "key": "O", "action": &"open_settings",
-            "icon": "res://assets/ui/icons/settings.png", "hue": Color("d1d4e1"),
+            "icon": "res://assets/ui/icons/settings.png", "hue": Color("4a4566"),
             "hud": false, "phone": true, "house_only": false,
         },
         {
@@ -248,7 +248,7 @@ func test_the_unread_circle_sits_on_its_corner_and_clear_of_the_key_badge() -> v
         assert_eq(circle.offset_top, -AppShortcuts.UNREAD_OUTSET)
         assert_eq(circle.mouse_filter, Control.MOUSE_FILTER_IGNORE, "clicks reach the tile")
         var box := circle.get_theme_stylebox("panel") as StyleBoxFlat
-        assert_eq(box.bg_color, Color("ea3155"))
+        assert_eq(box.bg_color, UiStyle.BAD)
         assert_eq(box.border_color, UiStyle.CARD)
         assert_eq(box.border_width_left, 3)
         assert_eq(box.corner_radius_top_left, 17, "a full circle")

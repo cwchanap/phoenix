@@ -797,9 +797,9 @@ func _assert_band(player: LinePlayer, thought: bool) -> void:
 	assert_eq(image.get_pixel(0, 0).a, 0.0, "the left corner is rounded away")
 	assert_eq(image.get_pixel(image.get_width() - 1, 0).a, 0.0, "and the right one")
 	var colors: Array[Color] = (
-		LinePlayer.THOUGHT_GRADIENT if thought else UiStyle.ACCENT_GRADIENT
+		LinePlayer.THOUGHT_GRADIENT if thought else UiStyle.HEADER_GRADIENT
 	)
-	var expected := colors[0].lerp(colors[1], 0.5)
+	var expected := colors[1] if colors.size() == 3 else colors[0].lerp(colors[1], 0.5)
 	var middle := image.get_pixel(image.get_width() / 2, image.get_height() / 2)
 	for channel in 3:
 		assert_almost_eq(middle[channel], expected[channel], 0.02, "the band's colour")

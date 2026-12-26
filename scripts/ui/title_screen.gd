@@ -159,12 +159,12 @@ func _build() -> void:
     footer.add_child(caps)
     caps.add_child(UiStyle.keycap("W", true))
     caps.add_child(UiStyle.keycap("S", true))
-    var choose := UiStyle.label("choose", 16, Color(1.0, 1.0, 1.0, 0.7), 700)
+    var choose := UiStyle.label("choose", 16, UiStyle.CARD, 700)
     choose.name = "Choose"
     choose.size_flags_vertical = Control.SIZE_SHRINK_CENTER
     footer.add_child(choose)
     var version := UiStyle.label(
-        "Godot 4.7.2 · 1080p", 16, Color(1.0, 1.0, 1.0, 0.7), 700
+        "Godot 4.7.2 · 1080p", 16, UiStyle.CARD, 700
     )
     version.name = "Version"
     version.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -187,7 +187,7 @@ func _action_row(
     button.add_theme_stylebox_override("focus", normal)
     button.add_theme_stylebox_override("disabled", normal)
 
-    var gradient := UiStyle.gradient_surface(UiStyle.ACCENT_GRADIENT, 20)
+    var gradient := UiStyle.gradient_surface([UiStyle.ACCENT, UiStyle.ACCENT], 20)
     gradient.name = "Gradient"
     gradient.set_anchors_preset(Control.PRESET_FULL_RECT)
     gradient.visible = false
@@ -210,7 +210,7 @@ func _action_row(
     label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
     button.add_child(label)
 
-    var keycap := UiStyle.translucent_keycap("Enter")
+    var keycap := UiStyle.action_keycap("Enter")
     keycap.name = "Keycap"
     keycap.visible = false
     button.add_child(keycap)
