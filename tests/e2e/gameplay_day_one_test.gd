@@ -950,10 +950,13 @@ func test_full_bag_send_and_parcel_overflow_survive_continue() -> void:
 	)
 	var scroll_top := int(await game.get_property(BAG_SCROLL, "scroll_vertical"))
 	var view: Vector2 = await game.get_property(BAG_SCROLL, "size")
-	var slot: Vector2 = await game.get_property(BAG_SCROLL + "/Grid/Slot_%d" % last, "position")
-	var slot_size: Vector2 = await game.get_property(BAG_SCROLL + "/Grid/Slot_%d" % last, "size")
+	var grid_path := BAG_SCROLL + "/GridMargin/Grid"
+	var grid_pos: Vector2 = await game.get_property(grid_path, "position")
+	var slot: Vector2 = await game.get_property(grid_path + "/Slot_%d" % last, "position")
+	var slot_size: Vector2 = await game.get_property(grid_path + "/Slot_%d" % last, "size")
+	var slot_top := grid_pos.y + slot.y
 	assert_int(scroll_top).is_greater(0)
-	assert_bool(slot.y >= scroll_top and slot.y + slot_size.y <= scroll_top + view.y).is_true()
+	assert_bool(slot_top >= scroll_top and slot_top + slot_size.y <= scroll_top + view.y).is_true()
 	await _capture(game, "02-bag-last-stack-in-view")
 
 	# Send 59 of the 60 Pumpkins: Enter opens the sheet on the whole stack,
